@@ -1,10 +1,11 @@
 import { FilterBar } from "@/components/admin/aq-analytics/filter-bar";
+import { FreightEnquiriesPanel } from "@/components/admin/aq-analytics/freight-enquiries-panel";
 import { BarList, KpiCard, KpiGrid } from "@/components/admin/aq-analytics/kpi";
 import { WorldBoard } from "@/components/admin/aq-analytics/world-board";
 import { CsvButton } from "@/components/admin/aq-analytics/csv-button";
 import { input } from "@/components/admin/ui";
 import { fmtMTFull, fmtPct, stageOf } from "@/lib/aq-analytics/contracts";
-import { board } from "@/lib/aq-analytics/queries";
+import { board, enquiryBoard } from "@/lib/aq-analytics/queries";
 import { qtyOf } from "@/lib/aq-analytics/types";
 
 export const dynamic = "force-dynamic";
@@ -12,17 +13,19 @@ export const dynamic = "force-dynamic";
 export default async function FreightBoardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ product?: string; origin?: string; destination?: string; q?: string; account?: string; importId?: string }>;
+  searchParams: Promise<{ product?: string; origin?: string; destination?: string; q?: string; account?: string; importId?: string; vessel?: string }>;
 }) {
   const params = await searchParams;
-  const data = await board({
+  const shared = {
     product: params.product,
     origin: params.origin,
     destination: params.destination,
     search: params.q,
-    account: params.account,
-    importId: params.importId,
-  });
+  };
+  const [data, enquiries] = await Promise.all([
+    board({ ...shared, account: params.account, importId: params.importId }),
+    enquiryBoard({ ...shared, vessel: params.vessel }),
+  ]);
   const maxWeek = Math.max(...data.weeks.map((week) => week.mt), 1);
   return (
     <>
@@ -72,6 +75,7 @@ export default async function FreightBoardPage({
                 ))}
               </select>
             </label>
+            {params.vessel ? <input type="hidden" name="vessel" value={params.vessel} /> : null}
           </>
         }
       />
@@ -83,20 +87,8 @@ export default async function FreightBoardPage({
       </KpiGrid>
       <section className="aq-card overflow-hidden">
         <h3 className="border-b border-border px-5 py-3 font-semibold">Trade routes</h3>
-        <WorldBoard
-          pace={[]}
-          arcs={data.rows.slice(0, 50).map((row) => ({
-            fromLat: row.loadLat,
-            fromLon: row.loadLon,
-            toLat: row.dischLat,
-            toLon: row.dischLon,
-            qty: qtyOf(row),
-            load: row.loadPort,
-            disch: row.dischPort,
-          }))}
-        />
-      </section>
-      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 p-4 lg:grid-cols-2">
+          <div className="min-w-0 space-y-4">
         <section className="aq-card overflow-hidden">
           <h3 className="px-5 py-3 font-semibold">Product mix</h3>
           <BarList rows={data.products} />
@@ -125,10 +117,9 @@ export default async function FreightBoardPage({
           <h3 className="px-5 py-3 font-semibold">Top destinations</h3>
           <BarList rows={data.destinations} />
         </section>
-      </div>
-      <section className="aq-card overflow-x-auto">
-        <h3 className="px-5 py-3 font-semibold">Order detail · {data.total} rows</h3>
-        <table className="w-full min-w-[860px] text-left text-[13px]">
+        <section className="aq-card overflow-x-auto">
+          <h3 className="px-5 py-3 font-semibold">Order detail · {data.total} rows</h3>
+          <table className="w-full text-left text-[13px]">
           <thead>
             <tr className="border-y border-border font-mono text-[10.5px] uppercase text-dim">
               <th className="px-4 py-2">Product</th>
@@ -156,6 +147,27 @@ export default async function FreightBoardPage({
             ))}
           </tbody>
         </table>
+      </section>
+          </div>
+          <FreightEnquiriesPanel
+            data={enquiries}
+            action="/hub/tools/analytics/board"
+            values={params}
+            preserve={{ importId: params.importId, account: params.account }}
+          />
+        </div>
+        <WorldBoard
+          pace={[]}
+          arcs={data.rows.slice(0, 50).map((row) => ({
+            fromLat: row.loadLat,
+            fromLon: row.loadLon,
+            toLat: row.dischLat,
+            toLon: row.dischLon,
+            qty: qtyOf(row),
+            load: row.loadPort,
+            disch: row.dischPort,
+          }))}
+        />
       </section>
     </>
   );

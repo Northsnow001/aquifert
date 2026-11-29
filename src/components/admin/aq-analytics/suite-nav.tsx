@@ -8,7 +8,6 @@ const ITEMS = [
   { href: "/admin/aq-analytics/board", label: "Freight Analytics" },
   { href: "/admin/aq-analytics/market", label: "My market" },
   { href: "/admin/aq-analytics/producers", label: "Producers" },
-  { href: "/admin/aq-analytics/enquiries", label: "Freight enquiries" },
   { href: "/admin/aq-analytics/calculator", label: "Calculator" },
   { href: "/admin/aq-analytics/reports", label: "Reports" },
   { href: "/admin/aq-analytics/alerts", label: "Alerts" },

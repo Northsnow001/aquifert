@@ -12,7 +12,6 @@ import {
   FlaskConical,
   Globe,
   House,
-  Inbox,
   LayoutDashboard,
   LifeBuoy,
   Mail,
@@ -228,16 +227,6 @@ export const HUB_NAV: HubNavItem[] = [
     tip: "Export origins and how much each one is shipping.",
   },
   {
-    key: "aa-enquiries",
-    href: "/hub/tools/analytics/enquiries",
-    label: "Freight Enquiries",
-    short: "Enquiries",
-    icon: Inbox,
-    section: "AQ Analytics",
-    analyticsTool: true,
-    tip: "Open freight enquiries, the vessel sizes they need and where they are in the desk.",
-  },
-  {
     key: "aa-reports",
     href: "/hub/tools/analytics/reports",
     label: "Reports",
@@ -412,7 +401,7 @@ export type HubTabLink = { key: string; href: string; match?: string; icon: HubN
 export type HubTab = { key: string; tour?: string; links: HubTabLink[] };
 
 /** Desk pages that live under AQ Analytics, in menu order. They stay in the product's left menu, not the header. */
-export const ANALYTICS_MENU_KEYS = ["aa-map", "aa-board", "aa-market", "aa-producers", "aa-enquiries", "aa-reports", "aa-alerts", "aa-plans"] as const;
+export const ANALYTICS_MENU_KEYS = ["aa-map", "aa-board", "aa-market", "aa-producers", "aa-reports", "aa-alerts", "aa-plans"] as const;
 
 /** Which paid products this member can open. False sends the header straight to that product's subscription page. */
 export type ProductAccess = { analytics: boolean; zero: boolean };
@@ -495,7 +484,7 @@ export const TOUR_STOPS: { key: string; title: string; body: string; anchor?: fa
   { key: "dashboard", title: "Dashboard", body: "Your day at a glance: usage, recent requests, the latest Telex and a briefing tuned to you." },
   { key: "home", title: "Client Suite", body: "Your workspace dropdown: Hub, Telex, AQ View, Library, Calculators and AQ Trader Tools." },
   { key: "aq-analytics", title: "AQ Analytics", body: "Opens the AQ Analytics subscription. Once that membership is active, it opens the product: its pages sit in the left menu, and this header stays so you can move around Aquifert ONE." },
-  { key: "aa-map", title: "AQ Analytics", body: "Intelligent Map, Freight Board, My Market, producers, freight enquiries, reports, alerts and plans." },
+  { key: "aa-map", title: "AQ Analytics", body: "Intelligent Map, Freight Board, My Market, producers, reports, alerts and plans." },
   { key: "zero", title: "AQ Zero", body: "Opens the AQ Zero subscription. Once that membership is active, it opens AQ Zero with its own left menu, and this header stays so you can move around Aquifert ONE." },
   { key: "nitrogen", title: "Nitrogen Report", body: "Answer six questions on one page and get an AQ View nitrogen brief tailored to your market, yours to keep." },
   { key: "order", title: "Order Fertiliser", body: "Send the trading desk an enquiry for the products, quantity and months you need." },
