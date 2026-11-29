@@ -144,7 +144,7 @@ export async function applySubscriptionEvent(subscription: Stripe.Subscription) 
 
 const LIVE = new Set(["active", "trialing", "past_due"]);
 
-function asInvoiceStatus(status: Stripe.Invoice.Status | null): InvoiceStatus {
+function asInvoiceStatus(status: string | null): InvoiceStatus {
   if (status === "paid" || status === "open" || status === "void" || status === "uncollectible" || status === "draft") return status;
   return "draft";
 }
@@ -166,7 +166,7 @@ function mapInvoice(invoice: Stripe.Invoice): InvoiceView {
   };
 }
 
-function subscriptionStatus(status: Stripe.Subscription.Status): SubscriptionView["status"] {
+function subscriptionStatus(status: string): SubscriptionView["status"] {
   if (status === "active" || status === "trialing" || status === "past_due" || status === "canceled") return status;
   return "other";
 }
