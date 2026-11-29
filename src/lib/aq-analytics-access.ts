@@ -2,6 +2,16 @@ import type { Plan } from "@/lib/session-shared";
 
 export type MockProductPlan = "growth" | "enterprise" | null;
 
+/**
+ * Active membership only. A past_due Stripe subscription is written back to AQ ONE,
+ * so it does not grant access. BILLING_PAST_DUE_GRACE is reserved and defaults off.
+ */
+export function hasActiveSubscription(viewer: { plan: Plan } | null, product: "aq_analytics" | "aq_zero") {
+  if (!viewer) return false;
+  if (product === "aq_zero") return viewer.plan === "enterprise";
+  return viewer.plan === "growth" || viewer.plan === "enterprise";
+}
+
 /** AQ Analytics tools: admins, AQ Analytics members (growth) and AQ ZERO (enterprise, which includes them). */
 export function canSeeAqAnalytics(viewer: { plan: Plan; admin?: boolean } | null) {
   if (!viewer) return false;
@@ -10,11 +20,11 @@ export function canSeeAqAnalytics(viewer: { plan: Plan; admin?: boolean } | null
 
 /** A paid plan, or an admin using the demo subscription. A member's saved demo flag does not open the product. */
 export function hasAqAnalytics(viewer: { plan: Plan; admin?: boolean; mockPlan?: MockProductPlan }) {
-  if (viewer.plan === "growth" || viewer.plan === "enterprise") return true;
+  if (hasActiveSubscription(viewer, "aq_analytics")) return true;
   return Boolean(viewer.admin) && (viewer.mockPlan === "growth" || viewer.mockPlan === "enterprise");
 }
 
 /** AQ Zero opens once that membership is active. AQ Analytics alone does not include it. */
 export function hasAqZero(viewer: { plan: Plan; mockPlan?: MockProductPlan }) {
-  return viewer.plan === "enterprise";
+  return hasActiveSubscription(viewer, "aq_zero");
 }

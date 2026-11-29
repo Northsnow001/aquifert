@@ -156,6 +156,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
       title: "Members",
       items: [
         { href: "/admin/members", label: "All members", icon: "members" },
+        { href: "/admin/billing", label: "Billing", icon: "members" },
         { href: "/admin/onboarding", label: "Onboarding questions", icon: "analysis" },
         { href: "/admin/banned", label: "Banned users", icon: "banned", badge: bans },
         { href: "/admin/settings", label: "Settings", icon: "settings" },

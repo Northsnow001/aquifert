@@ -1,5 +1,6 @@
 import "server-only";
 
+import { recordBillingAudit, sendBillingEmail } from "@/lib/billing/audit";
 import { cancelForAccountDeletion } from "@/lib/billing/stripe";
 import { isMissingTable } from "@/lib/data/db";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -36,6 +37,13 @@ export async function deleteMemberAccount(userId: string, email: string) {
   if (!db) throw new Error("Account deletion is not available right now. Try again in a moment.");
   await cancelForAccountDeletion(userId);
   const address = email.trim().toLowerCase();
+  await sendBillingEmail({
+    to: address,
+    kind: "billing-deleted",
+    subject: "Your Aquifert account has been deleted",
+    text: "Your Aquifert login has been deleted and any AQ Analytics or AQ Zero subscription was cancelled immediately. Invoice records are kept for tax without your profile. You cannot sign in with this account again.",
+  });
+  await recordBillingAudit({ userId, email: address, action: "account.deleted", detail: "Subscriptions cancelled, then the login was removed." });
   await Promise.all([...BY_USER.map((table) => drop(table, "user_id", userId)), ...BY_EMAIL.map((table) => drop(table, "email", address))]);
   await drop("notifications", "userId", userId);
   await drop("users", "id", userId);

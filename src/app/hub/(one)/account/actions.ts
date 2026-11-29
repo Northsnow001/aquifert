@@ -26,8 +26,9 @@ export async function deleteAccount(_prev: DeleteState, form: FormData): Promise
   if (!user) redirect("/login?redirect_to=/hub/account/profile");
   const typed = String(form.get("email") ?? "");
   const confirm = String(form.get("confirm") ?? "");
-  if (!deletionConfirmed(typed, user.email, confirm)) {
-    return { error: "Type the email on this account and tick the confirmation box." };
+  const phrase = String(form.get("phrase") ?? "");
+  if (!deletionConfirmed(typed, user.email, confirm, phrase)) {
+    return { error: "Type the email on this account, type DELETE, and tick the confirmation box." };
   }
   if (UUID.test(user.id)) {
     try {

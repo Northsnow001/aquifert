@@ -32,6 +32,12 @@ async function origin() {
   return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 }
 
+function invoiceSubscriptionId(invoice: Stripe.Invoice) {
+  const value = (invoice as Stripe.Invoice & { subscription?: string | { id?: string } | null }).subscription;
+  if (!value) return null;
+  return typeof value === "string" ? value : value.id ?? null;
+}
+
 function customerIdOf(customer: string | Stripe.Customer | Stripe.DeletedCustomer | null) {
   if (!customer) return null;
   return typeof customer === "string" ? customer : customer.id;
@@ -49,53 +55,44 @@ async function billingRow(userId: string): Promise<BillingRow | null> {
 export async function grantSubscription(input: { userId: string; offer: BillingOffer; customerId: string; subscriptionId: string; periodEnd?: string | null }) {
   const db = createAdminClient();
   if (!db) throw new BillingError("stripe");
-  const access = offerAccess(input.offer);
-  const { error } = await db
-    .from("profiles")
-    .update({
-      plan: access.plan,
-      membership_tier: access.tier,
-      stripe_customer_id: input.customerId,
-      stripe_subscription_id: input.subscriptionId,
-    })
-    .eq("id", input.userId);
+  const { error } = await db.from("profiles").update({ stripe_customer_id: input.customerId, stripe_subscription_id: input.subscriptionId }).eq("id", input.userId);
   if (error) throw new BillingError("stripe");
-  if (access.plan === "enterprise") {
-    const { rememberAqZeroBilling } = await import("@/lib/aq-zero/billing-sync");
-    await rememberAqZeroBilling(input.userId, "active", input.periodEnd ?? null);
-  }
+  await syncCustomerAccess(input.customerId, input.periodEnd ?? null);
 }
 
-/** Drops a cancelled subscription back to AQ ONE, unless another active subscription remains. */
-export async function revokeIfIdle(customerId: string) {
+function offerOf(subscription: Stripe.Subscription): BillingOffer | null {
+  const priceId = subscription.items.data[0]?.price.id;
+  const fromMeta = subscription.metadata?.offer;
+  return (isBillingOffer(fromMeta) ? fromMeta : null) ?? (priceId ? offerForPrice(priceId) : null);
+}
+
+/** Rewrites the profile from the customer's active Stripe subscriptions. past_due does not keep access. */
+export async function syncCustomerAccess(customerId: string, periodEnd: string | null = null) {
   const stripe = stripeClient();
   const db = createAdminClient();
   if (!db) throw new BillingError("stripe");
-  const active = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 1 });
-  if (active.data.length) return;
-  const trialing = await stripe.subscriptions.list({ customer: customerId, status: "trialing", limit: 1 });
-  if (trialing.data.length) return;
+  const active = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 20 });
+  const offers = active.data.map(offerOf).filter((offer): offer is BillingOffer => Boolean(offer));
+  const zero = offers.find((offer) => offer !== "analytics") ?? null;
+  const analytics = offers.includes("analytics");
+  const plan = zero ? "enterprise" : analytics ? "growth" : "core";
+  const tier = zero ? offerAccess(zero).tier : null;
   const { data: profile, error } = await db
     .from("profiles")
-    .update({ plan: "core", membership_tier: null, stripe_subscription_id: null })
+    .update({ plan, membership_tier: tier, stripe_subscription_id: active.data[0]?.id ?? null })
     .eq("stripe_customer_id", customerId)
     .select("id")
     .maybeSingle();
   if (error) throw new BillingError("stripe");
   if (profile?.id) {
     const { rememberAqZeroBilling } = await import("@/lib/aq-zero/billing-sync");
-    await rememberAqZeroBilling(profile.id, "canceled", null);
+    await rememberAqZeroBilling(profile.id, zero ? "active" : "canceled", zero ? periodEnd : null);
   }
 }
 
-async function cancelOtherSubscriptions(customerId: string, keepId: string) {
-  const stripe = stripeClient();
-  const listed = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
-  await Promise.all(
-    listed.data
-      .filter((subscription) => subscription.id !== keepId && (subscription.status === "active" || subscription.status === "trialing" || subscription.status === "past_due"))
-      .map((subscription) => stripe.subscriptions.cancel(subscription.id)),
-  );
+/** Drops a cancelled subscription back to whatever other active subscription remains. */
+export async function revokeIfIdle(customerId: string) {
+  await syncCustomerAccess(customerId, null);
 }
 
 export async function beginCheckout(user: SessionUser, offer: BillingOffer) {
@@ -131,17 +128,14 @@ export async function fulfillCheckoutSession(userId: string, sessionId: string) 
   const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
   if (!isBillingOffer(offer) || !customerId || !subscriptionId) throw new BillingError("incomplete");
   await grantSubscription({ userId, offer, customerId, subscriptionId });
-  await cancelOtherSubscriptions(customerId, subscriptionId);
   return productHome(offer);
 }
 
 export async function applySubscriptionEvent(subscription: Stripe.Subscription) {
   const customerId = customerIdOf(subscription.customer);
   if (!customerId) return;
-  const item = subscription.items.data[0];
-  const periodEnd = item ? unixIso(item.current_period_end) : null;
-  const priceId = item?.price.id;
-  const offer = (isBillingOffer(subscription.metadata?.offer) ? subscription.metadata.offer : null) ?? (priceId ? offerForPrice(priceId) : null);
+  const periodEnd = periodBound(subscription, "current_period_end");
+  const offer = offerOf(subscription);
   const userId = subscription.metadata?.userId;
   const alive = subscription.status === "active" || subscription.status === "trialing";
   if (!alive) {
@@ -149,8 +143,8 @@ export async function applySubscriptionEvent(subscription: Stripe.Subscription) 
       const { rememberAqZeroBilling } = await import("@/lib/aq-zero/billing-sync");
       await rememberAqZeroBilling(userId, "past_due", periodEnd);
     }
-    if (subscription.status === "canceled" || subscription.status === "unpaid" || subscription.status === "incomplete_expired") {
-      await revokeIfIdle(customerId);
+    if (subscription.status === "canceled" || subscription.status === "unpaid" || subscription.status === "incomplete_expired" || subscription.status === "past_due") {
+      await syncCustomerAccess(customerId, periodEnd);
     }
     return;
   }
@@ -165,7 +159,14 @@ function asInvoiceStatus(status: string | null): InvoiceStatus {
   return "draft";
 }
 
-function mapInvoice(invoice: Stripe.Invoice): InvoiceView {
+function periodBound(subscription: Stripe.Subscription, key: "current_period_start" | "current_period_end") {
+  const item = subscription.items.data[0] as { current_period_start?: number; current_period_end?: number } | undefined;
+  const own = subscription as Stripe.Subscription & { current_period_start?: number; current_period_end?: number };
+  const seconds = item?.[key] ?? own[key];
+  return typeof seconds === "number" ? unixIso(seconds) : null;
+}
+
+function mapInvoice(invoice: Stripe.Invoice, product = "Subscription"): InvoiceView {
   const line = invoice.lines?.data?.[0]?.description?.trim();
   return {
     id: invoice.id,
@@ -177,6 +178,7 @@ function mapInvoice(invoice: Stripe.Invoice): InvoiceView {
     total: invoice.total,
     status: asInvoiceStatus(invoice.status),
     description: line || reasonLabel(invoice.billing_reason),
+    product,
     hostedUrl: invoice.hosted_invoice_url ?? null,
     pdfUrl: invoice.invoice_pdf ?? null,
   };
@@ -190,34 +192,23 @@ function subscriptionStatus(status: string): SubscriptionView["status"] {
 function mapSubscription(subscription: Stripe.Subscription, invoices: InvoiceView[]): SubscriptionView {
   const item = subscription.items.data[0];
   const price = item?.price;
-  const offer = isBillingOffer(subscription.metadata?.offer) ? subscription.metadata.offer : price?.id ? offerForPrice(price.id) : null;
+  const offer = offerOf(subscription);
   const latestId = typeof subscription.latest_invoice === "string" ? subscription.latest_invoice : subscription.latest_invoice?.id;
-  const latest = (latestId ? invoices.find((invoice) => invoice.id === latestId) : null) ?? (subscription.latest_invoice && typeof subscription.latest_invoice !== "string" ? mapInvoice(subscription.latest_invoice) : null);
+  const latest = (latestId ? invoices.find((invoice) => invoice.id === latestId) : null) ?? (subscription.latest_invoice && typeof subscription.latest_invoice !== "string" ? mapInvoice(subscription.latest_invoice, offerName(offer)) : null);
   return {
     id: subscription.id,
+    offer,
     name: offerName(offer, price?.nickname || "Subscription"),
     status: subscriptionStatus(subscription.status),
     cancelAtPeriodEnd: subscription.cancel_at_period_end,
-    periodEnd: item ? unixIso(item.current_period_end) : null,
+    periodStart: periodBound(subscription, "current_period_start"),
+    periodEnd: periodBound(subscription, "current_period_end"),
+    canceledAt: subscription.canceled_at ? unixIso(subscription.canceled_at) : null,
     amount: price?.unit_amount ?? null,
     currency: price?.currency ?? subscription.currency,
     interval: price?.recurring?.interval ?? null,
     invoice: latest && latest.status !== "draft" ? latest : null,
   };
-}
-
-async function ownedSubscription(stripe: Stripe, row: BillingRow) {
-  if (!row.stripe_customer_id) return null;
-  if (row.stripe_subscription_id) {
-    try {
-      const stored = await stripe.subscriptions.retrieve(row.stripe_subscription_id, { expand: ["latest_invoice"] });
-      if (customerIdOf(stored.customer) === row.stripe_customer_id && stored.status !== "canceled") return stored;
-    } catch {
-      /* The stored id can lapse. The customer's live subscription is the fallback. */
-    }
-  }
-  const listed = await stripe.subscriptions.list({ customer: row.stripe_customer_id, status: "all", limit: 10, expand: ["data.latest_invoice"] });
-  return listed.data.find((subscription) => LIVE.has(subscription.status)) ?? null;
 }
 
 /** The member's subscription invoice and the invoices Stripe has issued for that customer. */
@@ -232,12 +223,20 @@ export async function memberBilling(userId: string): Promise<BillingView> {
   try {
     const row = await billingRow(userId);
     if (!row?.stripe_customer_id) return BILLING_EMPTY;
-    const [listed, subscription] = await Promise.all([
-      stripe.invoices.list({ customer: row.stripe_customer_id, limit: 24 }),
-      ownedSubscription(stripe, row),
+    const [listed, listedSubs] = await Promise.all([
+      stripe.invoices.list({ customer: row.stripe_customer_id, limit: 100 }),
+      stripe.subscriptions.list({ customer: row.stripe_customer_id, status: "all", limit: 20, expand: ["data.latest_invoice"] }),
     ]);
-    const invoices = listed.data.map(mapInvoice).filter((invoice) => invoice.status !== "draft");
-    return { configured: true, unavailable: false, subscription: subscription ? mapSubscription(subscription, invoices) : null, invoices };
+    const subscriptions = listedSubs.data.map((subscription) => mapSubscription(subscription, [])).sort((a, b) => (b.periodStart ?? "").localeCompare(a.periodStart ?? ""));
+    const productFor = new Map(subscriptions.map((subscription) => [subscription.id, subscription.name]));
+    const invoices = listed.data
+      .map((invoice) => {
+        const subscriptionId = invoiceSubscriptionId(invoice);
+        return mapInvoice(invoice, subscriptionId ? productFor.get(subscriptionId) ?? "Subscription" : "Subscription");
+      })
+      .filter((invoice) => invoice.status !== "draft");
+    const subscription = subscriptions.find((item) => item.status === "active" || item.status === "past_due" || item.status === "trialing") ?? null;
+    return { configured: true, unavailable: false, subscription, subscriptions, invoices };
   } catch {
     return { ...BILLING_EMPTY, unavailable: true };
   }
@@ -253,26 +252,25 @@ async function ownedByMember(userId: string, subscriptionId: string) {
   return { stripe, subscription };
 }
 
-/** Stops every live subscription before the login is removed, so billing does not continue. */
+/** Stops every live subscription before the login is removed. A Stripe failure stops the deletion. */
 export async function cancelForAccountDeletion(userId: string) {
-  try {
-    const stripe = stripeClient();
-    const row = await billingRow(userId);
-    if (!row?.stripe_customer_id) return;
-    const listed = await stripe.subscriptions.list({ customer: row.stripe_customer_id, status: "all", limit: 20 });
-    await Promise.all(listed.data.filter((subscription) => LIVE.has(subscription.status)).map((subscription) => stripe.subscriptions.cancel(subscription.id)));
-  } catch (error) {
-    if (error instanceof BillingError) return;
-    console.error("[billing] cancel on account deletion", error);
-  }
+  const stripe = stripeClient();
+  const row = await billingRow(userId);
+  if (!row?.stripe_customer_id) return;
+  const listed = await stripe.subscriptions.list({ customer: row.stripe_customer_id, status: "all", limit: 20 });
+  const live = listed.data.filter((subscription) => LIVE.has(subscription.status));
+  await Promise.all(live.map((subscription) => stripe.subscriptions.cancel(subscription.id, { prorate: false, invoice_now: false })));
+  if (live.length) await syncCustomerAccess(row.stripe_customer_id, null);
 }
 
-/** Ends AQ Analytics or AQ Zero at the close of the period already paid for. */
-export async function scheduleCancellation(userId: string, subscriptionId: string) {
+/** Cancels immediately. Stripe does not credit unused time unless prorate is set, and it is not. */
+export async function cancelSubscriptionNow(userId: string, subscriptionId: string) {
   const { stripe, subscription } = await ownedByMember(userId, subscriptionId);
-  if (!subscription.cancel_at_period_end) {
-    await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true });
-  }
+  const canceled = await stripe.subscriptions.cancel(subscription.id, { prorate: false, invoice_now: false });
+  const customerId = customerIdOf(canceled.customer);
+  if (customerId) await syncCustomerAccess(customerId, null);
+  const when = canceled.canceled_at ? unixIso(canceled.canceled_at) : new Date().toISOString();
+  return { canceledAt: when, name: offerName(offerOf(canceled)) };
 }
 
 /** Withdraws a cancellation that has not reached the end of the period. */

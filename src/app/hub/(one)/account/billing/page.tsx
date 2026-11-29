@@ -12,7 +12,7 @@ import { TIER_LABEL, isTier } from "@/lib/aq-modules/membership";
 import { myMembershipRequests } from "@/lib/aq-modules/members";
 import { PLAN_LABEL } from "@/lib/aq-modules/types";
 import { memberBilling } from "@/lib/billing/stripe";
-import { formatMoney, intervalLabel, invoiceStatusLabel, type InvoiceStatus, type InvoiceView } from "@/lib/billing/view";
+import { formatMoney, intervalLabel, invoiceStatusLabel, londonWhen, type InvoiceStatus, type InvoiceView } from "@/lib/billing/view";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Billing" };
@@ -53,8 +53,8 @@ function InvoiceLinks({ invoice, compact = false }: { invoice: InvoiceView; comp
   );
 }
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ billing?: string }> }) {
-  const { billing } = await searchParams;
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ billing?: string; at?: string; product?: string; status?: string }> }) {
+  const { billing, at, product, status } = await searchParams;
   const { user, admin } = await getHubAccess();
   const supabase = await createClient();
   const [requests, view, profile] = await Promise.all([
@@ -68,9 +68,16 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const subscription = view.subscription;
   const planName = subscription?.name ?? (tier ? TIER_LABEL[tier] : PLAN_LABEL[user.plan]);
   const paid = user.plan === "growth" || user.plan === "enterprise" || Boolean(subscription && subscription.status !== "canceled");
-  const canCancel = Boolean(subscription && (subscription.status === "active" || subscription.status === "trialing" || subscription.status === "past_due"));
   const every = intervalLabel(subscription?.interval ?? null);
   const ends = subscription?.periodEnd ? longDay(subscription.periodEnd) : null;
+  const cancelledAt = at ? londonWhen(at) : null;
+  const invoices = view.invoices.filter((invoice) => {
+    const productOk = !product || product === "all" || invoice.product === product;
+    const statusOk = !status || status === "all" || invoice.status === status;
+    return productOk && statusOk;
+  });
+  const products = [...new Set(view.invoices.map((invoice) => invoice.product))];
+  const pastDue = view.subscriptions.some((item) => item.status === "past_due");
 
   return (
     <div className="flex flex-col gap-6 pb-2">
@@ -83,7 +90,13 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         }
       />
 
+      {billing === "cancelled" ? <p className={noticeOk}>The subscription was cancelled on {cancelledAt ?? "the time Stripe returned"}. Access to that product has ended. AQ ONE stays on the account, and you can subscribe again from the plan page.</p> : null}
       {billing === "ending" ? <p className={noticeOk}>The subscription will end on {ends ?? "the last day already paid"}. AQ ONE stays on the account after that.</p> : null}
+      {pastDue ? (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[14.5px] leading-relaxed text-amber-950">
+          A payment failed. Update the card in the billing portal. Access stays off until Stripe marks the subscription active again.
+        </p>
+      ) : null}
       {billing === "kept" ? <p className={noticeOk}>The subscription stays active and will renew as usual.</p> : null}
       {billing !== "ending" && billing !== "kept" ? <BillingNotice code={billing} /> : null}
       {!view.configured ? <BillingNotice code="missing_key" /> : null}
@@ -235,11 +248,33 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         )}
       </Panel>
 
-      <Panel title="Billing history" sub="Invoices issued for this account" icon={Receipt} bodyClassName="p-0">
-        {view.invoices.length ? (
+      <Panel title="Billing history" sub="Every invoice for AQ Analytics and AQ Zero" icon={Receipt} bodyClassName="p-0">
+        <form className="flex flex-wrap gap-2 border-b border-border px-4 py-3" method="get">
+          <label className="text-[13px] text-mid">
+            Product
+            <select name="product" defaultValue={product ?? "all"} className="ml-2 h-11 rounded-xl border border-border bg-white px-2 text-[14px] text-ink">
+              <option value="all">All</option>
+              {products.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="text-[13px] text-mid">
+            Status
+            <select name="status" defaultValue={status ?? "all"} className="ml-2 h-11 rounded-xl border border-border bg-white px-2 text-[14px] text-ink">
+              <option value="all">All</option>
+              <option value="paid">Paid</option>
+              <option value="open">Open</option>
+              <option value="uncollectible">Failed</option>
+              <option value="void">Void</option>
+            </select>
+          </label>
+          <button type="submit" className={btnSecondary}>Filter</button>
+        </form>
+        {invoices.length ? (
           <>
             <ul className="divide-y divide-border md:hidden">
-              {view.invoices.map((invoice) => (
+              {invoices.map((invoice) => (
                 <li key={invoice.id} className="flex flex-col gap-2 px-4 py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -264,6 +299,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   <tr>
                     <th className="px-5 py-3 font-semibold">Date</th>
                     <th className="px-3 py-3 font-semibold">Invoice</th>
+                    <th className="px-3 py-3 font-semibold">Product</th>
                     <th className="px-3 py-3 font-semibold">Description</th>
                     <th className="px-3 py-3 font-semibold">Amount</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
@@ -271,10 +307,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {view.invoices.map((invoice) => (
+                  {invoices.map((invoice) => (
                     <tr key={invoice.id}>
                       <td className="whitespace-nowrap px-5 py-3 text-ink">{longDay(invoice.created)}</td>
                       <td className="whitespace-nowrap px-3 py-3 font-medium text-ink">{invoice.number}</td>
+                      <td className="px-3 py-3 text-mid">{invoice.product}</td>
                       <td className="px-3 py-3 text-mid">{invoice.description}</td>
                       <td className="whitespace-nowrap px-3 py-3 font-medium text-ink">{formatMoney(invoice.total, invoice.currency)}</td>
                       <td className="px-3 py-3">
@@ -307,38 +344,47 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         )}
       </Panel>
 
-      {canCancel && subscription ? (
+      {view.subscriptions.some((item) => item.status === "active" || item.status === "past_due" || item.status === "trialing" || item.cancelAtPeriodEnd) ? (
         <section className="aq-card p-5 md:p-6" aria-labelledby="cancel-title">
           <h2 id="cancel-title" className="text-[18px] font-semibold text-ink">
-            Cancel {planName}
+            Subscriptions
           </h2>
-          {subscription.cancelAtPeriodEnd ? (
-            <>
-              <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-mid">
-                This subscription ends on {ends ?? "the last day already paid"}. You keep {planName} until then, and the account returns to AQ ONE afterwards.
-              </p>
-              <form action={resumeSubscription} className="mt-4">
-                <input type="hidden" name="subscription" value={subscription.id} />
-                <button type="submit" className={btnSecondary}>
-                  Keep this plan
-                </button>
-              </form>
-            </>
-          ) : (
-            <form action={cancelSubscription} className="mt-3 max-w-2xl">
-              <p className="text-[15px] leading-relaxed text-mid">
-                Cancellation takes effect at the end of the period already paid{ends ? `, on ${ends}` : ""}. You keep {planName} until that date. AQ ONE stays on the account. This covers AQ Analytics and AQ Zero.
-              </p>
-              <label className="mt-4 flex items-start gap-2.5 text-[14.5px] text-ink">
-                <input type="checkbox" name="confirm" value="yes" required className="mt-1" />
-                I want {planName} to end{ends ? ` on ${ends}` : " at the end of this period"}.
-              </label>
-              <input type="hidden" name="subscription" value={subscription.id} />
-              <button type="submit" className={`${btnDanger} mt-4`}>
-                Cancel subscription
-              </button>
-            </form>
-          )}
+          <ul className="mt-3 flex flex-col gap-4">
+            {view.subscriptions
+              .filter((item) => item.status !== "canceled" && item.status !== "other")
+              .map((item) => (
+                <li key={item.id} className="rounded-2xl border border-border p-4">
+                  <p className="font-semibold text-ink">{item.name}</p>
+                  <p className="mt-1 text-[14px] text-mid">
+                    {item.amount != null ? `${formatMoney(item.amount, item.currency)} ${intervalLabel(item.interval) ?? ""}`.trim() : "Price on the Stripe invoice"}
+                    {item.status === "past_due" ? " · payment due" : ""}
+                    {item.canceledAt ? ` · cancelled ${londonWhen(item.canceledAt)}` : ""}
+                  </p>
+                  {item.cancelAtPeriodEnd ? (
+                    <form action={resumeSubscription} className="mt-3">
+                      <input type="hidden" name="subscription" value={item.id} />
+                      <button type="submit" className={btnSecondary}>
+                        Keep this plan
+                      </button>
+                    </form>
+                  ) : (
+                    <form action={cancelSubscription} className="mt-3 max-w-2xl">
+                      <p className="text-[15px] leading-relaxed text-mid">
+                        Cancelling {item.name} takes effect immediately. The dashboard for that product closes and the menu opens the sales page. AQ ONE stays. Stripe does not refund the current period.
+                      </p>
+                      <label className="mt-4 flex items-start gap-2.5 text-[14.5px] text-ink">
+                        <input type="checkbox" name="confirm" value="yes" required className="mt-1" />
+                        I want {item.name} to end now.
+                      </label>
+                      <input type="hidden" name="subscription" value={item.id} />
+                      <button type="submit" className={`${btnDanger} mt-4`}>
+                        Cancel {item.name}
+                      </button>
+                    </form>
+                  )}
+                </li>
+              ))}
+          </ul>
         </section>
       ) : null}
 

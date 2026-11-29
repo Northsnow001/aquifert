@@ -1,8 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { isAdminUser } from "@/lib/admin-access";
-import { BillingError, beginCheckout, beginPortal, keepSubscription, scheduleCancellation } from "@/lib/billing/stripe";
+import { BillingError, beginCheckout, beginPortal, cancelSubscriptionNow, keepSubscription } from "@/lib/billing/stripe";
+import { recordBillingAudit, sendBillingEmail } from "@/lib/billing/audit";
 import { checkoutCancelPath, isBillingOffer } from "@/lib/billing/catalog";
 import { getSession } from "@/lib/session";
 
@@ -18,7 +18,6 @@ export async function startCheckout(form: FormData) {
   const user = await getSession();
   if (!user) redirect(`/login?redirect_to=${encodeURIComponent(back)}`);
   if (!offer) redirect("/hub/account/membership?billing=invalid");
-  if (offer === "analytics" && !isAdminUser(user)) redirect(`${back}?billing=closed`);
   try {
     const url = await beginCheckout(user, offer);
     redirect(url);
@@ -34,19 +33,38 @@ function subscriptionId(form: FormData) {
   return id.startsWith("sub_") ? id : "";
 }
 
-/** Cancels AQ Analytics or AQ Zero at the end of the period already paid. */
+const recentCancels = new Map<string, number[]>();
+
+function limited(userId: string) {
+  const now = Date.now();
+  const stamps = (recentCancels.get(userId) ?? []).filter((stamp) => now - stamp < 60 * 60 * 1000);
+  if (stamps.length >= 5) return true;
+  stamps.push(now);
+  recentCancels.set(userId, stamps);
+  return false;
+}
+
+/** Cancels one subscription immediately in Stripe and removes that product's access. */
 export async function cancelSubscription(form: FormData) {
   const user = await getSession();
   if (!user) redirect("/login?redirect_to=/hub/account/billing");
   const id = subscriptionId(form);
   if (form.get("confirm") !== "yes" || !id) redirect("/hub/account/billing?billing=confirm");
+  if (limited(user.id)) redirect("/hub/account/billing?billing=rate");
   try {
-    await scheduleCancellation(user.id, id);
+    const result = await cancelSubscriptionNow(user.id, id);
+    await recordBillingAudit({ userId: user.id, email: user.email, action: "subscription.canceled", detail: `${result.name} ${id} at ${result.canceledAt}` });
+    await sendBillingEmail({
+      to: user.email,
+      kind: "billing-cancelled",
+      subject: `${result.name} is cancelled`,
+      text: `Your ${result.name} subscription was cancelled on ${result.canceledAt}. Access ended immediately. AQ ONE stays on the account, and you can subscribe again from the plan page.`,
+    });
+    redirect(`/hub/account/billing?billing=cancelled&at=${encodeURIComponent(result.canceledAt)}`);
   } catch (error) {
     if (redirectError(error)) throw error;
     redirect("/hub/account/billing?billing=stripe");
   }
-  redirect("/hub/account/billing?billing=ending");
 }
 
 /** Keeps a subscription that was set to end, while the paid period is still running. */

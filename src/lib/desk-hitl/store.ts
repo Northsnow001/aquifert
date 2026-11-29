@@ -7,7 +7,7 @@ import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify
 import { applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
-import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskMessage, DeskOffer, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
+import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
@@ -1877,6 +1877,19 @@ export async function saveFirmEmail(input: { id: string; subject: string; note: 
     },
   });
   return saved ?? { error: "Could not save the email draft." };
+}
+
+export async function saveDeskFollowUp(input: { id: string; followUp: DeskFollowUp; note?: string; actor?: string }) {
+  const deal = await loadDeal(input.id);
+  if (!deal) return { error: "That shortlist was not found." };
+  const saved = await save({
+    ...deal,
+    followUp: input.followUp,
+    messages: input.note
+      ? [...deal.messages, message({ from: "system", channel: "email", text: `${input.actor || "Desk"} ${input.note}` })]
+      : deal.messages,
+  });
+  return saved ?? { error: "Could not save the shipment update." };
 }
 
 export async function recordDealSend(input: { id: string; actor: string; channel: string; to: string; subject: string; body: string }) {

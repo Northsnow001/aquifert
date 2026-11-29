@@ -12,6 +12,10 @@
     {
       "path": "/api/cron/aq-zero",
       "schedule": "10 * * * *"
+    },
+    {
+      "path": "/api/cron/desk-cadence",
+      "schedule": "20 * * * *"
     }
   ]
 }

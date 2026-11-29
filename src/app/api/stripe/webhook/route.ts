@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { BillingError, applySubscriptionEvent, fulfillCheckoutSession, revokeIfIdle } from "@/lib/billing/stripe";
+import { claimWebhookEvent } from "@/lib/billing/audit";
+import { BillingError, applySubscriptionEvent, fulfillCheckoutSession, revokeIfIdle, syncCustomerAccess } from "@/lib/billing/stripe";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
+  const claim = await claimWebhookEvent(event.id, event.type);
+  if (claim === "duplicate") return NextResponse.json({ received: true, duplicate: true });
+
   try {
     if (event.type === "checkout.session.completed") {
       const session = event.data.object;
@@ -41,6 +45,21 @@ export async function POST(request: Request) {
     } else if (event.type === "customer.subscription.deleted") {
       const id = customerId(event.data.object.customer);
       if (id) await revokeIfIdle(id);
+    } else if (event.type === "invoice.paid" || event.type === "invoice.payment_failed" || event.type === "invoice.finalized") {
+      const invoice = event.data.object;
+      const id = customerId(invoice.customer);
+      if (id && event.type === "invoice.payment_failed") await syncCustomerAccess(id, null);
+      if (id && event.type === "invoice.paid") {
+        const subscriptionField = (invoice as unknown as { subscription?: string | null }).subscription;
+        const subscriptionId = typeof subscriptionField === "string" ? subscriptionField : null;
+        if (subscriptionId) {
+          const stripe = new Stripe(key);
+          const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+          await applySubscriptionEvent(subscription);
+        } else {
+          await syncCustomerAccess(id, null);
+        }
+      }
     }
   } catch (error) {
     console.error("stripe webhook", event.type, error instanceof Error ? error.message : "failed");

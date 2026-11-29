@@ -16,16 +16,20 @@ export type InvoiceView = {
   total: number;
   status: InvoiceStatus;
   description: string;
+  product: string;
   hostedUrl: string | null;
   pdfUrl: string | null;
 };
 
 export type SubscriptionView = {
   id: string;
+  offer: BillingOffer | null;
   name: string;
   status: "active" | "trialing" | "past_due" | "canceled" | "other";
   cancelAtPeriodEnd: boolean;
+  periodStart: string | null;
   periodEnd: string | null;
+  canceledAt: string | null;
   amount: number | null;
   currency: string;
   interval: string | null;
@@ -36,10 +40,25 @@ export type BillingView = {
   configured: boolean;
   unavailable: boolean;
   subscription: SubscriptionView | null;
+  subscriptions: SubscriptionView[];
   invoices: InvoiceView[];
 };
 
-export const BILLING_EMPTY: BillingView = { configured: true, unavailable: false, subscription: null, invoices: [] };
+export const BILLING_EMPTY: BillingView = { configured: true, unavailable: false, subscription: null, subscriptions: [], invoices: [] };
+
+/** UK date and time from a real ISO timestamp. Europe/London, never a fixed day. */
+export function londonWhen(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/London",
+  }).format(date);
+}
 
 export function formatMoney(amount: number, currency: string) {
   const code = currency.toLowerCase();

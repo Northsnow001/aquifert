@@ -42,6 +42,9 @@ export type MailKind =
   | "supplier-pack-admin"
   | "supplier-pack-mill"
   | "rfq-submitted-admin"
+  | "desk-cadence"
+  | "billing-cancelled"
+  | "billing-deleted"
   | "test";
 
 export type MailAttachment = { filename: string; content: Uint8Array | Buffer; contentType?: string; cid?: string };

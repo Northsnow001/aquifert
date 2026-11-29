@@ -39,6 +39,17 @@ export function DeleteAccount({ email, admin }: { email: string; admin?: boolean
             className="block h-11 w-full rounded-xl border border-border bg-white px-3.5 text-[15.5px] text-ink outline-none placeholder:text-dim hover:border-[#cdd7e1]"
           />
         </label>
+        <label className="block">
+          <span className="mb-1.5 block text-[14.5px] font-medium text-mid">Type DELETE to confirm</span>
+          <input
+            name="phrase"
+            type="text"
+            required
+            autoComplete="off"
+            placeholder="DELETE"
+            className="block h-11 w-full rounded-xl border border-border bg-white px-3.5 text-[15.5px] text-ink outline-none placeholder:text-dim hover:border-[#cdd7e1]"
+          />
+        </label>
         <label className="flex items-start gap-2.5 text-[14.5px] text-ink">
           <input type="checkbox" name="confirm" value="yes" required className="mt-1" />
           I understand this permanently deletes the account.

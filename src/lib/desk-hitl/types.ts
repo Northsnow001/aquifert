@@ -113,6 +113,28 @@ export type DealSend = {
   body: string;
 };
 
+export const SHIPMENT_STAGES = ["contract_signed", "sblc_issued", "cargo_ready", "loading", "sailed", "arrived", "discharged", "delivered"] as const;
+export type ShipmentStage = (typeof SHIPMENT_STAGES)[number];
+
+export const CADENCE_FREQUENCIES = ["Daily", "Every 2 days", "Twice a week", "Weekly"] as const;
+export type CadenceFrequency = (typeof CADENCE_FREQUENCIES)[number];
+
+/** Server-side shipment tracker and the two email cadences. Optional on older deals. */
+export type DeskCadence = {
+  enabled: boolean;
+  frequency: CadenceFrequency;
+  subject: string;
+  body: string;
+  nextRunAt: string | null;
+  lastSentAt: string | null;
+};
+
+export type DeskFollowUp = {
+  tracking: { stage: ShipmentStage | null; vessel: string; loadPort: string; eta: string };
+  supplierCadence: DeskCadence;
+  buyerCadence: DeskCadence;
+};
+
 /** Collected after YES. Buyer price stays on the deal; these are the commercial terms for PDFs. */
 export type DeskExecution = {
   packing: string;
@@ -188,6 +210,8 @@ export type DeskDeal = {
   indicationDraft?: IndicationDraft | null;
   firmEmail?: FirmEmailDraft | null;
   sends?: DealSend[];
+  /** Shipment tracker and email cadences. Absent until the desk sets them. */
+  followUp?: DeskFollowUp | null;
 };
 
 export type BuyerReplyKind = "agree" | "negotiate" | "chat";

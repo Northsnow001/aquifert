@@ -8,6 +8,7 @@ const COPY: Record<string, string> = {
   invalid: "Choose AQ Analytics or an AQ Zero tier.",
   closed: "AQ Analytics checkout is not open for member accounts yet.",
   confirm: "Tick the confirmation box before cancelling the subscription.",
+  rate: "Too many cancellation attempts. Wait an hour, then try again.",
 };
 
 export function BillingNotice({ code }: { code?: string }) {
