@@ -44,19 +44,20 @@ export function AqZeroShell({
               <svg width="24" height="32" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1C12 1 2 14 2 21A10 10 0 0 0 22 21C22 14 12 1 12 1Z" fill="#2F86D6" /><path d="M5 22a7 7 0 0 0 7 7 7 7 0 0 0 5-2c-3 0-9-1-12-5Z" fill="#7FC9A0" opacity=".9" /></svg>
               aquifert
             </Link>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <div className="aqz-tools">
               <form className="aqz-search" action="/hub/aq-zero/catalogue">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C3CCD9" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                 <input type="search" name="q" placeholder="Search..." aria-label="Search" />
               </form>
               <Link className="aqz-ask" href="/hub/aquibot">Ask Aquibot</Link>
-              <Link className="aqz-iconbtn" href="/hub/account" aria-label={`${firstName} account`}>{initial}</Link>
+              <Link className="aqz-account" href="/hub/account" aria-label={`${firstName} account`}>{initial}</Link>
             </div>
           </div>
           <div className="aqz-title-row">
-            <h1>Aquifert ONE</h1>
-            <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+            <h1>AQ Zero</h1>
+            <div className="aqz-title-meta">
               <span className="aqz-pill">BUYER PORTAL</span>
-              <span>{dateLabel}</span>
+              <span className="aqz-date">{dateLabel}</span>
             </div>
           </div>
           <nav className="aqz-mainnav" aria-label="Main">
