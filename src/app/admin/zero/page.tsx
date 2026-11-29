@@ -9,6 +9,7 @@ import { listRecords } from "@/lib/data/records";
 import { MEMBER_PREFS } from "@/lib/data/tables";
 import { listZeroRegistrations } from "@/lib/zero-interest";
 import { intentOf } from "@/lib/zero-types";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 export const dynamic = "force-dynamic";
 
@@ -119,7 +120,7 @@ export default async function ZeroAdminPage() {
             .map((deal) => (
               <li key={deal.id}>
                 <Link href={`/admin/desk/${deal.id}`} className="font-semibold text-blue no-underline">
-                  {deal.requestId}
+                  {displayRfqCode(deal.requestId)}
                 </Link>
                 <span className="text-mid"> · {deal.product} · {deal.buyerCompany || deal.buyerName || "Buyer"} · margin locked</span>
               </li>

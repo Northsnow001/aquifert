@@ -34,6 +34,8 @@ export type MailKind =
   | "firm-offer-desk-admin"
   | "pi-desk-admin"
   | "supplier-quote-admin"
+  | "aqz-prices"
+  | "aqz-request"
   | "indication-sent-admin"
   | "firm-offer-sent-admin"
   | "pi-sent-admin"

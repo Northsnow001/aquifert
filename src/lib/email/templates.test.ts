@@ -17,7 +17,7 @@ describe("millFirmOfferEmail", () => {
       paymentTerms: "CAD",
       priceLine: "USD 600 / MT",
     });
-    assert.match(mail.subject, /rfq#081/);
+    assert.match(mail.subject, /RFQ#081/);
     assert.match(mail.text, /USD 600 \/ MT/);
     assert.match(mail.html, /USD 600 \/ MT/);
     assert.doesNotMatch(mail.text, /648/);

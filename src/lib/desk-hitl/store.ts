@@ -9,6 +9,7 @@ import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/l
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskMessage, DeskOffer, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 const now = () => new Date().toISOString();
 const idOf = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -110,7 +111,7 @@ function firmOfferMillWebhookUrl() {
 function firmOfferWhatsApp(deal: DeskDeal, email: string) {
   const qty = deal.quantityMt ? `${deal.quantityMt} MT ` : "";
   const product = deal.product || "your order";
-  return `Aquifert desk — ${product}\nYour firm offer for ${qty}${product} is in your email (${email}). Reply YES on that email to accept.`;
+  return `Aquifert desk — ${product}\nYour firm offer for ${qty}${product} is in your email (${email}). Please confirm within the validity period in that email.`;
 }
 
 export async function listDeskDeals() {
@@ -920,7 +921,7 @@ export async function issueSupplierPack(input: { id: string; actor: string }): P
     const priceLine = `${offer.currency || saved.currency || "USD"} ${offer.unitPrice.toLocaleString("en-GB", { maximumFractionDigits: 2 })} / MT`;
     const millText = hideBuyerPriceFromSupplier(
       [
-        `Supplier documents: AQ Trade ID ${saved.requestId}`,
+        `Supplier documents: AQ Trade ID ${displayRfqCode(saved.requestId)}`,
         [saved.product, saved.quantityMt ? `${saved.quantityMt}MT` : ""].filter(Boolean).join(" "),
         `Price: ${priceLine}`,
         "Please check email for the purchase order, purchase contract and documentary instructions.",
@@ -1187,7 +1188,7 @@ export async function saveFirmTerms(body: unknown): Promise<DeskDeal | { error: 
       message({
         from: "system",
         channel: "app",
-        text: `Firm offer ${parked.firmOffer.order.order_ref || parked.requestId} is on the desk. Edit it, attach COA/TDS/photos, confirm the supplier, then send.`,
+        text: `Firm offer ${parked.firmOffer.order.order_ref || displayRfqCode(parked.requestId)} is on the desk. Edit it, attach COA/TDS/photos, confirm the supplier, then send.`,
       }),
     ];
   }
@@ -1446,7 +1447,7 @@ export async function markFirmOfferSent(id: string, to: string, actor: string): 
     firmOffer: { ...deal.firmOffer, status: "sent", updatedAt: at, sentAt: at, sentTo: to },
     messages: [
       ...deal.messages,
-      message({ from: "system", channel: "app", text: `${actor || "Desk"} sent the firm offer to ${to}. Reply YES on that email to accept.` }),
+      message({ from: "system", channel: "app", text: `${actor || "Desk"} sent the firm offer to ${to}. The buyer confirms within the validity period in that email.` }),
     ],
   };
   const wa = message({
@@ -1636,7 +1637,7 @@ export async function closeDeal(id: string, actor: string): Promise<DeskDeal | {
       message({
         from: "system",
         channel: "app",
-        text: `${actor || "Desk"} closed ${deal.requestId}. The trade id is kept.`,
+        text: `${actor || "Desk"} closed ${displayRfqCode(deal.requestId)}. The trade id is kept.`,
       }),
     ],
   };
@@ -1800,9 +1801,9 @@ export async function messageSupplier(input: { id: string; offerId: string; chan
       {
         kind: "supplier-message",
         to,
-        subject: `${deal.requestId} | ${deal.product}`,
+        subject: `${displayRfqCode(deal.requestId)} | ${deal.product}`,
         text,
-        html: `<p>${text.replace(/\n/g, "<br/>")}</p><p>Inquiry ${deal.requestId}</p>`,
+        html: `<p>${text.replace(/\n/g, "<br/>")}</p><p>Inquiry ${displayRfqCode(deal.requestId)}</p>`,
       },
       settings.delivery,
     );

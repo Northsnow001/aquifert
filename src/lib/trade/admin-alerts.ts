@@ -9,6 +9,7 @@ import { deskAlertEmail } from "@/lib/email/templates";
 import { sendEmail, type MailKind } from "@/lib/mailer";
 import { deskInbox } from "@/lib/email/member-emails";
 import { isAlertInbox } from "@/lib/trade/admin-alert-logic";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 import type { DeskCandidate } from "@/lib/trade/desk-closer-logic";
 
 function origin() {
@@ -82,11 +83,11 @@ export async function notifyDeskShortlist(input: {
       : "24 hours passed with at least one quote. Whatever we have is on Matt's desk.";
   await mailAdmins({
     kind: "desk-shortlist-admin",
-    subject: `Desk shortlist — ${input.requestId} — ${input.product}`,
+    subject: `Desk shortlist — ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "Supplier quotes ready for Matt",
     preheader: why,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Product", input.product],
       ["Buyer", input.buyer],
       ["Quantity", input.quantityMt],
@@ -130,11 +131,11 @@ export async function notifyTradeOpened(input: {
 }) {
   await mailAdmins({
     kind: "rfq-opened-admin",
-    subject: `New trade ${input.requestId} — ${input.product}`,
+    subject: `New trade ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "New trade intent",
-    preheader: `${input.buyer} named ${input.product} on ${input.requestId}.`,
+    preheader: `${input.buyer} named ${input.product} on ${displayRfqCode(input.requestId)}.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Quantity", input.quantityMt],
@@ -155,11 +156,11 @@ export async function notifyRfqSentToSuppliers(input: {
 }) {
   await mailAdmins({
     kind: "rfq-fanout-admin",
-    subject: `${input.requestId} sent to ${input.sent} suppliers — ${input.product}`,
+    subject: `${displayRfqCode(input.requestId)} sent to ${input.sent} suppliers — ${input.product}`,
     heading: "Buyer request sent to suppliers",
-    preheader: `${input.requestId} went to WeChat (${input.sent} sent, ${input.failed} failed, ${input.skipped} skipped).`,
+    preheader: `${displayRfqCode(input.requestId)} went to WeChat (${input.sent} sent, ${input.failed} failed, ${input.skipped} skipped).`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Sent", String(input.sent)],
@@ -181,11 +182,11 @@ export async function notifyNegotiationAwaitingMatt(input: {
 }) {
   await mailAdmins({
     kind: "negotiation-desk",
-    subject: `Negotiation awaiting Matt — ${input.requestId} — ${input.product}`,
+    subject: `Negotiation awaiting Matt — ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "Negotiation awaiting Matt",
-    preheader: `${input.buyer} wants to change the indication on ${input.requestId}.`,
+    preheader: `${input.buyer} wants to change the indication on ${displayRfqCode(input.requestId)}.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Indication", input.price],
@@ -205,11 +206,11 @@ export async function notifyFirmOfferOnDesk(input: {
 }) {
   await mailAdmins({
     kind: "firm-offer-desk-admin",
-    subject: `Firm offer on desk — ${input.requestId} — ${input.product}`,
+    subject: `Firm offer on desk — ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "Firm offer ready for Matt",
-    preheader: `${input.requestId} is on the desk to review and send.`,
+    preheader: `${displayRfqCode(input.requestId)} is on the desk to review and send.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Packing", input.packing],
@@ -230,14 +231,14 @@ export async function notifySupplierQuote(input: {
   await mailAdmins({
     kind: "supplier-quote-admin",
     subject: input.noOffer
-      ? `No offer — ${input.requestId} — ${input.supplier}`
-      : `Supplier quote — ${input.requestId} — ${input.supplier}`,
+      ? `No offer — ${displayRfqCode(input.requestId)} — ${input.supplier}`
+      : `Supplier quote — ${displayRfqCode(input.requestId)} — ${input.supplier}`,
     heading: input.noOffer ? "Supplier sent no offer" : "Supplier quote received",
     preheader: input.noOffer
-      ? `${input.supplier} has no offer on ${input.requestId}.`
-      : `${input.supplier} quoted ${input.unitPrice} on ${input.requestId}.`,
+      ? `${input.supplier} has no offer on ${displayRfqCode(input.requestId)}.`
+      : `${input.supplier} quoted ${input.unitPrice} on ${displayRfqCode(input.requestId)}.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Supplier", input.supplier],
       ["Product", input.product],
       ["Quote", input.noOffer ? "NO OFFER" : input.unitPrice],
@@ -256,11 +257,11 @@ export async function notifyIndicationSent(input: {
 }) {
   await mailAdmins({
     kind: "indication-sent-admin",
-    subject: `Indication sent — ${input.requestId} — ${input.product}`,
+    subject: `Indication sent — ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "Indication sent to the buyer",
-    preheader: `${input.requestId} went to ${input.buyer} at ${input.price}.`,
+    preheader: `${displayRfqCode(input.requestId)} went to ${input.buyer} at ${input.price}.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Indication", input.price],
@@ -281,11 +282,11 @@ export async function notifyFirmOfferSent(input: {
 }) {
   await mailAdmins({
     kind: "firm-offer-sent-admin",
-    subject: `Firm offer sent — ${input.requestId} — ${input.product}`,
+    subject: `Firm offer sent — ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "Firm offer emailed to the buyer",
-    preheader: `${input.requestId} FO went to ${input.to}.`,
+    preheader: `${displayRfqCode(input.requestId)} FO went to ${input.to}.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Buyer email", input.to],
@@ -306,11 +307,11 @@ export async function notifyPiOnDesk(input: {
 }) {
   await mailAdmins({
     kind: "pi-desk-admin",
-    subject: `Proforma on desk — ${input.requestId} — ${input.product}`,
+    subject: `Proforma on desk — ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "Buyer accepted the firm offer",
-    preheader: `${input.requestId} PI is on the desk to review and send.`,
+    preheader: `${displayRfqCode(input.requestId)} PI is on the desk to review and send.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Accepted via", input.channel],
@@ -328,11 +329,11 @@ export async function notifyPiSent(input: {
 }) {
   await mailAdmins({
     kind: "pi-sent-admin",
-    subject: `Proforma sent — ${input.requestId} — ${input.product}`,
+    subject: `Proforma sent — ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "Proforma invoice emailed",
-    preheader: `${input.requestId} PI went to ${input.to}.`,
+    preheader: `${displayRfqCode(input.requestId)} PI went to ${input.to}.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Sent to", input.to],
@@ -351,11 +352,11 @@ export async function notifySupplierPackIssued(input: {
 }) {
   await mailAdmins({
     kind: "supplier-pack-admin",
-    subject: `Supplier pack issued — ${input.requestId} — ${input.supplier}`,
+    subject: `Supplier pack issued — ${displayRfqCode(input.requestId)} — ${input.supplier}`,
     heading: "Supplier documents issued",
-    preheader: `${input.requestId} pack went to ${input.supplier}.`,
+    preheader: `${displayRfqCode(input.requestId)} pack went to ${input.supplier}.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Supplier", input.supplier],
       ["Product", input.product],
       ["Supplier email", input.millEmail || "not on file"],
@@ -374,11 +375,11 @@ export async function notifyRfqSubmitted(input: {
 }) {
   await mailAdmins({
     kind: "rfq-submitted-admin",
-    subject: `RFQ submitted ${input.requestId} — ${input.product}`,
+    subject: `RFQ submitted ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "Buyer confirmed the enquiry",
-    preheader: `${input.buyer} confirmed ${input.requestId}. Fan-out to suppliers follows.`,
+    preheader: `${input.buyer} confirmed ${displayRfqCode(input.requestId)}. Fan-out to suppliers follows.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Quantity", input.quantityMt],
@@ -397,11 +398,11 @@ export async function notifyBuyerAgreedIndication(input: {
 }) {
   await mailAdmins({
     kind: "buyer-yes-admin",
-    subject: `${input.buyer} agreed the indication on ${input.requestId}`,
+    subject: `${input.buyer} agreed the indication on ${displayRfqCode(input.requestId)}`,
     heading: "Buyer agreed — collecting firm-offer terms",
-    preheader: `${input.buyer} said YES on ${input.requestId}.`,
+    preheader: `${input.buyer} said YES on ${displayRfqCode(input.requestId)}.`,
     rows: [
-      ["Request", input.requestId],
+      ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Indication", input.price],

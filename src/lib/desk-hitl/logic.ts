@@ -1,4 +1,5 @@
 import type { BuyerReplyKind, DeskDeal, DeskExecution, DeskOffer } from "@/lib/desk-hitl/types";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 export function rfqKey(value: unknown): string {
   const n = Number(String(value ?? "").replace(/\D/g, ""));
@@ -392,7 +393,7 @@ export function millFirmOfferWeChat(deal: DeskDeal): MillFirmOfferPayload | null
   const line3 = [`${incoterm} ${destination}`.trim(), shipping ? `Ship: ${shipping}` : ""].filter(Boolean).join(" | ");
   const price = `${currency} ${offer.unitPrice.toLocaleString("en-GB", { maximumFractionDigits: 2 })} / MT`;
   let millMessage = [
-    `Firm Offer: AQ Trade ID ${deal.requestId}`,
+    `Firm Offer: AQ Trade ID ${displayRfqCode(deal.requestId)}`,
     line2,
     line3,
     `Payment/Validity: ${payment}`,

@@ -8,16 +8,34 @@ import { deleteBookRowAction, deleteBookRowsAction, saveBookRowAction } from "@/
 import { TradeGrid, Td, Th } from "@/components/admin/trade/live-table";
 import { EmptyState, btnDanger, btnPrimary, btnSecondary, field, input, label, textarea } from "@/components/admin/ui";
 import { emptyBookRow, type BookField, type BookRow, type BookSpec } from "@/lib/trade/book";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 const PAGE_SIZES = [25, 50, 100, 200];
+const QUOTE_COLUMNS = new Set([
+  "code",
+  "date_received",
+  "supplier_name",
+  "supplier_response",
+  "product_label",
+  "unit_price",
+  "currency",
+  "incoterm",
+  "status",
+  "kind",
+  "source_channel",
+  "rfq_code",
+]);
 const checkClass = "h-4 w-4 shrink-0 rounded border-border text-blue";
+
+const FULL_TEXT = new Set(["supplier_response", "raw_message"]);
 
 function cell(row: BookRow, key: string) {
   const v = row[key];
   if (v === true) return "yes";
   if (v === false) return "no";
   if (v == null || v === "") return "—";
-  const text = String(v);
+  const text = key === "code" || key === "rfq_code" ? displayRfqCode(String(v)) : String(v);
+  if (FULL_TEXT.has(key)) return text;
   return text.length > 80 ? `${text.slice(0, 77)}…` : text;
 }
 
@@ -81,7 +99,9 @@ export function BookCrud({ spec, initial }: { spec: BookSpec; initial: BookRow[]
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useState<Set<string>>(() =>
+    spec.slug === "quotes" ? new Set(spec.fields.map((item) => item.key).filter((key) => !QUOTE_COLUMNS.has(key))) : new Set(),
+  );
   const [colsOpen, setColsOpen] = useState(false);
   const colsRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -101,7 +121,7 @@ export function BookCrud({ spec, initial }: { spec: BookSpec; initial: BookRow[]
       .slice(0, 3);
   }, [initial, tableFields]);
   const visibleFields = tableFields.filter((field) => !hidden.has(field.key));
-  const storageKey = `aq-book-cols:${spec.slug}`;
+  const storageKey = spec.slug === "quotes" ? "aq-book-cols:quotes:response" : `aq-book-cols:${spec.slug}`;
 
   useEffect(() => {
     try {
@@ -378,7 +398,14 @@ export function BookCrud({ spec, initial }: { spec: BookSpec; initial: BookRow[]
                       />
                     </Td>
                     {visibleFields.map((field) => (
-                      <Td key={field.key} className={`max-w-[240px] truncate ${field.key === visibleFields[0]?.key ? "font-medium" : ""}`}>
+                      <Td
+                        key={field.key}
+                        className={
+                          FULL_TEXT.has(field.key)
+                            ? "max-w-md min-w-[280px] whitespace-pre-wrap align-top"
+                            : `max-w-[240px] truncate ${field.key === visibleFields[0]?.key ? "font-medium" : ""}`
+                        }
+                      >
                         {cell(row, field.key)}
                       </Td>
                     ))}

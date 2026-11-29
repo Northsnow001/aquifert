@@ -105,6 +105,20 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
       ],
     },
     {
+      title: "AQ Zero",
+      items: [
+        { href: "/admin/aq-zero", label: "Overview", icon: "zero" },
+        { href: "/admin/aq-zero/weeks", label: "Price weeks", icon: "calls" },
+        { href: "/admin/aq-zero/supplier-prices", label: "Supplier prices", icon: "trade" },
+        { href: "/admin/aq-zero/quotes", label: "Supplier quotes", icon: "inbox" },
+        { href: "/admin/aq-zero/publish", label: "Review and publish", icon: "desk" },
+        { href: "/admin/aq-zero/prices", label: "Published prices", icon: "marketData" },
+        { href: "/admin/aq-zero/products", label: "Product catalogue", icon: "trade" },
+        { href: "/admin/aq-zero/requests", label: "Firm offer requests", icon: "inbox" },
+        { href: "/admin/aq-zero/settings", label: "Settings", icon: "settings" },
+      ],
+    },
+    {
       title: "Trade book",
       items: [
         { href: "/admin/desk", label: "Desk shortlists", icon: "desk", badge: deskWaiting ? `${deskWaiting} wait` : deskNav.total },

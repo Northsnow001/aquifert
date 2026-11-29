@@ -18,6 +18,7 @@ import { DocEditor } from "@/components/admin/doc-editor";
 import { btnDanger, btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import { firmOfferMismatches, firmOfferSubject } from "@/lib/desk-hitl/gates";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
 import { firmOfferEmailFromMarkdown, firmOfferLetterMarkdown } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type DeskDeal, type FoAttachmentKind } from "@/lib/desk-hitl/types";
@@ -75,7 +76,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<FoAttachmentKind>("coa");
-  const opening = deal.firmEmail?.note || `Dear ${deal.buyerName || "Buyer"}, thank you. Please see our firm offer below.`;
+  const opening = deal.firmEmail?.note || "";
   const [subject, setSubject] = useState(deal.firmEmail?.subject || firmOfferSubject(deal));
   const [note, setNote] = useState(opening);
   const [values, setValues] = useState<PiEditorValues>(() => {
@@ -156,7 +157,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
         toast.error(result.message);
         return;
       }
-      toast.success(`${deal.requestId} closed. The trade id is kept.`);
+      toast.success(`${displayRfqCode(deal.requestId)} closed. The trade id is kept.`);
       router.refresh();
     });
   };

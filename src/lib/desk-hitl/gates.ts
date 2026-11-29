@@ -1,6 +1,7 @@
 import type { DeskDeal, DeskOffer } from "@/lib/desk-hitl/types";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { DEFAULT_FIRM_TERMS, DEFAULT_INDICATION_TEMPLATE } from "@/lib/desk-settings/types";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 export { DEFAULT_FIRM_TERMS, DEFAULT_INDICATION_TEMPLATE };
 
@@ -24,7 +25,7 @@ export function indicationValues(deal: DeskDeal, price: string) {
     delivery_window: deal.shipmentWindow || "",
     price_per_tonne: price,
     validity: "48 hours from this message",
-    inquiry_id: deal.requestId,
+    inquiry_id: displayRfqCode(deal.requestId),
   };
 }
 
@@ -34,7 +35,7 @@ export function indicationDraftText(deal: DeskDeal, template: string, price: str
 
 export function firmOfferSubject(deal: Pick<DeskDeal, "requestId" | "product" | "quantityMt" | "destination">) {
   const qty = deal.quantityMt ? `${deal.quantityMt} MT` : "Quantity to confirm";
-  return `${deal.requestId} | Firm Offer | ${deal.product || "Product"} | ${qty} | ${deal.destination || "Destination to confirm"}`;
+  return `${displayRfqCode(deal.requestId)} | Firm Offer | ${deal.product || "Product"} | ${qty} | ${deal.destination || "Destination to confirm"}`;
 }
 
 export function isShortlisted(offer: DeskOffer) {

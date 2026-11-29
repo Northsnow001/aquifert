@@ -422,7 +422,7 @@ export const CLOSED_ACCESS: ProductAccess = { analytics: false, zero: false };
 /** Header and drawer destination. A single link: subscription until payment, then the product home. */
 export function hubHref(key: string, href: string, access: ProductAccess): { href: string; match?: string } {
   if (key === "aq-analytics" && access.analytics) return { href: "/hub/tools/analytics", match: "/hub/tools/analytics" };
-  if (key === "zero" && access.zero) return { href: "/hub/zero", match: "/hub/zero" };
+  if (key === "zero" && access.zero) return { href: "/hub/aq-zero", match: "/hub/aq-zero" };
   return { href };
 }
 

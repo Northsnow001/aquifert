@@ -1,3 +1,4 @@
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 import {
   looksLikeMillOriginPort,
   looksLikePriceOnly,
@@ -13,7 +14,7 @@ export const QUOTE_TYPE =
   "Thank you. Is this a new quote, or a quote for a previous Trade ID?\n\n谢谢。请问这是新的报价，还是针对之前某个交易编号（Trade ID）的报价？";
 
 export const QUOTE_FORMAT =
-  "Please send your quote in this format: Product; USD/MT; Incoterm and port; quantity; packaging; shipment; validity. If it is for a previous Trade ID, please add it at the start, e.g. rfq#123.\nExample: Urea granular 46%, USD 395/MT, FOB Qingdao, 5000 MT, 50 kg bags, shipment December, valid 3 days.\n\n请按以下格式发送报价：产品；美元/吨；贸易术语和港口；数量；包装；装期；有效期。如是针对之前的交易编号，请在开头注明，例如 rfq#123。\n例如：颗粒尿素 46%，395 美元/吨，FOB 青岛，5000 吨，50 公斤袋，12月装期，有效期3天。";
+  "Please send your quote in this format: Product; USD/MT; Incoterm and port; quantity; packaging; shipment; validity. If it is for a previous Trade ID, please add it at the start, e.g. RFQ#123.\nExample: Urea granular 46%, USD 395/MT, FOB Qingdao, 5000 MT, 50 kg bags, shipment December, valid 3 days.\n\n请按以下格式发送报价：产品；美元/吨；贸易术语和港口；数量；包装；装期；有效期。如是针对之前的交易编号，请在开头注明，例如 RFQ#123。\n例如：颗粒尿素 46%，395 美元/吨，FOB 青岛，5000 吨，50 公斤袋，12月装期，有效期3天。";
 
 export const NO_QUOTE =
   "No problem, thank you for letting us know. Please message us any time you have an offer to share.\n\n好的，谢谢告知。如有报价，欢迎随时联系我们。";
@@ -46,7 +47,7 @@ function recapDraft(rfqId: string, text: string, price = ""): OfferSlice {
 }
 
 export function millQuoteRecap(offer: OfferSlice, rfqCode: string) {
-  const id = rfqCode.trim() || offer.rfq_id.trim() || "this RFQ";
+  const id = displayRfqCode(rfqCode.trim() || offer.rfq_id.trim()) || "this RFQ";
   const qty = offer.quantity.trim();
   const price = offer.unit_price.trim() ? `USD ${offer.unit_price.trim()}/MT` : "";
   const terms = [offer.incoterms, offer.destination].filter((part) => part.trim()).join(" ");
@@ -78,7 +79,7 @@ export function millQuoteRecap(offer: OfferSlice, rfqCode: string) {
 }
 
 export function thanksForPrice(rfqId: string, price: string, missing: Array<"origin" | "load_port"> = ["origin", "load_port"]) {
-  const id = rfqId.trim() || "this RFQ";
+  const id = displayRfqCode(rfqId.trim()) || "this RFQ";
   const usd = price.trim() || "";
   const line = usd ? `Thank you — submitted USD ${usd}/MT for ${id}.` : `Thank you — we've submitted your quote for ${id}.`;
   const zh = usd ? `谢谢，已提交 ${id} 的报价 ${usd} 美元/吨。` : `谢谢，已提交您对 ${id} 的报价。`;
@@ -92,12 +93,12 @@ export function isMillQuoteConfirm(text: string) {
 }
 
 export function askRfqPrice(rfqId: string) {
-  const id = rfqId.trim() || "this RFQ";
+  const id = displayRfqCode(rfqId.trim()) || "this RFQ";
   return `Please send the unit price in USD/MT for ${id} (for example 400 or 400 USD/MT). If this is not a quote for ${id}, tell us the Trade ID.\n\n请发送 ${id} 的单价（美元/吨），例如 400 或 400 USD/MT。如不是该编号的报价，请告知正确的交易编号。`;
 }
 
 export function askMillOriginPort(rfqId: string, missing: Array<"origin" | "load_port"> = ["origin", "load_port"]) {
-  const id = rfqId.trim() || "this RFQ";
+  const id = displayRfqCode(rfqId.trim()) || "this RFQ";
   const needOrigin = missing.includes("origin");
   const needPort = missing.includes("load_port");
   if (needOrigin && needPort) {

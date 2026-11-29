@@ -2,6 +2,7 @@ import "server-only";
 
 import { EXTRACTION_MODEL, generateText, geminiKey } from "@/lib/aquibot-engine/gemini";
 import { notifyRfqSubmitted, notifyTradeOpened } from "@/lib/trade/admin-alerts";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 import {
   getLatestBuyerRfq,
   getTradeBuyer,
@@ -195,7 +196,7 @@ async function classifyTradeBind(input: {
     const data = await askGemini(
       TRADE_BIND_PROMPT,
       [
-        `Live Trade ID: ${input.code || "(none)"}`,
+        `Live Trade ID: ${input.code ? displayRfqCode(input.code) : "(none)"}`,
         `Live product: ${input.product || "(none)"}`,
         `Live status: ${input.status}`,
         `Last WhatsApp: ${input.text}`,
@@ -542,7 +543,7 @@ export async function runKnownBuyerTurn(input: {
         rfqCode = saved.code;
         rfqId = saved.id;
         fanout = true;
-        reply = `Thank you for confirming — we have what we need. Your Trade ID is "${saved.code}", and we’ll come back to you shortly with an indication.`;
+        reply = `Thank you for confirming — we have what we need. Your Trade ID is "${displayRfqCode(saved.code)}", and we’ll come back to you shortly with an indication.`;
         await alertOpened(saved.code);
         await notifyRfqSubmitted({
           requestId: saved.code,

@@ -1,3 +1,5 @@
+import { displayRfqCode } from "@/lib/trade/rfq-code";
+
 const NEW_TRADE_PHRASE =
   /\b(new (order|rfq|request|enquiry|inquiry|supply)|another (order|rfq|product|supply)|different product|start (over|again)|fresh (rfq|enquiry))\b/i;
 
@@ -26,7 +28,7 @@ export function buyerPhaseFromStatus(status: string): BuyerDeskPhase {
 }
 
 export function waitingIndicationReply(code: string, product = "") {
-  const id = code.trim() || "this request";
+  const id = displayRfqCode(code.trim()) || "this request";
   const prod = product.trim();
   return prod
     ? `Noted — ${id} (${prod}) is with the desk. We'll come back shortly with an indication.`

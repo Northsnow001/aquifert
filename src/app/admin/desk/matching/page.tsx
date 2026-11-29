@@ -4,6 +4,7 @@ import { listDeskDeals } from "@/lib/desk-hitl/store";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { readTradeInbox } from "@/lib/trade/inbound-mail";
 import { assignMailAction } from "@/app/admin/desk/matching/actions";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
                 <option value="">Assign to a trade</option>
                 {openDeals.map((deal) => (
                   <option key={deal.id} value={deal.id}>
-                    {deal.requestId} · {deal.product} · {deal.buyerCompany || deal.buyerName || "Buyer"}
+                    {displayRfqCode(deal.requestId)} · {deal.product} · {deal.buyerCompany || deal.buyerName || "Buyer"}
                   </option>
                 ))}
               </select>
@@ -59,7 +60,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
               <span className="text-dim">{when(mail.at)}</span> {mail.subject || mail.from}{" "}
               {mail.dealId ? (
                 <Link href={`/admin/desk/${mail.dealId}`} className="font-semibold text-blue no-underline">
-                  {mail.requestId}
+                  {mail.requestId ? displayRfqCode(mail.requestId) : mail.requestId}
                 </Link>
               ) : null}
             </li>

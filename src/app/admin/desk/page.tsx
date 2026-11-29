@@ -37,7 +37,7 @@ export default async function DeskShortlistsPage() {
             title={closedCount ? "No open requests" : "No shortlists yet"}
             body={
               closedCount
-                ? `${closedCount} closed trade(s) kept on file. A new WhatsApp RFQ will open a new rfq#.`
+                ? `${closedCount} closed trade(s) kept on file. A new WhatsApp RFQ will open a new RFQ#.`
                 : "When three unique suppliers quote — or 24 hours pass with at least one quote — the shortlist appears here."
             }
           />

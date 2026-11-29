@@ -4,6 +4,7 @@ import { readDocument, updateDocument } from "@/lib/data/documents";
 import { getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 export type InboundMail = {
   id: string;
@@ -42,7 +43,7 @@ const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.r
 function findDeal(deals: DeskDeal[], subject: string, body: string, from: string) {
   const haystack = `${subject}\n${body}`.toLowerCase();
   const byId = deals.find((deal) => deal.requestId && haystack.includes(deal.requestId.toLowerCase()));
-  if (byId) return { deal: byId, note: `Matched on inquiry ID ${byId.requestId}.` };
+  if (byId) return { deal: byId, note: `Matched on inquiry ID ${displayRfqCode(byId.requestId)}.` };
   const sender = from.toLowerCase();
   const address = sender.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/)?.[0] ?? sender;
   const open = deals.filter((deal) => deal.status !== "closed");

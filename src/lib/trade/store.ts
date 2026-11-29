@@ -449,6 +449,11 @@ async function nextOfferCode(at: Date) {
   return formatOfferCode(at, Date.now() % 10_000);
 }
 
+async function stampWeekly(quoteId: string) {
+  const { stampWeeklyQuote } = await import("@/lib/aq-zero/store");
+  await stampWeeklyQuote(quoteId).catch((error) => console.error("[aq-zero] weekly quote", error));
+}
+
 async function maybePromoteRfqToDesk(rfqId: string | null, isNoOffer: boolean) {
   if (!rfqId || isNoOffer) return;
   const { considerRfqForDesk } = await import("@/lib/trade/desk-closer");
@@ -527,12 +532,14 @@ export async function insertWechatQuote(input: {
       if (error) throw databaseError("update WeChat quote", error);
       await markRfqAskQuoted(rfqId, input.supplierId, Boolean(input.isNoOffer)).catch(() => undefined);
       await maybePromoteRfqToDesk(rfqId, Boolean(input.isNoOffer));
+      if (input.kind === "weekly") await stampWeekly(String(existing.id));
       return;
     }
   }
   row.code = await nextOfferCode(now);
-  const { error } = await db.from("trade_quotes").insert(row);
+  const { data: saved, error } = await db.from("trade_quotes").insert(row).select("id").single();
   if (error) throw databaseError("save WeChat quote", error);
+  if (input.kind === "weekly" && saved?.id) await stampWeekly(String(saved.id));
   if (rfqId) await markRfqAskQuoted(rfqId, input.supplierId, Boolean(input.isNoOffer)).catch(() => undefined);
   await maybePromoteRfqToDesk(rfqId, Boolean(input.isNoOffer));
 }

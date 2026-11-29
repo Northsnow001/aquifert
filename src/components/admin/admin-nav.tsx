@@ -82,6 +82,7 @@ const GROUP_TONE: Record<string, string> = {
   Calculators: "aq-chip-blue",
   Desk: "aq-chip-amber",
   "Trade book": "aq-chip-amber",
+  "AQ Zero": "aq-chip-amber",
   "Aquifert Repository": "aq-chip-amber",
   Members: "aq-chip-rose",
 };
@@ -92,6 +93,7 @@ export function isAdminActive(pathname: string, href: string) {
     return pathname === "/admin/desk" || /^\/admin\/desk\/(?!negotiation(?:\/|$))/.test(pathname);
   }
   if (href === "/admin/trade") return pathname === "/admin/trade";
+  if (href === "/admin/aq-zero") return pathname === "/admin/aq-zero";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

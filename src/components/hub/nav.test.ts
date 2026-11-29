@@ -51,8 +51,8 @@ test("an active membership opens the product from the header instead of the subs
 
   const both = tabsFor(navFor("enterprise", false, true), [], { plan: "enterprise", admin: false, access: { analytics: true, zero: true } });
   assert.equal(both.find((tab) => tab.key === "aq-analytics")?.links[0].href, "/hub/tools/analytics");
-  assert.equal(both.find((tab) => tab.key === "zero")?.links[0].href, "/hub/zero");
-  assert.equal(both.find((tab) => tab.key === "zero")?.links[0].match, "/hub/zero");
+  assert.equal(both.find((tab) => tab.key === "zero")?.links[0].href, "/hub/aq-zero");
+  assert.equal(both.find((tab) => tab.key === "zero")?.links[0].match, "/hub/aq-zero");
 });
 
 test("AQ ONE does not see the AQ Analytics desk menus", () => {

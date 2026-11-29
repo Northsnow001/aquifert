@@ -1,4 +1,5 @@
 import { brandedHtml, brandedText, DESK_EMAIL, escapeHtml, firstName, inline, SITE_URL, type BrandedEmail } from "@/lib/email/brand";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 export type ComposedEmail = { subject: string; html: string; text: string };
 
@@ -226,8 +227,9 @@ export function millFirmOfferEmail(input: {
 }): ComposedEmail {
   const first = firstName(input.supplierName) || "there";
   const qty = input.quantityMt ? `${input.quantityMt} MT ` : "";
-  return compose(`Aquifert firm offer ${input.requestId} — ${input.product}`, {
-    title: `Firm offer ${input.requestId}`,
+  const requestId = displayRfqCode(input.requestId);
+  return compose(`Aquifert firm offer ${requestId} — ${input.product}`, {
+    title: `Firm offer ${requestId}`,
     preheader: `${qty}${input.product} at ${input.priceLine}. Reply if you can improve this offer.`,
     tagline: "Transparent Global Fertiliser Access",
     eyebrow: "Firm offer",
@@ -246,7 +248,7 @@ export function millFirmOfferEmail(input: {
           {
             title: "Offer",
             rows: [
-              ["Trade ID", input.requestId],
+              ["Trade ID", requestId],
               ["Product", input.product],
               ["Quantity", input.quantityMt ? `${input.quantityMt} MT` : ""],
               ["Packing", input.packing],
@@ -275,8 +277,9 @@ export function millSupplierPackEmail(input: {
 }): ComposedEmail {
   const first = firstName(input.supplierName) || "there";
   const qty = input.quantityMt ? `${input.quantityMt} MT ` : "";
-  return compose(`Aquifert supplier documents ${input.requestId} — ${input.product}`, {
-    title: `Supplier documents ${input.requestId}`,
+  const requestId = displayRfqCode(input.requestId);
+  return compose(`Aquifert supplier documents ${requestId} — ${input.product}`, {
+    title: `Supplier documents ${requestId}`,
     preheader: `${qty}${input.product} at ${input.priceLine}. Purchase order, purchase contract and documentary instructions attached.`,
     tagline: "Transparent Global Fertiliser Access",
     eyebrow: "Supplier documents",
@@ -285,7 +288,7 @@ export function millSupplierPackEmail(input: {
       {
         kind: "text",
         html: inline(
-          `Please find attached the purchase order, purchase contract and documentary instructions for **${input.requestId}**. Price is **your quoted unit** (${input.priceLine}).`,
+          `Please find attached the purchase order, purchase contract and documentary instructions for **${requestId}**. Price is **your quoted unit** (${input.priceLine}).`,
         ),
       },
     ],

@@ -3,6 +3,7 @@
 import { TradeGrid, TradeLive, Td, Th } from "@/components/admin/trade/live-table";
 import { EmptyState, Pill } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 import type { TradeBuyer, TradeFreightQuote, TradeQuote, TradeRfq } from "@/lib/trade/types";
 
 export function BuyersBoard({ initial }: { initial: TradeBuyer[] }) {
@@ -70,7 +71,7 @@ export function RfqsBoard({ initial }: { initial: TradeRfq[] }) {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <Td className="font-medium">{row.code}</Td>
+                  <Td className="font-medium">{displayRfqCode(row.code)}</Td>
                   <Td>{row.buyerCompany || "—"}</Td>
                   <Td>{row.productLabel}</Td>
                   <Td>{row.quantityMt != null ? `${row.quantityMt} MT` : "—"}</Td>
@@ -114,7 +115,7 @@ export function QuotesBoard({ initial }: { initial: TradeQuote[] }) {
                 <tr key={row.id}>
                   <Td className="text-dim">{row.receivedAt ? formatStamp(row.receivedAt) : "—"}</Td>
                   <Td>{row.kind}</Td>
-                  <Td className="font-medium">{row.rfqCode || "—"}</Td>
+                  <Td className="font-medium">{row.rfqCode ? displayRfqCode(row.rfqCode) : "—"}</Td>
                   <Td>{row.supplierName || "—"}</Td>
                   <Td>{row.productLabel}</Td>
                   <Td>{row.unitPrice != null ? `${row.unitPrice} ${row.currency}` : "—"}</Td>

@@ -51,7 +51,7 @@ describe("bindInboundToTrade", () => {
     assert.equal(bind.kind, "courtesy");
     assert.equal(bind.startNew, false);
     assert.equal(bind.phase, "waiting_indication");
-    assert.match(waitingIndicationReply("rfq#092", "Noni44"), /rfq#092/);
+    assert.match(waitingIndicationReply("rfq#092", "Noni44"), /RFQ#092/);
   });
 
   it("starts a new collecting RFQ only for a different product or new-order phrase", () => {

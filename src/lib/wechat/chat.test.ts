@@ -23,7 +23,7 @@ describe("millQuoteRecap", () => {
       },
       "rfq#086",
     );
-    assert.match(recap, /Please confirm this quote for rfq#086/);
+    assert.match(recap, /Please confirm this quote for RFQ#086/);
     assert.match(recap, /Product: Hilloport/);
     assert.match(recap, /Quantity: 400 MT/);
     assert.match(recap, /Your price: USD 4600\/MT/);

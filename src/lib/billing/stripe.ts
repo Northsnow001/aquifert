@@ -46,7 +46,7 @@ async function billingRow(userId: string): Promise<BillingRow | null> {
 }
 
 /** Opens the membership as soon as Stripe has an active subscription. Safe to call from the return page and the webhook. */
-export async function grantSubscription(input: { userId: string; offer: BillingOffer; customerId: string; subscriptionId: string }) {
+export async function grantSubscription(input: { userId: string; offer: BillingOffer; customerId: string; subscriptionId: string; periodEnd?: string | null }) {
   const db = createAdminClient();
   if (!db) throw new BillingError("stripe");
   const access = offerAccess(input.offer);
@@ -60,6 +60,10 @@ export async function grantSubscription(input: { userId: string; offer: BillingO
     })
     .eq("id", input.userId);
   if (error) throw new BillingError("stripe");
+  if (access.plan === "enterprise") {
+    const { rememberAqZeroBilling } = await import("@/lib/aq-zero/billing-sync");
+    await rememberAqZeroBilling(input.userId, "active", input.periodEnd ?? null);
+  }
 }
 
 /** Drops a cancelled subscription back to AQ ONE, unless another active subscription remains. */
@@ -71,11 +75,17 @@ export async function revokeIfIdle(customerId: string) {
   if (active.data.length) return;
   const trialing = await stripe.subscriptions.list({ customer: customerId, status: "trialing", limit: 1 });
   if (trialing.data.length) return;
-  const { error } = await db
+  const { data: profile, error } = await db
     .from("profiles")
     .update({ plan: "core", membership_tier: null, stripe_subscription_id: null })
-    .eq("stripe_customer_id", customerId);
+    .eq("stripe_customer_id", customerId)
+    .select("id")
+    .maybeSingle();
   if (error) throw new BillingError("stripe");
+  if (profile?.id) {
+    const { rememberAqZeroBilling } = await import("@/lib/aq-zero/billing-sync");
+    await rememberAqZeroBilling(profile.id, "canceled", null);
+  }
 }
 
 async function cancelOtherSubscriptions(customerId: string, keepId: string) {
@@ -128,18 +138,24 @@ export async function fulfillCheckoutSession(userId: string, sessionId: string) 
 export async function applySubscriptionEvent(subscription: Stripe.Subscription) {
   const customerId = customerIdOf(subscription.customer);
   if (!customerId) return;
+  const item = subscription.items.data[0];
+  const periodEnd = item ? unixIso(item.current_period_end) : null;
+  const priceId = item?.price.id;
+  const offer = (isBillingOffer(subscription.metadata?.offer) ? subscription.metadata.offer : null) ?? (priceId ? offerForPrice(priceId) : null);
+  const userId = subscription.metadata?.userId;
   const alive = subscription.status === "active" || subscription.status === "trialing";
   if (!alive) {
+    if (subscription.status === "past_due" && userId && offer && offer !== "analytics") {
+      const { rememberAqZeroBilling } = await import("@/lib/aq-zero/billing-sync");
+      await rememberAqZeroBilling(userId, "past_due", periodEnd);
+    }
     if (subscription.status === "canceled" || subscription.status === "unpaid" || subscription.status === "incomplete_expired") {
       await revokeIfIdle(customerId);
     }
     return;
   }
-  const priceId = subscription.items.data[0]?.price.id;
-  const offer = (isBillingOffer(subscription.metadata?.offer) ? subscription.metadata.offer : null) ?? (priceId ? offerForPrice(priceId) : null);
-  const userId = subscription.metadata?.userId;
   if (!offer || !userId) return;
-  await grantSubscription({ userId, offer, customerId, subscriptionId: subscription.id });
+  await grantSubscription({ userId, offer, customerId, subscriptionId: subscription.id, periodEnd });
 }
 
 const LIVE = new Set(["active", "trialing", "past_due"]);

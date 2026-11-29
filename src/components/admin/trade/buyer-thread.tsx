@@ -7,6 +7,7 @@ import { getBuyerThreadAction } from "@/app/admin/trade/actions";
 import { btnGhost, btnSecondary } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
 import type { BuyerAuditLine } from "@/lib/desk-hitl/audit";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 import type { TradeBuyer } from "@/lib/trade/types";
 
 function lineLabel(line: BuyerAuditLine, buyer: TradeBuyer) {
@@ -90,7 +91,7 @@ export function BuyerThread({
                   return (
                     <li key={row.id} className="px-2">
                       <p className="text-center text-[12px] leading-relaxed text-dim">
-                        {row.requestId ? <span className="font-medium text-mid">{row.requestId} · </span> : null}
+                        {row.requestId ? <span className="font-medium text-mid">{displayRfqCode(row.requestId)} · </span> : null}
                         {row.text}
                       </p>
                       {row.dealId ? (
@@ -114,7 +115,7 @@ export function BuyerThread({
                     >
                       <p className={`text-[10.5px] font-semibold uppercase tracking-[0.12em] ${outbound ? "text-white/55" : "text-dim"}`}>
                         {lineLabel(row, buyer)}
-                        {row.requestId ? ` · ${row.requestId}` : ""}
+                        {row.requestId ? ` · ${displayRfqCode(row.requestId)}` : ""}
                       </p>
                       <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed">{row.text}</p>
                       {row.outboundStatus === "queued" ? (

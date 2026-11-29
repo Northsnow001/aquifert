@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleUser, LayoutDashboard, ShoppingCart, type LucideIcon } from "lucide-react";
+import { CircleUser, ClipboardList, LayoutDashboard, Package, ShoppingCart, type LucideIcon } from "lucide-react";
 import { HUB_NAV, isActive } from "@/components/hub/nav";
 
 const ZERO: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/hub/zero", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/hub/aq-zero", label: "This week", icon: LayoutDashboard },
+  { href: "/hub/aq-zero/catalogue", label: "Catalogue", icon: Package },
+  { href: "/hub/aq-zero/requests", label: "Firm offers", icon: ClipboardList },
+  { href: "/hub/aq-zero/onboarding", label: "Preferences", icon: CircleUser },
   { href: "/hub/order-desk?tab=desk", label: "Buy fertiliser", icon: ShoppingCart },
-  { href: "/hub/account/profile", label: "Preferences", icon: CircleUser },
 ];
 
 function current(pathname: string, href: string) {
   if (href.includes("?")) return false;
-  if (href === "/hub/tools/analytics") return pathname === href;
+  if (href === "/hub/tools/analytics" || href === "/hub/aq-zero") return pathname === href;
   return isActive(pathname, href);
 }
 
