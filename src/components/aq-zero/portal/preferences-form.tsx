@@ -6,11 +6,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { saveWelcomeAction } from "@/app/hub/aq-zero/actions";
 import {
-  BUSINESS_TYPES, CHANNELS, COUNTRIES, DASHBOARD_SECTIONS, FREQUENCIES, ORIGINS, PORTS, REGIONS, TOPICS,
-  profileComplete, type WelcomeAnswers,
+  DASHBOARD_SECTIONS,
+  profileComplete, welcomeLists, type WelcomeAnswers, type WelcomeLists,
 } from "@/lib/aq-zero/welcome";
 
-export function PreferencesForm({ initial, products }: { initial: WelcomeAnswers; products: { id: string; name: string }[] }) {
+export function PreferencesForm({ initial, products, lists = welcomeLists() }: { initial: WelcomeAnswers; products: { id: string; name: string }[]; lists?: WelcomeLists }) {
   const router = useRouter();
   const [answers, setAnswers] = useState(initial);
   const [saved, setSaved] = useState(true);
@@ -28,21 +28,21 @@ export function PreferencesForm({ initial, products }: { initial: WelcomeAnswers
     </div>
   );
   return (
-    <div className="aqz-grid" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(260px,0.8fr)" }}>
+    <div className="aqz-split">
       <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-        <section className="aqz-card" style={{ padding: 18 }}><h2>Your business</h2>{chips("biz", BUSINESS_TYPES)}{chips("ctry", COUNTRIES)}</section>
+        <section className="aqz-card" style={{ padding: 18 }}><h2>Your business</h2>{chips("biz", lists.biz)}{chips("ctry", lists.ctry)}</section>
         <section className="aqz-card" style={{ padding: 18 }}>
           <h2>Products</h2>
           {products.length === 0 ? <p>No catalogue product is visible yet.</p> : chips("prod", products.map((product) => product.name))}
         </section>
-        <section className="aqz-card" style={{ padding: 18 }}><h2>Markets and regions</h2>{chips("orig", ORIGINS)}{chips("reg", REGIONS)}{chips("port", PORTS)}</section>
+        <section className="aqz-card" style={{ padding: 18 }}><h2>Markets and regions</h2>{chips("orig", lists.orig)}{chips("reg", lists.reg)}{chips("port", lists.port)}</section>
         <section className="aqz-card" style={{ padding: 18 }}>
           <h2>Dashboard</h2>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
             {DASHBOARD_SECTIONS.map((section) => <button key={section.id} type="button" className="aqz-chip" aria-pressed={answers.mod.includes(section.id)} onClick={() => toggle("mod", section.id)}>{section.label}</button>)}
           </div>
         </section>
-        <section className="aqz-card" style={{ padding: 18 }}><h2>Weekly updates</h2>{chips("chan", CHANNELS.map((channel) => channel.id))}{chips("top", TOPICS)}{chips("freq", FREQUENCIES)}</section>
+        <section className="aqz-card" style={{ padding: 18 }}><h2>Weekly updates</h2>{chips("chan", lists.chan.map((channel) => channel.id))}{chips("top", lists.top)}{chips("freq", lists.freq)}</section>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="aqz-btn aqz-btn-ghost" onClick={() => { setAnswers(initial); setSaved(true); }}>Undo changes</button>
           <button type="button" className="aqz-btn" disabled={pending} onClick={() => start(async () => {

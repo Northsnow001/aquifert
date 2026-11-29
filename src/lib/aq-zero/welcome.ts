@@ -34,6 +34,36 @@ export const CHANNELS = [
   { id: "In-app", label: "In-app only", desc: "Bell in the header" },
 ] as const;
 
+export type WelcomeLists = {
+  biz: readonly string[];
+  ctry: readonly string[];
+  orig: readonly string[];
+  reg: readonly string[];
+  port: readonly string[];
+  top: readonly string[];
+  freq: readonly string[];
+  chan: readonly { id: string; label: string; desc: string }[];
+};
+
+/** Saved welcome options replace a group. A blank group keeps the built-in choices. */
+export function welcomeLists(saved?: Record<string, string[]> | null): WelcomeLists {
+  const pick = (key: string, fallback: readonly string[]) => {
+    const value = saved?.[key];
+    return value && value.length ? value : [...fallback];
+  };
+  const channels = pick("chan", CHANNELS.map((channel) => channel.id));
+  return {
+    biz: pick("biz", BUSINESS_TYPES),
+    ctry: pick("ctry", COUNTRIES),
+    orig: pick("orig", ORIGINS),
+    reg: pick("reg", REGIONS),
+    port: pick("port", PORTS),
+    top: pick("top", TOPICS),
+    freq: pick("freq", FREQUENCIES),
+    chan: channels.map((id) => CHANNELS.find((channel) => channel.id === id) ?? { id, label: id, desc: "" }),
+  };
+}
+
 export type WelcomeAnswers = {
   biz: string[];
   ctry: string[];

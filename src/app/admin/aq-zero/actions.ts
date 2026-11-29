@@ -41,6 +41,21 @@ export async function reviewQuoteAction(formData: FormData) {
   refresh("/admin/aq-zero/supplier-prices");
 }
 
+export async function bulkRejectAction(formData: FormData) {
+  formData.set("decision", "reject");
+  await bulkReviewAction(formData);
+}
+
+export async function bulkReviewAction(formData: FormData) {
+  const id = await actor();
+  const decision = formData.get("decision") === "reject" ? "reject" : "accept";
+  const reason = String(formData.get("reason") ?? "");
+  const ids = formData.getAll("quoteId").map(String).filter(Boolean);
+  if (!ids.length) throw new Error("Choose at least one reply.");
+  for (const quoteId of ids) await reviewQuote(id, quoteId, decision, reason);
+  refresh("/admin/aq-zero/supplier-prices");
+}
+
 export async function manualQuoteAction(formData: FormData) {
   const id = await actor();
   const price = Number(formData.get("unitPrice"));
@@ -98,6 +113,18 @@ export async function publishAction(formData: FormData) {
   redirect("/admin/aq-zero/prices");
 }
 
+export async function productsAction(formData: FormData) {
+  const id = await actor();
+  const ids = formData.getAll("productId").map(String).filter(Boolean);
+  const categories = formData.getAll("category").map(String);
+  const mins = formData.getAll("minOrder").map(String);
+  for (let index = 0; index < ids.length; index += 1) {
+    await setProductAqZero(id, ids[index], formData.get(`visible_${ids[index]}`) === "on", categories[index] ?? "", Number(mins[index]) || null);
+  }
+  refresh("/admin/aq-zero/products");
+  revalidatePath("/hub/aq-zero/catalogue");
+}
+
 export async function productAction(formData: FormData) {
   const id = await actor();
   await setProductAqZero(
@@ -141,6 +168,18 @@ export async function settingsAction(formData: FormData) {
     wechatRequest: String(formData.get("wechatRequest") ?? ""),
     defaultMinOrderT: formData.get("defaultMinOrder") ? Number(formData.get("defaultMinOrder")) : null,
     questions,
+    welcomeOptions: welcomeOptionsFrom(formData),
   });
   refresh("/admin/aq-zero/settings");
+  revalidatePath("/hub/aq-zero");
+  revalidatePath("/hub/aq-zero/preferences");
+}
+
+function welcomeOptionsFrom(formData: FormData) {
+  const options: Record<string, string[]> = {};
+  for (const key of ["biz", "ctry", "orig", "reg", "port", "top", "freq", "chan"]) {
+    const items = String(formData.get(`welcome_${key}`) ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+    if (items.length) options[key] = items;
+  }
+  return options;
 }

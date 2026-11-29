@@ -4,7 +4,7 @@ import { WelcomeTour } from "@/components/aq-zero/portal/welcome";
 import { aqZeroGate } from "@/lib/aq-zero/gate";
 import { memberProfile, memberRequests } from "@/lib/aq-zero/members";
 import { listCatalogueProducts, loadSettings } from "@/lib/aq-zero/store";
-import { nextReleaseLabel, showWelcome, welcomeFromAnswers } from "@/lib/aq-zero/welcome";
+import { nextReleaseLabel, showWelcome, welcomeFromAnswers, welcomeLists } from "@/lib/aq-zero/welcome";
 import { getHubContent } from "@/lib/hub-content";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +40,7 @@ export default async function AqZeroLayout({ children }: { children: React.React
           firstName={first}
           initial={answers}
           products={visible.map((product) => ({ id: String(product.id), name: String(product.name), grade: String(product.grade || product.category || "") }))}
+          lists={welcomeLists(settings.settings.welcomeOptions)}
         />
       </Suspense>
     </AqZeroShell>

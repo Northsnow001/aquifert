@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageHeader, Card, CardHeader, btnPrimary } from "@/components/admin/ui";
+import { nextAdminStep } from "@/lib/aq-zero/admin-path";
 import { quoteStatusLabel, weekStatusLabel } from "@/lib/aq-zero/labels";
 import { formatTonnePrice, toMinor } from "@/lib/aq-zero/money";
 import { currentWeek, listLivePrices, listWeeklyQuotes, loadSettings, weekLabel, weekWhen } from "@/lib/aq-zero/store";
@@ -16,6 +17,9 @@ export default async function AqZeroOverviewPage() {
   ]);
   const when = week ? weekWhen(week) : null;
   const needsCheck = quotes.filter((quote) => quote.status === "received").length;
+  const accepted = quotes.filter((quote) => quote.status === "firm").length;
+  const open = Boolean(week && ["draft", "collecting", "reviewing", "scheduled"].includes(String(week.status)));
+  const next = nextAdminStep({ weekOpen: open, received: needsCheck, accepted, live: prices.length });
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
@@ -42,6 +46,21 @@ export default async function AqZeroOverviewPage() {
           </Card>
         ))}
       </div>
+      <Card className="mt-4 p-5">
+        <h2 className="text-[16px] font-semibold text-ink">What to do next</h2>
+        <p className="mt-1 text-[13.5px] text-mid">{next.detail}</p>
+        <Link href={next.href} className={`${btnPrimary} mt-3 inline-flex min-h-11 items-center`}>{next.label}</Link>
+        {when ? (
+          <ol className="mt-4 grid gap-2 sm:grid-cols-4">
+            {[["Request", when.request], ["Deadline", when.deadline], ["Publish", when.publish], ["Valid until", when.valid]].map(([label, value]) => (
+              <li key={label} className="rounded-xl border border-border px-3 py-3">
+                <p className="text-[12px] font-medium text-dim">{label}</p>
+                <p className="mt-1 text-[13.5px] text-ink">{value}</p>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+      </Card>
       <Card className="mt-4">
         <CardHeader title={week ? weekLabel(week) : "Price week"} meta="Suppliers reply on WeChat. Those replies are saved as weekly supplier quotes." />
         <div className="flex flex-col gap-3 px-5 py-4 text-[13.5px] text-mid">

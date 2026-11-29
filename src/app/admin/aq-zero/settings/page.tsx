@@ -11,7 +11,20 @@ export default async function AqZeroSettingsPage() {
     <div className="mx-auto max-w-3xl">
       <PageHeader title="AQ Zero settings" description="Schedule, currency and onboarding questions. Prices and terms are not hard-coded." />
       <form action={settingsAction} className="flex flex-col gap-4">
+        <Card className="p-5">
+          <h2 className="text-[14.5px] font-semibold text-ink">Set-up checklist</h2>
+          <ul className="mt-2 list-disc pl-5 text-[13.5px] text-mid">
+            {[
+              !settings.enabled ? "AQ Zero is switched off for members." : "",
+              !settings.firmOfferTerms.trim() ? "Firm offer terms are empty." : "",
+              !settings.wechatRequest.trim() ? "The WeChat price request is empty." : "",
+              settings.questions.every((question) => !question.active) ? "No welcome question is active." : "",
+            ].filter(Boolean).map((item) => <li key={item}>{item}</li>)}
+            {settings.enabled && settings.firmOfferTerms.trim() && settings.wechatRequest.trim() && settings.questions.some((question) => question.active) ? <li>Set-up is complete.</li> : null}
+          </ul>
+        </Card>
         <Card className="grid gap-3 p-5 sm:grid-cols-2">
+          <h2 className="text-[14.5px] font-semibold text-ink sm:col-span-2">Availability and weekly cycle</h2>
           <label className={`${label} sm:col-span-2 flex items-center gap-2`}><input type="checkbox" name="enabled" defaultChecked={settings.enabled} /> AQ Zero is available to members</label>
           <label className={label}>Currency<input className={`${input} mt-1`} name="currency" defaultValue={settings.currency} /></label>
           <label className={label}>Price alert percent<input className={`${input} mt-1`} name="priceAlertPercent" type="number" min="1" step="1" defaultValue={settings.priceAlertPercent} /></label>
@@ -27,6 +40,26 @@ export default async function AqZeroSettingsPage() {
           <label className={`${label} sm:col-span-2 flex items-center gap-2`}><input type="checkbox" name="twoPersonPublish" defaultChecked={settings.twoPersonPublish} /> A second admin must approve before publish</label>
           <label className={`${label} sm:col-span-2`}>Firm offer terms<textarea className={`${textarea} mt-1`} name="firmOfferTerms" rows={4} defaultValue={settings.firmOfferTerms} /></label>
           <label className={`${label} sm:col-span-2`}>WeChat price request<textarea className={`${textarea} mt-1`} name="wechatRequest" rows={4} defaultValue={settings.wechatRequest} /></label>
+        </Card>
+        <Card className="p-5">
+          <h2 className="text-[14.5px] font-semibold text-ink">Welcome questions</h2>
+          <p className="mt-1 text-[12.5px] text-dim">These lists are the choices in the welcome pop-up and on Preferences. Separate choices with commas. Leave a box blank to keep the current choices.</p>
+          <div className="mt-4 grid gap-3">
+            {([
+              ["biz", "Business types"],
+              ["ctry", "Countries"],
+              ["orig", "Origins"],
+              ["reg", "Destination regions"],
+              ["port", "Ports"],
+              ["top", "Update topics"],
+              ["freq", "How often"],
+              ["chan", "Channels"],
+            ] as const).map(([key, title]) => (
+              <label key={key} className={label}>{title}
+                <input className={`${input} mt-1`} name={`welcome_${key}`} defaultValue={(settings.welcomeOptions[key] ?? []).join(", ")} aria-label={title} />
+              </label>
+            ))}
+          </div>
         </Card>
         <Card className="p-5">
           <h2 className="text-[14.5px] font-semibold text-ink">Onboarding questions</h2>

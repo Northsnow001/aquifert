@@ -5,11 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { saveWelcomeAction } from "@/app/hub/aq-zero/actions";
 import {
-  BUSINESS_TYPES, CHANNELS, COUNTRIES, DASHBOARD_SECTIONS, FREQUENCIES, ORIGINS, PORTS, REGIONS, TOPICS, WELCOME_RAIL,
-  type WelcomeAnswers,
+  DASHBOARD_SECTIONS, WELCOME_RAIL,
+  welcomeLists, type WelcomeAnswers, type WelcomeLists,
 } from "@/lib/aq-zero/welcome";
 
-export function WelcomeTour({ open, firstName, initial, products }: { open: boolean; firstName: string; initial: WelcomeAnswers; products: { id: string; name: string; grade: string }[] }) {
+export function WelcomeTour({ open, firstName, initial, products, lists = welcomeLists() }: { open: boolean; firstName: string; initial: WelcomeAnswers; products: { id: string; name: string; grade: string }[]; lists?: WelcomeLists }) {
   const params = useSearchParams();
   const replay = params.get("welcome") === "1";
   const router = useRouter();
@@ -53,7 +53,7 @@ export function WelcomeTour({ open, firstName, initial, products }: { open: bool
               <p>AQ Zero prices are the published at-cost prices. No margin is added. Tell us what you buy and this week will show only those sections.</p>
             </>
           ) : null}
-          {step === 1 ? <Chips title="Your business" groups={[{ key: "biz", labels: BUSINESS_TYPES }, { key: "ctry", labels: COUNTRIES }]} answers={answers} toggle={toggle} /> : null}
+          {step === 1 ? <Chips title="Your business" groups={[{ key: "biz", labels: lists.biz }, { key: "ctry", labels: lists.ctry }]} answers={answers} toggle={toggle} /> : null}
           {step === 2 ? (
             <div>
               <h2 id="aqz-welcome-title" style={{ fontSize: 28, fontWeight: 800 }}>Products</h2>
@@ -66,7 +66,7 @@ export function WelcomeTour({ open, firstName, initial, products }: { open: bool
               {products.length === 0 ? <p>No catalogue product is visible yet.</p> : null}
             </div>
           ) : null}
-          {step === 3 ? <Chips title="Markets and regions" groups={[{ key: "orig", labels: ORIGINS }, { key: "reg", labels: REGIONS }, { key: "port", labels: PORTS }]} answers={answers} toggle={toggle} /> : null}
+          {step === 3 ? <Chips title="Markets and regions" groups={[{ key: "orig", labels: lists.orig }, { key: "reg", labels: lists.reg }, { key: "port", labels: lists.port }]} answers={answers} toggle={toggle} /> : null}
           {step === 4 ? (
             <div>
               <h2 id="aqz-welcome-title" style={{ fontSize: 28, fontWeight: 800 }}>Dashboard</h2>
@@ -82,13 +82,13 @@ export function WelcomeTour({ open, firstName, initial, products }: { open: bool
             <div>
               <h2 id="aqz-welcome-title" style={{ fontSize: 28, fontWeight: 800 }}>Weekly updates</h2>
               <div className="aqz-grid">
-                {CHANNELS.map((channel) => (
+                {lists.chan.map((channel) => (
                   <button key={channel.id} type="button" className="aqz-chip" aria-pressed={answers.chan.includes(channel.id)} onClick={() => toggle("chan", channel.id)}>{channel.label}</button>
                 ))}
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-                {TOPICS.map((topic) => <button key={topic} type="button" className="aqz-chip" aria-pressed={answers.top.includes(topic)} onClick={() => toggle("top", topic)}>{topic}</button>)}
-                {FREQUENCIES.map((item) => <button key={item} type="button" className="aqz-chip" aria-pressed={answers.freq.includes(item)} onClick={() => toggle("freq", item)}>{item}</button>)}
+                {lists.top.map((topic) => <button key={topic} type="button" className="aqz-chip" aria-pressed={answers.top.includes(topic)} onClick={() => toggle("top", topic)}>{topic}</button>)}
+                {lists.freq.map((item) => <button key={item} type="button" className="aqz-chip" aria-pressed={answers.freq.includes(item)} onClick={() => toggle("freq", item)}>{item}</button>)}
               </div>
             </div>
           ) : null}

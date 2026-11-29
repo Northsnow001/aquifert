@@ -22,6 +22,8 @@ export type AqzSettings = {
   questions: AqzQuestion[];
   wechatRequest: string;
   wechatReminder: string;
+  /** Option lists for the welcome pop-up. An empty list keeps the built-in choices. */
+  welcomeOptions: Record<string, string[]>;
 };
 
 export const AQZ_DEFAULTS: AqzSettings = {
@@ -46,6 +48,7 @@ export const AQZ_DEFAULTS: AqzSettings = {
   questions: AQZ_QUESTIONS,
   wechatRequest: "Please send this week's prices for the products below. For each product include price, currency, basis (FOB, CFR, CIF, FCA or DAP), port or location, minimum and maximum quantity in tonnes, packing, loading window and how long the offer is valid. Reference: {reference}.",
   wechatReminder: "A reminder to send this week's prices before {deadline}. Reference: {reference}.",
+  welcomeOptions: {},
 };
 
 function text(value: unknown, fallback: string) {
@@ -85,7 +88,19 @@ export function mergeSettings(raw: unknown): AqzSettings {
     questions: aqzQuestions(row.questions),
     wechatRequest: text(row.wechatRequest, AQZ_DEFAULTS.wechatRequest),
     wechatReminder: text(row.wechatReminder, AQZ_DEFAULTS.wechatReminder),
+    welcomeOptions: welcomeOptions(row.welcomeOptions),
   };
+}
+
+function welcomeOptions(raw: unknown) {
+  if (!raw || typeof raw !== "object") return {};
+  const options: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Array.isArray(value)) continue;
+    const items = value.map(String).map((item) => item.trim()).filter(Boolean);
+    if (items.length) options[key] = items;
+  }
+  return options;
 }
 
 export function envAllowsAqZero(env: Record<string, string | undefined> = process.env) {
