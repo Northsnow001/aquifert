@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
+import { canPreviewAqZero } from "@/lib/aq-zero/audience";
 import { toMinor } from "@/lib/aq-zero/money";
 import { COST_KINDS } from "@/lib/aq-zero/rules";
 import { saveSettings, addManualQuote, loadSettings, openPriceWeek, publishDraft, publishWeek, reviewQuote, sendWeeklyRequest, setProductAqZero } from "@/lib/aq-zero/store";
@@ -10,7 +11,7 @@ import { getSession } from "@/lib/session";
 
 async function actor() {
   const user = await getSession();
-  if (!user || !isAdminUser(user)) redirect("/hub");
+  if (!user || !isAdminUser(user) || !canPreviewAqZero(user.email)) redirect("/admin");
   return user.id;
 }
 

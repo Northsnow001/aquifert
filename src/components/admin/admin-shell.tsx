@@ -13,6 +13,7 @@ import { getHubContent } from "@/lib/hub-content";
 import { inboxSnapshot } from "@/lib/inbox";
 import { getNetbackDesk } from "@/lib/netback-desk/store";
 import { liveOrigins } from "@/lib/netback-desk/types";
+import { canPreviewAqZero } from "@/lib/aq-zero/audience";
 import type { SessionUser } from "@/lib/session-shared";
 import type { Theme } from "@/lib/theme";
 import { tradeCounts } from "@/lib/trade/store";
@@ -170,7 +171,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
   ];
 
   return (
-    <AdminFrame user={user} groups={groups} theme={theme}>
+    <AdminFrame user={user} groups={canPreviewAqZero(user.email) ? groups : groups.filter((group) => group.title !== "AQ Zero")} theme={theme}>
       {children}
     </AdminFrame>
   );

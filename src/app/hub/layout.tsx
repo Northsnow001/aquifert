@@ -7,7 +7,8 @@ import { MarketTicker, stanceOf, type TickerItem } from "@/components/hub/market
 import { SuspendedNotice } from "@/components/hub/suspended-notice";
 import { AddressRefusedNotice } from "@/components/hub/address-refused-notice";
 import { isAdminUser } from "@/lib/admin-access";
-import { hasAqAnalytics, hasAqZero } from "@/lib/aq-analytics-access";
+import { hasAqAnalytics } from "@/lib/aq-analytics-access";
+import { canPreviewAqZero } from "@/lib/aq-zero/audience";
 import { getPrefs } from "@/lib/aq-modules/members";
 import { getAqModules } from "@/lib/aq-modules/store";
 import { publishedTelex } from "@/lib/aq-modules/telex";
@@ -34,7 +35,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   const [modules, content, prefs] = await Promise.all([modulesPromise, contentPromise, getPrefs(user).catch(() => null)]);
   const access = {
     analytics: hasAqAnalytics({ plan: user.plan, admin, mockPlan: prefs?.mockPlan ?? null }),
-    zero: hasAqZero({ plan: user.plan, mockPlan: prefs?.mockPlan ?? null }),
+    zero: canPreviewAqZero(user.email),
   };
   const unlocked = unlockedModules(modules.access, { plan: user.plan, admin });
   const jar = await cookies();
