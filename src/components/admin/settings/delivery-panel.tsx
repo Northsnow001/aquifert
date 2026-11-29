@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Inbox, PlugZap, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { emptyOutbox, saveDelivery, sendDeskEventTest, type DeskTestResult } from "@/app/admin/settings/actions";
+import { emptyOutbox, saveDelivery, sendDeskEventTest, type DeskTestResult } from "@/app/admin/(console)/settings/actions";
 import { Panel, SaveBar, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { EmptyState, btnDanger, btnPrimary, input, label } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";

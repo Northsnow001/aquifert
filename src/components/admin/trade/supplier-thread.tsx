@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { MessageCircle, Pencil, X } from "lucide-react";
-import { getSupplierThreadAction } from "@/app/admin/trade/actions";
+import { getSupplierThreadAction } from "@/app/admin/(console)/trade/actions";
 import { btnGhost, btnSecondary } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
 import type { TradeMessage, TradeSupplier } from "@/lib/trade/types";

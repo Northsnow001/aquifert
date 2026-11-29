@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { FileUp, History, ScanText, TableProperties, X } from "lucide-react";
 import { toast } from "sonner";
-import { importFixtures, lastExtractionRows } from "@/app/admin/freight-calculator/actions";
+import { importFixtures, lastExtractionRows } from "@/app/admin/(console)/freight-calculator/actions";
 import { MATCH_STYLE, matchText } from "@/components/admin/freight/fixture-form";
 import { btnPrimary, btnSecondary, field, label, textarea } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";

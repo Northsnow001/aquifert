@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { BookOpenText, Bot, ChevronDown, FlaskConical, Loader2, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { saveReportContent, trySampleBrief } from "@/app/admin/nitrogen-reports/template/actions";
+import { saveReportContent, trySampleBrief } from "@/app/admin/(console)/nitrogen-reports/template/actions";
 import { Panel, SaveBar, Switch, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { btnGhost, btnPrimary, btnSecondary, input, label as labelClass, textarea } from "@/components/admin/ui";
 import { BriefView } from "@/components/hub/nitrogen/brief-view";

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, Copy, FileSearch, Loader2, Lock, Play } from "lucide-react";
 import { toast } from "sonner";
-import { traceAquibot } from "@/app/admin/aquibot/actions";
+import { traceAquibot } from "@/app/admin/(console)/aquibot/actions";
 import { btnPrimary, btnGhost, field, label as labelClass } from "@/components/admin/ui";
 import type { TraceResult } from "@/lib/aquibot-engine/chat";
 import { describeRange } from "@/lib/aquibot-engine/dates";

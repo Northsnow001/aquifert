@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Columns3, MessageCircle, Plus, Search, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
-import { deleteBuyersAction, inviteAllBuyersAction, inviteBuyerAction } from "@/app/admin/trade/actions";
+import { deleteBuyersAction, inviteAllBuyersAction, inviteBuyerAction } from "@/app/admin/(console)/trade/actions";
 import { BuyerSheet } from "@/components/admin/trade/buyer-sheet";
 import { BuyerThread } from "@/components/admin/trade/buyer-thread";
 import { TradeLive } from "@/components/admin/trade/live-table";

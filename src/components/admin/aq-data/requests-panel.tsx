@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronDown, Mail, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { removeMembershipRequest, saveMembershipRequest } from "@/app/admin/aq-data/actions";
+import { removeMembershipRequest, saveMembershipRequest } from "@/app/admin/(console)/aq-data/actions";
 import { EmptyState, btnDanger, btnPrimary, label, textarea } from "@/components/admin/ui";
 import { REQUEST_STATUSES, type MembershipRequest, type RequestStatus } from "@/lib/aq-modules/member-types";
 import { TIER_LABEL } from "@/lib/aq-modules/membership";

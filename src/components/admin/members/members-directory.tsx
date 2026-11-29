@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Briefcase, Building2, Download, GraduationCap, Landmark, Mail, Search, ShieldBan, ShieldCheck, Trash2, Wifi } from "lucide-react";
 import { toast } from "sonner";
-import { setMemberAdminAction } from "@/app/admin/members/actions";
+import { setMemberAdminAction } from "@/app/admin/(console)/members/actions";
 import { btnGhost, btnSecondary, input } from "@/components/admin/ui";
 import { planName } from "@/lib/aq-modules/types";
 import { EMAIL_GROUP_LABEL, EMAIL_TYPE_LABEL, type EmailGroup, type EmailType } from "@/lib/desk-settings/email-rules";

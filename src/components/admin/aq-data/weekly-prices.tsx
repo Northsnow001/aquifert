@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { saveWeeklyPrices } from "@/app/admin/aq-data/actions";
+import { saveWeeklyPrices } from "@/app/admin/(console)/aq-data/actions";
 import { btnPrimary, field, label } from "@/components/admin/ui";
 import type { MarketSeries } from "@/lib/aq-modules/types";
 import { formatDay } from "@/lib/content-types";

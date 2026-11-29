@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Mail } from "lucide-react";
 import { toast } from "sonner";
-import { saveBriefEmail } from "@/app/hub/analytics/actions";
+import { saveBriefEmail } from "@/app/hub/(one)/analytics/actions";
 
 export function Switch({ checked, onChange, label, disabled = false }: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) {
   return (

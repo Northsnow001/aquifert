@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, Download, Link2, Loader2, Printer, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteReport } from "@/app/hub/nitrogen-report/actions";
+import { deleteReport } from "@/app/hub/(one)/nitrogen-report/actions";
 import { btnPrimary, btnSecondary } from "@/components/app/form";
 import type { NitrogenBrief } from "@/lib/nitrogen/engine";
 import type { BriefDesign } from "@/lib/nitrogen/template";

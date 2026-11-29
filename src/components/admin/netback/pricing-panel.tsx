@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FileSpreadsheet, History, ListOrdered, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { resetBenchmarks, savePricing } from "@/app/admin/netback/actions";
+import { resetBenchmarks, savePricing } from "@/app/admin/(console)/netback/actions";
 import { PriceFileCard } from "@/components/admin/netback/price-file-card";
 import { RankingPreview } from "@/components/admin/netback/ranking-preview";
 import { Panel, SaveBar, useEditorGuards } from "@/components/admin/aquibot/shared";

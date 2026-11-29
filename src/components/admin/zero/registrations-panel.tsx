@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Mail, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { removeZeroRegistration, saveZeroRegistration } from "@/app/admin/zero/actions";
+import { removeZeroRegistration, saveZeroRegistration } from "@/app/admin/(console)/zero/actions";
 import { EmptyState, btnDanger, btnPrimary, label, textarea } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
 import { intentOf, programmeName, ZERO_INTENT_SHORT, ZERO_INTENTS, ZERO_STATUSES, ZERO_STATUS_LABEL, type ZeroIntent, type ZeroRegistration, type ZeroStatus } from "@/lib/zero-types";

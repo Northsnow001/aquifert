@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Search } from "lucide-react";
-import { completeOnboarding } from "@/app/hub/onboarding-actions";
+import { completeOnboarding } from "@/app/hub/(one)/onboarding-actions";
 import type { OnboardingQuestion } from "@/lib/onboarding/questions";
 
 const PLAN_NAME = { growth: "AQ Analytics", enterprise: "AQ Zero" } as const;

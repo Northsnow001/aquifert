@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Gauge, Globe2, Layers, Plus, RotateCcw, Scale, ShieldAlert, Ship, Trash2, TrendingDown } from "lucide-react";
 import { toast } from "sonner";
-import { saveFreightSettings } from "@/app/admin/freight-calculator/actions";
+import { saveFreightSettings } from "@/app/admin/(console)/freight-calculator/actions";
 import { NumberField, Panel, SaveBar, Switch, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { btnGhost, field, label } from "@/components/admin/ui";
 import { premiumTaper } from "@/lib/freight/reference";

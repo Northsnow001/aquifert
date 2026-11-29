@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardPaste, FileText, Search, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { applyPriceFile } from "@/app/admin/netback/actions";
+import { applyPriceFile } from "@/app/admin/(console)/netback/actions";
 import { Panel } from "@/components/admin/aquibot/shared";
 import { Pill, btnGhost, btnPrimary, btnSecondary, field, textarea } from "@/components/admin/ui";
 import { formatDay, formatStamp } from "@/lib/content-types";

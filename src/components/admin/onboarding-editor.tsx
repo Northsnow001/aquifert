@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
-import { saveOnboardingQuestionsAction } from "@/app/admin/onboarding/actions";
+import { saveOnboardingQuestionsAction } from "@/app/admin/(console)/onboarding/actions";
 import { btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { INTEREST_KINDS, type OnboardingQuestion, type QuestionKind } from "@/lib/onboarding/questions";
 

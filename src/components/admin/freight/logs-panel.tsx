@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Download, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteCalculationLogs } from "@/app/admin/freight-calculator/actions";
+import { deleteCalculationLogs } from "@/app/admin/(console)/freight-calculator/actions";
 import { FlagMark } from "@/components/calculators/flag-mark";
 import { Card, EmptyState, Pill, btnGhost, btnPrimary, btnSecondary, field } from "@/components/admin/ui";
 import { planName } from "@/lib/aq-modules/types";

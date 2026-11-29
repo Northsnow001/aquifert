@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { closeAllOpenDealsAction } from "@/app/admin/desk/actions";
+import { closeAllOpenDealsAction } from "@/app/admin/(console)/desk/actions";
 import { btnDanger } from "@/components/admin/ui";
 
 export function CloseAllDealsButton({ openCount }: { openCount: number }) {

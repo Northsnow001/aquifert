@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { FlaskConical, MessageCircle, Radio, X } from "lucide-react";
 import { toast } from "sonner";
-import { fanOutRfqAction, generateDevQuotesAction, getRfqDeskAction } from "@/app/admin/trade/actions";
+import { fanOutRfqAction, generateDevQuotesAction, getRfqDeskAction } from "@/app/admin/(console)/trade/actions";
 import { SupplierThread } from "@/components/admin/trade/supplier-thread";
 import { btnGhost, btnPrimary, btnSecondary } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";

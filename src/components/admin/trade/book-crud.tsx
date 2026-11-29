@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Columns3, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { deleteBookRowAction, deleteBookRowsAction, saveBookRowAction } from "@/app/admin/trade/actions";
+import { deleteBookRowAction, deleteBookRowsAction, saveBookRowAction } from "@/app/admin/(console)/trade/actions";
 import { TradeGrid, Td, Th } from "@/components/admin/trade/live-table";
 import { EmptyState, btnDanger, btnPrimary, btnSecondary, field, input, label, textarea } from "@/components/admin/ui";
 import { emptyBookRow, type BookField, type BookRow, type BookSpec } from "@/lib/trade/book";

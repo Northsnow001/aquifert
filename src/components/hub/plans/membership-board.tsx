@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Check, CheckCircle2, Crown, X } from "lucide-react";
-import { startCheckout, openBillingPortal } from "@/app/hub/billing/actions";
+import { startCheckout, openBillingPortal } from "@/app/hub/(one)/billing/actions";
 import { useI18n } from "@/components/app/i18n";
 import { AccountIntro } from "@/components/hub/kit";
 import { MEMBERSHIP_OFFERS, offerState, type MembershipOffer, type MembershipTier } from "@/lib/aq-modules/membership";

@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { Check, Loader2, Save, Search, X } from "lucide-react";
 import { toast } from "sonner";
-import { saveTelexDefault } from "@/app/hub/prefs-actions";
+import { saveTelexDefault } from "@/app/hub/(one)/prefs-actions";
 import { btnSecondary } from "@/components/app/form";
 import { TELEX_PRODUCTS, type TelexProduct } from "@/lib/aq-modules/types";
 

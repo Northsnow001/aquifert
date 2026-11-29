@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { resetTradeAgentAction, saveTradeAgentAction } from "@/app/admin/trade/actions";
+import { resetTradeAgentAction, saveTradeAgentAction } from "@/app/admin/(console)/trade/actions";
 import { btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import type { TradeAgent } from "@/lib/trade/types";
 

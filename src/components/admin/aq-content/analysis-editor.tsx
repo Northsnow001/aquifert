@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { toast } from "sonner";
-import { saveAnalysisNote } from "@/app/admin/aq-content/actions";
+import { saveAnalysisNote } from "@/app/admin/(console)/aq-content/actions";
 import { ANALYSIS_PRODUCTS, ANALYSIS_REGIONS, DEFAULT_AUTHOR, type TelexOption } from "@/components/admin/aq-content/options";
 import { MarkdownField, StatusToggle } from "@/components/admin/aq-content/shared";
 import { btnPrimary, field, input, label } from "@/components/admin/ui";

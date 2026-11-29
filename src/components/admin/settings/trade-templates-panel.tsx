@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { saveTradeTemplates } from "@/app/admin/settings/actions";
+import { saveTradeTemplates } from "@/app/admin/(console)/settings/actions";
 import { btnPrimary, label, textarea, input } from "@/components/admin/ui";
 
 const TAGS = ["buyer_name", "company", "product", "quantity", "destination", "incoterm", "packing", "delivery_window", "price_per_tonne", "validity", "inquiry_id"];

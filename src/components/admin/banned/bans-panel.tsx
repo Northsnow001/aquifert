@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Ban, History, RotateCcw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { banMemberAction, reinstateMemberAction } from "@/app/admin/banned/actions";
+import { banMemberAction, reinstateMemberAction } from "@/app/admin/(console)/banned/actions";
 import { EmptyState, btnDanger, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
 import type { AccessEvent, BanRecord } from "@/lib/member-access";

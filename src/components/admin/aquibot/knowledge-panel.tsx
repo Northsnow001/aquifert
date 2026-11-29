@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, CircleDashed, Database, FileText, Loader2, Newspaper, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { deleteFailedKnowledge, knowledgeChunks, removeKnowledge, searchIndexText } from "@/app/admin/aquibot/actions";
+import { deleteFailedKnowledge, knowledgeChunks, removeKnowledge, searchIndexText } from "@/app/admin/(console)/aquibot/actions";
 import { eachLimited, indexSourceNow } from "@/components/admin/library-upload";
 import { btnGhost, btnPrimary, btnSecondary, field } from "@/components/admin/ui";
 import type { IndexResult, KnowledgeRow, KnowledgeState } from "@/lib/aquibot-engine/indexer";

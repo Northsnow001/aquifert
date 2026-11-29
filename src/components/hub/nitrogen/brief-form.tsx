@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { ArrowLeft, CalendarDays, Check, CircleAlert, MapPin, RotateCcw, Ship } from "lucide-react";
 import { toast } from "sonner";
-import { generateReport } from "@/app/hub/nitrogen-report/actions";
+import { generateReport } from "@/app/hub/(one)/nitrogen-report/actions";
 import { AquibotAvatar } from "@/components/app/aquibot-avatar";
 import { CountrySelect } from "@/components/app/country-select";
 import { btnPrimary, btnSecondary, fieldClass, hintClass, labelClass, noticeError } from "@/components/app/form";

@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { FlaskConical, History, Radio, RotateCcw, Rocket, Save, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { updateAquibotPrompt, type PromptAction } from "@/app/admin/actions";
+import { updateAquibotPrompt, type PromptAction } from "@/app/admin/(console)/actions";
 import { DiffView, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { btnDanger, btnGhost, btnPrimary, btnSecondary, textarea } from "@/components/admin/ui";
 import { DEFAULT_PROMPT, lineDiff, type AquibotPrompt } from "@/lib/aquibot";

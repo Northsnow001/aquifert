@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deletePorts, resetPortsFromSeed, setPortsActive, setPortsRegion } from "@/app/admin/ports/actions";
+import { deletePorts, resetPortsFromSeed, setPortsActive, setPortsRegion } from "@/app/admin/(console)/ports/actions";
 import { PortEditor } from "@/components/admin/ports/port-editor";
 import { FlagMark } from "@/components/calculators/flag-mark";
 import { Card, EmptyState, btnGhost, btnPrimary, btnSecondary, field } from "@/components/admin/ui";

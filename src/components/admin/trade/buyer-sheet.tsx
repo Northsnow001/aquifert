@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
-import { createBuyerAction, updateBuyerAction } from "@/app/admin/trade/actions";
+import { createBuyerAction, updateBuyerAction } from "@/app/admin/(console)/trade/actions";
 import { btnPrimary, btnSecondary, field, label, textarea } from "@/components/admin/ui";
 import type { TradeBuyer, TradeBuyerDraft } from "@/lib/trade/types";
 

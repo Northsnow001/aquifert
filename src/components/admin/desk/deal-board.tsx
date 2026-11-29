@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { endNegotiationAction, handNegotiationToAgentAction, sendDeskReplyAction } from "@/app/admin/desk/actions";
+import { endNegotiationAction, handNegotiationToAgentAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { ShortlistPanel } from "@/components/admin/desk/shortlist-panel";
 import { AfterPayment } from "@/components/admin/desk/after-payment";
 import { FoEditor } from "@/components/admin/desk/fo-editor";

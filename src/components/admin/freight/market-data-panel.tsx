@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Anchor, ArrowRight, ExternalLink, Fuel, LineChart, RefreshCw, Save, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { refreshBdiNow, refreshBunkerNow, saveBunkerPrices, saveManualBdi } from "@/app/admin/freight-calculator/actions";
+import { refreshBdiNow, refreshBunkerNow, saveBunkerPrices, saveManualBdi } from "@/app/admin/(console)/freight-calculator/actions";
 import { Panel } from "@/components/admin/aquibot/shared";
 import { btnPrimary, btnSecondary, field, label } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";

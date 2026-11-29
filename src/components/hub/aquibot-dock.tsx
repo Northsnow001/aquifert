@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Check, Copy, Expand, Factory, FileText, Newspaper, Radio, Ship, SquarePen, Square, TrendingUp, TriangleAlert, X } from "lucide-react";
-import { getAquibotDockState, type AquibotDockState } from "@/app/hub/aquibot/actions";
+import { getAquibotDockState, type AquibotDockState } from "@/app/hub/(one)/aquibot/actions";
 import { track } from "@/lib/analytics";
 import { AquibotAvatar } from "@/components/app/aquibot-avatar";
 import { closeAquibot } from "@/components/app/aquibot-dock-store";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { estimateLaneAction } from "@/app/admin/aq-analytics/actions";
+import { estimateLaneAction } from "@/app/admin/(console)/aq-analytics/actions";
 import { PRODUCTS, fmtUsd, vesselBand, type LaneEstimate, type LaneEstimateInput } from "@/lib/aq-analytics/contracts";
 import { btnPrimary, input, label } from "@/components/admin/ui";
 

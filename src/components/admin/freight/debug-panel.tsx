@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { clearFreightDebug } from "@/app/admin/freight-calculator/actions";
+import { clearFreightDebug } from "@/app/admin/(console)/freight-calculator/actions";
 import { Card, EmptyState, btnSecondary, field } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
 import type { DebugEntry, DebugLevel } from "@/lib/freight-desk/types";

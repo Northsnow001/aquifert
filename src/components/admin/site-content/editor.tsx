@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, ExternalLink, Eye, EyeOff, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { saveSiteContent } from "@/app/admin/site-content/actions";
+import { saveSiteContent } from "@/app/admin/(console)/site-content/actions";
 import { SaveBar, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { btnGhost, btnSecondary } from "@/components/admin/ui";
 import { LeafInput, ListInput, isWide } from "@/components/admin/site-content/fields";

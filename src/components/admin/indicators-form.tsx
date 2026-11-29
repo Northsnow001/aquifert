@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, LoaderCircle, Minus, Plus } from "lucide-react";
-import { saveIndicatorReadings } from "@/app/admin/actions";
+import { saveIndicatorReadings } from "@/app/admin/(console)/actions";
 import { field, label, textarea } from "@/components/admin/ui";
 import { formatStamp, type Indicator } from "@/lib/content-types";
 

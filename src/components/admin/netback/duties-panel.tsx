@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { saveDuties } from "@/app/admin/netback/actions";
+import { saveDuties } from "@/app/admin/(console)/netback/actions";
 import { SaveBar, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { FlagMark } from "@/components/calculators/flag-mark";
 import { Card, CardHeader, EmptyState, btnGhost, btnSecondary, field, label, textarea } from "@/components/admin/ui";

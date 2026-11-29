@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MessageCircle, Pencil, X } from "lucide-react";
-import { getBuyerThreadAction } from "@/app/admin/trade/actions";
+import { getBuyerThreadAction } from "@/app/admin/(console)/trade/actions";
 import { btnGhost, btnSecondary } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
 import type { BuyerAuditLine } from "@/lib/desk-hitl/audit";

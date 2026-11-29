@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ArrowRight } from "lucide-react";
-import { savePersona } from "@/app/hub/prefs-actions";
+import { savePersona } from "@/app/hub/(one)/prefs-actions";
 import { AquibotAvatar } from "@/components/app/aquibot-avatar";
 import { FeedThumb, FreshnessBadge, TONE_LABEL, ToneBadge } from "@/components/hub/kit";
 import { interpret, PERSONAS, type Persona, type TelexProduct, type Tone } from "@/lib/aq-modules/types";

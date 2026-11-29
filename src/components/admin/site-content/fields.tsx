@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, Film, ImageIcon, Loader2, Plus, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { uploadSiteImage } from "@/app/admin/site-content/actions";
+import { uploadSiteImage } from "@/app/admin/(console)/site-content/actions";
 import { btnGhost, btnSecondary, input, label as labelClass, textarea } from "@/components/admin/ui";
 import { BUILT_IN_IMAGES, BUILT_IN_VIDEOS, LINK_SUGGESTIONS } from "@/lib/site-content/library";
 import { SITE_ICON_NAMES, isValidLink, isValidMedia } from "@/lib/site-content/normalize";

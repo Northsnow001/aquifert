@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { saveSupplyDemand } from "@/app/admin/aq-content/actions";
+import { saveSupplyDemand } from "@/app/admin/(console)/aq-content/actions";
 import { MarkdownField } from "@/components/admin/aq-content/shared";
 import { CardHeader, btnGhost, btnPrimary, btnSecondary, field } from "@/components/admin/ui";
 import type { BalanceRow, SupplyDemand, Trend } from "@/lib/aq-modules/types";

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Copy, Eye, EyeOff, GripVertical, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { saveFreightBoard } from "@/app/admin/actions";
+import { saveFreightBoard } from "@/app/admin/(console)/actions";
 import { btnGhost, btnPrimary, btnSecondary, field, label, textarea } from "@/components/admin/ui";
 import { FreightCommentary, FreightTable } from "@/components/hub/freight-board";
 import { formatStamp, newId, type FreightBoard, type FreightFixture } from "@/lib/content-types";

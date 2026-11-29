@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ChevronRight, History, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { clearAquibotLogs } from "@/app/admin/aquibot/actions";
+import { clearAquibotLogs } from "@/app/admin/(console)/aquibot/actions";
 import { btnSecondary } from "@/components/admin/ui";
 import type { LogKind, LogRow } from "@/lib/aquibot-engine/store";
 import { Panel } from "./shared";

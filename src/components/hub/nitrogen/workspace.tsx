@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ArrowRight, Crown, FileText, FlaskConical, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteReport } from "@/app/hub/nitrogen-report/actions";
+import { deleteReport } from "@/app/hub/(one)/nitrogen-report/actions";
 import { btnPrimary, btnSecondary } from "@/components/app/form";
 import { EmptyPanel, Panel } from "@/components/hub/kit";
 import { NitrogenBriefForm } from "@/components/hub/nitrogen/brief-form";

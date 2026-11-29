@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { BellPlus, BellRing, Check, ChevronDown, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { btnPrimary, btnSecondary, fieldClass, hintClass, labelClass } from "@/components/app/form";
-import { createAlert, removeAlert, saveBriefPrefs, toggleAlert } from "@/app/hub/analytics/actions";
+import { createAlert, removeAlert, saveBriefPrefs, toggleAlert } from "@/app/hub/(one)/analytics/actions";
 import { MAX_ALERTS, num } from "@/components/hub/analytics/format";
 import { Switch } from "@/components/hub/analytics/switch";
 import { segItem, segOff, segOn, segWrap } from "@/components/hub/analytics/ui";

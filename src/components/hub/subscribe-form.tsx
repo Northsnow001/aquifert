@@ -1,4 +1,4 @@
-import { openBillingPortal, startCheckout } from "@/app/hub/billing/actions";
+import { openBillingPortal, startCheckout } from "@/app/hub/(one)/billing/actions";
 import type { BillingOffer } from "@/lib/billing/catalog";
 
 /** Starts Stripe Checkout. The label is the button the member already sees on the plan. */

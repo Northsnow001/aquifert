@@ -13,7 +13,7 @@ import {
   sendFirmOfferToBuyerAction,
   sendMillFirmOfferAction,
   uploadFoAttachmentAction,
-} from "@/app/admin/desk/actions";
+} from "@/app/admin/(console)/desk/actions";
 import { DocEditor } from "@/components/admin/doc-editor";
 import { btnDanger, btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";

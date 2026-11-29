@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { inviteMemberAction } from "@/app/admin/members/actions";
+import { inviteMemberAction } from "@/app/admin/(console)/members/actions";
 import { btnPrimary, Card, CardHeader, input, label } from "@/components/admin/ui";
 import { PLAN_LABEL } from "@/lib/aq-modules/types";
 import type { Plan } from "@/lib/session-shared";

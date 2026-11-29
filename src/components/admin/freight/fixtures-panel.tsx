@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Layers, Pencil, Plus, ScanText, Search, TableProperties, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { clearFixtureBatch, deleteFixtures, setFixtureStatus } from "@/app/admin/freight-calculator/actions";
+import { clearFixtureBatch, deleteFixtures, setFixtureStatus } from "@/app/admin/(console)/freight-calculator/actions";
 import { BenchmarkTester, type BenchmarkResult } from "@/components/admin/freight/benchmark-tester";
 import { FixtureForm, MATCH_STYLE, matchText } from "@/components/admin/freight/fixture-form";
 import { FixtureImport } from "@/components/admin/freight/fixture-import";

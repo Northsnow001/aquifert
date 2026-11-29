@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { saveBriefingIssue } from "@/app/admin/aq-content/actions";
+import { saveBriefingIssue } from "@/app/admin/(console)/aq-content/actions";
 import { SUMMARY_LIMIT } from "@/components/admin/aq-content/options";
 import { MarkdownField, StatusToggle } from "@/components/admin/aq-content/shared";
 import { btnPrimary, field, input, label, textarea } from "@/components/admin/ui";

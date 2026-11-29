@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { CircleAlert } from "lucide-react";
-import { deleteAccount, type DeleteState } from "@/app/hub/account/actions";
+import { deleteAccount, type DeleteState } from "@/app/hub/(one)/account/actions";
 import { noticeError } from "@/components/app/form";
 
 const btnDanger =

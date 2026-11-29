@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { aqZeroGate } from "@/lib/aq-zero/gate";
 import { createFirmRequest, memberProfile, saveMemberAnswers, withdrawRequest } from "@/lib/aq-zero/members";
-import { listCostLines, listLivePrices } from "@/lib/aq-zero/store";
+import { listCatalogueProducts, listCostLines, listLivePrices } from "@/lib/aq-zero/store";
+import type { WelcomeAnswers } from "@/lib/aq-zero/welcome";
 
 export async function saveOnboardingAction(formData: FormData) {
   const { user } = await aqZeroGate("/hub/aq-zero/onboarding");
@@ -64,6 +65,31 @@ export async function requestOfferAction(formData: FormData) {
   });
   revalidatePath("/hub/aq-zero/requests");
   redirect(`/hub/aq-zero/requests?sent=${encodeURIComponent(created.code)}`);
+}
+
+export async function saveWelcomeAction(answers: WelcomeAnswers): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const { user } = await aqZeroGate("/hub/aq-zero");
+    const products = await listCatalogueProducts();
+    const ids = products.filter((product) => answers.prod.includes(String(product.name))).map((product) => String(product.id));
+    await saveMemberAnswers(user.id, {
+      ...answers,
+      company_type: answers.biz.join(", "),
+      country: answers.ctry.join(", "),
+      destinations: answers.port,
+      interests: answers.top,
+      alert_channels: answers.chan,
+      buying_frequency: answers.freq[0] ?? "",
+      followed_products: ids,
+      followed_product_names: answers.prod,
+    }, true);
+    revalidatePath("/hub/aq-zero");
+    revalidatePath("/hub/aq-zero/preferences");
+    revalidatePath("/hub/aq-zero/catalogue");
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "The preferences could not be saved." };
+  }
 }
 
 export async function withdrawAction(formData: FormData) {

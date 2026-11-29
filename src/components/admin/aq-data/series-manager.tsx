@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardPaste, Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { addSeries, deleteSeries, importSeriesPoints, saveSeriesMeta } from "@/app/admin/aq-data/actions";
+import { addSeries, deleteSeries, importSeriesPoints, saveSeriesMeta } from "@/app/admin/(console)/aq-data/actions";
 import { EmptyState, Pill, btnDanger, btnGhost, btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { Sparkline } from "@/components/hub/kit";
 import { parsePoints } from "@/lib/aq-modules/signal";

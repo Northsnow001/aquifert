@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { CalendarRange, Check, Copy, FileText, FlaskConical, History, Lock, Newspaper, Route, Send, SquarePen, Square, Trash2, TriangleAlert, User } from "lucide-react";
 import { toast } from "sonner";
-import { deleteMyAquibotSession } from "@/app/hub/aquibot/actions";
+import { deleteMyAquibotSession } from "@/app/hub/(one)/aquibot/actions";
 import { track } from "@/lib/analytics";
 import { AquibotAvatar } from "@/components/app/aquibot-avatar";
 import { useI18n } from "@/components/app/i18n";

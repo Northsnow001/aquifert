@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, Download, FileJson, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { discardWpImport, downloadWpFile, finishWpDownloads, previewWpImport, runWpImport } from "@/app/admin/import/actions";
+import { discardWpImport, downloadWpFile, finishWpDownloads, previewWpImport, runWpImport } from "@/app/admin/(console)/import/actions";
 import { Panel, Switch } from "@/components/admin/aquibot/shared";
 import { btnGhost, btnPrimary, btnSecondary, field, label } from "@/components/admin/ui";
 import { formatBytes, type TelexAccess } from "@/lib/content-types";

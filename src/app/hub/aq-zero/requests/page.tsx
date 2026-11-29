@@ -1,46 +1,65 @@
-import { btnSecondary } from "@/components/app/form";
+import { OffersBoard, type OfferCard } from "@/components/aq-zero/portal/offers-board";
+import { withdrawAction } from "@/app/hub/aq-zero/actions";
 import { formatWhen } from "@/lib/aq-zero/dates";
 import { aqZeroGate } from "@/lib/aq-zero/gate";
-import { requestStatusLabel } from "@/lib/aq-zero/labels";
-import { memberRequests } from "@/lib/aq-zero/members";
-import { withdrawAction } from "@/app/hub/aq-zero/actions";
+import { fromMinor } from "@/lib/aq-zero/money";
+import { memberRequestLines } from "@/lib/aq-zero/members";
 
 export const dynamic = "force-dynamic";
+
+function groupOf(status: string): OfferCard["group"] {
+  if (["offers"].includes(status)) return "Offer issued";
+  if (["awarded", "execution", "shipped", "completed"].includes(status)) return "Accepted";
+  if (["withdrawn", "not_filled", "cancelled"].includes(status)) return "Expired";
+  return "In progress";
+}
+
+function stageOf(status: string) {
+  if (status === "submitted") return 0;
+  if (status === "sent") return 1;
+  if (status === "offers") return 3;
+  if (["awarded", "execution", "shipped", "completed"].includes(status)) return 4;
+  return 2;
+}
 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
   const { user } = await aqZeroGate("/hub/aq-zero/requests");
   const { sent } = await searchParams;
-  const requests = await memberRequests(user.id);
+  const rows = await memberRequestLines(user.id);
+  const offers: OfferCard[] = rows.map(({ request, lines }) => {
+    const first = lines[0];
+    const snapshot = first?.snapshot && typeof first.snapshot === "object" ? (first.snapshot as Record<string, unknown>) : {};
+    const currency = String(snapshot.currency || "USD");
+    const minor = Number(snapshot.price_minor);
+    const status = String(request.status);
+    return {
+      id: String(request.id),
+      code: String(request.code),
+      product: String(first?.product_label || ""),
+      quantity: first?.quantity_t != null ? `${first.quantity_t} MT` : "Quantity to confirm",
+      destination: String(first?.destination || ""),
+      status,
+      group: groupOf(status),
+      stage: stageOf(status),
+      submittedAt: request.submitted_at ? String(request.submitted_at) : "",
+      validUntil: snapshot.valid_until ? String(snapshot.valid_until) : null,
+      price: Number.isFinite(minor) ? `${currency} ${fromMinor(minor, currency).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / MT` : "",
+      tradeHref: ["awarded", "execution", "shipped", "completed"].includes(status) ? "/hub/trade" : null,
+    };
+  });
+  const withdrawable = rows.find(({ request }) => String(request.status) === "submitted");
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
-      <h1 className="text-[26px] font-semibold text-ink">Firm offer requests</h1>
-      {sent ? <p className="rounded-xl border border-[#cdebd8] bg-[#f1faf4] px-4 py-3 text-[15px] text-[#1f7a45]">Request {sent} has been sent to the desk.</p> : null}
-      <div className="aq-card overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-[14px]">
-          <thead className="border-b border-border text-[12px] uppercase tracking-wide text-dim">
-            <tr>{["Request", "Date", "Status", ""].map((heading) => <th key={heading || "action"} className="px-4 py-3 font-semibold">{heading}</th>)}</tr>
-          </thead>
-          <tbody>
-            {requests.length === 0 ? (
-              <tr><td className="px-4 py-8 text-mid" colSpan={4}>You have not sent a firm offer request yet.</td></tr>
-            ) : requests.map((request) => (
-              <tr key={String(request.id)} className="border-b border-border last:border-0">
-                <td className="px-4 py-3 font-medium text-ink">{String(request.code)}</td>
-                <td className="px-4 py-3 text-mid">{formatWhen(request.submitted_at ? String(request.submitted_at) : null)}</td>
-                <td className="px-4 py-3 text-mid">{requestStatusLabel(String(request.status))}</td>
-                <td className="px-4 py-3">
-                  {String(request.status) === "submitted" ? (
-                    <form action={withdrawAction}>
-                      <input type="hidden" name="requestId" value={String(request.id)} />
-                      <button className={btnSecondary} type="submit">Withdraw</button>
-                    </form>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <section>
+      <div className="aqz-eyb">FIRM OFFERS</div>
+      <h2 style={{ fontSize: 32, fontWeight: 800 }}>Requests and offers</h2>
+      {sent ? <p className="aqz-card" style={{ padding: 14, margin: "12px 0", background: "var(--aqz-ok-soft)" }}>Request {sent} has been sent to the desk. {formatWhen(new Date().toISOString())}.</p> : null}
+      <OffersBoard offers={offers} />
+      {withdrawable ? (
+        <form action={withdrawAction} style={{ marginTop: 12 }}>
+          <input type="hidden" name="requestId" value={String(withdrawable.request.id)} />
+          <button className="aqz-btn aqz-btn-ghost" type="submit">Withdraw {String(withdrawable.request.code)}</button>
+        </form>
+      ) : null}
+    </section>
   );
 }

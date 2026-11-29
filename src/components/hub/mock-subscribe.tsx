@@ -1,4 +1,4 @@
-import { startMockSubscription } from "@/app/hub/onboarding-actions";
+import { startMockSubscription } from "@/app/hub/(one)/onboarding-actions";
 
 /** Admin-only stand-in for Stripe. Members do not see this. */
 export function MockSubscribe({ subscribed }: { subscribed: boolean }) {

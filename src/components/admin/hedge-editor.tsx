@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ClipboardPaste, Copy, Eye, FilePlus2, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { deleteHedgeReport, saveHedgeReport } from "@/app/admin/actions";
+import { deleteHedgeReport, saveHedgeReport } from "@/app/admin/(console)/actions";
 import { btnDanger, btnPrimary, btnSecondary, field, input, label, textarea } from "@/components/admin/ui";
 import { HedgeMatrix } from "@/components/hub/hedge-matrix";
 import {

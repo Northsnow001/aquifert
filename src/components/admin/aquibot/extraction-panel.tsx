@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { FileText, Image as ImageIcon, Radio, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { saveAquibotExtraction } from "@/app/admin/actions";
+import { saveAquibotExtraction } from "@/app/admin/(console)/actions";
 import { DiffView, SaveBar, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { btnGhost, textarea } from "@/components/admin/ui";
 import { DEFAULT_EXTRACTION, lineDiff, type ExtractionRules } from "@/lib/aquibot";

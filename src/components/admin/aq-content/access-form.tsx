@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, CircleAlert, LoaderCircle } from "lucide-react";
-import { saveAqAccess } from "@/app/admin/aq-content/actions";
+import { saveAqAccess } from "@/app/admin/(console)/aq-content/actions";
 import { CardHeader, field } from "@/components/admin/ui";
 import { MODULES, PLAN_LABEL, PLAN_RANK, type AccessRules, type Aq1Limits, type PlanLimits } from "@/lib/aq-modules/types";
 import { formatStamp } from "@/lib/content-types";

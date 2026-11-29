@@ -11,7 +11,7 @@ import {
   saveIndicationDraftAction,
   setBuyerPlanAction,
   setOfferShortlistAction,
-} from "@/app/admin/desk/actions";
+} from "@/app/admin/(console)/desk/actions";
 import { btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { indicationDraftText } from "@/lib/desk-hitl/gates";

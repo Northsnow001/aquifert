@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, ImagePlus, Loader2, Paperclip, Trash2, X } from "lucide-react";
-import { saveTelex } from "@/app/admin/actions";
+import { saveTelex } from "@/app/admin/(console)/actions";
 import { DocEditor } from "@/components/admin/doc-editor";
 import { PendingButton } from "@/components/admin/form-controls";
 import { TelexDocumentsField, docRows, type DocRow } from "@/components/admin/telex-documents-field";

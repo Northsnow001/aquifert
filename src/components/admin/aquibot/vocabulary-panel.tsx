@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { ArrowRight, ChevronDown, CircleAlert, CopyPlus, FlaskConical, Replace, RotateCcw, TextSearch, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { saveAquibotVocabulary } from "@/app/admin/actions";
+import { saveAquibotVocabulary } from "@/app/admin/(console)/actions";
 import { Panel, SaveBar, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { btnGhost, input, textarea } from "@/components/admin/ui";
 import { DEFAULT_STOP_WORDS, DEFAULT_SYNONYMS, effectiveSynonyms, parseStopWords, parseSynonyms, previewQuery } from "@/lib/aquibot";

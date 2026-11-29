@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { saveSignalWindow } from "@/app/hub/prefs-actions";
+import { saveSignalWindow } from "@/app/hub/(one)/prefs-actions";
 
 /** 7/30/60/90-day switch. The choice goes in the URL and is saved as the member's default window. */
 export function SignalWindow({ windows, value }: { windows: readonly number[]; value: number }) {

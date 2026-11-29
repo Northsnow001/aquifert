@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteAnalysisNote, deleteBriefingIssue } from "@/app/admin/aq-content/actions";
+import { deleteAnalysisNote, deleteBriefingIssue } from "@/app/admin/(console)/aq-content/actions";
 import { DocEditor } from "@/components/admin/doc-editor";
 import { btnDanger, btnGhost } from "@/components/admin/ui";
 import type { PublishState } from "@/lib/aq-modules/types";

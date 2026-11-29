@@ -177,6 +177,16 @@ export async function createFirmRequest(memberId: string, input: {
   return { id: requestId, code: String(code) };
 }
 
+export async function memberRequestLines(memberId: string) {
+  const requests = await memberRequests(memberId);
+  const db = dataClient();
+  if (!db || !requests.length) return requests.map((request) => ({ request, lines: [] as Row[] }));
+  const ids = requests.map((request) => text(request.id)).filter(Boolean);
+  const { data, error } = await db.from("aqz_request_lines").select("*").in("request_id", ids);
+  const lines = error ? [] : ((data ?? []) as Row[]);
+  return requests.map((request) => ({ request, lines: lines.filter((line) => text(line.request_id) === text(request.id)) }));
+}
+
 export async function memberRequests(memberId: string) {
   const db = dataClient();
   if (!db) return [] as Row[];

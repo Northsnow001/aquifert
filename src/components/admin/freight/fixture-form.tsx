@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { ArrowRight, Save, X } from "lucide-react";
 import { toast } from "sonner";
-import { saveFixture } from "@/app/admin/freight-calculator/actions";
+import { saveFixture } from "@/app/admin/(console)/freight-calculator/actions";
 import { FlagMark } from "@/components/calculators/flag-mark";
 import { btnPrimary, btnSecondary, field, label } from "@/components/admin/ui";
 import { geoKey, resolveLeg, type LegGeo, type PortIndex } from "@/lib/freight-desk/benchmark";

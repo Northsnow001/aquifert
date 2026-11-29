@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MessageCircle, Plus, QrCode, Search, Trash2, Warehouse } from "lucide-react";
 import { toast } from "sonner";
-import { deleteSuppliersAction, inviteAllWaitingAction, inviteSupplierAction } from "@/app/admin/trade/actions";
+import { deleteSuppliersAction, inviteAllWaitingAction, inviteSupplierAction } from "@/app/admin/(console)/trade/actions";
 import { SupplierSheet } from "@/components/admin/trade/supplier-sheet";
 import { SupplierThread } from "@/components/admin/trade/supplier-thread";
 import { TradeLive } from "@/components/admin/trade/live-table";

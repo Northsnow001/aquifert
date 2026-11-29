@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CircleAlert, Mail, RotateCcw, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { saveFormEmails, sendTestEmail } from "@/app/admin/settings/actions";
+import { saveFormEmails, sendTestEmail } from "@/app/admin/(console)/settings/actions";
 import { Panel, SaveBar, Switch, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { btnGhost, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { formEmail, sampleFor } from "@/lib/desk-settings/forms";

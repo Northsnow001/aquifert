@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Anchor, Gauge, Landmark, RotateCcw, Ship, Truck } from "lucide-react";
 import { toast } from "sonner";
-import { saveNetbackSettings } from "@/app/admin/netback/actions";
+import { saveNetbackSettings } from "@/app/admin/(console)/netback/actions";
 import { NumberField, Panel, SaveBar, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { btnGhost } from "@/components/admin/ui";
 import { formatDay } from "@/lib/content-types";

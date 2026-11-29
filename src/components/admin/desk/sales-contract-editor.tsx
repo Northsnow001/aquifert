@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { issueSupplierPackAction, saveSalesContractDraftAction, sendSalesContractAndSupplierPackAction } from "@/app/admin/desk/actions";
+import { issueSupplierPackAction, saveSalesContractDraftAction, sendSalesContractAndSupplierPackAction } from "@/app/admin/(console)/desk/actions";
 import { btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import { salesContractFromPi } from "@/lib/firm-order/from-deal";

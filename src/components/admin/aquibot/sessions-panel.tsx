@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Download, FlaskConical, MessagesSquare, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteAquibotSession } from "@/app/admin/aquibot/actions";
+import { deleteAquibotSession } from "@/app/admin/(console)/aquibot/actions";
 import { Markdown } from "@/components/hub/markdown";
 import { btnGhost, btnSecondary, field } from "@/components/admin/ui";
 import { planName } from "@/lib/aq-modules/types";

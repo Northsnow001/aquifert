@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { toast } from "sonner";
-import { generateDevQuotesAction, listDevQuoteRfqsAction } from "@/app/admin/trade/actions";
+import { generateDevQuotesAction, listDevQuoteRfqsAction } from "@/app/admin/(console)/trade/actions";
 import { btnSecondary, input } from "@/components/admin/ui";
 
 type RfqOption = {

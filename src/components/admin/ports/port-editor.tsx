@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, CheckCircle2, ExternalLink, Save, X } from "lucide-react";
 import { toast } from "sonner";
-import { savePort } from "@/app/admin/ports/actions";
+import { savePort } from "@/app/admin/(console)/ports/actions";
 import { FlagMark } from "@/components/calculators/flag-mark";
 import { btnPrimary, btnSecondary, field, label } from "@/components/admin/ui";
 import { countryCode } from "@/lib/flags";

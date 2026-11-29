@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Bot, CalendarRange, Cpu, FileSearch, Gauge, MessagesSquare, RotateCcw, Ship, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { saveAquibotSettings } from "@/app/admin/actions";
+import { saveAquibotSettings } from "@/app/admin/(console)/actions";
 import { NumberField, Panel, SaveBar, Switch, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { btnGhost, field, label, textarea } from "@/components/admin/ui";
 import { AQUIBOT_MODELS, DEFAULT_SETTINGS, type AquibotSettings } from "@/lib/aquibot";

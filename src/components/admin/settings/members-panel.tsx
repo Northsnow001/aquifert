@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, ListChecks, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { saveMemberRules } from "@/app/admin/settings/actions";
+import { saveMemberRules } from "@/app/admin/(console)/settings/actions";
 import { Panel, SaveBar, useEditorGuards } from "@/components/admin/aquibot/shared";
 import { input, label, textarea } from "@/components/admin/ui";
 import {
