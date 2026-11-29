@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
-import { BillingError, beginCheckout, beginPortal } from "@/lib/billing/stripe";
+import { BillingError, beginCheckout, beginPortal, keepSubscription, scheduleCancellation } from "@/lib/billing/stripe";
 import { checkoutCancelPath, isBillingOffer } from "@/lib/billing/catalog";
 import { getSession } from "@/lib/session";
 
@@ -29,7 +29,42 @@ export async function startCheckout(form: FormData) {
   }
 }
 
-/** Opens Stripe's customer portal so the member can update the card or cancel. */
+function subscriptionId(form: FormData) {
+  const id = String(form.get("subscription") ?? "");
+  return id.startsWith("sub_") ? id : "";
+}
+
+/** Cancels AQ Analytics or AQ Zero at the end of the period already paid. */
+export async function cancelSubscription(form: FormData) {
+  const user = await getSession();
+  if (!user) redirect("/login?redirect_to=/hub/account/billing");
+  const id = subscriptionId(form);
+  if (form.get("confirm") !== "yes" || !id) redirect("/hub/account/billing?billing=confirm");
+  try {
+    await scheduleCancellation(user.id, id);
+  } catch (error) {
+    if (redirectError(error)) throw error;
+    redirect("/hub/account/billing?billing=stripe");
+  }
+  redirect("/hub/account/billing?billing=ending");
+}
+
+/** Keeps a subscription that was set to end, while the paid period is still running. */
+export async function resumeSubscription(form: FormData) {
+  const user = await getSession();
+  if (!user) redirect("/login?redirect_to=/hub/account/billing");
+  const id = subscriptionId(form);
+  if (!id) redirect("/hub/account/billing?billing=stripe");
+  try {
+    await keepSubscription(user.id, id);
+  } catch (error) {
+    if (redirectError(error)) throw error;
+    redirect("/hub/account/billing?billing=stripe");
+  }
+  redirect("/hub/account/billing?billing=kept");
+}
+
+/** Opens Stripe's customer portal so the member can update the card. */
 export async function openBillingPortal() {
   const user = await getSession();
   if (!user) redirect("/login?redirect_to=/hub/account/billing");

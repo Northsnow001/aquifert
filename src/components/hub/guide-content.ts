@@ -233,7 +233,7 @@ const ALL_SECTIONS: GuideSection[] = [
     aliases: ["billing"],
     body: [
       "AQ ONE is the free plan. Membership shows the paid options as cards: AQ Zero Sprout (up to 200 tonnes a month), AQ Zero Harvest (201 to 600 tonnes) and AQ Zero Scale (unlimited) are AQ ZERO memberships that replace the margin on every quote, and AQ Analytics adds licensed market data without physical trading. Select a card and send the request; the desk confirms pricing, moves your account, and you can follow the request's status on the same page. A table below compares the modules and allowances of each plan.",
-      "Billing shows your plan, the contact the desk invoices, and your invoices and payment history. The desk handles billing directly, so a person is always on hand for questions.",
+      "Billing shows the current subscription invoice, the payment history, and cancellation for AQ Analytics or AQ Zero. Cancellation takes effect at the end of the period already paid. The desk is still there for a billing email, VAT details or a question about an invoice.",
     ],
   },
   {
@@ -243,7 +243,7 @@ const ALL_SECTIONS: GuideSection[] = [
     summary: "Profile, password and legal notices.",
     href: "/hub/account",
     body: [
-      "Profile holds your name, email and billing address. Password lets you change how you sign in. Legal sets out how calculator outputs are meant to be used: as estimates, not fixtures, offers or customs advice.",
+      "Profile holds your name, email and billing address, and it is where you delete the account. Password lets you change how you sign in. Legal sets out how calculator outputs are meant to be used: as estimates, not fixtures, offers or customs advice.",
     ],
   },
   {

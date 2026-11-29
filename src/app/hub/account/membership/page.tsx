@@ -48,7 +48,7 @@ const FAQ = [
   },
   {
     q: "How am I billed?",
-    a: "You pay by card on Stripe. The plan opens as soon as the payment succeeds, and the Billing page opens Stripe's portal for the card, invoices and cancellation.",
+    a: "You pay by card on Stripe. The plan opens as soon as the payment succeeds. Billing shows the subscription invoice, the payment history and cancellation. The card itself is updated in Stripe's portal.",
   },
 ];
 

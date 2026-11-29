@@ -5,6 +5,7 @@ import Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SessionUser } from "@/lib/session-shared";
 import { checkoutCancelPath, isBillingOffer, offerAccess, offerForPrice, priceIdFor, productHome, type BillingOffer } from "@/lib/billing/catalog";
+import { BILLING_EMPTY, offerName, reasonLabel, unixIso, type BillingView, type InvoiceStatus, type InvoiceView, type SubscriptionView } from "@/lib/billing/view";
 
 export class BillingError extends Error {
   constructor(public code: "missing_key" | "missing_price" | "stripe" | "forbidden" | "incomplete" | "portal") {
@@ -139,6 +140,131 @@ export async function applySubscriptionEvent(subscription: Stripe.Subscription) 
   const userId = subscription.metadata?.userId;
   if (!offer || !userId) return;
   await grantSubscription({ userId, offer, customerId, subscriptionId: subscription.id });
+}
+
+const LIVE = new Set(["active", "trialing", "past_due"]);
+
+function asInvoiceStatus(status: Stripe.Invoice.Status | null): InvoiceStatus {
+  if (status === "paid" || status === "open" || status === "void" || status === "uncollectible" || status === "draft") return status;
+  return "draft";
+}
+
+function mapInvoice(invoice: Stripe.Invoice): InvoiceView {
+  const line = invoice.lines?.data?.[0]?.description?.trim();
+  return {
+    id: invoice.id,
+    number: invoice.number ?? invoice.id,
+    created: unixIso(invoice.created),
+    periodStart: unixIso(invoice.period_start),
+    periodEnd: unixIso(invoice.period_end),
+    currency: invoice.currency,
+    total: invoice.total,
+    status: asInvoiceStatus(invoice.status),
+    description: line || reasonLabel(invoice.billing_reason),
+    hostedUrl: invoice.hosted_invoice_url ?? null,
+    pdfUrl: invoice.invoice_pdf ?? null,
+  };
+}
+
+function subscriptionStatus(status: Stripe.Subscription.Status): SubscriptionView["status"] {
+  if (status === "active" || status === "trialing" || status === "past_due" || status === "canceled") return status;
+  return "other";
+}
+
+function mapSubscription(subscription: Stripe.Subscription, invoices: InvoiceView[]): SubscriptionView {
+  const item = subscription.items.data[0];
+  const price = item?.price;
+  const offer = isBillingOffer(subscription.metadata?.offer) ? subscription.metadata.offer : price?.id ? offerForPrice(price.id) : null;
+  const latestId = typeof subscription.latest_invoice === "string" ? subscription.latest_invoice : subscription.latest_invoice?.id;
+  const latest = (latestId ? invoices.find((invoice) => invoice.id === latestId) : null) ?? (subscription.latest_invoice && typeof subscription.latest_invoice !== "string" ? mapInvoice(subscription.latest_invoice) : null);
+  return {
+    id: subscription.id,
+    name: offerName(offer, price?.nickname || "Subscription"),
+    status: subscriptionStatus(subscription.status),
+    cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    periodEnd: item ? unixIso(item.current_period_end) : null,
+    amount: price?.unit_amount ?? null,
+    currency: price?.currency ?? subscription.currency,
+    interval: price?.recurring?.interval ?? null,
+    invoice: latest && latest.status !== "draft" ? latest : null,
+  };
+}
+
+async function ownedSubscription(stripe: Stripe, row: BillingRow) {
+  if (!row.stripe_customer_id) return null;
+  if (row.stripe_subscription_id) {
+    try {
+      const stored = await stripe.subscriptions.retrieve(row.stripe_subscription_id, { expand: ["latest_invoice"] });
+      if (customerIdOf(stored.customer) === row.stripe_customer_id && stored.status !== "canceled") return stored;
+    } catch {
+      /* The stored id can lapse. The customer's live subscription is the fallback. */
+    }
+  }
+  const listed = await stripe.subscriptions.list({ customer: row.stripe_customer_id, status: "all", limit: 10, expand: ["data.latest_invoice"] });
+  return listed.data.find((subscription) => LIVE.has(subscription.status)) ?? null;
+}
+
+/** The member's subscription invoice and the invoices Stripe has issued for that customer. */
+export async function memberBilling(userId: string): Promise<BillingView> {
+  let stripe: Stripe;
+  try {
+    stripe = stripeClient();
+  } catch (error) {
+    if (error instanceof BillingError && error.code === "missing_key") return { ...BILLING_EMPTY, configured: false };
+    return { ...BILLING_EMPTY, unavailable: true };
+  }
+  try {
+    const row = await billingRow(userId);
+    if (!row?.stripe_customer_id) return BILLING_EMPTY;
+    const [listed, subscription] = await Promise.all([
+      stripe.invoices.list({ customer: row.stripe_customer_id, limit: 24 }),
+      ownedSubscription(stripe, row),
+    ]);
+    const invoices = listed.data.map(mapInvoice).filter((invoice) => invoice.status !== "draft");
+    return { configured: true, unavailable: false, subscription: subscription ? mapSubscription(subscription, invoices) : null, invoices };
+  } catch {
+    return { ...BILLING_EMPTY, unavailable: true };
+  }
+}
+
+async function ownedByMember(userId: string, subscriptionId: string) {
+  const stripe = stripeClient();
+  const row = await billingRow(userId);
+  if (!row?.stripe_customer_id || !subscriptionId.startsWith("sub_")) throw new BillingError("forbidden");
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  if (customerIdOf(subscription.customer) !== row.stripe_customer_id) throw new BillingError("forbidden");
+  if (!LIVE.has(subscription.status)) throw new BillingError("incomplete");
+  return { stripe, subscription };
+}
+
+/** Stops every live subscription before the login is removed, so billing does not continue. */
+export async function cancelForAccountDeletion(userId: string) {
+  try {
+    const stripe = stripeClient();
+    const row = await billingRow(userId);
+    if (!row?.stripe_customer_id) return;
+    const listed = await stripe.subscriptions.list({ customer: row.stripe_customer_id, status: "all", limit: 20 });
+    await Promise.all(listed.data.filter((subscription) => LIVE.has(subscription.status)).map((subscription) => stripe.subscriptions.cancel(subscription.id)));
+  } catch (error) {
+    if (error instanceof BillingError) return;
+    console.error("[billing] cancel on account deletion", error);
+  }
+}
+
+/** Ends AQ Analytics or AQ Zero at the close of the period already paid for. */
+export async function scheduleCancellation(userId: string, subscriptionId: string) {
+  const { stripe, subscription } = await ownedByMember(userId, subscriptionId);
+  if (!subscription.cancel_at_period_end) {
+    await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true });
+  }
+}
+
+/** Withdraws a cancellation that has not reached the end of the period. */
+export async function keepSubscription(userId: string, subscriptionId: string) {
+  const { stripe, subscription } = await ownedByMember(userId, subscriptionId);
+  if (subscription.cancel_at_period_end) {
+    await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: false });
+  }
 }
 
 export async function beginPortal(userId: string) {
