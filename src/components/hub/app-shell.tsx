@@ -250,6 +250,7 @@ export function AppShell({
   theme: initialTheme = "light",
   ticker,
   access = CLOSED_ACCESS,
+  buyerTrades = false,
   rail,
   children,
 }: {
@@ -259,6 +260,7 @@ export function AppShell({
   theme?: Theme;
   ticker?: React.ReactNode;
   access?: ProductAccess;
+  buyerTrades?: boolean;
   rail?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -290,7 +292,7 @@ export function AppShell({
     };
   }, [drawer]);
 
-  const nav = useMemo(() => navFor(user.plan, admin, access.analytics), [user.plan, admin, access.analytics]);
+  const nav = useMemo(() => navFor(user.plan, admin, access.analytics, buyerTrades), [user.plan, admin, access.analytics, buyerTrades]);
   const hubTabs = useMemo(() => tabsFor(nav, unlocked, { plan: user.plan, admin, access }), [nav, unlocked, user.plan, admin, access]);
   const palette = useMemo<PaletteItem[]>(() => {
     const pages: PaletteItem[] = nav.map((item) => ({

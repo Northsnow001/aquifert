@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdminUser } from "@/lib/admin-access";
+import { tradeFlags } from "@/lib/trade-execution/flags";
 import { DEMO_COOKIE, DEV_LOGIN } from "@/lib/dev-access";
 import { ACTIVITY_COOKIE, ACTIVITY_COOKIE_OPTIONS, idleState, REAUTH_PATH, safeReturnPath } from "@/lib/idle-timeout";
 
@@ -69,7 +70,7 @@ export async function proxy(request: NextRequest) {
   }
 
   const previewingHome = pathname === "/" && request.nextUrl.searchParams.has("preview");
-  if (signedIn && memberTradePath(pathname) && !tradeAdmin) {
+  if (signedIn && memberTradePath(pathname) && !tradeAdmin && !tradeFlags().buyerTrades) {
     return redirectWithCookies(new URL("/hub", request.url), response);
   }
 

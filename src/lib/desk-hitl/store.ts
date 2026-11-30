@@ -1093,6 +1093,11 @@ async function parkProformaForReview(
       }),
     )
     .catch(() => undefined);
+  if (process.env.AQ_FLAG_CLOSE_TRADE === "1" || process.env.AQ_FLAG_TRADE_EXECUTION === "1" || process.env.AQ_FLAG_BUYER_TRADES === "1") {
+    await import("@/lib/trade-execution/service")
+      .then(({ acceptIntoExecution }) => acceptIntoExecution(saved, email || "buyer", { notify: false }))
+      .catch(() => undefined);
+  }
   return saved;
 }
 

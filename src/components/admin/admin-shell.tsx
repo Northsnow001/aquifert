@@ -17,6 +17,9 @@ import { canPreviewAqZero } from "@/lib/aq-zero/audience";
 import type { SessionUser } from "@/lib/session-shared";
 import type { Theme } from "@/lib/theme";
 import { tradeCounts } from "@/lib/trade/store";
+import { tradeFlags } from "@/lib/trade-execution/flags";
+import { executionIds, inExecution } from "@/lib/trade-execution/service";
+import { listDeskDeals } from "@/lib/desk-hitl/store";
 import { zeroRegistrationCounts } from "@/lib/zero-interest";
 
 export async function AdminShell({ user, theme = "light", children }: { user: SessionUser; theme?: Theme; children: React.ReactNode }) {
@@ -45,6 +48,11 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
   const requestsNew = requests.fresh;
   const deskWaiting = deskNav.waiting;
   const negotiating = deskNav.negotiating;
+  const flags = tradeFlags();
+  const executionLive = flags.execution ? await (async () => {
+    const [deals, ids] = await Promise.all([listDeskDeals(), executionIds()]);
+    return deals.filter((deal) => deal.status !== "closed" && inExecution(deal, ids)).length;
+  })() : 0;
 
   const groups: NavGroup[] = [
     { title: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: "dashboard" }] },
@@ -122,7 +130,8 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
     {
       title: "Trade book",
       items: [
-        { href: "/admin/desk", label: "Desk shortlists", icon: "desk", badge: deskWaiting ? `${deskWaiting} wait` : deskNav.total },
+        { href: "/admin/desk", label: flags.closeTrade ? "Close trade" : "Desk shortlists", icon: "desk", badge: deskWaiting ? `${deskWaiting} wait` : deskNav.total },
+        ...(flags.execution ? [{ href: "/admin/desk/execution", label: "Trade execution", icon: "desk" as const, badge: executionLive }] : []),
         { href: "/admin/desk/matching", label: "Needs matching", icon: "inbox" },
         { href: "/admin/desk/negotiation", label: "Shortlist Negotiation", icon: "desk", badge: negotiating || undefined },
         { href: "/admin/trade", label: "Overview", icon: "trade", badge: trade?.toInvite ? `${trade.toInvite} invite` : trade?.suppliers || undefined },

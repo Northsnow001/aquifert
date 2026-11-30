@@ -60,6 +60,11 @@ test("AQ ONE does not see the AQ Analytics desk menus", () => {
   for (const key of ANALYTICS_MENU_KEYS) assert.equal(keys.includes(key), false);
 });
 
+test("the buyer trades flag opens Trades for members", () => {
+  assert.equal(navFor("growth", false, false, true).some((item) => item.key === "trade"), true);
+  assert.equal(navFor("growth", false, false, false).some((item) => item.key === "trade"), false);
+});
+
 test("Trades stays in the header for admins and is hidden from members", () => {
   assert.equal(navFor("enterprise", false).some((item) => item.key === "trade"), false);
   assert.equal(navFor("core", true).some((item) => item.key === "trade"), true);

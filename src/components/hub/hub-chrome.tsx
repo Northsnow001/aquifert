@@ -15,6 +15,7 @@ export function HubChrome({
   theme,
   ticker,
   access,
+  buyerTrades = false,
   children,
 }: {
   user: SessionUser;
@@ -23,12 +24,13 @@ export function HubChrome({
   theme: Theme;
   ticker: React.ReactNode;
   access: ProductAccess;
+  buyerTrades?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const product = pathname.startsWith("/hub/tools/analytics") ? "analytics" : pathname.startsWith("/hub/aq-zero") || pathname.startsWith("/hub/zero") ? "zero" : null;
   return (
-    <AppShell user={user} admin={admin} unlocked={unlocked} theme={theme} ticker={ticker} access={access} rail={product ? <ProductRail product={product} /> : null}>
+    <AppShell user={user} admin={admin} unlocked={unlocked} theme={theme} ticker={ticker} access={access} buyerTrades={buyerTrades} rail={product ? <ProductRail product={product} /> : null}>
       {children}
     </AppShell>
   );

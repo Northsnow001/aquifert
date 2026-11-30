@@ -452,9 +452,9 @@ export const SECTIONS: HubSection[] = ["Main", "AQ ONE", "Plans", "AQ Analytics"
 
 export const hasPaidPages = (plan: Plan, admin: boolean) => admin || plan !== "core";
 
-export function navFor(plan: Plan, admin: boolean, analytics = canSeeAqAnalytics({ plan, admin })) {
+export function navFor(plan: Plan, admin: boolean, analytics = canSeeAqAnalytics({ plan, admin }), memberTrades = false) {
   const paid = hasPaidPages(plan, admin);
-  return HUB_NAV.filter((item) => !item.hidden && (paid || !item.paidOnly) && (!item.analyticsTool || analytics) && (!item.adminOnly || admin));
+  return HUB_NAV.filter((item) => !item.hidden && (paid || !item.paidOnly) && (!item.analyticsTool || analytics) && (!item.adminOnly || admin || (memberTrades && item.key === "trade")));
 }
 
 /** Phone tab bar: the four most-used places plus "More", which opens the full menu. */
