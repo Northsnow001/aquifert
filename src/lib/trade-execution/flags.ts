@@ -1,6 +1,6 @@
-/** Server flags. Off unless the environment sets the value to "1". */
+/** On unless the environment sets the value to "0". */
 function on(name: string) {
-  return process.env[name] === "1";
+  return process.env[name] !== "0";
 }
 
 export function tradeFlags() {

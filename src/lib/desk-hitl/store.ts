@@ -10,6 +10,7 @@ import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proforma
 import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { tradeFlags } from "@/lib/trade-execution/flags";
 
 const now = () => new Date().toISOString();
 const idOf = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -1093,7 +1094,8 @@ async function parkProformaForReview(
       }),
     )
     .catch(() => undefined);
-  if (process.env.AQ_FLAG_CLOSE_TRADE === "1" || process.env.AQ_FLAG_TRADE_EXECUTION === "1" || process.env.AQ_FLAG_BUYER_TRADES === "1") {
+  const flags = tradeFlags();
+  if (flags.closeTrade || flags.execution || flags.buyerTrades) {
     await import("@/lib/trade-execution/service")
       .then(({ acceptIntoExecution }) => acceptIntoExecution(saved, email || "buyer", { notify: false }))
       .catch(() => undefined);
