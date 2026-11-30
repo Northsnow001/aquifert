@@ -25,6 +25,7 @@ export function AqZeroShell({
   nextRelease,
   offerCount,
   ticker,
+  showTrades = false,
   children,
 }: {
   firstName: string;
@@ -33,8 +34,10 @@ export function AqZeroShell({
   nextRelease: string;
   offerCount: number;
   ticker: { key: string; label: string }[];
+  showTrades?: boolean;
   children: React.ReactNode;
 }) {
+  const nav = NAV.filter((item) => showTrades || item.href !== "/hub/trade");
   return (
     <div className={`aqz ${sans.variable} ${mono.variable}`}>
       <header className="aqz-top">
@@ -61,7 +64,7 @@ export function AqZeroShell({
             </div>
           </div>
           <nav className="aqz-mainnav" aria-label="Main">
-            {NAV.map((item) => (
+            {nav.map((item) => (
               <Link key={item.label} href={item.href} aria-current={item.current ? "page" : undefined}>{item.label.toUpperCase()}</Link>
             ))}
           </nav>

@@ -1,6 +1,7 @@
 import { OffersBoard, type OfferCard } from "@/components/aq-zero/portal/offers-board";
 import { withdrawAction } from "@/app/hub/aq-zero/actions";
 import { formatWhen } from "@/lib/aq-zero/dates";
+import { isAdminUser } from "@/lib/admin-access";
 import { aqZeroGate } from "@/lib/aq-zero/gate";
 import { fromMinor } from "@/lib/aq-zero/money";
 import { memberRequestLines } from "@/lib/aq-zero/members";
@@ -44,7 +45,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       submittedAt: request.submitted_at ? String(request.submitted_at) : "",
       validUntil: snapshot.valid_until ? String(snapshot.valid_until) : null,
       price: Number.isFinite(minor) ? `${currency} ${fromMinor(minor, currency).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / MT` : "",
-      tradeHref: ["awarded", "execution", "shipped", "completed"].includes(status) ? "/hub/trade" : null,
+      tradeHref: isAdminUser(user) && ["awarded", "execution", "shipped", "completed"].includes(status) ? "/hub/trade" : null,
     };
   });
   const withdrawable = rows.find(({ request }) => String(request.status) === "submitted");

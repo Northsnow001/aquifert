@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AqZeroShell } from "@/components/aq-zero/portal/shell";
 import { WelcomeTour } from "@/components/aq-zero/portal/welcome";
+import { isAdminUser } from "@/lib/admin-access";
 import { aqZeroGate } from "@/lib/aq-zero/gate";
 import { memberProfile, memberRequests } from "@/lib/aq-zero/members";
 import { listCatalogueProducts, loadSettings } from "@/lib/aq-zero/store";
@@ -32,6 +33,7 @@ export default async function AqZeroLayout({ children }: { children: React.React
       nextRelease={nextReleaseLabel(settings.settings.updateDays, settings.settings.timeZone)}
       offerCount={openOffers}
       ticker={ticker}
+      showTrades={isAdminUser(user)}
     >
       {children}
       <Suspense>

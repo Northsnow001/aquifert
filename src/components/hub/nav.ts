@@ -48,6 +48,8 @@ export type HubNavItem = {
   paidOnly?: boolean;
   /** Kept out of every menu until the feature launches. The page itself still exists. */
   hidden?: boolean;
+  /** Menu and page are for admin accounts only. */
+  adminOnly?: boolean;
   /** Shown to admins and to AQ Analytics and AQ ZERO members. */
   analyticsTool?: boolean;
   /** Plan entry: hovering the row opens a card with this pitch instead of the ⓘ tip. */
@@ -373,6 +375,7 @@ export const HUB_NAV: HubNavItem[] = [
     short: "Trades",
     icon: ClipboardList,
     section: "Help",
+    adminOnly: true,
     tip: "Your trades with Aquifert, and the documents for each one.",
   },
   {
@@ -451,7 +454,7 @@ export const hasPaidPages = (plan: Plan, admin: boolean) => admin || plan !== "c
 
 export function navFor(plan: Plan, admin: boolean, analytics = canSeeAqAnalytics({ plan, admin })) {
   const paid = hasPaidPages(plan, admin);
-  return HUB_NAV.filter((item) => !item.hidden && (paid || !item.paidOnly) && (!item.analyticsTool || analytics));
+  return HUB_NAV.filter((item) => !item.hidden && (paid || !item.paidOnly) && (!item.analyticsTool || analytics) && (!item.adminOnly || admin));
 }
 
 /** Phone tab bar: the four most-used places plus "More", which opens the full menu. */

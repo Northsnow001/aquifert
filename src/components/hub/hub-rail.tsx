@@ -4,6 +4,7 @@ import { upcomingCalls } from "@/lib/aq-modules/store";
 import type { AqModules } from "@/lib/aq-modules/types";
 import { listRecords } from "@/lib/data/records";
 import { INBOX } from "@/lib/data/tables";
+import { isAdminUser } from "@/lib/admin-access";
 import type { SessionUser } from "@/lib/session-shared";
 
 const CARDS: { eyebrow: string; title: string; body: string; href: string; cta: string; accent?: boolean }[] = [
@@ -55,12 +56,13 @@ function when(iso: string) {
 export async function HubRail({ user, modules, className = "" }: { user: SessionUser; modules: AqModules; className?: string }) {
   const [registrations, requests] = await Promise.all([myRegistrations(user), listRecords(INBOX, { email: user.email, limit: 8 })]);
   const orders = requests.filter((item) => item.table === "order_enquiries").slice(0, 3);
+  const trades = isAdminUser(user);
   const { next } = upcomingCalls(modules);
   const registered = Boolean(next && registrations.some((row) => row.callId === next.id && row.status === "registered"));
 
   return (
     <aside className={`flex w-full min-w-0 flex-col gap-5 lg:w-[300px] lg:shrink-0 ${className}`}>
-      <section className="aq-card p-5">
+      {trades ? <section className="aq-card p-5">
         <h2 className="text-[18px] font-bold text-ink">My orders</h2>
         <p className="mt-1 text-[14.5px] leading-relaxed text-mid">Track quotes and shipments here once you trade with us.</p>
         {orders.length ? (
@@ -85,7 +87,7 @@ export async function HubRail({ user, modules, className = "" }: { user: Session
             </Link>
           </div>
         )}
-      </section>
+      </section> : null}
 
       <section className="rounded-2xl bg-[#0C1C2E] p-6 text-white">
         <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-teal-300">Next Market Call</p>

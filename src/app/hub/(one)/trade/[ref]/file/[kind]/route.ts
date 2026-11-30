@@ -3,6 +3,7 @@ import { sentBuyerDocument } from "@/lib/buyer-trades/live";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal } from "@/lib/firm-order/from-deal";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
+import { isAdminUser } from "@/lib/admin-access";
 import { getSession } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -12,6 +13,7 @@ const mail = (value: string | null | undefined) => value?.trim().toLowerCase() ?
 export async function GET(request: Request, { params }: { params: Promise<{ ref: string; kind: string }> }) {
   const user = await getSession();
   if (!user) return NextResponse.json({ error: "Sign in to open this document." }, { status: 401 });
+  if (!isAdminUser(user)) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const { ref, kind } = await params;
   const deal = await getDeskDeal(decodeURIComponent(ref));
   if (!deal || mail(deal.buyerEmail) !== mail(user.email)) return NextResponse.json({ error: "Not found." }, { status: 404 });

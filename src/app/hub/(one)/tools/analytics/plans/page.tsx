@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { startCheckout } from "@/app/hub/(one)/billing/actions";
 import { PLAN_COMPARE, PLANS } from "@/lib/aq-analytics/contracts";
+import { isAdminUser } from "@/lib/admin-access";
 import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/lib/session";
 
@@ -14,6 +15,7 @@ export default async function PlansPage() {
   const profile = user && supabase ? await supabase.from("profiles").select("membership_tier").eq("id", user.id).maybeSingle() : { data: null };
   const tier = profile.data?.membership_tier;
   const current = tier === "sprout" ? "standard" : tier === "harvest" ? "premium" : tier === "scale" ? "enterprise" : null;
+  const trades = Boolean(user && isAdminUser(user));
   return (
     <>
       <div className="text-center">
@@ -49,11 +51,13 @@ export default async function PlansPage() {
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#10263b] px-5 py-4 text-white">
         <div>
           <p className="font-semibold">Trading with Aquifert on AQ ZERO?</p>
-          <p className="text-[13px] text-white/70">An AQ Zero membership includes this analytics desk, alongside your trade dashboard and document folders.</p>
+          <p className="text-[13px] text-white/70">An AQ Zero membership includes this analytics desk.</p>
         </div>
-        <Link href="/hub/trade" className="rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-[#10263b] no-underline">
-          Go to my trades
-        </Link>
+        {trades ? (
+          <Link href="/hub/trade" className="rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-[#10263b] no-underline">
+            Go to my trades
+          </Link>
+        ) : null}
       </section>
       <section className="aq-card overflow-x-auto">
         <h3 className="px-5 py-4 font-semibold">Compare plans</h3>

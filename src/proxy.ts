@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isAdminUser } from "@/lib/admin-access";
+import { DEMO_COOKIE, DEV_LOGIN } from "@/lib/dev-access";
 import { ACTIVITY_COOKIE, ACTIVITY_COOKIE_OPTIONS, idleState, REAUTH_PATH, safeReturnPath } from "@/lib/idle-timeout";
 
 /** Signed-in visitors skip these and go straight to the hub. */
@@ -17,7 +19,8 @@ export async function proxy(request: NextRequest) {
   let signedInAt: string | undefined;
   let signOut = async () => {};
 
-  if (url && key) {
+  let tradeAdmin = false;
+  if (url && key && !(DEV_LOGIN && request.cookies.has(DEMO_COOKIE))) {
     const supabase = createServerClient(url, key, {
       cookies: {
         getAll() {
@@ -33,11 +36,13 @@ export async function proxy(request: NextRequest) {
     const { data } = await supabase.auth.getUser();
     signedIn = Boolean(data.user);
     signedInAt = data.user?.last_sign_in_at;
+    tradeAdmin = isAdminUser({ email: data.user?.email ?? "", admin: data.user?.app_metadata?.role === "admin" });
     signOut = async () => {
       await supabase.auth.signOut({ scope: "local" });
     };
   } else {
-    signedIn = Boolean(request.cookies.get("aq_demo")?.value);
+    signedIn = Boolean(request.cookies.get(DEMO_COOKIE)?.value);
+    tradeAdmin = demoTradeAdmin(request);
   }
 
   // Page loads and prefetches never count as activity; only the browser's heartbeat does.
@@ -64,6 +69,10 @@ export async function proxy(request: NextRequest) {
   }
 
   const previewingHome = pathname === "/" && request.nextUrl.searchParams.has("preview");
+  if (signedIn && memberTradePath(pathname) && !tradeAdmin) {
+    return redirectWithCookies(new URL("/hub", request.url), response);
+  }
+
   if (signedIn && SIGNED_IN_BOUNCE.has(pathname) && !previewingHome) {
     const requested = pathname === "/login" || pathname === "/register" || pathname === REAUTH_PATH ? request.nextUrl.searchParams.get("redirect_to") : null;
     const dest = new URL(safeReturnPath(requested) ?? "/hub", request.url);
@@ -71,6 +80,22 @@ export async function proxy(request: NextRequest) {
   }
 
   return response;
+}
+
+function memberTradePath(pathname: string) {
+  return pathname === "/hub/trade" || pathname.startsWith("/hub/trade/") || pathname === "/hub/order-desk/documents" || pathname === "/hub/order-desk/trades" || pathname.startsWith("/hub/order-desk/trades/");
+}
+
+/** Dev login stores the session in a cookie. Production ignores that cookie and uses Supabase. */
+function demoTradeAdmin(request: NextRequest) {
+  const raw = request.cookies.get(DEMO_COOKIE)?.value;
+  if (!raw || !DEV_LOGIN) return false;
+  try {
+    const parsed = JSON.parse(raw) as { email?: string; admin?: boolean };
+    return Boolean(parsed.email && isAdminUser({ email: parsed.email, admin: parsed.admin === true }));
+  } catch {
+    return false;
+  }
 }
 
 /** Keeps any session cookies Supabase refreshed during this request. */
