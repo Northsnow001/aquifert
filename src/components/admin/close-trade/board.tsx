@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
 import { PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
-import { buyerLabel, quantityLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
+import { buyerLabel, peopleOnTrade, quantityLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { TradeTracker } from "@/components/trade-tracker/tracker";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
@@ -47,7 +47,7 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
             <span className="tb-pill tb-mono">{displayRfqCode(deal.requestId)}</span>
             <span className="tb-pill" style={{ marginLeft: 8, background: view.bg, color: view.fg }}>{view.label}</span>
             <h1 style={{ marginTop: 12 }}>{deal.product} · {quantityLabel(deal)} → {deal.destination || "destination to confirm"}</h1>
-            <p>{deal.execution?.paymentTerms || "Payment to confirm"} · {deal.origin || "Origin to confirm"}</p>
+            <p>{deal.execution?.paymentTerms || "Payment to confirm"} · {deal.execution?.origin || "Origin to confirm"}</p>
           </div>
           <Link className="tb-btn glass" href={`/admin/desk/${deal.id}#thread`}>Message buyer</Link>
         </div>
