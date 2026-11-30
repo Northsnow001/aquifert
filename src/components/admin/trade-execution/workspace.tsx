@@ -46,24 +46,27 @@ export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { dea
     router.refresh();
   });
   return (
-    <div className="ct aqt">
-      <Link href="/admin/desk/execution">Trade execution</Link>
-      <header className="ct-card" style={{ background: "#0c1a2e", color: "#fff" }}>
-        <p>TRADE EXECUTION · {displayRfqCode(deal.requestId)}</p>
-        <h1 style={{ color: "#fff" }}>{deal.product}</h1>
-        <p>{buyerLabel(deal)} · {deal.incoterm || "Incoterm to confirm"} · {deal.execution?.paymentTerms || "Payment to confirm"} · {moneyMt(deal.buyerPrice, deal.currency)}</p>
-        <div className="aqt-tabs">
-          <a className="aqt-btn" href={`/admin/desk/${deal.id}`}>Message buyer</a>
-          <button type="button" className="aqt-btn" onClick={() => setTab("send")}>Send documents</button>
+    <div className="tb">
+      <header className="tb-hero desk">
+        <div className="tb-head">
+          <div>
+            <p className="tb-kicker" style={{ color: "#7fc9a0" }}>Trade execution · {displayRfqCode(deal.requestId)} · In execution</p>
+            <h1>{deal.product}</h1>
+            <p>{buyerLabel(deal)} · {deal.incoterm || "Incoterm to confirm"} · {deal.execution?.paymentTerms || "Payment to confirm"} · {moneyMt(deal.buyerPrice, deal.currency)}</p>
+          </div>
+          <div className="tb-tabs">
+            <Link className="tb-btn line" href={`/admin/desk/${deal.id}`}>Message buyer</Link>
+            <button type="button" className="tb-btn dark" onClick={() => setTab("send")}>Send documents</button>
+          </div>
         </div>
-        <div className="ct-grid">
-          <button type="button" className="ct-card" onClick={() => setTab("docs")}><span>To the buyer</span><strong>{docs.filter((doc) => doc.buyerCopy === "ready").length} ready</strong></button>
-          <button type="button" className="ct-card" onClick={() => setTab("docs")}><span>To the supplier</span><strong>{docs.filter((doc) => doc.supplierCopy === "ready").length} ready</strong></button>
-          <button type="button" className="ct-card" onClick={() => setTab("certs")}><span>Aquifert copies</span><strong>{approved.size} of 3 approved</strong></button>
-          <button type="button" className="ct-card" onClick={() => setTab("tracking")}><span>Trade stage</span><strong>{step == null ? "Not started" : `Step ${step} of 10`}</strong></button>
+        <div className="tb-tiles">
+          <button type="button" className="tb-tile" onClick={() => setTab("docs")}><span>To the buyer</span><b>{docs.filter((doc) => doc.buyerCopy === "ready").length} ready</b></button>
+          <button type="button" className="tb-tile" onClick={() => setTab("docs")}><span>To the supplier</span><b>{docs.filter((doc) => doc.supplierCopy === "ready").length} ready</b></button>
+          <button type="button" className="tb-tile" onClick={() => setTab("certs")}><span>Aquifert copies</span><b>{approved.size} of 3 approved</b></button>
+          <button type="button" className="tb-tile" onClick={() => setTab("tracking")}><span>Trade stage</span><b>{step == null ? "Not started" : `Step ${step} of 10`}</b></button>
         </div>
       </header>
-      <div className="ct-tabs" role="tablist">
+      <div className="tb-tabs" role="tablist">
         {([["docs", "Documents"], ["certs", "COA, COO and TDS"], ["send", "Send documents"], ["tracking", "Tracking"], ["history", "History"]] as const).map(([id, label]) => (
           <button key={id} type="button" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
         ))}

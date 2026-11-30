@@ -39,38 +39,37 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
     URL.revokeObjectURL(url);
   };
   return (
-    <div className="ct aqt">
-      <Link href="/admin/desk">Close trade</Link>
+    <div className="tb">
+      <Link className="tb-btn line" href="/admin/desk">← Close trade</Link>
       <div>
-        <p className="ct-muted">{displayRfqCode(deal.requestId)}</p>
+        <p className="tb-kicker">{displayRfqCode(deal.requestId)}</p>
         <h1>{deal.product}</h1>
-        <span className="ct-pill" style={{ background: view.bg, color: view.fg }}>{view.label}</span>
+        <span className="tb-pill" style={{ background: view.bg, color: view.fg }}>{view.label}</span>
       </div>
-      <div className="ct-grid">
-        <article className="ct-card"><span>Buyer</span><strong>{buyerLabel(deal)}</strong></article>
-        <article className="ct-card"><span>Product</span><strong>{deal.product}</strong><span>{quantityLabel(deal)}</span></article>
-        <article className="ct-card"><span>Buyer price</span><strong>{moneyMt(deal.buyerPrice, deal.currency)}</strong><span>{total == null ? "" : `${deal.currency} ${total.toLocaleString("en-GB")}`}</span></article>
-        <article className="ct-card"><span>Supplier · desk only</span><strong>{offer?.supplierName || "Not chosen"}</strong><span>{offer ? `${moneyMt(offer.unitPrice, offer.currency)} · margin ${marginEach ?? "—"} / MT` : ""}</span></article>
+      <div className="tb-kpis four">
+        <article className="tb-card tb-pad"><span className="tb-muted">Buyer</span><b>{buyerLabel(deal)}</b></article>
+        <article className="tb-card tb-pad"><span className="tb-muted">Product</span><b>{deal.product}</b><span className="tb-muted">{quantityLabel(deal)}</span></article>
+        <article className="tb-card tb-pad"><span className="tb-muted">Buyer price</span><b>{moneyMt(deal.buyerPrice, deal.currency)}</b><span className="tb-muted">{total == null ? "" : `${deal.currency} ${total.toLocaleString("en-GB")}`}</span></article>
+        <article className="tb-card tb-pad"><span className="tb-muted">Supplier · desk only</span><b>{offer?.supplierName || "Not chosen"}</b><span className="tb-muted">{offer ? `${moneyMt(offer.unitPrice, offer.currency)} · margin ${marginEach ?? "—"} / MT` : "Not shown to the buyer"}</span></article>
       </div>
-      <div className="ct-tabs" role="tablist">
+      <div className="tb-tabs" role="tablist">
         <button type="button" aria-selected={tab === "details"} onClick={() => setTab("details")}>Details</button>
         <button type="button" aria-selected={tab === "history"} onClick={() => setTab("history")}>History and audit</button>
       </div>
       {tab === "details" ? (
         <>
           <TradeTracker step={step} />
-          <div className="aqt-bar" aria-label="Stage 1 of 2, Close trade"><i className="now" /><i /></div>
-          <p className="ct-muted">Step 1 Close trade is this page. Step 2 Trade execution starts when the buyer accepts.</p>
-          <section className="aqt-card">
-            <button type="button" className="aqt-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide close trade" : "Show close trade"} · {view.next}</button>
+          <p className="tb-muted">Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts.</p>
+          <section className="tb-card tb-pad">
+            <button type="button" className="tb-btn line" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide close trade" : "Show close trade"} · {view.next}</button>
             {open ? <PhaseOne deal={deal} template={template} /> : null}
           </section>
-          <article className="ct-card">
+          <article className="tb-card tb-pad">
             <strong>When the buyer accepts, this trade moves to Trade execution.</strong>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-              <Link className="ct-btn primary" href={`/admin/desk/execution/${deal.id}`}>Trade documents →</Link>
-              <Link className="ct-btn" href={`/admin/desk/execution/${deal.id}`}>Open in Trade execution →</Link>
-              <button type="button" className="ct-btn" disabled={pending} onClick={() => start(async () => {
+            <div className="tb-tabs" style={{ marginTop: 12 }}>
+              <Link className="tb-btn dark" href={`/admin/desk/execution/${deal.id}`}>Trade documents →</Link>
+              <Link className="tb-btn line" href={`/admin/desk/execution/${deal.id}`}>Open in Trade execution →</Link>
+              <button type="button" className="tb-btn line" disabled={pending} onClick={() => start(async () => {
                 const result = await acceptExecutionAction(deal.id);
                 if (!result.ok) { toast.error(result.message); return; }
                 toast.success(result.message);
