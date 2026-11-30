@@ -261,8 +261,14 @@ function Tracking({ deal, step, pending, run }: { deal: DeskDeal; step: number |
     <section className="ct">
       <TradeTracker step={step} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" className="ct-btn" disabled={pending || !isTrackerStep(current) || current <= 1} onClick={() => run(() => moveTrackerAction(deal.id, prev))}>← Back a step</button>
-        <button type="button" className="ct-btn primary" disabled={pending || current >= 10} onClick={() => run(() => moveTrackerAction(deal.id, step == null ? 1 : next))}>{step == null ? "Start at step 1" : `Mark step ${next} done →`}</button>
+        <button type="button" className="ct-btn" disabled={pending || !isTrackerStep(current) || current <= 1} onClick={() => run(async () => {
+          const result = await moveTrackerAction(deal.id, prev);
+          return { ok: result.ok, message: result.message || "Could not move the tracker." };
+        })}>← Back a step</button>
+        <button type="button" className="ct-btn primary" disabled={pending || current >= 10} onClick={() => run(async () => {
+          const result = await moveTrackerAction(deal.id, step == null ? 1 : next);
+          return { ok: result.ok, message: result.message || "Could not move the tracker." };
+        })}>{step == null ? "Start at step 1" : `Mark step ${next} done →`}</button>
       </div>
       <article className="aqt-card">
         <strong>Supplier status requests</strong>
@@ -271,12 +277,12 @@ function Tracking({ deal, step, pending, run }: { deal: DeskDeal; step: number |
           {CADENCE_FREQUENCIES.map((frequency) => (
             <button key={frequency} type="button" className="aqt-btn" disabled={pending} onClick={() => run(async () => {
               const saved = await saveCadenceAction({ id: deal.id, audience: "supplier", enabled: true, frequency, subject: "[RFQ] | Status", body: "Please send a status update on [RFQ]." });
-              return saved.ok ? { ok: true, message: `Supplier requests are on, ${frequency.toLowerCase()}.` } : { ok: false, message: saved.message };
+              return saved.ok ? { ok: true, message: `Supplier requests are on, ${frequency.toLowerCase()}.` } : { ok: false, message: saved.message || "Could not save that cadence." };
             })}>{frequency}</button>
           ))}
           <button type="button" className="aqt-btn" disabled={pending} onClick={() => run(async () => {
             const saved = await saveCadenceAction({ id: deal.id, audience: "supplier", enabled: false, frequency: "Every 2 days", subject: "[RFQ] | Status", body: "Please send a status update on [RFQ]." });
-            return saved.ok ? { ok: true, message: "Supplier requests are off." } : { ok: false, message: saved.message };
+            return saved.ok ? { ok: true, message: "Supplier requests are off." } : { ok: false, message: saved.message || "Could not save that cadence." };
           })}>Turn off</button>
         </div>
       </article>
@@ -285,12 +291,12 @@ function Tracking({ deal, step, pending, run }: { deal: DeskDeal; step: number |
         <p className="ct-muted">Every 2 days, plus an email at every step change. Buyers cannot change this.</p>
         <button type="button" className="ct-btn" disabled={pending} onClick={() => run(async () => {
           const saved = await saveCadenceAction({ id: deal.id, audience: "buyer", enabled: true, frequency: "Every 2 days", subject: "[RFQ] | [PRODUCT] | Update", body: "Update on [RFQ]." });
-          if (!saved.ok) return { ok: false, message: saved.message };
+          if (!saved.ok) return { ok: false, message: saved.message || "Could not save that cadence." };
           return { ok: true, message: "Buyer updates are on, every 2 days." };
         })}>Turn buyer updates on</button>
         <button type="button" className="ct-btn" disabled={pending} onClick={() => run(async () => {
           const sent = await sendCadenceNowAction({ id: deal.id, audience: "buyer" });
-          if (!sent.ok) return { ok: false, message: sent.message };
+          if (!sent.ok) return { ok: false, message: sent.message || "The update was not sent." };
           return { ok: true, message: "Update sent." };
         })}>Send update now</button>
       </article>
