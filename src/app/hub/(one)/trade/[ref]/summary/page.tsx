@@ -33,20 +33,20 @@ export default async function TradeSummaryPage({ params }: { params: Promise<{ r
   const value = totalValue(deal.quantityMt, deal.buyerPrice);
   const when = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   return (
-    <div className="aqt">
-      <div className="aqt-toolbar aqt-tabs">
-        <Link href={`/hub/trade/${encodeURIComponent(deal.id)}`}>Back to the trade</Link>
-        <span className="aqt-pill" style={{ background: "#e6effa", color: "#1d6fc4" }}>Auto-generated</span>
-        <span className="aqt-pill" style={{ background: step === 10 ? "#e3f4ea" : "#fff1cc", color: step === 10 ? "#1f7a45" : "#8a5a00" }}>{version}</span>
+    <div className="tb">
+      <div className="tb-tabs tb-toolbar">
+        <Link className="tb-link" href={`/hub/trade/${encodeURIComponent(deal.id)}`}>Back to the trade</Link>
+        <span className="tb-pill" style={{ background: "#e6effa", color: "#1d6fc4" }}>Auto-generated</span>
+        <span className="tb-pill" style={{ background: step === 10 ? "#e3f4ea" : "#fff1cc", color: step === 10 ? "#1f7a45" : "#8a5a00" }}>{version}</span>
         <PrintSummary />
-        <a className="aqt-btn primary" href={`/hub/trade/${encodeURIComponent(deal.id)}/summary/pdf`}>Download PDF</a>
+        <a className="tb-btn dark" href={`/hub/trade/${encodeURIComponent(deal.id)}/summary/pdf`}>Download PDF</a>
       </div>
-      <article className="aqt-sheet">
-        <p className="aqt-kicker">aquifert</p>
-        <p className="aqt-muted">{LETTERHEAD}</p>
-        <h1>Trade summary</h1>
+      <article className="tb-sheet">
+        <p className="tb-kicker">aquifert</p>
+        <p className="tb-muted">{LETTERHEAD}</p>
+        <h1 style={{ marginTop: 18 }}>Trade summary</h1>
         <p>{displayRfqCode(deal.requestId)} · {when} · {version}</p>
-        <div className="aqt-kpis two">
+        <div className="tb-kpis" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 18 }}>
           <section>
             <h2>Parties and trade</h2>
             <p>Buyer: {deal.buyerCompany || deal.buyerName || "Buyer"}</p>
@@ -62,20 +62,20 @@ export default async function TradeSummaryPage({ params }: { params: Promise<{ r
             <p><strong>Balance outstanding: {value == null ? "—" : `${deal.currency} ${value.toLocaleString("en-GB")}`}</strong></p>
           </section>
         </div>
-        <h2>Product and shipment</h2>
+        <h2 style={{ marginTop: 22 }}>Product and shipment</h2>
         <p>{deal.product} · {deal.quantityMt == null ? "" : `${deal.quantityMt} MT`} · {deal.incoterm || "Incoterm to confirm"} → {deal.destination || "Destination to confirm"}</p>
-        <h2>Trade timeline</h2>
-        <div className="aqt-kpis four">
+        <h2 style={{ marginTop: 22 }}>Trade timeline</h2>
+        <div className="tb-kpis four" style={{ marginTop: 10 }}>
           {TRACKER_STEPS.map((name, index) => {
             const cell = trackerCell(index + 1, step);
-            return <article key={name} className="aqt-card"><span className="aqt-muted">{index + 1}</span><strong>{name}</strong><span>{cell === "done" ? "Done" : cell === "now" ? "Now" : "Pending"}</span></article>;
+            return <article key={name} className="tb-card tb-pad"><span className="tb-muted">{index + 1}</span><strong style={{ display: "block" }}>{name}</strong><span className="tb-muted">{cell === "done" ? "Done" : cell === "now" ? "Now" : "Pending"}</span></article>;
           })}
         </div>
-        <h2>Process and documents</h2>
+        <h2 style={{ marginTop: 22 }}>Process and documents</h2>
         <ul>
           {docs.map((doc) => <li key={doc.id}>{doc.name} · {doc.buyerNote}</li>)}
         </ul>
-        <p className="aqt-muted">This summary is for the buyer. It does not include supplier details. aquifert.com · Page 1 of 1</p>
+        <p className="tb-muted" style={{ marginTop: 24 }}>This summary is for the buyer. It does not include supplier details. aquifert.com · Page 1 of 1</p>
       </article>
     </div>
   );

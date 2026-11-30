@@ -39,11 +39,15 @@ export function BuyerTrades({ view, trades, steps, offerOpen }: { view: "trades"
           </div>
           {waiting.length ? (
             <section className="tb-wait">
-              <h2>Waiting on you <span className="tb-pill" style={{ background: "#fde6d3", color: "#b4531a" }}>{waiting.length}</span></h2>
-              <div className="tb-strip" style={{ marginTop: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span className="tb-bang" aria-hidden>!</span>
+                <h2 style={{ fontSize: 17 }}>Waiting on you</h2>
+                <span className="tb-pill" style={{ background: "#fde6d3", color: "#b4531a" }}>{waiting.length}</span>
+              </div>
+              <div className="tb-wait-grid">
                 {waiting.slice(0, 2).map((trade) => (
-                  <article key={trade.id} className="tb-card tb-pad" style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
-                    <span><b style={{ color: "#1d6fc4" }}>{trade.ref}</b><span style={{ display: "block", fontWeight: 700 }}>Review your firm offer</span><span className="tb-muted">{trade.product}{trade.detail ? ` · ${trade.detail}` : ""}</span></span>
+                  <article key={trade.id} className="tb-card tb-pad" style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", borderColor: "#efe2c8" }}>
+                    <span><b className="tb-mono" style={{ color: "#1d6fc4" }}>{trade.ref}</b><span style={{ display: "block", fontWeight: 700 }}>Review your firm offer</span><span className="tb-muted">{trade.product}{trade.detail ? ` · ${trade.detail}` : ""}</span></span>
                     <Link className="tb-btn dark" href={`/hub/trade/${encodeURIComponent(trade.id)}`}>Review offer</Link>
                   </article>
                 ))}
@@ -58,16 +62,21 @@ export function BuyerTrades({ view, trades, steps, offerOpen }: { view: "trades"
           </div>
           <div className="tb-head">
             <h2>Trades by stage</h2>
-            <div className="tb-tabs">
-              {(["active", "completed", "all"] as const).map((item) => <button key={item} type="button" aria-selected={filter === item} onClick={() => setFilter(item)}>{item[0].toUpperCase() + item.slice(1)}{item === "active" ? ` (${shown.length})` : ""}</button>)}
+            <div className="tb-seg" role="group" aria-label="Filter trades">
+              {(["active", "completed", "all"] as const).map((item) => <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)}>{item[0].toUpperCase() + item.slice(1)}{item === "active" ? ` (${shown.length})` : item === "completed" ? ` (${trades.filter((trade) => trade.stage === "completed").length})` : ""}</button>)}
             </div>
           </div>
           <Section title="Close trade" stage={1} rows={close} steps={steps} />
           <Section title="Trade execution" stage={2} rows={execution} steps={steps} />
           <section className="tb-card">
             <div className="tb-tools"><h2>Latest updates</h2><span className="tb-muted">Updates from the desk, shipment news and documents shared with you</span></div>
-            {trades.flatMap((trade) => trade.updates.slice(0, 1).map((update) => ({ ...update, id: trade.id, ref: trade.ref }))).slice(0, 6).map((item) => (
-              <p key={`${item.id}-${item.when}`} className="tb-pad" style={{ margin: 0, borderBottom: "1px solid #edf0f5" }}><span className="tb-muted">{item.when}</span> <Link href={`/hub/trade/${encodeURIComponent(item.id)}`} style={{ color: "#1d6fc4", fontWeight: 700 }}>{item.ref}</Link> {item.text}</p>
+            {trades.flatMap((trade) => trade.updates.slice(0, 2).map((update) => ({ ...update, id: trade.id, ref: trade.ref }))).slice(0, 6).map((item) => (
+              <div key={`${item.id}-${item.when}-${item.text}`} className="tb-note">
+                <span className="tb-muted">{item.when}</span>
+                <Link className="tb-mono" href={`/hub/trade/${encodeURIComponent(item.id)}`} style={{ color: "#1d6fc4", fontWeight: 700 }}>{item.ref}</Link>
+                <span>{item.text}</span>
+                <span className="tb-pill" style={{ background: "#e6effa", color: "#1d6fc4" }}>{item.who || "Update"}</span>
+              </div>
             ))}
           </section>
         </>
@@ -92,7 +101,7 @@ function Section({ title, stage, rows, steps }: { title: string; stage: 1 | 2; r
             <p className="tb-muted">{stage === 1 ? "From your enquiry to an agreed firm offer. The desk finds suppliers and prices; you review the firm offer and accept it." : "After you accept: contract and payment, production, inspection, loading, sailing, arrival and settlement."}</p>
           </div>
         </div>
-        <div className="tb-chips">{chips.map((chip, index) => <span key={chip}>{chip}{index < chips.length - 1 ? "" : ""}</span>)}</div>
+        <ol className="tb-chips">{chips.map((chip, index) => <li key={chip} style={{ display: "flex", alignItems: "center", gap: 6 }}><span>{chip}</span>{index < chips.length - 1 ? <i aria-hidden>→</i> : null}</li>)}</ol>
       </div>
       {rows.length === 0 ? <p className="tb-empty">{stage === 1 ? "No trades are being closed right now." : "No trades in execution yet. Accept a firm offer to start."}</p> : (
         <div className="tb-scroll">
@@ -105,13 +114,13 @@ function Section({ title, stage, rows, steps }: { title: string; stage: 1 | 2; r
                 const done = stage === 1 ? 2 : Math.max(0, (step ?? 1) - 1);
                 return (
                   <tr key={trade.id}>
-                    <td><Link href={`/hub/trade/${encodeURIComponent(trade.id)}`}><b style={{ color: "#1d6fc4" }}>{trade.ref}</b><span style={{ display: "block", fontWeight: 700 }}>{trade.product}</span><span className="tb-muted">{trade.detail}</span></Link></td>
+                    <td><Link href={`/hub/trade/${encodeURIComponent(trade.id)}`}><b className="tb-mono" style={{ color: "#1d6fc4" }}>{trade.ref}</b><span style={{ display: "block", fontWeight: 700 }}>{trade.product}</span><span className="tb-muted">{trade.detail}</span></Link></td>
                     <td>{trade.route}</td>
                     <td><span className="tb-pill" style={{ background: stage === 2 ? "#e3f4ea" : "#fde6d3", color: stage === 2 ? "#1f7a45" : "#b4531a" }}>{step == null ? trade.stageLabel : trackerName(step)}</span><span className="tb-bar" aria-hidden>{Array.from({ length: Math.min(total, 10) }, (_, index) => <i key={index} className={index < done ? "ok" : ""} />)}</span><span className="tb-muted">{step == null ? "" : `Step ${step} of 10`}</span></td>
                     <td>{trade.shipment}</td>
                     <td>{trade.payment}</td>
                     <td><b>{trade.documents.length ? `${trade.documents.length} documents` : "None yet"}</b></td>
-                    <td><Link className="tb-btn dark" href={`/hub/trade/${encodeURIComponent(trade.id)}`}>{step == null ? "Review offer" : "Open trade"}</Link></td>
+                    <td><Link className="tb-btn dark" href={`/hub/trade/${encodeURIComponent(trade.id)}`}>{step == null ? (trade.stage === "quote" ? "Review offer" : "View enquiry") : "Open trade"}</Link></td>
                   </tr>
                 );
               })}
@@ -136,76 +145,99 @@ function Trade({ trade, step, offerOpen }: { trade: MemberTrade; step: number | 
     toast.success(result.message || "Saved.");
     router.refresh();
   });
+  const facts = trade.terms.slice(0, 4);
   return (
     <article className="tb">
-      <Link href="/hub/trade">Your Trades</Link>
+      <p className="tb-crumb"><Link href="/hub/trade">Your Trades</Link> / {trade.ref}</p>
       <header className="tb-hero">
-        <p className="tb-kicker">{trade.ref}</p>
-        <h1>{trade.product}</h1>
-        <p>{trade.route}</p>
-        <a className="tb-btn" href="#desk">Message the desk</a>
+        <div className="tb-head">
+          <div>
+            <span className="tb-pill tb-mono">{trade.ref}</span>
+            <span className="tb-pill" style={{ marginLeft: 8 }}>{step == null ? trade.stageLabel : trackerName(step)}</span>
+            <h1 style={{ marginTop: 12 }}>{trade.product}</h1>
+            <p>{trade.route}{trade.detail ? ` · ${trade.detail}` : ""}</p>
+          </div>
+          <a className="tb-btn glass" href="#desk">Message the desk</a>
+        </div>
+        <div className="tb-tiles">
+          {facts.map((term) => <div key={term.label} className="tb-tile"><span>{term.label}</span><b>{term.value}</b></div>)}
+        </div>
       </header>
-      <div className="tb-kpis four">
-        {trade.terms.slice(0, 4).map((term) => <article key={term.label} className="tb-card"><span className="tb-muted">{term.label}</span><strong>{term.value}</strong></article>)}
-      </div>
       <TradeTracker step={step} />
       {offerOpen ? (
-        <section className="tb-card">
+        <section className="tb-card tb-pad">
           <h2>Firm offer</h2>
-          <p>The price shown is your price. Accepting starts trade execution at step 1.</p>
-          <div className="tb-tabs">
+          <p className="tb-muted" style={{ marginTop: 6 }}>The price shown is your price. Accepting starts trade execution at step 1.</p>
+          <div className="tb-tabs" style={{ marginTop: 12 }}>
             {confirm ? <button type="button" className="tb-btn dark" disabled={pending} onClick={() => run(() => acceptQuoteAction(trade.id))}>{pending ? "Accepting…" : "Confirm accept"}</button> : <button type="button" className="tb-btn dark" onClick={() => setConfirm(true)}>Accept firm offer</button>}
+            <button type="button" className="tb-btn" disabled={pending || !reason.trim()} onClick={() => run(() => declineQuoteAction(trade.id, reason))}>Decline</button>
           </div>
-          <label>Ask the desk a question<textarea value={question} onChange={(event) => setQuestion(event.target.value)} /></label>
-          <button type="button" className="tb-btn" disabled={pending} onClick={() => run(() => askDeskAction(trade.id, question))}>Send question</button>
-          <label>Decline<textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Tell the desk why" /></label>
-          <button type="button" className="tb-btn" disabled={pending} onClick={() => run(() => declineQuoteAction(trade.id, reason))}>Decline</button>
+          <label style={{ marginTop: 12 }}>Why you are declining, if you are<textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Tell the desk why" /></label>
         </section>
       ) : null}
-      <section className="tb-card">
-        <h2>What we need from you</h2>
-        <form action={(formData) => run(() => buyerUploadAction(formData))}>
-          <input type="hidden" name="id" value={trade.id} />
-          <label>Signed contract <input name="file" type="file" /></label>
-          <input type="hidden" name="kind" value="contract" />
-          <button className="tb-btn" type="submit">Upload signed copy</button>
-        </form>
-        <form action={(formData) => run(() => buyerUploadAction(formData))}>
-          <input type="hidden" name="id" value={trade.id} />
-          <input type="hidden" name="kind" value="sblc" />
-          <label>SBLC copy <input name="file" type="file" /></label>
-          <button className="tb-btn" type="submit">Upload SBLC copy</button>
-        </form>
-        <form action={(formData) => run(() => buyerUploadAction(formData))}>
-          <input type="hidden" name="id" value={trade.id} />
-          <input type="hidden" name="kind" value="consignee" />
-          <label>Consignee<input name="details" value={details} onChange={(event) => setDetails(event.target.value)} /></label>
-          <button className="tb-btn" type="submit">Confirm details</button>
-        </form>
-      </section>
       <div className="tb-split">
-        <section className="tb-card">
-          <h2>Documents</h2>
-          <p><Link href={`/hub/trade/${encodeURIComponent(trade.id)}/summary`}>Trade summary</Link> · Auto-generated</p>
-          {trade.documents.map((doc) => <p key={doc.kind}><a href={doc.href}>{doc.name}</a> · {doc.status} · <a href={`${doc.href}?download=1`}>Download</a></p>)}
-          <h3>Coming next</h3>
-          <p className="tb-muted">Commercial invoice, packing list, bill of lading and shipping advice appear here after loading. Nothing to download yet.</p>
-        </section>
-        <aside className="tb">
-          <section className="tb-card"><h2>Payment</h2><p>{trade.payment}</p><p className="tb-muted">{trade.paymentNote}</p></section>
-          <section className="tb-card"><h2>Shipment</h2><p>{trade.shipment}</p><p className="tb-muted">{trade.shipmentNote}</p></section>
-          <section className="tb-card"><h2>How we keep you updated</h2><p>Email update every 2 days, plus an email at every new stage.</p></section>
-          <section className="tb-card" id="desk">
+        <div className="tb-stack">
+          <section className="tb-card tb-pad">
+            <h2>What we need from you</h2>
+            <form className="tb-row" action={(formData) => run(() => buyerUploadAction(formData))}>
+              <input type="hidden" name="id" value={trade.id} />
+              <input type="hidden" name="kind" value="contract" />
+              <span><b>Sign and return the sales contract</b><span className="tb-muted" style={{ display: "block" }}>Upload the signed copy</span><input name="file" type="file" /></span>
+              <button className="tb-btn" type="submit">Upload signed copy</button>
+            </form>
+            <form className="tb-row" action={(formData) => run(() => buyerUploadAction(formData))}>
+              <input type="hidden" name="id" value={trade.id} />
+              <input type="hidden" name="kind" value="sblc" />
+              <span><b>Arrange the SBLC with your bank</b><span className="tb-muted" style={{ display: "block" }}>Needed before production and bagging</span><input name="file" type="file" /></span>
+              <button className="tb-btn" type="submit">Upload SBLC copy</button>
+            </form>
+            <form className="tb-row" action={(formData) => run(() => buyerUploadAction(formData))}>
+              <input type="hidden" name="id" value={trade.id} />
+              <input type="hidden" name="kind" value="consignee" />
+              <span style={{ flex: 1 }}><b>Confirm consignee and notify party</b><input name="details" value={details} onChange={(event) => setDetails(event.target.value)} placeholder="Consignee details" /></span>
+              <button className="tb-btn" type="submit">Confirm details</button>
+            </form>
+          </section>
+          <section className="tb-card">
+            <div className="tb-tools"><h2>Documents</h2><span className="tb-muted">Shared with you by the desk</span></div>
+            <div className="tb-row" style={{ padding: "12px 18px" }}>
+              <span style={{ display: "flex", gap: 10, alignItems: "center" }}><span className="tb-file">PDF</span><span><b>Trade summary</b><span className="tb-muted" style={{ display: "block" }}>Auto-generated</span></span></span>
+              <span className="tb-tabs"><span className="tb-pill" style={{ background: "#e3f4ea", color: "#1f7a45" }}>Auto-generated</span><Link className="tb-btn" href={`/hub/trade/${encodeURIComponent(trade.id)}/summary`}>View</Link></span>
+            </div>
+            {trade.documents.map((doc) => (
+              <div key={doc.kind} className="tb-row" style={{ padding: "12px 18px" }}>
+                <span style={{ display: "flex", gap: 10, alignItems: "center" }}><span className="tb-file">PDF</span><span><b>{doc.name}</b><span className="tb-muted" style={{ display: "block" }}>{doc.updated}</span></span></span>
+                <span className="tb-tabs"><span className="tb-pill" style={{ background: "#e6effa", color: "#1d6fc4" }}>{doc.status}</span><a className="tb-btn" href={doc.href}>View</a><a className="tb-btn" href={`${doc.href}?download=1`}>Download</a></span>
+              </div>
+            ))}
+            <div className="tb-pad">
+              <h3>Coming next</h3>
+              <p className="tb-muted" style={{ marginTop: 6 }}>Commercial invoice, packing list, bill of lading and shipping advice appear here after loading. Nothing to download yet.</p>
+            </div>
+          </section>
+          <section className="tb-card">
+            <div className="tb-tools"><h2>Updates on this trade</h2><span className="tb-muted">Email every 2 days, and at every new stage</span></div>
+            {trade.updates.length === 0 ? <p className="tb-empty">No messages yet.</p> : trade.updates.map((update) => (
+              <div key={`${update.when}-${update.text}`} className="tb-note">
+                <span className="tb-muted">{update.when}</span>
+                <span className="tb-pill" style={{ background: "#e6effa", color: "#1d6fc4" }}>{update.who || "Update"}</span>
+                <span>{update.text}</span>
+                <span />
+              </div>
+            ))}
+          </section>
+        </div>
+        <aside className="tb-stack">
+          <section className="tb-card tb-pad"><h2>Payment</h2><p style={{ marginTop: 8 }}>{trade.payment}</p><p className="tb-muted">{trade.paymentNote}</p></section>
+          <section className="tb-card tb-pad"><h2>Shipment</h2><p style={{ marginTop: 8 }}>{trade.shipment}</p><p className="tb-muted">{trade.shipmentNote}</p></section>
+          <section className="tb-card tb-pad"><h2>How we keep you updated</h2><p style={{ marginTop: 8 }}>Email update every 2 days, plus an email at every new stage.</p></section>
+          <section className="tb-card tb-pad" id="desk">
             <h2>Message the desk</h2>
-            <textarea value={question} onChange={(event) => setQuestion(event.target.value)} />
-            <button type="button" className="tb-btn" disabled={pending} onClick={() => run(() => askDeskAction(trade.id, question))}>Send</button>
+            <label style={{ marginTop: 10 }}>Ask a question<textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask a question about this trade" /></label>
+            <button type="button" className="tb-btn dark" style={{ marginTop: 10 }} disabled={pending} onClick={() => run(() => askDeskAction(trade.id, question))}>Send</button>
           </section>
         </aside>
       </div>
-      <section className="tb-card">
-        <h2>Updates on this trade</h2>
-        {trade.updates.length === 0 ? <p className="tb-muted">No messages yet.</p> : trade.updates.map((update) => <p key={`${update.when}-${update.text}`}><span className="tb-muted">{update.when} · {update.who}</span><br />{update.text}</p>)}
-      </section>
     </article>
   );
 }
@@ -252,7 +284,7 @@ function Docs({ trades }: { trades: MemberTrade[] }) {
       <div className="tb-kpis four">
         {folders.map((folder) => <button key={folder.id} type="button" className="tb-card" aria-pressed={tradeId === folder.id} onClick={() => setTradeId(folder.id)}><strong>{folder.label}</strong><span className="tb-muted">{folder.count} files</span></button>)}
       </div>
-      <div className="tb-tabs">{["All", "Trade summaries", "Offers", "Invoices", "Contracts"].map((item) => <button key={item} type="button" aria-selected={kind === item} onClick={() => setKind(item)}>{item}</button>)}</div>
+      <div className="tb-seg" role="tablist">{["All", "Trade summaries", "Offers", "Invoices", "Contracts"].map((item) => <button key={item} type="button" aria-selected={kind === item} onClick={() => setKind(item)}>{item}</button>)}</div>
       {rows.length === 0 ? <p className="tb-card">No documents shared yet.</p> : (
         <div className="tb-scroll">
           <table className="tb-table">

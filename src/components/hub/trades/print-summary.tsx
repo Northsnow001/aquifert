@@ -1,5 +1,5 @@
 "use client";
 
 export function PrintSummary() {
-  return <button type="button" className="aqt-btn" onClick={() => window.print()}>Print</button>;
+  return <button type="button" className="tb-btn" onClick={() => window.print()}>Print</button>;
 }

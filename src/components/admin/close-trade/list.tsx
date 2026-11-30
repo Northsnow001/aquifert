@@ -47,7 +47,7 @@ export function CloseTradeList({ deals, executionIds }: { deals: DeskDeal[]; exe
           <h1>Close trade</h1>
           <p className="tb-lead">Every request from quote to firm offer. A shortlist opens after three unique supplier quotes, or after 24 hours with whatever we have. When the buyer accepts the firm offer, the trade moves to Trade execution.</p>
         </div>
-        {open.length ? <button type="button" className="tb-btn line" disabled={pending} onClick={() => {
+        {open.length ? <button type="button" className="tb-btn alert" disabled={pending} onClick={() => {
           if (!window.confirm(`Close all ${open.length} open requests? Trade ids are kept.`)) return;
           start(async () => {
             const result = await closeAllOpenDealsAction();
@@ -64,7 +64,7 @@ export function CloseTradeList({ deals, executionIds }: { deals: DeskDeal[]; exe
       <div className="tb-kpis four">
         {FILTERS.map((item) => (
           <button key={item.key} type="button" className="tb-card tb-pad tb-status" aria-pressed={filter === item.key} onClick={() => setFilter(filter === item.key ? "all" : item.key)}>
-            <span className="tb-dot" style={{ background: item.dot }} />{item.label}
+            <strong><span className="tb-dot" style={{ background: item.dot }} />{item.label}</strong>
             <span className="tb-count">{open.filter((deal) => shortlistView(deal).key === item.key).length}</span>
             <span className="tb-muted">{item.hint}</span>
           </button>
@@ -72,8 +72,8 @@ export function CloseTradeList({ deals, executionIds }: { deals: DeskDeal[]; exe
       </div>
       <section className="tb-card">
         <div className="tb-tools">
-          <p className="tb-muted">Showing <b style={{ color: "#0c1a2e" }}>{rows.length}</b> of {open.length} · {active ? active.label : "all statuses"}</p>
           <input className="tb-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Product, buyer, destination or RFQ" aria-label="Search requests" />
+          <p className="tb-muted">Showing <b style={{ color: "#0c1a2e" }}>{rows.length}</b> of {open.length} · {active ? active.label : "all statuses"}</p>
         </div>
         {rows.length === 0 ? <p className="tb-empty">No requests match. Try another status or clear the search.</p> : (
           <div className="tb-scroll">
@@ -89,11 +89,11 @@ export function CloseTradeList({ deals, executionIds }: { deals: DeskDeal[]; exe
                       <td>
                         <div className="tb-who">
                           <span className="tb-avatar" style={{ background: tint.bg, color: tint.fg }}>{deal.product.trim().slice(0, 1).toUpperCase()}</span>
-                          <span><b>{deal.product}</b><span className="tb-muted">{buyerLabel(deal)} · {quantityLabel(deal)} → {destinationLabel(deal)}</span><span className="tb-muted" style={{ fontFamily: "ui-monospace, monospace" }}>{displayRfqCode(deal.requestId)}</span></span>
+                          <span><b>{deal.product}</b><span className="tb-muted">{buyerLabel(deal)} · {quantityLabel(deal)} → {destinationLabel(deal)}</span><span className="tb-muted tb-mono">{displayRfqCode(deal.requestId)}</span></span>
                         </div>
                       </td>
                       <td><span className="tb-pill" style={{ background: tone.bg, color: tone.fg }}>{tone.label}</span></td>
-                      <td><span className="tb-bar" aria-hidden><i className="on" /><i /></span><span className="tb-muted">{tone.line}</span></td>
+                      <td><span className="tb-bar" aria-hidden><i className="on" /><i className="now" /></span><span className="tb-muted">{tone.line}</span></td>
                       <td>{view.next}</td>
                       <td><Link className="tb-go" href={`/admin/desk/${deal.id}`} aria-label={`Open ${displayRfqCode(deal.requestId)}`}>→</Link></td>
                     </tr>

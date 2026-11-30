@@ -36,7 +36,7 @@ export function ExecutionList({ rows }: { rows: { deal: DeskDeal; step: number }
           <h1>Trade execution</h1>
           <p className="tb-lead">Trades land here when the buyer accepts the firm offer. Keep every document for the buyer and the supplier in one place, turn supplier certificates into Aquifert copies, and track the shipment to delivery.</p>
         </div>
-        <Link className="tb-btn line" href="/admin/desk">← Back to Close trade</Link>
+        <Link className="tb-link" href="/admin/desk">← Back to Close trade</Link>
       </div>
       <div className="tb-kpis four">
         <article className="tb-card tb-pad"><span className="tb-muted">IN EXECUTION</span><span className="tb-count">{rows.length}</span><span className="tb-muted">Accepted quotes</span></article>
@@ -46,7 +46,7 @@ export function ExecutionList({ rows }: { rows: { deal: DeskDeal; step: number }
       </div>
       <section className="tb-card">
         <div className="tb-tools">
-          <div className="tb-tabs" role="tablist">
+          <div className="tb-seg" role="tablist">
             {FILTERS.map((item) => <button key={item} type="button" aria-selected={filter === item} onClick={() => setFilter(item)}>{item}</button>)}
           </div>
           <input className="tb-search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search execution trades" placeholder="Search RFQ, buyer or product" />
