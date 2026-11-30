@@ -243,28 +243,78 @@ function Trade({ trade, step, offerOpen }: { trade: MemberTrade; step: number | 
 }
 
 function Where({ trades, steps }: { trades: MemberTrade[]; steps: Record<string, number | null> }) {
-  const [id, setId] = useState(trades[0]?.id ?? "");
+  const [id, setId] = useState(() => trades.find((item) => steps[item.id] != null)?.id ?? trades[0]?.id ?? "");
   const trade = trades.find((item) => item.id === id) ?? trades[0];
   if (!trade) return <p className="tb-card">No trades yet.</p>;
   const step = steps[trade.id] ?? null;
+  const next = step == null ? "Accept the firm offer to start the tracker." : step >= 10 ? "This trade is closed." : `Step ${step} of 10 is ${trackerName(step)}.`;
   return (
     <div className="tb">
-      <h1>Where your trade is</h1>
-      <div className="tb-kpis four">
-        {trades.map((item) => (
-          <button key={item.id} type="button" className="tb-card" aria-pressed={item.id === trade.id} onClick={() => setId(item.id)}>
-            <strong>{item.ref}</strong>
-            <span className="tb-muted">{item.product} · {item.route}</span>
-            <span className="tb-bar" aria-hidden>{TRACKER_STEPS.map((_, index) => <i key={index} className={(steps[item.id] ?? 0) > index ? "done" : ""} />)}</span>
-          </button>
-        ))}
+      <div>
+        <h1>Where your trade is</h1>
+        <p className="tb-lead">Follow each trade from quote accepted to trade closed. The desk updates this as your trade moves, and you get an email at every new step.</p>
       </div>
-      <TradeTracker step={step} />
-      <p>Next on this trade: {step == null ? "Accept the firm offer." : step >= 10 ? "This trade is closed." : trackerName(step + 1)} <Link href={`/hub/trade/${encodeURIComponent(trade.id)}`}>Open trade</Link></p>
-      <div className="tb-kpis" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-        <article className="tb-card"><h2>Payment</h2><p>{trade.payment}</p></article>
-        <article className="tb-card"><h2>Shipment</h2><p>{trade.shipment}</p></article>
-        <article className="tb-card"><h2>How we keep you updated</h2><p>Email update every 2 days, plus an email at every new stage.</p></article>
+      <div className="tb-picks" role="radiogroup" aria-label="Choose a trade">
+        {trades.map((item) => {
+          const current = steps[item.id] ?? null;
+          const on = item.id === trade.id;
+          return (
+            <button key={item.id} type="button" role="radio" className="tb-pick" aria-checked={on} onClick={() => setId(item.id)}>
+              <span className="tb-pick-top">
+                <span className="tb-mono" style={{ color: "#1d6fc4", fontWeight: 700 }}>{item.ref}</span>
+                <span className="tb-pill" style={{ background: current == null ? "#fde6d3" : "#e3f4ea", color: current == null ? "#b4531a" : "#1f7a45" }}>{current == null ? item.stageLabel : trackerName(current)}</span>
+              </span>
+              <strong>{item.product}</strong>
+              <span className="tb-muted">{item.route}</span>
+              <span className="tb-bar" aria-hidden>{TRACKER_STEPS.map((_, index) => <i key={index} className={current != null && index < current - 1 ? "ok" : current === index + 1 ? "now" : ""} />)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <TradeTracker step={step} title="Trade tracker · 10 steps" />
+      <div className="tb-next">
+        <div>
+          <p className="tb-kicker">Next on this trade</p>
+          <p style={{ fontWeight: 700, marginTop: 4 }}>{next}</p>
+        </div>
+        <Link className="tb-btn dark" href={`/hub/trade/${encodeURIComponent(trade.id)}`}>Open trade</Link>
+      </div>
+      <div className="tb-split">
+        <section className="tb-card tb-pad">
+          <div className="tb-head">
+            <h2>Updates on this trade</h2>
+            <span className="tb-muted">Email every 2 days, and at every new step</span>
+          </div>
+          {trade.updates.length === 0 ? <p className="tb-muted" style={{ marginTop: 12 }}>No updates on this trade yet.</p> : (
+            <ol className="tb-time" style={{ marginTop: 14 }}>
+              {trade.updates.map((update) => (
+                <li key={`${update.when}-${update.text}`}>
+                  <p className="tb-muted">{update.when} · {update.who || "Update"}</p>
+                  <p style={{ marginTop: 4 }}>{update.text}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+        <aside className="tb-stack">
+          <section className="tb-card tb-pad">
+            <h2>Payment</h2>
+            <div className="tb-kv"><span>Terms</span><b>{trade.payment}</b></div>
+            {trade.paymentNote ? <div className="tb-kv"><span>Note</span><b>{trade.paymentNote}</b></div> : null}
+          </section>
+          <section className="tb-card tb-pad">
+            <h2>Shipment</h2>
+            <div className="tb-kv"><span>Window</span><b>{trade.shipment}</b></div>
+            {trade.shipmentNote ? <div className="tb-kv"><span>Route</span><b>{trade.shipmentNote}</b></div> : null}
+          </section>
+          <section className="tb-card tb-pad">
+            <h2>How we keep you updated</h2>
+            <div className="tb-mail">
+              <span className="tb-num blue" aria-hidden>@</span>
+              <span><b>Email update every 2 days</b><span className="tb-muted" style={{ display: "block" }}>Plus an email whenever your trade moves to a new step.</span></span>
+            </div>
+          </section>
+        </aside>
       </div>
     </div>
   );
@@ -273,36 +323,76 @@ function Where({ trades, steps }: { trades: MemberTrade[]; steps: Record<string,
 function Docs({ trades }: { trades: MemberTrade[] }) {
   const [kind, setKind] = useState("All");
   const [tradeId, setTradeId] = useState("all");
-  const folders = [{ id: "all", label: "All trades", count: trades.reduce((sum, trade) => sum + trade.documents.length, 0) }, ...trades.map((trade) => ({ id: trade.id, label: trade.ref, count: trade.documents.length }))];
+  const total = trades.reduce((sum, trade) => sum + trade.documents.length, 0);
+  const typeOf = (kindName: MemberTrade["documents"][number]["kind"]) => kindName === "firm_offer" ? "Offers" : kindName === "proforma" ? "Invoices" : "Contracts";
+  const labelOf = (type: string) => type === "Trade summaries" ? "Summary" : type === "Offers" ? "Offer" : type === "Invoices" ? "Invoice" : "Contract";
   const rows = trades.filter((trade) => tradeId === "all" || trade.id === tradeId).flatMap((trade) => [
-    { trade, name: "Trade summary", href: `/hub/trade/${encodeURIComponent(trade.id)}/summary`, status: "Auto-generated", type: "Trade summaries" },
-    ...trade.documents.map((doc) => ({ trade, name: doc.name, href: doc.href, status: doc.status, type: doc.kind === "firm_offer" ? "Offers" : doc.kind === "proforma" ? "Invoices" : "Contracts" })),
+    { trade, name: "Trade summary", ref: trade.ref, href: `/hub/trade/${encodeURIComponent(trade.id)}/summary`, status: "Auto-generated", type: "Trade summaries", download: false },
+    ...trade.documents.map((doc) => ({ trade, name: doc.name, ref: trade.ref, href: doc.href, status: doc.status, type: typeOf(doc.kind), download: true })),
   ]).filter((row) => kind === "All" || row.type === kind);
+  const selected = trades.find((trade) => trade.id === tradeId);
   return (
     <div className="tb">
-      <h1>Documents</h1>
-      <div className="tb-kpis four">
-        {folders.map((folder) => <button key={folder.id} type="button" className="tb-card" aria-pressed={tradeId === folder.id} onClick={() => setTradeId(folder.id)}><strong>{folder.label}</strong><span className="tb-muted">{folder.count} files</span></button>)}
-      </div>
-      <div className="tb-seg" role="tablist">{["All", "Trade summaries", "Offers", "Invoices", "Contracts"].map((item) => <button key={item} type="button" aria-selected={kind === item} onClick={() => setKind(item)}>{item}</button>)}</div>
-      {rows.length === 0 ? <p className="tb-card">No documents shared yet.</p> : (
-        <div className="tb-scroll">
-          <table className="tb-table">
-            <thead><tr><th>Document</th><th>Trade</th><th>Type</th><th>Shared</th><th /></tr></thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={`${row.trade.id}-${row.name}`}>
-                  <td>{row.name}</td>
-                  <td>{row.trade.ref}</td>
-                  <td>{row.type}</td>
-                  <td>{row.status}</td>
-                  <td><a href={row.href}>View</a> {row.href.includes("/summary") ? null : <a href={`${row.href}?download=1`}>Download</a>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="tb-head">
+        <div>
+          <h1>Documents</h1>
+          <p className="tb-lead">Everything the desk has shared with you, by trade. A document appears here as soon as the desk makes it available.</p>
         </div>
-      )}
+        <span className="tb-muted">{trades.length} trades · {total} documents</span>
+      </div>
+      <div className="tb-picks" role="radiogroup" aria-label="Document folders" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
+        <button type="button" role="radio" className="tb-pick" aria-checked={tradeId === "all"} onClick={() => setTradeId("all")}>
+          <span className="tb-pick-top">
+            <span className="tb-mono" style={{ color: "#1d6fc4", fontWeight: 700 }}>All trades</span>
+            <span className="tb-pill" style={{ background: "#e3f4ea", color: "#1f7a45" }}>{total} {total === 1 ? "file" : "files"}</span>
+          </span>
+          <span>Every document shared with you</span>
+          <span style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6 }}>{["Offers", "Invoices", "Contracts"].map((chip) => <span key={chip} className="tb-chip">{chip}</span>)}</span>
+        </button>
+        {trades.map((trade) => (
+          <button key={trade.id} type="button" role="radio" className="tb-pick" aria-checked={tradeId === trade.id} onClick={() => setTradeId(trade.id)}>
+            <span className="tb-pick-top">
+              <span className="tb-mono" style={{ color: "#1d6fc4", fontWeight: 700 }}>{trade.ref}</span>
+              <span className="tb-pill" style={{ background: "#eef1f5", color: "#3e4a5a" }}>{trade.stageLabel}</span>
+            </span>
+            <span>{trade.product}</span>
+            <span className="tb-muted">{trade.documents.length} {trade.documents.length === 1 ? "document" : "documents"}</span>
+            <span style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6 }}>
+              {(trade.documents.length ? trade.documents.map((doc) => doc.name) : ["Nothing yet"]).map((chip) => <span key={chip} className="tb-chip">{chip}</span>)}
+            </span>
+          </button>
+        ))}
+      </div>
+      <section className="tb-card">
+        <div className="tb-tools">
+          <h2>{selected ? `Documents · ${selected.ref}` : "All documents"}</h2>
+          <div className="tb-seg" role="tablist">{["All", "Trade summaries", "Offers", "Invoices", "Contracts"].map((item) => <button key={item} type="button" aria-selected={kind === item} onClick={() => setKind(item)}>{item}</button>)}</div>
+        </div>
+        {rows.length === 0 ? <p className="tb-empty">Firm offers, proformas and sales contracts show up as soon as the desk shares them.</p> : (
+          <div className="tb-scroll">
+            <table className="tb-table">
+              <thead><tr><th>Document</th><th>Trade</th><th>Type</th><th>Shared</th><th style={{ textAlign: "right" }}>Actions</th></tr></thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={`${row.trade.id}-${row.name}`}>
+                    <td><b>{row.name}</b><span className="tb-muted tb-mono" style={{ display: "block" }}>{row.ref}</span></td>
+                    <td className="tb-mono" style={{ color: "#1d6fc4", fontWeight: 700 }}>{row.trade.ref}</td>
+                    <td>{labelOf(row.type)}</td>
+                    <td className="tb-muted">{row.status}</td>
+                    <td style={{ textAlign: "right" }}>
+                      <span className="tb-tabs" style={{ justifyContent: "flex-end" }}>
+                        <a className="tb-btn" href={row.href}>View</a>
+                        {row.download ? <a className="tb-btn" href={`${row.href}?download=1`}>Download</a> : null}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="tb-muted" style={{ padding: "12px 16px" }}>Certificates (COA, COO, TDS) are Aquifert copies.</p>
+      </section>
     </div>
   );
 }

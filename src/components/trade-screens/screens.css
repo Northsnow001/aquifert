@@ -105,6 +105,22 @@
 .tb-crumb { font-size: 13px; color: #5b6675; }
 .tb-crumb a { color: #1d6fc4; font-weight: 700; text-decoration: none; }
 .tb-kpis .tb-card { padding: 16px 18px; }
+.tb-picks { display: grid; gap: 14px; }
+@media (min-width: 800px) { .tb-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tb-pick { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 0; padding: 16px; border: 1.5px solid #e1e6ee; border-radius: 18px; background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.tb-pick[aria-checked="true"] { border-color: #1d6fc4; box-shadow: 0 8px 22px rgba(29,111,196,.14); }
+.tb-pick:hover { border-color: rgba(29,111,196,.5); }
+.tb-pick-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tb-pick strong { display: block; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.tb-pick .tb-bar { width: 100%; margin-top: 8px; }
+.tb-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border: 1px solid #e1e6ee; border-left: 4px solid #1d6fc4; border-radius: 18px; background: #fff; padding: 16px 20px; }
+.tb-time { margin: 0; padding: 0 4px 4px 8px; border-left: 2px solid #e1e6ee; list-style: none; }
+.tb-time li { position: relative; padding: 0 0 16px 18px; }
+.tb-time li::before { content: ""; position: absolute; left: -7px; top: 4px; width: 12px; height: 12px; border-radius: 99px; background: #1d6fc4; border: 3px solid #fff; box-shadow: 0 0 0 1px #d5dce6; }
+.tb-kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #edf0f5; font-size: 14px; }
+.tb-kv b { text-align: right; }
+.tb-mail { display: flex; gap: 12px; align-items: center; margin-top: 12px; padding: 12px 14px; border: 1px solid #dce8f6; background: #f3f8fe; border-radius: 12px; }
+.tb-chip { display: inline-flex; align-items: center; border-radius: 6px; background: #f2f4f8; padding: 2px 6px; font-size: 11px; font-weight: 700; color: #3e4a5a; }
 .tb-warn { background: #fff8e6; border: 1px solid #f2dda0; color: #6b4a00; border-radius: 12px; padding: 10px 12px; font-size: 13px; }
 @media (max-width: 720px) { .tb h1 { font-size: 28px; } .tb-hero, .tb-sheet { padding: 18px; } }
 @media print {
