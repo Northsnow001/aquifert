@@ -8,6 +8,13 @@ import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { briefMessage } from "@/lib/buyer-trades/brief";
 import type { MemberDoc, MemberStage, MemberTrade } from "@/lib/buyer-trades/member";
 import type { SessionUser } from "@/lib/session-shared";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
+
+/** Stored ids stay `rfq#074`. The trades page shows `RFQ#074`. */
+function shownRef(code: string) {
+  const text = code.trim();
+  return text ? displayRfqCode(text) : text;
+}
 
 const mail = (value: string | null | undefined) => value?.trim().toLowerCase() ?? "";
 
@@ -56,7 +63,7 @@ function fromDeal(deal: DeskDeal): MemberTrade {
   const payment = execution?.paymentTerms?.trim() || "";
   return {
     id: deal.id,
-    ref: deal.requestId?.trim() || deal.id,
+    ref: shownRef(deal.requestId?.trim() || deal.id),
     product: deal.product || "Fertiliser",
     detail: [quantity ? `${quantity.toLocaleString("en-GB")} MT` : "", execution?.packing || deal.packing || ""].filter(Boolean).join(" · "),
     quantityMt: quantity,
@@ -88,7 +95,7 @@ function fromDeal(deal: DeskDeal): MemberTrade {
       .slice(0, 6)
       .map((message) => {
         const who = message.from === "buyer" ? "You" : "Desk";
-        return { when: when(message.at), who, text: briefMessage(message.text, who === "You" ? "You wrote to the desk." : "The desk sent an update.") };
+        return { when: when(message.at), who, text: displayRfqCode(briefMessage(message.text, who === "You" ? "You wrote to the desk." : "The desk sent an update.")) };
       }),
     updatedAt: deal.updatedAt || deal.at,
   };
@@ -100,7 +107,7 @@ function fromEnquiry(item: { id: string; at: string; payload: Record<string, str
   const amount = Number.isFinite(quantity) && quantity > 0 ? quantity : null;
   return {
     id: item.id,
-    ref: payload.reference?.trim() || item.id,
+    ref: shownRef(payload.reference?.trim() || item.id),
     product: payload.product?.trim() || "Fertiliser",
     detail: [amount ? `${amount.toLocaleString("en-GB")} MT` : "", payload.packaging?.trim() || ""].filter(Boolean).join(" · "),
     quantityMt: amount,
@@ -138,7 +145,7 @@ function fromRfq(row: Record<string, unknown>): MemberTrade {
   const updated = String(row.updated_at ?? row.created_at ?? "");
   return {
     id: `rfq-${id}`,
-    ref: String(row.code ?? id),
+    ref: shownRef(String(row.code ?? id)),
     product: String(row.product_label ?? "").trim() || "Fertiliser",
     detail: [quantity ? `${quantity.toLocaleString("en-GB")} MT` : "", String(row.packing ?? "").trim()].filter(Boolean).join(" · "),
     quantityMt: quantity,
