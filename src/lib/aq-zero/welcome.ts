@@ -1,5 +1,7 @@
 /** Welcome choices and the checks the subscriber screens share. Sample selections are not defaults. */
 
+import { notePick, productOf, productThumb } from "@/lib/aq-modules/types";
+
 export const WELCOME_RAIL = [
   ["Welcome", "What AQ Zero gives you"],
   ["Your business", "Type and countries"],
@@ -162,18 +164,19 @@ export function nextReleaseLabel(days: string[], timeZone = "Europe/London", now
   return "";
 }
 
-export function productImage(name: string) {
-  const value = name.toLowerCase();
+/** A product photograph when we have one. Otherwise a picture for that product family, so the tile is never blank. */
+export function productImage(name: string, category = "") {
+  const value = `${name} ${category}`.toLowerCase();
   if (value.includes("prill")) return "/assets/images/product-urea-prilled.jpg";
   if (value.includes("urea")) return "/assets/images/product-urea-granular.jpg";
   if (value.includes("dap")) return "/assets/images/product-dap.jpg";
   if (/\bmap\b/.test(value)) return "/assets/images/product-map.jpg";
   if (value.includes("mop") || value.includes("potash")) return "/assets/images/product-mop.jpg";
-  if (value.includes("sulphate") || value.includes("sulfate")) return "/assets/images/product-ammonium-sulphate.jpg";
-  if (value.includes("npk")) return "/assets/images/product-npk.jpg";
+  if (value.includes("amsul") || value.includes("sulphate") || value.includes("sulfate")) return "/assets/images/product-ammonium-sulphate.jpg";
+  if (value.includes("npk") || value.includes("compound")) return "/assets/images/product-npk.jpg";
   if (value.includes("uan")) return "/assets/images/product-uan.jpg";
-  if (value.includes("can") || value.includes("calcium ammonium")) return "/assets/images/product-can.jpg";
-  return "";
+  if (/\bcan\b/.test(value) || value.includes("calcium ammonium")) return "/assets/images/product-can.jpg";
+  return productThumb(productOf(`${name} ${category}`), notePick(name.toLowerCase()));
 }
 
 export { WEEKDAYS };

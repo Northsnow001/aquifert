@@ -92,6 +92,23 @@ export function buyerUnitPrice(unitPrice: number, marginPct: number): number {
   return Math.round(price * 100) / 100;
 }
 
+/** One margin at a time. Both filled is left for the product owner; neither field is preferred. */
+export function applyMargin(unitPrice: number, marginPct: number | null, marginPerMt: number | null):
+  | { error: string }
+  | { marginPct: number | null; marginPerMt: number | null; buyerPrice: number } {
+  const hasPct = marginPct != null && Number.isFinite(marginPct);
+  const hasPer = marginPerMt != null && Number.isFinite(marginPerMt);
+  if (hasPct && hasPer) {
+    return { error: "Both a percentage and an amount per tonne were entered. Which one should win has not been decided, so nothing was saved. Clear one of them." };
+  }
+  if (hasPer) {
+    if ((marginPerMt ?? 0) < 0) return { error: "The margin per tonne cannot be negative." };
+    return { marginPct: null, marginPerMt, buyerPrice: Math.round((unitPrice + (marginPerMt ?? 0)) * 100) / 100 };
+  }
+  if (!hasPct || (marginPct ?? 0) < 0 || (marginPct ?? 0) > 80) return { error: "Margin must be between 0 and 80%." };
+  return { marginPct, marginPerMt: null, buyerPrice: buyerUnitPrice(unitPrice, marginPct ?? 0) };
+}
+
 export function selectedOffer(deal: DeskDeal): DeskOffer | null {
   if (!deal.selectedOfferId) return null;
   return deal.offers.find((offer) => offer.id === deal.selectedOfferId) ?? null;

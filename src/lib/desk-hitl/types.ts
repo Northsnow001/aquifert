@@ -182,6 +182,8 @@ export type DeskDeal = {
   offers: DeskOffer[];
   selectedOfferId: string | null;
   marginPct: number | null;
+  /** Set when the desk enters an amount per tonne instead of a percentage. */
+  marginPerMt?: number | null;
   buyerPrice: number | null;
   currency: string;
   messages: DeskMessage[];

@@ -7,6 +7,7 @@ import { WeekHero } from "@/components/aq-zero-design/features/zero/this-week/We
 import type { FirmOfferRequest, Incoterm, NewsItem, PriceTile } from "@/components/aq-zero-design/types";
 import { isAdminUser } from "@/lib/admin-access";
 import { publishedTelex } from "@/lib/aq-modules/telex";
+import { productThumb } from "@/lib/aq-modules/types";
 import { formatDeadline, formatWhen } from "@/lib/aq-zero/dates";
 import { aqZeroGate } from "@/lib/aq-zero/gate";
 import { fromMinor } from "@/lib/aq-zero/money";
@@ -86,7 +87,7 @@ export default async function AqZeroDashboardPage() {
     tag: item.product,
     title: item.headline,
     meta: formatWhen(item.publishedAt),
-    image: item.thumb || productImage(item.product),
+    image: item.thumb || productThumb(item.product, item.pick),
     href: `/hub/telex/${item.id}`,
   })) : [];
   const next = nextReleaseLabel(settings.updateDays, settings.timeZone) || "To confirm";

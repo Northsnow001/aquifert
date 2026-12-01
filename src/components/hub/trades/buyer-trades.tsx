@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { DownloadAll } from "@/components/hub/trades/doc-actions";
 import { acceptQuoteAction, askDeskAction, buyerUploadAction, declineQuoteAction } from "@/app/hub/(one)/trade/buyer-actions";
 import { BuyerDocumentsCard } from "@/components/trade-design/features/buyer/BuyerDocumentsCard";
 import { BuyerDocumentsTable } from "@/components/trade-design/features/buyer/BuyerDocumentsTable";
@@ -114,17 +115,30 @@ function YourTrades({ trades }: { trades: BuyerTrade[] }) {
     <>
       <PageHeader
         size="lg"
-        title="Your Trades"
+        title="Your trades"
         description="Every trade on your account, where it stands right now, what we need from you, and the documents the desk has shared."
         actions={
           <>
             <Button asChild variant="secondary"><Link href="/hub/trade/documents">All documents</Link></Button>
-            <Button asChild variant="portal"><Link href="/hub/order-desk">Request a quote</Link></Button>
+            <Button asChild variant="portal"><Link href="/hub/order-desk">Request Fertilizer</Link></Button>
           </>
         }
       />
       <WaitingOnYou trades={trades} />
       <BuyerKpis trades={trades} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {trades.map((trade) => (
+          <Card key={trade.id} className="p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Link href={`/hub/trade/${encodeURIComponent(trade.id)}`} className="text-base font-bold text-blue no-underline">{trade.reference}</Link>
+              <span className="text-sm text-ink-muted">{trade.documents.length} documents</span>
+            </div>
+            <p className="mt-2 text-lg font-semibold">{trade.product}</p>
+            <p className="mt-1 text-sm text-ink-muted">{trade.route || trade.subtitle || "Route not set"}</p>
+            <Link href={`/hub/trade/${encodeURIComponent(trade.id)}`} className="mt-3 inline-block text-sm font-semibold text-blue no-underline">Open folder</Link>
+          </Card>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[22px] font-bold">Trades by stage</h2>
         <Segmented label="Filter trades" value={filter} onChange={setFilter} options={[{ value: "active", label: `Active (${trades.filter((trade) => trade.trackerStep < 10).length})` }, { value: "completed", label: "Completed" }, { value: "all", label: "All" }]} />
@@ -142,7 +156,7 @@ function Where({ trades }: { trades: BuyerTrade[] }) {
   if (!trade) return <p className="rounded-card border border-line bg-white p-6 text-ink-muted">No trades yet.</p>;
   return (
     <>
-      <PageHeader size="lg" title="Where your trade is" description="Follow each trade from quote accepted to trade closed. The desk updates this as your trade moves, and you get an email at every new step." />
+      <PageHeader size="lg" title="Where your trade is" description="Follow each trade from the firm offer to trade closed. The desk updates this as your trade moves, and you get an email at every new step." />
       <TradePicker trades={trades} selectedId={trade.id} onSelect={setId} />
       <TradeTracker current={trade.trackerStep} title="Trade tracker · 10 steps" description={trade.trackNote} />
       <Card className="flex flex-wrap items-center gap-4 border-l-4 border-l-blue px-5 py-4">
@@ -171,7 +185,7 @@ function Docs({ trades }: { trades: BuyerTrade[] }) {
   const selected = trades.find((trade) => trade.id === folder);
   return (
     <>
-      <PageHeader size="lg" title="Documents" description="Everything the desk has shared with you, by trade. A document appears here as soon as the desk makes it available." actions={<span className="text-sm text-ink-muted">{trades.length} trades · {trades.reduce((sum, trade) => sum + trade.documents.length, 0)} documents</span>} />
+      <PageHeader size="lg" title="Documents" description="One folder per trade. A document appears here as soon as the desk makes it available." actions={<DownloadAll hrefs={rows.flatMap((row) => (row.href ? [row.href] : []))} className="inline-flex min-h-10 items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink" />} />
       <DocumentFolders trades={trades} selected={folder} onSelect={setFolder} />
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-4">

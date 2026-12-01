@@ -15,7 +15,7 @@ import {
 import { btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { indicationDraftText } from "@/lib/desk-hitl/gates";
-import { buyerUnitPrice } from "@/lib/desk-hitl/logic";
+import { applyMargin } from "@/lib/desk-hitl/logic";
 import type { BuyerPlan, DeskDeal, DeskOffer, OfferChannel } from "@/lib/desk-hitl/types";
 
 const money = (n: number, currency: string) => `${currency} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -46,11 +46,12 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
   const [offerId, setOfferId] = useState(deal.selectedOfferId ?? deal.offers.find((item) => item.shortlisted !== false)?.id ?? deal.offers[0]?.id ?? "");
   const [openId, setOpenId] = useState<string | null>(offerId || null);
   const [margin, setMargin] = useState(zero ? "0" : deal.marginPct != null ? String(deal.marginPct) : "8");
+  const [perMt, setPerMt] = useState(deal.marginPerMt != null ? String(deal.marginPerMt) : "");
   const [plan, setPlan] = useState<BuyerPlan>(deal.buyerPlan ?? "aq_one");
   const [pending, start] = useTransition();
   const offer = deal.offers.find((item) => item.id === offerId) ?? deal.offers[0];
-  const marginPct = zero ? 0 : Number(margin);
-  const preview = offer && Number.isFinite(marginPct) ? buyerUnitPrice(offer.unitPrice, marginPct) : null;
+  const priced = offer && !zero ? applyMargin(offer.unitPrice, margin.trim() === "" ? null : Number(margin), perMt.trim() === "" ? null : Number(perMt)) : null;
+  const preview = priced && !("error" in priced) ? priced.buyerPrice : zero && offer ? offer.unitPrice : null;
   const priceText = preview != null && offer ? money(preview, offer.currency) : "";
   const generated = useMemo(() => (offer && priceText ? indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, priceText) : ""), [deal, offer, priceText, template]);
   const savedDraft = deal.indicationDraft?.text ?? "";
@@ -71,18 +72,19 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
       toast.error("Add this supplier to the shortlist first.");
       return;
     }
-    const nextPrice = buyerUnitPrice(item.unitPrice, zero ? 0 : Number(margin));
-    const nextText = indicationDraftText({ ...deal, selectedOfferId: item.id }, template, money(nextPrice, item.currency));
+    const next = zero ? { buyerPrice: item.unitPrice } : applyMargin(item.unitPrice, margin.trim() === "" ? null : Number(margin), perMt.trim() === "" ? null : Number(perMt));
+    if ("error" in next) return;
+    const nextText = indicationDraftText({ ...deal, selectedOfferId: item.id }, template, money(next.buyerPrice, item.currency));
     setOfferId(item.id);
     applyGenerated(nextText);
   };
 
-  const onMargin = (value: string) => {
+  const onMargin = (value: string, per = perMt) => {
     setMargin(value);
     if (!offer) return;
-    const pct = Number(value);
-    if (!Number.isFinite(pct)) return;
-    const nextText = indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, money(buyerUnitPrice(offer.unitPrice, pct), offer.currency));
+    const next = applyMargin(offer.unitPrice, value.trim() === "" ? null : Number(value), per.trim() === "" ? null : Number(per));
+    if ("error" in next) return;
+    const nextText = indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, money(next.buyerPrice, offer.currency));
     applyGenerated(nextText);
   };
 
@@ -201,10 +203,17 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
             </>
           ) : (
             <>
-              <label className={label} htmlFor="margin">
-                Your margin %
-              </label>
-              <input id="margin" inputMode="decimal" value={margin} onChange={(event) => onMargin(event.target.value)} className={`${input} mt-1 max-w-[8rem]`} />
+              <div className="mt-4 flex flex-wrap gap-4">
+                <div>
+                  <label className={label} htmlFor="margin">Your margin %</label>
+                  <input id="margin" inputMode="decimal" value={margin} onChange={(event) => onMargin(event.target.value)} className={`${input} mt-1 max-w-[8rem]`} />
+                </div>
+                <div>
+                  <label className={label} htmlFor="margin-mt">Margin per MT</label>
+                  <input id="margin-mt" inputMode="decimal" value={perMt} placeholder="Amount" onChange={(event) => { setPerMt(event.target.value); onMargin(margin, event.target.value); }} className={`${input} mt-1 max-w-[8rem]`} />
+                </div>
+              </div>
+              {priced && "error" in priced ? <p className="mt-2 text-[12.5px] text-mid">{priced.error}</p> : null}
               <p className="mt-2 text-[13.5px] text-ink">
                 Buyer sees <span className="font-semibold">{preview != null && offer ? `${money(preview, offer.currency)} / MT` : "—"}</span>
               </p>
@@ -229,7 +238,7 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
                   disabled={pending || !draft.trim()}
                   onClick={() => {
                     start(async () => {
-                      const result = await saveIndicationDraftAction({ id: deal.id, offerId, marginPct, text: draft });
+                      const result = await saveIndicationDraftAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
                       if (!result.ok) {
                         toast.error(result.message);
                         return;
@@ -247,7 +256,7 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
                   disabled={pending || !draft.trim() || !offer || offer.shortlisted === false}
                   onClick={() => {
                     start(async () => {
-                      const result = await confirmIndicationAction({ id: deal.id, offerId, marginPct, text: draft });
+                      const result = await confirmIndicationAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
                       if (!result.ok) {
                         toast.error(result.message);
                         return;
@@ -267,7 +276,7 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
         <section className="rounded-2xl border border-border bg-white px-4 py-3 text-[13.5px]">
           <p>
             Indication <span className="font-semibold">{deal.buyerPrice != null ? `${money(deal.buyerPrice, deal.currency)} / MT` : "—"}</span>
-            {deal.marginPct != null ? ` (supplier + ${deal.marginPct}%)` : ""}
+            {deal.marginPerMt != null ? ` (supplier + ${deal.currency} ${deal.marginPerMt}/MT)` : deal.marginPct != null ? ` (supplier + ${deal.marginPct}%)` : ""}
           </p>
           {deal.indicationDraft?.text ? <pre className="mt-3 whitespace-pre-wrap font-serif text-[13px] text-ink">{deal.indicationDraft.text}</pre> : null}
         </section>

@@ -31,7 +31,7 @@ export type MemberTrade = {
 };
 
 export const MEMBER_STAGES: { stage: MemberStage; label: string }[] = [
-  { stage: "quote", label: "Quote" },
+  { stage: "quote", label: "Enquiry" },
   { stage: "confirmed", label: "Confirmed" },
   { stage: "completed", label: "Completed" },
 ];

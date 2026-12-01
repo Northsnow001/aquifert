@@ -18,7 +18,7 @@ export default async function PreferencesPage() {
         id: String(product.name),
         label: String(product.name),
         spec: String(product.grade || product.category || ""),
-        image: productImage(String(product.name)),
+            image: productImage(String(product.name), String(product.category || "")),
       }))}
       lists={{ biz: [...choices.biz], ctry: [...choices.ctry], orig: [...choices.orig], reg: [...choices.reg], port: [...choices.port], top: [...choices.top], freq: [...choices.freq] }}
     />

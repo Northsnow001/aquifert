@@ -16,7 +16,7 @@ export function TradesHome({ tab, trades }: { tab: "active" | "completed" | "all
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">Your Trades</h1>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">Your trades</h1>
           <p className="mt-1 max-w-xl text-[15px] text-mid">Every trade on your account: enquiries with the desk, confirmed orders, and the documents that have been sent to you.</p>
         </div>
         <div className="flex gap-2">
@@ -24,14 +24,14 @@ export function TradesHome({ tab, trades }: { tab: "active" | "completed" | "all
             All documents
           </Link>
           <Link href="/hub/order-desk?tab=desk" className="rounded-full bg-[#123a5f] px-4 py-2 text-[13.5px] font-semibold text-white no-underline">
-            Request a quote
+            Request Fertilizer
           </Link>
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Active trades" value={String(active.length)} hint={activeMt ? `${activeMt.toLocaleString("en-GB")} MT on your account` : "Enquiries and confirmed orders"} />
-        <Stat label="With the desk" value={String(quotes.length)} hint={quotes.length ? "Waiting on a quote or the next step" : "Nothing waiting"} />
+        <Stat label="With the desk" value={String(quotes.length)} hint={quotes.length ? "Waiting on the next step" : "Nothing waiting"} />
         <Stat label="Confirmed" value={String(confirmed.length)} hint={confirmed.length ? "Firm interest or a firm offer" : "None confirmed yet"} />
         <Stat label="Documents sent" value={String(documents)} hint={documents ? "Firm offers, proformas and contracts" : "None sent yet"} />
       </div>
@@ -71,7 +71,7 @@ export function TradesHome({ tab, trades }: { tab: "active" | "completed" | "all
             <p className="px-4 py-8 text-center text-[14px] text-mid">
               No trades in this view.{" "}
               <Link href="/hub/order-desk?tab=desk" className="font-semibold text-blue no-underline">
-                Request a quote
+                Request Fertilizer
               </Link>
             </p>
           ) : (

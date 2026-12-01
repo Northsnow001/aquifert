@@ -49,7 +49,8 @@ async function requireAdmin() {
 export async function confirmIndicationAction(input: {
   id: string;
   offerId: string;
-  marginPct: number;
+  marginPct: number | null;
+  marginPerMt?: number | null;
   text: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const user = await requireAdmin();
@@ -58,7 +59,8 @@ export async function confirmIndicationAction(input: {
   const deal = await confirmIndication({
     id: String(input.id ?? "").trim(),
     offerId: String(input.offerId ?? "").trim(),
-    marginPct: Number(input.marginPct),
+    marginPct: input.marginPct,
+    marginPerMt: input.marginPerMt ?? null,
     actor: user.name || user.email,
     text,
   });
@@ -75,7 +77,7 @@ function refreshDeal(id: string) {
   revalidatePath("/admin", "layout");
 }
 
-export async function saveIndicationDraftAction(input: { id: string; offerId: string; marginPct: number; text: string }) {
+export async function saveIndicationDraftAction(input: { id: string; offerId: string; marginPct: number | null; marginPerMt?: number | null; text: string }) {
   const user = await requireAdmin();
   const deal = await saveIndicationDraft({ ...input, id: String(input.id ?? "").trim(), actor: user.name || user.email });
   if ("error" in deal) return { ok: false as const, message: deal.error };

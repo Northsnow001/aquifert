@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DocActions } from "@/components/hub/trades/doc-actions";
+import { DocActions, DownloadAll } from "@/components/hub/trades/doc-actions";
 import type { MemberTrade } from "@/lib/buyer-trades/member";
 
 export function DocumentsBoard({ trades }: { trades: MemberTrade[] }) {
@@ -11,15 +11,18 @@ export function DocumentsBoard({ trades }: { trades: MemberTrade[] }) {
           <h1 className="text-[26px] font-semibold tracking-[-0.02em] md:text-[30px]">Documents</h1>
           <p className="mt-1 max-w-xl text-[15px] text-mid">Documents the desk has sent on your trades. A file appears here once it has been issued to you.</p>
         </div>
-        <p className="text-[13px] text-dim">
-          {trades.length} {trades.length === 1 ? "trade" : "trades"} · {rows.length} {rows.length === 1 ? "document" : "documents"}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-[13px] text-dim">
+            {trades.length} {trades.length === 1 ? "trade" : "trades"} · {rows.length} {rows.length === 1 ? "document" : "documents"}
+          </p>
+          <DownloadAll hrefs={rows.map(({ doc }) => doc.href)} />
+        </div>
       </div>
       {trades.length === 0 ? (
         <p className="aq-card px-4 py-8 text-center text-[14px] text-mid">
           No trades on your account yet.{" "}
           <Link href="/hub/order-desk?tab=desk" className="font-semibold text-blue no-underline">
-            Request a quote
+            Request Fertilizer
           </Link>
         </p>
       ) : (

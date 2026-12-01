@@ -49,7 +49,10 @@ export function SendTab({ trade, actions, initialRecipient = 'buyer' }: SendTabP
   };
 
   const send = () => {
-    // TODO: POST /trades/:id/documents/send — the server re-checks every attachment for this recipient.
+    const who = `${party.name || (isBuyer ? "the buyer" : "the supplier")} (${party.email || "no email"})`;
+    const what = attachments.join(", ") || "the selected documents";
+    const ok = window.confirm(`Send ${what} to ${who}?\n\nThis is the last check. A supplier document must not go to the buyer, and a buyer document must not go to the supplier.`);
+    if (!ok) return;
     actions.deliver({ recipient, to: party.email, subject: `${trade.reference} | ${trade.shortLabel} | ${isBuyer ? 'Documents' : 'Order documents'}`, body: isBuyer ? `Dear ${trade.buyer.name}, please find the documents for this trade.` : `Please find the order documents for ${trade.reference}.`, ids: [...picked] });
     actions.log({ at: 'Just now', channel: 'Email', actor: 'You', area: 'Documents', what: `Sent ${attachments.length} documents to ${party.name}`, detail: attachments.join(', '), highlight: true });
     setSentMessage(`Sent ${attachments.length} documents to ${party.name}. It shows in History.`);

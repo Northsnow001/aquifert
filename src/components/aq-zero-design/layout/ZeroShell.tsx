@@ -26,9 +26,9 @@ export function ZeroShell({
   children: ReactNode;
 }) {
   return (
-    <div className="aq-zero min-h-screen bg-page">
+    <div className="aq-zero min-h-screen max-w-full overflow-x-clip bg-page">
       <ZeroHeader dateLabel={dateLabel} initial={initial} name={name} menu={menu} ticker={ticker} />
-      <div className="mx-auto grid max-w-[1640px] grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-20 pt-6 md:px-10 lg:grid-cols-[240px_minmax(0,1fr)] lg:pt-8">
+      <div className="mx-auto grid w-full max-w-[1640px] grid-cols-1 items-start gap-6 px-4 pb-20 pt-6 md:px-10 lg:grid-cols-[240px_minmax(0,1fr)] lg:pt-8">
         <aside className="min-w-0">
           <ZeroSideNav offerCount={offerCount} nextRelease={nextRelease} />
         </aside>

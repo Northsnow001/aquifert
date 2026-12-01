@@ -12,7 +12,7 @@ export function PreferencesSaveBar() {
     save();
   };
   return (
-    <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-card border border-line bg-white/95 px-5 py-3.5 shadow-lift backdrop-blur">
+    <div className="relative z-20 mt-2 flex flex-wrap items-center gap-3 rounded-card border border-line bg-white px-5 py-3.5 shadow-lift">
       <p role="status" className={cn('flex flex-1 items-center gap-2 text-sm font-semibold', saved ? 'text-green-text' : 'text-orange-text')}>
         {saved ? <CheckCircle2 className="size-4" aria-hidden="true" /> : <span className="size-2 rounded-full bg-orange" aria-hidden="true" />}
         {message}

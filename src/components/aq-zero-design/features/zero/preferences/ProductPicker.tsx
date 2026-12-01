@@ -19,8 +19,8 @@ export function ProductPicker({ columns = 'md:grid-cols-4', products }: { column
             onClick={() => toggle('prod', p.id)}
             className={cn('overflow-hidden rounded-tile border-[1.5px] bg-white text-left transition-shadow', on ? 'border-blue shadow-selected' : 'border-line hover:border-blue/50')}
           >
-            <span className="relative block h-24">
-              <img src={p.image} alt="" className="size-full object-cover" loading="lazy" />
+            <span className="relative block h-24 bg-slate-chip">
+              {p.image ? <img src={p.image} alt="" className="size-full object-cover" loading="lazy" /> : null}
               <span className={cn('absolute right-2 top-2 flex size-6 items-center justify-center rounded-full border-2 border-white', on ? 'bg-blue text-white' : 'bg-white/35')} aria-hidden="true">
                 {on ? <Check className="size-3.5" /> : null}
               </span>

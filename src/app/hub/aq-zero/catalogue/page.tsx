@@ -50,7 +50,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       changeKnown: known,
       minimum: price?.min_order_t != null ? `${price.min_order_t} MT` : "To confirm",
       packing: "As published",
-      image: productImage(String(product.name || "")),
+      image: productImage(String(product.name || ""), String(product.category || "")),
     };
   });
   const requested = prices.find((row) => String(row.id) === query.request);

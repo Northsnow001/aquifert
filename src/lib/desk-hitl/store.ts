@@ -4,7 +4,7 @@ import { dataClient } from "@/lib/data/db";
 import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
-import { applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
+import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
@@ -231,7 +231,8 @@ export async function upsertShortlist(body: unknown): Promise<DeskDeal | { error
 export async function confirmIndication(input: {
   id: string;
   offerId: string;
-  marginPct: number;
+  marginPct: number | null;
+  marginPerMt?: number | null;
   actor: string;
   /** Exact text the admin reviewed. When omitted, the built-in indication is used. */
   text?: string;
@@ -244,16 +245,16 @@ export async function confirmIndication(input: {
   if (!offer) return { error: "Choose a supplier quote." };
   if (offer.shortlisted === false) return { error: "Add this supplier to the shortlist before sending an indication." };
   if (deal.buyerPlan === "aq_zero") return { error: "AQ Zero skips the indication. Continue to the firm offer instead." };
-  if (!Number.isFinite(input.marginPct) || input.marginPct < 0 || input.marginPct > 80) {
-    return { error: "Margin must be between 0 and 80%." };
-  }
+  const priced = applyMargin(offer.unitPrice, input.marginPct, input.marginPerMt ?? null);
+  if ("error" in priced) return { error: priced.error };
 
-  const buyerPrice = buyerUnitPrice(offer.unitPrice, input.marginPct);
+  const buyerPrice = priced.buyerPrice;
   const next: DeskDeal = {
     ...deal,
     status: "indication_sent",
     selectedOfferId: offer.id,
-    marginPct: input.marginPct,
+    marginPct: priced.marginPct,
+    marginPerMt: priced.marginPerMt,
     buyerPrice,
     currency: offer.currency || deal.currency,
     messages: [
@@ -261,7 +262,7 @@ export async function confirmIndication(input: {
       message({
         from: "system",
         channel: "app",
-        text: `${input.actor || "Desk"} chose ${offer.supplierName} at ${offer.currency} ${offer.unitPrice}/MT + ${input.marginPct}% → buyer ${offer.currency} ${buyerPrice}/MT.`,
+        text: `${input.actor || "Desk"} chose ${offer.supplierName} at ${offer.currency} ${offer.unitPrice}/MT ${priced.marginPerMt != null ? `+ ${offer.currency} ${priced.marginPerMt}/MT` : `+ ${priced.marginPct}%`} → buyer ${offer.currency} ${buyerPrice}/MT.`,
       }),
     ],
   };
@@ -277,7 +278,8 @@ export async function confirmIndication(input: {
     selected_supplier: offer.supplierName,
     supplier_unit_price: offer.unitPrice,
     buyer_unit_price: buyerPrice,
-    margin_pct: input.marginPct,
+    margin_pct: priced.marginPct,
+    margin_per_mt: priced.marginPerMt,
   });
   await notifyIndication(saved.callbackUrl, {
     event: "indication_ready",
@@ -1693,7 +1695,7 @@ async function loadDeal(id: string) {
   return deal ?? null;
 }
 
-export async function saveIndicationDraft(input: { id: string; offerId: string; marginPct: number; text: string; actor: string }) {
+export async function saveIndicationDraft(input: { id: string; offerId: string; marginPct: number | null; marginPerMt?: number | null; text: string; actor: string }) {
   const deal = await loadDeal(input.id);
   if (!deal) return { error: "That shortlist was not found." };
   if (deal.status !== "waiting_desk") return { error: "The indication has already been sent." };
@@ -1701,11 +1703,14 @@ export async function saveIndicationDraft(input: { id: string; offerId: string; 
   if (!offer) return { error: "Choose a supplier quote." };
   const text = input.text.trim();
   if (!text) return { error: "Write the indication before saving it." };
+  const priced = applyMargin(offer.unitPrice, input.marginPct, input.marginPerMt ?? null);
+  if ("error" in priced) return { error: priced.error };
   const saved = await save({
     ...deal,
     selectedOfferId: offer.id,
-    marginPct: input.marginPct,
-    buyerPrice: buyerUnitPrice(offer.unitPrice, input.marginPct),
+    marginPct: priced.marginPct,
+    marginPerMt: priced.marginPerMt,
+    buyerPrice: priced.buyerPrice,
     currency: offer.currency || deal.currency,
     indicationDraft: { text, savedAt: now(), savedBy: input.actor || "Desk" },
   });

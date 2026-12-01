@@ -24,7 +24,7 @@ import {
 } from "@/app/admin/(console)/desk/actions";
 import { bestPrice, buyerMessages, chosenBy, docCount, money, offerChecks, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { indicationDraftText, firmOfferSubject } from "@/lib/desk-hitl/gates";
-import { buyerUnitPrice, selectedOffer } from "@/lib/desk-hitl/logic";
+import { applyMargin, selectedOffer } from "@/lib/desk-hitl/logic";
 import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
 import { firmOfferEmailFromMarkdown, firmOfferLetterMarkdown } from "@/lib/firm-order/offer-email";
@@ -55,11 +55,12 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
   const [offerId, setOfferId] = useState(deal.selectedOfferId ?? deal.offers.find((item) => item.shortlisted !== false)?.id ?? deal.offers[0]?.id ?? "");
   const [openId, setOpenId] = useState<string | null>(null);
   const [margin, setMargin] = useState(zero ? "0" : deal.marginPct != null ? String(deal.marginPct) : "8");
+  const [perMt, setPerMt] = useState(deal.marginPerMt != null ? String(deal.marginPerMt) : "");
   const [plan, setPlan] = useState<BuyerPlan>(deal.buyerPlan ?? "aq_one");
   const [pending, start] = useTransition();
   const offer = deal.offers.find((item) => item.id === offerId) ?? null;
-  const marginPct = zero ? 0 : Number(margin);
-  const preview = offer && Number.isFinite(marginPct) ? buyerUnitPrice(offer.unitPrice, marginPct) : null;
+  const priced = offer && !zero ? applyMargin(offer.unitPrice, margin.trim() === "" ? null : Number(margin), perMt.trim() === "" ? null : Number(perMt)) : null;
+  const preview = priced && !("error" in priced) ? priced.buyerPrice : zero && offer ? offer.unitPrice : null;
   const priceText = preview != null && offer ? money(preview, offer.currency) : "";
   const generated = useMemo(() => (offer && priceText ? indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, priceText) : ""), [deal, offer, priceText, template]);
   const [draft, setDraft] = useState(deal.indicationDraft?.text || generated);
@@ -103,7 +104,7 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
         </div>
         <div className="ds-facts" style={{ marginTop: 14 }}>
           <div className="ds-fact"><dt>SUPPLIER COST</dt><dd>{offer ? `${money(offer.unitPrice, offer.currency)} / MT` : "—"}</dd></div>
-          <div className="ds-fact"><dt>MARGIN</dt><dd>{zero ? "0%" : Number.isFinite(marginPct) ? `${marginPct}%` : "—"}</dd></div>
+          <div className="ds-fact"><dt>MARGIN</dt><dd>{zero ? "0%" : priced && !("error" in priced) ? (priced.marginPerMt != null ? `${money(priced.marginPerMt, offer?.currency || "USD")} / MT` : `${priced.marginPct}%`) : "—"}</dd></div>
           <div className="ds-fact"><dt>BUYER PRICE</dt><dd>{priceText ? `${priceText} / MT` : "—"}</dd></div>
         </div>
         {waiting ? (
@@ -117,23 +118,30 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
               })}>Continue without an indication</button>
             ) : (
               <div className="ds-stack">
-                <label className="ds-field" style={{ maxWidth: 160 }}>
-                  Margin %
-                  <input inputMode="decimal" value={margin} onChange={(event) => setMargin(event.target.value)} />
-                </label>
+                <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                  <label className="ds-field" style={{ maxWidth: 160 }}>
+                    Margin %
+                    <input inputMode="decimal" value={margin} onChange={(event) => setMargin(event.target.value)} />
+                  </label>
+                  <label className="ds-field" style={{ maxWidth: 180 }}>
+                    Margin per MT
+                    <input inputMode="decimal" value={perMt} onChange={(event) => setPerMt(event.target.value)} placeholder="Amount" />
+                  </label>
+                </div>
+                {priced && "error" in priced ? <p style={{ color: "var(--ds-muted)", margin: 0 }}>{priced.error}</p> : null}
                 <label className="ds-field">
                   Indication to the buyer
                   <textarea rows={8} value={draft} onChange={(event) => setDraft(event.target.value)} />
                 </label>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || !draft.trim()} onClick={() => start(async () => {
-                    const result = await saveIndicationDraftAction({ id: deal.id, offerId, marginPct, text: draft });
+                    const result = await saveIndicationDraftAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
                     if (!result.ok) { toast.error(result.message); return; }
                     toast.success("Draft saved.");
                     router.refresh();
                   })}>Save draft</button>
                   <button type="button" className="ds-btn" disabled={pending || !draft.trim() || !offer || offer.shortlisted === false} onClick={() => start(async () => {
-                    const result = await confirmIndicationAction({ id: deal.id, offerId, marginPct, text: draft });
+                    const result = await confirmIndicationAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
                     if (!result.ok) { toast.error(result.message); return; }
                     toast.success("Indication sent.");
                     router.refresh();
