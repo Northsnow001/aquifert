@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { publishAction } from "@/app/admin/aq-zero/actions";
-import { Card, btnPrimary, input, label, textarea } from "@/components/admin/ui";
+import { PublishBar } from "@/components/aq-zero-design/features/admin/review/PublishBar";
 import { COST_KINDS } from "@/lib/aq-zero/rules";
 
 export type PublishLineView = {
@@ -18,12 +18,15 @@ export type PublishLineView = {
   validUntil: string;
 };
 
-export function PublishBoard({ weekId, lines }: { weekId: string; lines: PublishLineView[] }) {
+export function PublishBoard({ weekId, weekLabel, liveWindow, lines }: { weekId: string; weekLabel: string; liveWindow: string; lines: PublishLineView[] }) {
+  const form = useRef<HTMLFormElement>(null);
   const [amounts, setAmounts] = useState(() => lines.map((line) => COST_KINDS.map((kind) => (kind.kind === "PRODUCT" ? line.product : "0.00"))));
   const [included, setIncluded] = useState(() => lines.map(() => true));
   const total = (index: number) => amounts[index].reduce((sum, value) => sum + (Number(value) || 0), 0);
+  const issues = lines.filter((line, index) => included[index] && line.flagged).length;
   return (
     <form
+      ref={form}
       action={publishAction}
       className="flex flex-col gap-4"
       onSubmit={(event) => {
@@ -33,15 +36,24 @@ export function PublishBoard({ weekId, lines }: { weekId: string; lines: Publish
       }}
     >
       <input type="hidden" name="weekId" value={weekId} />
+      <PublishBar
+        included={included.filter(Boolean).length}
+        total={lines.length}
+        issues={issues}
+        dirty
+        weekLabel={weekLabel}
+        liveWindow={liveWindow}
+        onPublish={() => form.current?.requestSubmit()}
+      />
       {lines.map((line, index) => (
-        <Card key={line.key} className="p-5">
+        <article key={line.key} className="rounded-card border border-line bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-[16px] font-semibold text-ink">{line.productLabel}</h2>
-              <p className="text-[13px] text-mid">{line.detail}</p>
-              <p className="mt-1 text-[13px] text-mid">{line.move}</p>
+              <h2 className="text-lg font-bold">{line.productLabel}</h2>
+              <p className="text-sm text-ink-muted">{line.detail}</p>
+              <p className="mt-1 text-sm text-ink-2">{line.move}</p>
             </div>
-            <label className="flex min-h-11 items-center gap-2 text-[13px] font-medium text-ink">
+            <label className="flex min-h-11 items-center gap-2 text-sm font-bold">
               <input type="checkbox" name={`include_${index}`} checked={included[index]} onChange={(event) => setIncluded((current) => current.map((value, item) => item === index ? event.target.checked : value))} /> Include
             </label>
           </div>
@@ -49,9 +61,9 @@ export function PublishBoard({ weekId, lines }: { weekId: string; lines: Publish
           <input type="hidden" name={`currency_${index}`} value={line.currency} />
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {COST_KINDS.map((kind, cost) => (
-              <label key={kind.kind} className={label}>{kind.label}
+              <label key={kind.kind} className="text-xs font-bold uppercase tracking-[0.08em] text-ink-muted">{kind.label}
                 <input
-                  className={`${input} mt-1`}
+                  className="mt-1 h-11 w-full rounded-btn border border-line-strong px-3 font-mono text-sm normal-case tracking-normal text-ink"
                   name={`${kind.kind}_${index}`}
                   type="number"
                   min="0"
@@ -62,23 +74,22 @@ export function PublishBoard({ weekId, lines }: { weekId: string; lines: Publish
                 />
               </label>
             ))}
-            <label className={label}>Other label<input className={`${input} mt-1`} name={`otherLabel_${index}`} /></label>
-            <label className={label}>Minimum order, MT<input className={`${input} mt-1`} name={`min_${index}`} type="number" min="0" step="1" defaultValue={line.minOrder} /></label>
-            <label className={label}>Valid until<input className={`${input} mt-1`} name={`valid_${index}`} type="datetime-local" defaultValue={line.validUntil} /></label>
+            <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-muted">Other label<input className="mt-1 h-11 w-full rounded-btn border border-line-strong px-3 text-sm normal-case tracking-normal" name={`otherLabel_${index}`} /></label>
+            <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-muted">Minimum order, MT<input className="mt-1 h-11 w-full rounded-btn border border-line-strong px-3 text-sm normal-case tracking-normal" name={`min_${index}`} type="number" min="0" step="1" defaultValue={line.minOrder} /></label>
+            <label className="text-xs font-bold uppercase tracking-[0.08em] text-ink-muted">Valid until<input className="mt-1 h-11 w-full rounded-btn border border-line-strong px-3 text-sm normal-case tracking-normal" name={`valid_${index}`} type="datetime-local" defaultValue={line.validUntil} /></label>
           </div>
-          <p className="mt-4 text-[15px] font-semibold text-ink">Total {total(index).toFixed(2)} {line.currency} / MT</p>
-        </Card>
+          <p className="mt-4 text-base font-bold">Total {total(index).toFixed(2)} {line.currency} per MT</p>
+        </article>
       ))}
-      <Card className="p-5">
-        <label className={label}>Market note<textarea className={`${textarea} mt-1`} name="marketNote" rows={3} /></label>
+      <section className="rounded-card border border-line bg-white p-5">
+        <label className="text-sm font-bold">Market note<textarea className="mt-1 min-h-24 w-full rounded-btn border border-line-strong px-3 py-2 text-sm" name="marketNote" rows={3} /></label>
         {lines.some((line) => line.flagged) ? (
-          <label className="mt-3 flex min-h-11 items-start gap-2 text-[13.5px] text-ink">
+          <label className="mt-3 flex min-h-11 items-start gap-2 text-sm">
             <input className="mt-1" type="checkbox" name="flagsConfirmed" />
             I have checked the flagged prices.
           </label>
         ) : null}
-        <button className={`${btnPrimary} mt-4 min-h-11`} type="submit">Publish prices</button>
-      </Card>
+      </section>
     </form>
   );
 }

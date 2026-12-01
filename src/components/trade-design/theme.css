@@ -58,6 +58,57 @@
   --text-eyebrow--letter-spacing: 0.14em;
   --text-eyebrow--font-weight: 700;
   --min-height-touch: 44px;
+  --radius-tile: 14px;
+  --radius-modal: 24px;
+  --shadow-selected: 0 8px 22px rgba(29, 111, 196, 0.16);
+  --shadow-lift: 0 16px 36px rgba(12, 26, 46, 0.12);
+  --shadow-modal: 0 40px 120px rgba(0, 0, 0, 0.45);
+  --shadow-sidebar: 0 6px 18px rgba(0, 0, 0, 0.25);
+  --background-image-sidebar: linear-gradient(180deg, #0c1a2e 0%, #10233d 100%);
+  --background-image-aquibot: linear-gradient(90deg, #6fa6c9, #3d8fe0);
+  --background-image-week-hero: linear-gradient(100deg, rgba(12, 26, 46, 0.96) 0%, rgba(19, 41, 74, 0.88) 55%, rgba(28, 66, 110, 0.55) 100%);
+  --color-wechat: #eaf7ef;
+  --color-wechat-text: #1f7a45;
+  --color-category-nitrogen: #22508a;
+  --color-category-phosphate: #9a5b12;
+  --color-category-potash: #a2362b;
+  --color-category-sulphur: #7a6a10;
+  --color-category-compound: #3e4a5a;
+  --color-rail: #0c1a2e;
+  --color-rail-muted: #8fa0b8;
+  --color-rail-line: #3a4e6b;
+}
+
+.aq-zero {
+  --color-navy: #0c1a2e;
+  --color-navy-800: #13294a;
+  --color-navy-700: #1c426e;
+  --color-navy-900: #0b2a1f;
+  --color-blue: #1d6fc4;
+  --color-ink: #0c1a2e;
+  --color-teal: #0f8c8c;
+  --aqz-ink: #0c1a2e;
+  --aqz-ink-2: #3e4a5a;
+  --aqz-muted: #5b6675;
+  --aqz-faint: #8a94a3;
+  --aqz-line: #e1e6ee;
+  --aqz-line-soft: #edf0f5;
+  --aqz-input: #d5dce6;
+  --aqz-page: #f2f4f8;
+  --aqz-blue: #1d6fc4;
+  --aqz-ok: #1f8a4c;
+  --aqz-ok-text: #1f7a45;
+  --aqz-ok-soft: #e3f4ea;
+  --aqz-warn: #e8873a;
+  --aqz-warn-text: #b4531a;
+  --aqz-warn-soft: #fde6d3;
+  color: #0c1a2e;
+  font-family: var(--font-inter), Inter, sans-serif;
+  background: #f2f4f8;
+}
+
+.aq-zero .font-mono {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 /* Inside the trade screens, the shared navy, blue, ink and teal names use the design values. */

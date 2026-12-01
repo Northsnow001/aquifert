@@ -1,12 +1,15 @@
 import { Suspense } from "react";
-import { AqZeroShell } from "@/components/aq-zero/portal/shell";
-import { WelcomeTour } from "@/components/aq-zero/portal/welcome";
+import { ZeroShell } from "@/components/aq-zero-design/layout/ZeroShell";
+import { WelcomeDesign } from "@/components/aq-zero/portal/welcome-design";
+import "@/components/aq-zero/portal/aqz.css";
+import { stanceOf, type TickerItem } from "@/components/hub/market-ticker";
 import { isAdminUser } from "@/lib/admin-access";
-import { tradeFlags } from "@/lib/trade-execution/flags";
+import { publishedTelex } from "@/lib/aq-modules/telex";
 import { aqZeroGate } from "@/lib/aq-zero/gate";
 import { memberProfile, memberRequests } from "@/lib/aq-zero/members";
 import { listCatalogueProducts, loadSettings } from "@/lib/aq-zero/store";
-import { nextReleaseLabel, showWelcome, welcomeFromAnswers, welcomeLists } from "@/lib/aq-zero/welcome";
+import { nextReleaseLabel, productImage, showWelcome, welcomeFromAnswers, welcomeLists } from "@/lib/aq-zero/welcome";
+import { tradeFlags } from "@/lib/trade-execution/flags";
 import { getHubContent } from "@/lib/hub-content";
 
 export const dynamic = "force-dynamic";
@@ -24,28 +27,48 @@ export default async function AqZeroLayout({ children }: { children: React.React
   const first = user.firstName || user.name.split(" ")[0] || "there";
   const openOffers = requests.filter((request) => ["submitted", "sent", "offers"].includes(String(request.status))).length;
   const dateLabel = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }).format(new Date());
-  const ticker = (content?.indicators ?? []).slice(0, 4).map((item) => ({ key: item.name, label: item.name }));
+  const ticker: TickerItem[] = content ? [
+    ...content.indicators.map((item) => ({ kind: "gauge" as const, key: `g-${item.name}`, name: item.name, tone: stanceOf(item.value), blurb: item.summary.trim() || item.note.trim() })),
+    ...publishedTelex(content.telex, isAdminUser(user) ? "all" : user.plan).filter((item) => item.readable).slice(0, 6).map((item) => ({ kind: "telex" as const, key: `t-${item.id}`, product: item.product, headline: item.headline, href: `/hub/telex/${item.id}` })),
+  ] : [];
+  const menu = [
+    { href: "/hub", label: "Dashboard", exact: true },
+    { href: "/hub/tools", label: "Client suite" },
+    { href: "/hub/tools/analytics", label: "AQ Analytics" },
+    { href: "/hub/aq-zero", label: "AQ Zero" },
+    { href: "/hub/nitrogen-report", label: "Nitrogen report" },
+    { href: "/hub/aq-zero/catalogue", label: "Order fertiliser" },
+    { href: "/hub/community-call", label: "Market call" },
+    ...(isAdminUser(user) || tradeFlags().buyerTrades ? [{ href: "/hub/trade", label: "Trades" }] : []),
+    { href: "/hub/order-desk", label: "Trade desk" },
+  ];
   const visible = products.filter((product) => product.aqz_visible === true);
+  const choices = welcomeLists(settings.settings.welcomeOptions);
   return (
-    <AqZeroShell
-      firstName={first}
-      initial={(first[0] || "A").toUpperCase()}
+    <ZeroShell
       dateLabel={dateLabel}
-      nextRelease={nextReleaseLabel(settings.settings.updateDays, settings.settings.timeZone)}
-      offerCount={openOffers}
+      initial={(first[0] || "A").toUpperCase()}
+      name={user.name || first}
+      menu={menu}
       ticker={ticker}
-      showTrades={isAdminUser(user) || tradeFlags().buyerTrades}
+      offerCount={openOffers}
+      nextRelease={nextReleaseLabel(settings.settings.updateDays, settings.settings.timeZone)}
     >
       {children}
       <Suspense>
-        <WelcomeTour
+        <WelcomeDesign
           open={showWelcome(profile?.onboarding_completed_at ? String(profile.onboarding_completed_at) : null, false)}
           firstName={first}
           initial={answers}
-          products={visible.map((product) => ({ id: String(product.id), name: String(product.name), grade: String(product.grade || product.category || "") }))}
-          lists={welcomeLists(settings.settings.welcomeOptions)}
+          products={visible.map((product) => ({
+            id: String(product.name),
+            label: String(product.name),
+            spec: String(product.grade || product.category || ""),
+            image: productImage(String(product.name)),
+          }))}
+          lists={{ biz: [...choices.biz], ctry: [...choices.ctry], orig: [...choices.orig], reg: [...choices.reg], port: [...choices.port], top: [...choices.top], freq: [...choices.freq] }}
         />
       </Suspense>
-    </AqZeroShell>
+    </ZeroShell>
   );
 }

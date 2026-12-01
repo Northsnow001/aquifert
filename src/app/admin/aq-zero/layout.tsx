@@ -1,5 +1,4 @@
-import { AdminAqZeroNav } from "@/components/aq-zero/portal/admin-nav";
-import "@/components/aq-zero/portal/aqz.css";
+import { AdminShell } from "@/components/aq-zero-design/layout/AdminShell";
 import { isAdminUser } from "@/lib/admin-access";
 import { canPreviewAqZero } from "@/lib/aq-zero/audience";
 import { listCatalogueProducts, listLivePrices, listWeeklyQuotes, loadSettings } from "@/lib/aq-zero/store";
@@ -21,10 +20,13 @@ export default async function AqZeroAdminLayout({ children }: { children: React.
   ]);
   const needs = quotes.filter((quote) => !["firm", "rejected", "superseded", "no_offer"].includes(quote.status)).length;
   const catalogue = products.filter((product) => product.aqz_visible !== true).length;
+  const name = user.name || user.email;
   return (
-    <div className="aqz" style={{ display: "flex", alignItems: "stretch" }}>
-      <AdminAqZeroNav counts={{ needs, live: prices.length, catalogue, settings: settings?.settings.firmOfferTerms ? 0 : 1 }} />
-      <div style={{ flex: 1, minWidth: 0, padding: 24 }}>{children}</div>
-    </div>
+    <AdminShell
+      user={{ name, email: user.email, initial: (user.firstName || name).slice(0, 1).toUpperCase() }}
+      counts={{ needs, live: prices.length, catalogue, settings: settings?.settings.firmOfferTerms ? 0 : 1 }}
+    >
+      {children}
+    </AdminShell>
   );
 }

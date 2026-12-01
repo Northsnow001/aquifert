@@ -1,56 +1,62 @@
-import { PageHeader, Card, btnPrimary, btnSecondary } from "@/components/admin/ui";
+import { WeekCycle } from "@/components/aq-zero/admin/week-cycle";
+import { WeeksBoard, type WeekCardModel } from "@/components/aq-zero/admin/weeks-board";
+import { AdminPageIntro } from "@/components/aq-zero-design/features/admin/AdminPageIntro";
+import { Button } from "@/components/aq-zero-design/ui/button";
+import type { Tone } from "@/components/aq-zero-design/types";
+import { openWeekAction } from "@/app/admin/aq-zero/actions";
 import { weekStatusLabel } from "@/lib/aq-zero/labels";
-import { listPriceWeeks, listWeeklyQuotes, weekLabel, weekWhen } from "@/lib/aq-zero/store";
-import { openWeekAction, sendRequestAction } from "@/app/admin/aq-zero/actions";
+import { currentWeek, listPriceWeeks, listWeeklyQuotes, loadSettings, weekLabel, weekWhen } from "@/lib/aq-zero/store";
 
 export const dynamic = "force-dynamic";
 
+function toneOf(status: string): Tone {
+  if (status === "published") return "green";
+  if (status === "reviewing" || status === "scheduled") return "orange";
+  if (status === "collecting" || status === "draft") return "blue";
+  return "neutral";
+}
+
 export default async function PriceWeeksPage() {
-  const [weeks, quotes] = await Promise.all([listPriceWeeks(), listWeeklyQuotes()]);
+  const [weeks, quotes, settings, open] = await Promise.all([listPriceWeeks(), listWeeklyQuotes(), loadSettings(), currentWeek()]);
+  const cards: WeekCardModel[] = weeks.map((week) => {
+    const id = String(week.id);
+    const when = weekWhen(week);
+    const mine = quotes.filter((quote) => quote.weekId === id);
+    const accepted = mine.filter((quote) => quote.status === "firm").length;
+    const needsCheck = mine.filter((quote) => quote.status === "received").length;
+    const status = String(week.status);
+    return {
+      id,
+      num: Number(week.iso_week) || 0,
+      title: weekLabel(week),
+      range: when.valid ? `Prices valid until ${when.valid}` : "Validity not set",
+      status: weekStatusLabel(status),
+      tone: toneOf(status),
+      deadline: when.deadline || "Not set",
+      replies: `${mine.length} ${mine.length === 1 ? "reply" : "replies"}`,
+      canSend: status === "draft" || status === "collecting",
+      accepted,
+      needsCheck,
+      published: status === "published" ? accepted : 0,
+      hasLinks: mine.length > 0,
+      current: open ? String(open.id) === id : false,
+      milestones: [
+        { label: "Request", value: when.request || "Not set", note: "UK time", done: status !== "draft" },
+        { label: "Deadline", value: when.deadline || "Not set", note: "UK time", done: ["reviewing", "scheduled", "published", "expired"].includes(status) },
+        { label: "Publish", value: when.publish || "Not set", note: "UK time", done: status === "published" },
+        { label: "Valid until", value: when.valid || "Not set", note: "UK time", done: status === "published" },
+      ],
+    };
+  });
   return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader
+    <>
+      <AdminPageIntro
         title="Price weeks"
-        description="A week collects supplier replies in supplier quotes, then you publish one at-cost price per product line."
-        actions={<form action={openWeekAction}><button className={btnPrimary} type="submit">Open next week</button></form>}
+        description="A week collects supplier replies, then you publish one at-cost price per product line. Nothing goes to suppliers until you press Send."
+        actions={<form action={openWeekAction}><Button type="submit">Open next week</Button></form>}
       />
-      <Card className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-[13px]">
-          <thead className="border-b border-border text-[11px] uppercase tracking-wide text-dim">
-            <tr>
-              <th className="px-4 py-3 font-semibold">Week</th>
-              <th className="px-4 py-3 font-semibold">Status</th>
-              <th className="px-4 py-3 font-semibold">Deadline</th>
-              <th className="px-4 py-3 font-semibold">Replies</th>
-              <th className="px-4 py-3 font-semibold">Send</th>
-            </tr>
-          </thead>
-          <tbody>
-            {weeks.length === 0 ? (
-              <tr><td className="px-4 py-8 text-mid" colSpan={5}>No price week yet. Open one when you are ready to ask suppliers.</td></tr>
-            ) : weeks.map((week) => {
-              const id = String(week.id);
-              const when = weekWhen(week);
-              const count = quotes.filter((quote) => quote.weekId === id || !quote.weekId).length;
-              return (
-                <tr key={id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3 font-medium text-ink">{weekLabel(week)}</td>
-                  <td className="px-4 py-3 text-mid">{weekStatusLabel(String(week.status))}</td>
-                  <td className="px-4 py-3 text-mid">{when.deadline} UK</td>
-                  <td className="px-4 py-3 text-mid">{count}</td>
-                  <td className="px-4 py-3">
-                    <form action={sendRequestAction}>
-                      <input type="hidden" name="weekId" value={id} />
-                      <button className={btnSecondary} type="submit">Send WeChat price request</button>
-                    </form>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Card>
-      <p className="mt-3 text-[12.5px] text-dim">Nothing is sent until you press Send. Each supplier with a WeChat contact receives only the products listed on their supplier record. Replies are saved in supplier quotes with kind Weekly.</p>
-    </div>
+      <WeekCycle focus="open" />
+      <WeeksBoard weeks={cards} message={settings.settings.wechatRequest} />
+    </>
   );
 }
