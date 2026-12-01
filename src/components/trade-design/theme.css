@@ -1,0 +1,78 @@
+/* Design tokens for the trade screens. New names only, so the rest of the app keeps its colours. */
+@theme {
+  --color-page: #f2f4f8;
+  --color-surface-subtle: #f7f9fc;
+  --color-surface-muted: #fafbfd;
+  --color-surface-track: #e9ecf1;
+  --color-line: #e1e6ee;
+  --color-line-soft: #edf0f5;
+  --color-line-strong: #d5dce6;
+  --color-line-dashed: #c9d3e0;
+  --color-ink-2: #3e4a5a;
+  --color-ink-muted: #5b6675;
+  --color-ink-subtle: #8a94a3;
+  --color-ink-faint: #b7c0cc;
+  --color-brand: #2f86d6;
+  --color-brand-mint: #7fc9a0;
+  --color-blue-soft: #e6effa;
+  --color-blue-tint: #f3f8fe;
+  --color-blue-line: #dce8f6;
+  --color-blue-sky: #5aa9f0;
+  --color-green: #1f8a4c;
+  --color-green-soft: #e3f4ea;
+  --color-green-text: #1f7a45;
+  --color-green-deep: #1f5e3a;
+  --color-green-line: #cfe8d7;
+  --color-green-tint: #f4fbf6;
+  --color-orange: #e8873a;
+  --color-orange-soft: #fde6d3;
+  --color-orange-text: #b4531a;
+  --color-orange-tint: #fff8ec;
+  --color-orange-line: #f2d9a8;
+  --color-amber-soft: #fff1cc;
+  --color-amber-text: #8a5a00;
+  --color-amber-tint: #fff8e6;
+  --color-amber-line: #f2dda0;
+  --color-amber-deep: #6b4a00;
+  --color-red: #e5484d;
+  --color-red-soft: #fde7e7;
+  --color-red-text: #b42318;
+  --color-purple: #6b3fa0;
+  --color-purple-soft: #f3eefb;
+  --color-slate-soft: #eef1f5;
+  --color-slate-chip: #eef2f7;
+  --color-slate-deep: #22406a;
+  --radius-card: 18px;
+  --radius-btn: 12px;
+  --radius-hero: 22px;
+  --shadow-card: 0 1px 2px rgba(12, 26, 46, 0.04);
+  --shadow-raised: 0 8px 22px rgba(29, 111, 196, 0.14);
+  --shadow-paper: 0 12px 34px rgba(12, 26, 46, 0.12);
+  --shadow-tab: 0 1px 3px rgba(12, 26, 46, 0.12);
+  --background-image-hero-desk: linear-gradient(115deg, #0b2a1f 0%, #13294a 55%, #1c426e 100%);
+  --background-image-hero-navy: linear-gradient(115deg, #0c1a2e 0%, #13294a 60%, #1c426e 100%);
+  --background-image-success-grad: linear-gradient(90deg, #1f8a4c, #2d9e62);
+  --background-image-attention-grad: linear-gradient(110deg, #fff8ec, #ffffff 70%);
+  --text-eyebrow: 11px;
+  --text-eyebrow--line-height: 1.2;
+  --text-eyebrow--letter-spacing: 0.14em;
+  --text-eyebrow--font-weight: 700;
+  --min-height-touch: 44px;
+}
+
+/* Inside the trade screens, the shared navy, blue, ink and teal names use the design values. */
+.aq-trade {
+  --color-navy: #0c1a2e;
+  --color-navy-800: #13294a;
+  --color-navy-700: #1c426e;
+  --color-navy-900: #0b2a1f;
+  --color-blue: #1d6fc4;
+  --color-ink: #0c1a2e;
+  --color-teal: #0f8c8c;
+  color: #0c1a2e;
+  font-family: var(--font-inter), Inter, sans-serif;
+}
+
+.aq-trade .font-mono {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+}

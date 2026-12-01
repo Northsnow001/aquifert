@@ -1,31 +1,101 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
 import { PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
-import { buyerLabel, peopleOnTrade, quantityLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
-import { TradeTracker } from "@/components/trade-tracker/tracker";
+import { buyerLabel, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
+import { BuyerThread } from "@/components/trade-design/features/close-trade/BuyerThread";
+import { CloseTradeHistory } from "@/components/trade-design/features/close-trade/CloseTradeHistory";
+import { DeskTradeHeader } from "@/components/trade-design/features/close-trade/DeskTradeHeader";
+import { HandOffCard } from "@/components/trade-design/features/close-trade/HandOffCard";
+import { StageStepper } from "@/components/trade-design/features/close-trade/StageStepper";
+import { SupplierPick } from "@/components/trade-design/features/close-trade/SupplierPick";
+import { SupplierQuotesTable } from "@/components/trade-design/features/close-trade/SupplierQuotesTable";
+import { Breadcrumb } from "@/components/trade-design/features/shared/Breadcrumb";
+import { TradeTracker } from "@/components/trade-design/features/tracker/TradeTracker";
+import { Button } from "@/components/trade-design/ui/button";
+import { Card } from "@/components/trade-design/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/trade-design/ui/tabs";
+import type { Channel, DeskTrade, Incoterm, SupplierQuote, ThreadMessage, TrackerPosition } from "@/components/trade-design/types";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
-import type { DeskDeal } from "@/lib/desk-hitl/types";
+import type { DeskDeal, OfferChannel } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
-import { moneyMt, totalValue } from "@/lib/trade-execution/rules";
 import "./close-trade.css";
-import "@/components/trade-screens/screens.css";
 
 type Audit = { id: string; at: string; stage: string | null; channel: string | null; actor: string | null; what: string; detail: string | null };
 
+const INCOTERMS: Incoterm[] = ["FOB", "CFR", "CIF", "FCA", "DAP"];
+const CHANNEL: Record<OfferChannel, Channel> = { email: "Email", wechat: "WeChat", whatsapp: "WhatsApp" };
+
+function position(step: number | null): TrackerPosition {
+  return step != null && step >= 1 && step <= 10 ? step as TrackerPosition : 0;
+}
+
+function deskTrade(deal: DeskDeal): DeskTrade {
+  const offer = selectedOffer(deal);
+  const price = deal.buyerPrice ?? 0;
+  const cost = offer?.unitPrice ?? 0;
+  const margin = price && cost ? Math.round((price - cost) * 100) / 100 : 0;
+  const incoterm = INCOTERMS.find((item) => item === deal.incoterm) ?? "DAP";
+  return {
+    id: deal.id,
+    reference: displayRfqCode(deal.requestId),
+    status: shortlistView(deal).label,
+    buyerPlan: planLabel(deal),
+    product: deal.product,
+    quantityMT: deal.quantityMt ?? 0,
+    incoterm,
+    destination: deal.destination || "destination to confirm",
+    packing: deal.execution?.packing || "Packing to confirm",
+    payment: deal.execution?.paymentTerms || "Payment to confirm",
+    origin: deal.execution?.origin || "Origin to confirm",
+    shipment: deal.execution?.shipmentWindow || "Shipment to confirm",
+    buyer: { name: buyerLabel(deal), phone: deal.buyerPhone || "—", email: deal.buyerEmail || "—" },
+    buyerPricePerMT: price,
+    supplier: {
+      name: offer?.supplierName || "Not chosen",
+      costPerMT: cost,
+      marginPct: price ? Math.round((margin / price) * 1000) / 10 : 0,
+      marginPerMT: margin,
+      chosenBy: "Desk",
+    },
+    trackerStep: position(null),
+  };
+}
+
 export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[] }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"details" | "history">("details");
-  const [open, setOpen] = useState(true);
+  const [tab, setTab] = useState("details");
   const [pending, start] = useTransition();
   const offer = selectedOffer(deal);
-  const view = shortlistView(deal);
-  const total = totalValue(deal.quantityMt, deal.buyerPrice);
-  const marginEach = deal.buyerPrice != null && offer ? Math.round((deal.buyerPrice - offer.unitPrice) * 100) / 100 : null;
+  const trade = { ...deskTrade(deal), trackerStep: position(step) };
+  const quotes: SupplierQuote[] = deal.offers.map((item) => ({
+    id: item.id,
+    supplierName: item.supplierName,
+    pricePerMT: item.unitPrice,
+    quantityMT: item.quantityMt ?? deal.quantityMt ?? 0,
+    channel: CHANNEL[item.channel || "email"],
+    receivedAt: whenLondon(item.receivedAt),
+    terms: item.notes || [item.incoterm, item.loadPort, item.destination].filter(Boolean).join(" · "),
+    chosen: item.id === offer?.id,
+    onShortlist: item.shortlisted !== false,
+    documents: [
+      { type: "COA", status: item.documents?.coa ? "received" : "missing" },
+      { type: "TDS", status: item.documents?.tds ? "received" : "missing" },
+      { type: "Product photos", status: item.documents?.photos?.length ? "received" : "missing" },
+      { type: "Firm offer", status: item.documents?.firmOffer ? "received" : "missing" },
+    ],
+    messages: (item.messages ?? []).map((message) => ({ at: whenLondon(message.at), author: message.from, text: message.text })),
+  }));
+  const thread: ThreadMessage[] = deal.messages.map((message) => ({
+    id: message.id,
+    kind: message.from === "buyer" ? "buyer" : message.from === "system" ? "note" : "desk",
+    text: message.text,
+    at: whenLondon(message.at),
+  }));
   const download = () => {
     const header = ["time", "stage", "channel", "who", "what", "detail"];
     const fromDeal = deal.messages.map((message) => [message.at, "close_trade", message.channel, message.from, message.text, ""]);
@@ -39,68 +109,48 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
     URL.revokeObjectURL(url);
   };
   return (
-    <div className="tb">
-      <p className="tb-crumb"><Link href="/admin/desk">Close trade</Link> / {displayRfqCode(deal.requestId)}</p>
-      <header className="tb-hero">
-        <div className="tb-head">
-          <div>
-            <span className="tb-pill tb-mono">{displayRfqCode(deal.requestId)}</span>
-            <span className="tb-pill" style={{ marginLeft: 8, background: view.bg, color: view.fg }}>{view.label}</span>
-            <h1 style={{ marginTop: 12 }}>{deal.product} · {quantityLabel(deal)} → {deal.destination || "destination to confirm"}</h1>
-            <p>{deal.execution?.paymentTerms || "Payment to confirm"} · {deal.execution?.origin || "Origin to confirm"}</p>
-          </div>
-          <Link className="tb-btn glass" href={`/admin/desk/${deal.id}#thread`}>Message buyer</Link>
-        </div>
-        <div className="tb-tiles">
-          <div className="tb-tile"><span>Buyer</span><b>{buyerLabel(deal)}</b><em>{[deal.buyerEmail, deal.buyerPhone].filter(Boolean).join(" · ") || "Contact on the deal"}</em></div>
-          <div className="tb-tile"><span>Product</span><b>{deal.product}</b><em>{quantityLabel(deal)} · {deal.incoterm || "Incoterm"} {deal.destination || ""}</em></div>
-          <div className="tb-tile"><span>Buyer price</span><b>{moneyMt(deal.buyerPrice, deal.currency)}</b><em>{total == null ? "" : `Total ${deal.currency} ${total.toLocaleString("en-GB")}`}</em></div>
-          <div className="tb-tile desk-only"><span>Supplier · desk only</span><b>{offer?.supplierName || "Not chosen"}</b><em>{offer ? `${moneyMt(offer.unitPrice, offer.currency)} · margin ${marginEach ?? "—"} / MT` : "Not shown to the buyer"}</em></div>
-        </div>
-      </header>
-      <div className="tb-seg" role="tablist">
-        <button type="button" aria-selected={tab === "details"} onClick={() => setTab("details")}>Details</button>
-        <button type="button" aria-selected={tab === "history"} onClick={() => setTab("history")}>History and audit</button>
-      </div>
-      {tab === "details" ? (
-        <>
-          <TradeTracker step={step} />
-          <p className="tb-muted">Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts.</p>
-          <section className="tb-card tb-pad">
-            <button type="button" className="tb-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide close trade" : "Show close trade"} · {view.next}</button>
-            {open ? <PhaseOne deal={deal} template={template} /> : null}
-          </section>
-          <article className="tb-card tb-pad">
-            <strong>When the buyer accepts, this trade moves to Trade execution.</strong>
-            <div className="tb-tabs" style={{ marginTop: 12 }}>
-              <Link className="tb-btn dark" href={`/admin/desk/execution/${deal.id}`}>Trade documents →</Link>
-              <Link className="tb-btn" href={`/admin/desk/execution/${deal.id}`}>Open in Trade execution →</Link>
-              <button type="button" className="tb-btn" disabled={pending} onClick={() => start(async () => {
-                const result = await acceptExecutionAction(deal.id);
-                if (!result.ok) { toast.error(result.message); return; }
-                toast.success(result.message);
-                router.push(`/admin/desk/execution/${deal.id}`);
-              })}>{pending ? "Moving…" : "Mark the quote accepted"}</button>
-            </div>
-          </article>
-        </>
-      ) : (
-        <div className="ct-strip">
-          <section className="ct-card">
-            <h2>History</h2>
-            {deal.messages.length === 0 && audits.length === 0 ? <p className="ct-empty">No history on this trade yet.</p> : null}
-            <h3>Close trade</h3>
-            {deal.messages.map((message) => <p key={message.id} className="tb-note"><span className="tb-muted">{whenLondon(message.at)}</span><span className="tb-pill" style={{ background: "#eef1f5" }}>{message.channel}</span><span>{message.from}: {message.text}</span><span /></p>)}
-            <h3>Trade execution</h3>
-            {audits.length === 0 ? <p className="ct-muted">Nothing in Trade execution yet.</p> : audits.map((row) => <p key={row.id}><span className="ct-muted">{whenLondon(row.at)} · {row.actor}</span><br /><strong>{row.what}</strong><br />{row.detail}</p>)}
-          </section>
-          <aside className="ct-card">
-            <h2>People</h2>
-            {peopleOnTrade(deal).map((person) => <p key={`${person.role}-${person.name}`}><strong>{person.name}</strong><br /><span className="ct-muted">{person.role}</span></p>)}
-            <button type="button" className="ct-btn" onClick={download}>Download audit log</button>
-          </aside>
-        </div>
-      )}
+    <div className="aq-trade flex flex-col gap-5">
+      <Breadcrumb items={[{ label: "Close trade", to: "/admin/desk" }, { label: trade.reference, mono: true }]} />
+      <DeskTradeHeader trade={trade} />
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList aria-label="Close trade sections">
+          <TabsTrigger value="details">Details</TabsTrigger>
+          <TabsTrigger value="history">History and audit</TabsTrigger>
+        </TabsList>
+        <TabsContent value="details" className="flex flex-col gap-5">
+          <TradeTracker current={position(step)} title="Where this trade is" description="Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts." />
+          <StageStepper current={1} />
+          <SupplierPick trade={trade} />
+          <SupplierQuotesTable quotes={quotes} />
+          <Card className="p-5">
+            <PhaseOne deal={deal} template={template} />
+          </Card>
+          <BuyerThread buyerName={trade.buyer.name} messages={thread} onSend={(text) => start(async () => {
+            const result = await sendDeskReplyAction({ id: deal.id, text });
+            if (!result.ok) { toast.error(result.message); return; }
+            toast.success("Sent to the buyer.");
+            router.refresh();
+          })} />
+          <HandOffCard tradeId={deal.id} reference={trade.reference} buyerName={trade.buyer.name} />
+          <Button disabled={pending} onClick={() => start(async () => {
+            const result = await acceptExecutionAction(deal.id);
+            if (!result.ok) { toast.error(result.message); return; }
+            toast.success(result.message);
+            router.push(`/admin/desk/execution/${deal.id}`);
+          })}>{pending ? "Moving…" : "Mark the quote accepted"}</Button>
+        </TabsContent>
+        <TabsContent value="history">
+          <CloseTradeHistory
+            reference={trade.reference}
+            onDownload={download}
+            people={peopleOnTrade(deal).map((person) => ({ initials: person.name.slice(0, 2).toUpperCase(), name: person.name, role: person.role }))}
+            groups={[
+              { title: "Close trade", accent: "blue", events: deal.messages.map((message) => ({ id: message.id, at: whenLondon(message.at), channel: message.channel === "whatsapp" ? "WhatsApp" : message.channel === "email" ? "Email" : "Desk", actor: message.from, what: message.text, area: "Close trade" })) },
+              { title: "Trade execution", accent: "green", events: audits.map((row) => ({ id: row.id, at: whenLondon(row.at), channel: row.channel === "email" ? "Email" : "Desk", actor: row.actor || "Desk", what: row.what, detail: row.detail || undefined, area: "Trade execution" })) },
+            ]}
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

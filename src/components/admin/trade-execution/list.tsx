@@ -1,87 +1,90 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { ExecutionTable } from "@/components/trade-design/features/trade-execution/ExecutionTable";
+import { Button } from "@/components/trade-design/ui/button";
+import { Card, CardHeader } from "@/components/trade-design/ui/card";
+import { PageHeader } from "@/components/trade-design/ui/page-header";
+import { SearchInput } from "@/components/trade-design/ui/search-input";
+import { Segmented } from "@/components/trade-design/ui/segmented";
+import { StatCard } from "@/components/trade-design/ui/stat-card";
+import type { CertificateState, ExecutionRow, TrackerStepNumber } from "@/components/trade-design/types";
 import { buyerLabel, quantityLabel } from "@/components/admin/desk-shortlists/present";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { documentCatalogue } from "@/lib/trade-execution/documents";
 import { trackerName } from "@/lib/trade-execution/tracker";
-import "@/components/trade-screens/screens.css";
 
-const FILTERS = ["All", "Documents to send", "Certificates to do", "On the water"] as const;
+type Filter = "all" | "docs" | "certs" | "water";
+
+function stepOf(step: number): TrackerStepNumber {
+  return Math.min(10, Math.max(1, step)) as TrackerStepNumber;
+}
+
+function certState(deal: DeskDeal, type: "COA" | "COO" | "TDS"): CertificateState {
+  const doc = documentCatalogue(deal, new Set([type])).find((item) => item.certificate === type);
+  if (doc?.buyerCopy === "ready") return "approved";
+  return "not_uploaded";
+}
 
 export function ExecutionList({ rows }: { rows: { deal: DeskDeal; step: number }[] }) {
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const ready = rows.map((row) => ({ ...row, docs: documentCatalogue(row.deal, new Set()) }));
-  const match = (row: (typeof ready)[number]) => {
-    const docsToSend = row.docs.some((doc) => doc.buyerCopy === "ready" || doc.supplierCopy === "ready");
-    const certs = row.docs.some((doc) => doc.certificate && doc.buyerCopy !== "ready");
-    const water = row.step >= 6 && row.step <= 8;
-    const ok = filter === "All" || (filter === "Documents to send" && docsToSend) || (filter === "Certificates to do" && certs) || (filter === "On the water" && water);
-    const hay = [displayRfqCode(row.deal.requestId), buyerLabel(row.deal), row.deal.product].join(" ").toLowerCase();
-    return ok && (!q || hay.includes(q));
-  };
-  const shown = ready.filter(match);
-  const waterCount = ready.filter((row) => row.step >= 6 && row.step <= 8).length;
-  const certCount = ready.filter((row) => row.docs.some((doc) => doc.certificate && doc.buyerCopy !== "ready")).length;
-  const sendCount = ready.filter((row) => row.docs.some((doc) => doc.buyerCopy === "ready" || doc.supplierCopy === "ready")).length;
+  const [filter, setFilter] = useState<Filter>("all");
+  const [search, setSearch] = useState("");
+  const mapped = useMemo(() => rows.map(({ deal, step }): ExecutionRow => {
+    const docs = documentCatalogue(deal, new Set());
+    const buyer = docs.filter((doc) => doc.buyerSafe);
+    const supplier = docs.filter((doc) => doc.supplierSafe);
+    const buyerSent = buyer.filter((doc) => doc.buyerCopy === "ready").length;
+    const supplierSent = supplier.filter((doc) => doc.supplierCopy === "ready").length;
+    const certificates = (["COA", "COO", "TDS"] as const).map((type) => ({ type, state: certState(deal, type) }));
+    const next = certificates.some((item) => item.state !== "approved") ? "Upload certificate" : buyerSent ? "Send to buyer" : "Open trade";
+    return {
+      id: deal.id,
+      reference: displayRfqCode(deal.requestId),
+      product: `${deal.product} · ${quantityLabel(deal)}`,
+      route: `${deal.incoterm || "Incoterm"} → ${deal.destination || "to confirm"}`,
+      buyerName: buyerLabel(deal),
+      buyerDocs: { sent: buyerSent, total: buyer.length },
+      supplierDocs: { sent: supplierSent, total: supplier.length },
+      certificates,
+      trackerStep: stepOf(step),
+      nextAction: next,
+    };
+  }), [rows]);
+  const q = search.trim().toLowerCase();
+  const shown = mapped.filter((row) => {
+    const matches = !q || [row.reference, row.product, row.buyerName].join(" ").toLowerCase().includes(q);
+    if (!matches) return false;
+    if (filter === "docs") return row.buyerDocs.sent < row.buyerDocs.total || row.supplierDocs.sent < row.supplierDocs.total;
+    if (filter === "certs") return row.certificates.some((item) => item.state !== "approved");
+    if (filter === "water") return row.trackerStep >= 7 && row.trackerStep <= 8;
+    return true;
+  });
+  const water = mapped.filter((row) => row.trackerStep >= 7 && row.trackerStep <= 8).length;
+  const certs = mapped.filter((row) => row.certificates.some((item) => item.state !== "approved")).length;
+  const toSend = mapped.filter((row) => row.buyerDocs.sent < row.buyerDocs.total || row.supplierDocs.sent < row.supplierDocs.total).length;
   return (
-    <div className="tb">
-      <div className="tb-head">
-        <div>
-          <p className="tb-kicker">Trade book · Stage 2 of 2</p>
-          <h1>Trade execution</h1>
-          <p className="tb-lead">Trades land here when the buyer accepts the firm offer. Keep every document for the buyer and the supplier in one place, turn supplier certificates into Aquifert copies, and track the shipment to delivery.</p>
-        </div>
-        <Link className="tb-link" href="/admin/desk">← Back to Close trade</Link>
+    <div className="aq-trade flex flex-col gap-5">
+      <PageHeader
+        eyebrow="Trade book · Stage 2 of 2"
+        title="Trade execution"
+        description="Trades land here when the buyer accepts the firm offer. Keep every document for the buyer and the supplier in one place, turn supplier certificates into Aquifert copies and move each trade through the 10-step tracker."
+        actions={<Button asChild variant="link"><Link href="/admin/desk">← Back to Close trade</Link></Button>}
+      />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="In execution" value={String(mapped.length)} sub="Accepted quotes" />
+        <StatCard label="Documents to send" value={String(toSend)} sub="A copy is still to go" valueClassName="text-blue" />
+        <StatCard label="Copies to approve" value={String(certs)} sub="COA, COO or TDS" valueClassName="text-orange-text" />
+        <StatCard label="On the water" value={String(water)} sub={mapped[0] ? `${mapped[0].reference} at step ${mapped[0].trackerStep} · ${trackerName(mapped[0].trackerStep)}` : "None yet"} valueClassName="text-green" />
       </div>
-      <div className="tb-kpis four">
-        <article className="tb-card tb-pad"><span className="tb-muted">IN EXECUTION</span><span className="tb-count">{rows.length}</span><span className="tb-muted">Accepted quotes</span></article>
-        <article className="tb-card tb-pad"><span className="tb-muted">DOCUMENTS TO SEND</span><span className="tb-count">{sendCount}</span><span className="tb-muted">A copy is ready</span></article>
-        <article className="tb-card tb-pad"><span className="tb-muted">COPIES TO APPROVE</span><span className="tb-count">{certCount}</span><span className="tb-muted">COA, COO or TDS</span></article>
-        <article className="tb-card tb-pad"><span className="tb-muted">ON THE WATER</span><span className="tb-count">{waterCount}</span><span className="tb-muted">Steps 6 to 8</span></article>
-      </div>
-      <section className="tb-card">
-        <div className="tb-tools">
-          <div className="tb-seg" role="tablist">
-            {FILTERS.map((item) => <button key={item} type="button" aria-selected={filter === item} onClick={() => setFilter(item)}>{item}</button>)}
-          </div>
-          <input className="tb-search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search execution trades" placeholder="Search RFQ, buyer or product" />
-        </div>
-        {shown.length === 0 ? <p className="tb-empty">No trades in execution yet. A trade appears here when the quote is accepted.</p> : (
-          <div className="tb-scroll">
-            <table className="tb-table">
-              <thead><tr><th>Trade</th><th>Buyer</th><th>Buyer documents</th><th>Supplier documents</th><th>Aquifert copies</th><th>Trade stage (of 10)</th><th>Next action</th></tr></thead>
-              <tbody>
-                {shown.map(({ deal, step, docs }) => {
-                  const buyer = docs.filter((doc) => doc.buyerSafe);
-                  const supplier = docs.filter((doc) => doc.supplierSafe);
-                  const buyerReady = buyer.filter((doc) => doc.buyerCopy === "ready").length;
-                  const supplierReady = supplier.filter((doc) => doc.supplierCopy === "ready").length;
-                  const action = docs.some((doc) => doc.certificate && doc.buyerCopy !== "ready") ? "Upload certificate" : buyerReady ? "Send to buyer" : "Open trade";
-                  return (
-                    <tr key={deal.id}>
-                      <td><Link href={`/admin/desk/execution/${deal.id}`}><b style={{ color: "#1d6fc4", fontFamily: "ui-monospace, monospace" }}>{displayRfqCode(deal.requestId)}</b><span style={{ display: "block", fontWeight: 700 }}>{deal.product} · {quantityLabel(deal)}</span><span className="tb-muted">{deal.incoterm || "Incoterm"} → {deal.destination || "to confirm"}</span></Link></td>
-                      <td>{buyerLabel(deal)}</td>
-                      <td><b>{buyerReady} of {buyer.length} sent</b><span className="tb-bar" aria-hidden>{buyer.slice(0, 8).map((doc) => <i key={doc.id} className={doc.buyerCopy === "ready" ? "on" : ""} />)}</span></td>
-                      <td><b>{supplierReady} of {supplier.length} sent</b><span className="tb-bar" aria-hidden>{supplier.slice(0, 6).map((doc) => <i key={doc.id} className={doc.supplierCopy === "ready" ? "warn" : ""} />)}</span></td>
-                      <td>{(["COA", "COO", "TDS"] as const).map((type) => {
-                        const readyCopy = docs.find((doc) => doc.certificate === type)?.buyerCopy === "ready";
-                        return <span key={type} className="tb-pill" style={{ marginRight: 4, background: readyCopy ? "#e3f4ea" : "#fff1cc", color: readyCopy ? "#1f7a45" : "#8a5a00" }}>{type}</span>;
-                      })}</td>
-                      <td><span className="tb-pill" style={{ background: "#e6effa", color: "#1d6fc4" }}>Step {step} · {trackerName(step)}</span></td>
-                      <td><Link className="tb-btn dark" href={`/admin/desk/execution/${deal.id}`}>{action} →</Link></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <Card className="overflow-hidden">
+        <CardHeader>
+          <Segmented label="Filter trades" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "docs", label: "Documents to send" }, { value: "certs", label: "Certificates to do" }, { value: "water", label: "On the water" }]} />
+          <SearchInput label="Search trades" value={search} onChange={setSearch} placeholder="Search RFQ, buyer or product" />
+        </CardHeader>
+        <ExecutionTable rows={shown} />
+      </Card>
     </div>
   );
 }

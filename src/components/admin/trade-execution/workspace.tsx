@@ -1,351 +1,242 @@
 "use client";
 
-import { Fragment, useMemo, useState, useTransition } from "react";
-import Link from "next/link";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { moveTrackerAction, requestCertificateAction, saveCertificateAction, sendDocumentsAction, setVisibilityAction, uploadCertificateAction } from "@/app/admin/(console)/desk/execution/actions";
-import { saveCadenceAction, sendCadenceNowAction } from "@/app/admin/(console)/desk/follow-up-actions";
-import { TradeTracker } from "@/components/trade-tracker/tracker";
+import { saveCadenceAction } from "@/app/admin/(console)/desk/follow-up-actions";
 import { buyerLabel } from "@/components/admin/desk-shortlists/present";
-import type { DeskDeal } from "@/lib/desk-hitl/types";
+import type { ExecutionActions } from "@/components/trade-design/actions";
+import { CertificatesTab } from "@/components/trade-design/features/trade-execution/certificates/CertificatesTab";
+import { DocumentsTab } from "@/components/trade-design/features/trade-execution/documents/DocumentsTab";
+import { HistoryTab } from "@/components/trade-design/features/trade-execution/HistoryTab";
+import { SendTab } from "@/components/trade-design/features/trade-execution/send/SendTab";
+import { TrackingTab } from "@/components/trade-design/features/trade-execution/tracking/TrackingTab";
+import { WorkspaceHeader, type WorkspaceTab } from "@/components/trade-design/features/trade-execution/WorkspaceHeader";
+import { Breadcrumb } from "@/components/trade-design/features/shared/Breadcrumb";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/trade-design/ui/tabs";
+import type { AuditEvent, Certificate, CertificateType, Channel, DocGroupKey, ExecutionDocument, ExecutionTrade, RedactionRule, TrackerStepNumber } from "@/components/trade-design/types";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
+import { CADENCE_FREQUENCIES, type CadenceFrequency, type DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
-import { documentCatalogue, lockFor, type CatalogDoc } from "@/lib/trade-execution/documents";
-import { DEFAULT_REDACTION, moneyMt, normaliseRules, type RedactionRule } from "@/lib/trade-execution/rules";
-import { CADENCE_FREQUENCIES } from "@/lib/desk-hitl/types";
-import { TRACKER_STEPS, isTrackerStep } from "@/lib/trade-execution/tracker";
-import "@/components/trade-screens/screens.css";
+import { documentCatalogue, type CatalogDoc } from "@/lib/trade-execution/documents";
+import type { AuditRow, CertificateRow } from "@/lib/trade-execution/persist";
+import { normaliseRules, type RedactionRule as StoredRule } from "@/lib/trade-execution/rules";
+import { isTrackerStep } from "@/lib/trade-execution/tracker";
 
-type Cert = { cert_type: "COA" | "COO" | "TDS"; state: string; rules: unknown; original_path: string | null; copy_path: string | null; extracted: unknown };
-type Audit = { id: string; at: string; actor: string | null; what: string; detail: string | null };
+const GROUPS: Record<CatalogDoc["group"], DocGroupKey> = {
+  "Contract and payment": "contract",
+  "Supplier order": "supplier",
+  "Quality and origin": "quality",
+  Shipping: "shipping",
+};
 
-const GROUPS = ["Contract and payment", "Supplier order", "Quality and origin", "Shipping"] as const;
+const CERTS: CertificateType[] = ["COA", "COO", "TDS"];
+const CERT_NAME: Record<CertificateType, string> = { COA: "Certificate of analysis", COO: "Certificate of origin", TDS: "Technical data sheet" };
 
-export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { deal: DeskDeal; step: number | null; visible: Record<string, boolean>; certs: Cert[]; audits: Audit[] }) {
+function initials(name: string) {
+  const parts = name.split(/\s+/).filter(Boolean);
+  return `${(parts[0]?.[0] || "A").toUpperCase()}${(parts[1]?.[0] || "").toUpperCase()}`;
+}
+
+function asChannel(value: string | null | undefined): Channel {
+  if (value === "WeChat" || value === "WhatsApp" || value === "Email" || value === "System" || value === "Desk") return value;
+  if (value === "whatsapp") return "WhatsApp";
+  if (value === "email") return "Email";
+  return "Desk";
+}
+
+function stepOf(step: number | null): TrackerStepNumber {
+  return isTrackerStep(step ?? 0) ? step as TrackerStepNumber : 1;
+}
+
+function storedRules(rules: RedactionRule[]) {
+  return rules.map((rule) => ({ field: rule.key, label: rule.label, action: rule.action === "keep" ? "keep" : "remove", locked: rule.locked }));
+}
+
+function designRules(raw: unknown): RedactionRule[] {
+  const incoming = Array.isArray(raw) ? (raw as StoredRule[]) : [];
+  return normaliseRules(incoming).map((rule) => ({ key: rule.field, label: rule.label, action: rule.action, locked: rule.locked }));
+}
+
+export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { deal: DeskDeal; step: number | null; visible: Record<string, boolean>; certs: CertificateRow[]; audits: AuditRow[] }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"docs" | "certs" | "send" | "tracking" | "history">("docs");
-  const [filter, setFilter] = useState("All");
-  const [recipient, setRecipient] = useState<"buyer" | "supplier">("buyer");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [pending, start] = useTransition();
-  const approved = useMemo(() => new Set(certs.filter((row) => row.state === "approved").map((row) => row.cert_type)), [certs]);
-  const docs = documentCatalogue(deal, approved);
+  const [tab, setTab] = useState<WorkspaceTab>("documents");
+  const [sendTo, setSendTo] = useState<"buyer" | "supplier">("buyer");
+  const [draftRules, setDraftRules] = useState<Partial<Record<CertificateType, RedactionRule[]>>>({});
+  const [, start] = useTransition();
   const offer = selectedOffer(deal);
-  const shown = docs.filter((doc) => {
-    if (filter === "For the buyer") return doc.buyerSafe;
-    if (filter === "For the supplier") return doc.supplierSafe;
-    if (filter === "COA, COO, TDS") return Boolean(doc.certificate);
-    return true;
-  });
-  const buyerVisibleCount = docs.filter((doc) => (visible[doc.id] ?? doc.defaultVisible) && !lockFor(doc, step)).length;
-  const run = (work: () => Promise<{ ok: boolean; message: string }>) => start(async () => {
+  const reference = displayRfqCode(deal.requestId);
+  const approved = new Set(certs.filter((row) => row.state === "approved").map((row) => row.cert_type));
+  const catalogue = documentCatalogue(deal, approved);
+
+  const run = (work: () => Promise<{ ok: boolean; message?: string }>) => start(async () => {
     const result = await work();
-    if (!result.ok) { toast.error(result.message); return; }
-    toast.success(result.message);
+    if (!result.ok) { toast.error(result.message || "That did not work."); return; }
+    toast.success(result.message || "Saved.");
     router.refresh();
   });
-  return (
-    <div className="tb">
-      <header className="tb-hero desk">
-        <div className="tb-head">
-          <div>
-            <p className="tb-kicker" style={{ color: "#7fc9a0" }}>Trade execution · {displayRfqCode(deal.requestId)} · In execution</p>
-            <h1>{deal.product}</h1>
-            <p>{buyerLabel(deal)} · {deal.incoterm || "Incoterm to confirm"} · {deal.execution?.paymentTerms || "Payment to confirm"} · {moneyMt(deal.buyerPrice, deal.currency)}</p>
-          </div>
-          <div className="tb-tabs">
-            <Link className="tb-btn glass" href={`/admin/desk/${deal.id}`}>Message buyer</Link>
-            <button type="button" className="tb-btn inverse" onClick={() => setTab("send")}>Send documents</button>
-          </div>
-        </div>
-        <div className="tb-tiles">
-          <button type="button" className="tb-tile" onClick={() => setTab("docs")}><span>To the buyer</span><b>{docs.filter((doc) => doc.buyerCopy === "ready").length} ready</b></button>
-          <button type="button" className="tb-tile" onClick={() => setTab("docs")}><span>To the supplier</span><b>{docs.filter((doc) => doc.supplierCopy === "ready").length} ready</b></button>
-          <button type="button" className="tb-tile" onClick={() => setTab("certs")}><span>Aquifert copies</span><b>{approved.size} of 3 approved</b></button>
-          <button type="button" className="tb-tile" onClick={() => setTab("tracking")}><span>Trade stage</span><b>{step == null ? "Not started" : `Step ${step} of 10`}</b></button>
-        </div>
-      </header>
-      <div className="tb-seg" role="tablist">
-        {([["docs", "Documents"], ["certs", "COA, COO and TDS"], ["send", "Send documents"], ["tracking", "Tracking"], ["history", "History"]] as const).map(([id, label]) => (
-          <button key={id} type="button" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
-        ))}
-      </div>
-      {tab === "docs" ? <Documents docs={shown} all={docs} dealId={deal.id} step={step} visible={visible} filter={filter} setFilter={setFilter} buyerName={buyerLabel(deal)} count={buyerVisibleCount} pending={pending} run={run} onCert={() => setTab("certs")} onSend={(doc) => { setTab("send"); setRecipient(doc.supplierSafe && !doc.buyerSafe ? "supplier" : "buyer"); setPicked([doc.id]); }} /> : null}
-      {tab === "certs" ? <Certificates dealId={deal.id} certs={certs} pending={pending} run={run} /> : null}
-      {tab === "send" ? <Send deal={deal} docs={docs} recipient={recipient} setRecipient={setRecipient} picked={picked} setPicked={setPicked} offerEmail={offer?.supplierEmail || ""} pending={pending} run={run} /> : null}
-      {tab === "tracking" ? <Tracking deal={deal} step={step} pending={pending} run={run} /> : null}
-      {tab === "history" ? <History deal={deal} audits={audits} /> : null}
-    </div>
-  );
-}
 
-function Documents({ docs, all, dealId, step, visible, filter, setFilter, buyerName, count, pending, run, onCert, onSend }: { docs: CatalogDoc[]; all: CatalogDoc[]; dealId: string; step: number | null; visible: Record<string, boolean>; filter: string; setFilter: (value: string) => void; buyerName: string; count: number; pending: boolean; run: (work: () => Promise<{ ok: boolean; message: string }>) => void; onCert: () => void; onSend: (doc: CatalogDoc) => void }) {
-  return (
-    <section className="tb-stack">
-      <div className="tb-explain">
-        <article className="b"><strong>Buyer copies</strong><p className="tb-muted">Show the buyer price only. Supplier name and cost never appear.</p></article>
-        <article className="o"><strong>Supplier copies</strong><p className="tb-muted">Show the supplier cost only. The buyer price never appears.</p></article>
-        <article className="g"><strong>COA, COO, TDS</strong><p className="tb-muted">Go to the buyer as Aquifert copies, made in the Certificates tab.</p></article>
-      </div>
-      <section className="tb-card">
-      <div className="tb-tools">
-        <p>{count} documents visible to {buyerName}. <a className="tb-link" href={`/hub/trade/${encodeURIComponent(dealId)}`}>Preview as buyer</a></p>
-        <div className="tb-tabs">
-          <button type="button" className="tb-btn" disabled={pending} onClick={() => run(async () => {
-            for (const doc of all) {
-              const lock = lockFor(doc, step);
-              if (lock) continue;
-              const result = await setVisibilityAction(dealId, doc.id, true);
-              if (!result.ok) return { ok: false, message: result.message || "Could not update that document." };
-            }
-            return { ok: true, message: "Ready documents are visible to the buyer." };
-          })}>Show all ready documents</button>
-        </div>
-      </div>
-      <div className="tb-pad" style={{ paddingBottom: 0 }}>
-        <div className="tb-seg">
-          {["All", "For the buyer", "For the supplier", "COA, COO, TDS"].map((item) => <button key={item} type="button" aria-selected={filter === item} onClick={() => setFilter(item)}>{item}</button>)}
-        </div>
-      </div>
-      {docs.length === 0 ? <p className="tb-empty">Nothing in this filter.</p> : (
-        <div className="tb-scroll">
-          <table className="tb-table">
-            <thead><tr><th>Document</th><th>Made by</th><th>Buyer copy</th><th>Supplier copy</th><th>Shown in buyer&apos;s app</th><th>Actions</th></tr></thead>
-            <tbody>
-              {GROUPS.map((group) => {
-                const rows = docs.filter((doc) => doc.group === group);
-                if (!rows.length) return null;
-                return (
-                  <Fragment key={group}>
-                    <tr className="tb-group"><td colSpan={6}>{group}</td></tr>
-                    {rows.map((doc) => {
-                      const lock = lockFor(doc, step);
-                      const on = !lock && (visible[doc.id] ?? doc.defaultVisible);
-                      const pill = (copy: string) => copy === "ready" ? { background: "#e3f4ea", color: "#1f7a45" } : copy === "waiting" || copy === "after_loading" ? { background: "#fff1cc", color: "#8a5a00" } : { background: "#eef1f5", color: "#5b6675" };
-                      return (
-                        <tr key={doc.id}>
-                          <td><span style={{ display: "flex", gap: 10, alignItems: "center" }}><span className="tb-file">PDF</span><span><strong>{doc.name}</strong></span></span></td>
-                          <td>{doc.madeBy}</td>
-                          <td><span className="tb-pill" style={pill(doc.buyerCopy)}>{doc.buyerNote}</span></td>
-                          <td><span className="tb-pill" style={pill(doc.supplierCopy)}>{doc.supplierNote}</span></td>
-                          <td>
-                            <span className="tb-switch-row">
-                              <button type="button" className="tb-switch" role="switch" aria-checked={on} aria-label={`Show ${doc.name} in the buyer's app`} disabled={pending || Boolean(lock)} onClick={() => run(async () => {
-                                const result = await setVisibilityAction(dealId, doc.id, !on);
-                                return { ok: result.ok, message: result.message || "Could not update that document." };
-                              })} />
-                              <span className="tb-muted">{lock ? lock.replaceAll("_", " ") : on ? "Visible" : "Hidden"}</span>
-                            </span>
-                          </td>
-                          <td className="tb-tabs">
-                            {doc.href ? <a className="tb-btn" href={doc.href}>View</a> : null}
-                            {doc.certificate && doc.buyerCopy !== "ready" ? <button type="button" className="tb-btn" onClick={onCert}>Make Aquifert copy</button> : null}
-                            {(doc.buyerCopy === "ready" || doc.supplierCopy === "ready") ? <button type="button" className="tb-btn dark" onClick={() => onSend(doc)}>{doc.buyerCopy === "ready" && doc.defaultVisible ? "Resend" : "Send"}</button> : <button type="button" className="tb-btn" onClick={() => doc.certificate ? onCert() : onSend(doc)}>Chase</button>}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      </section>
-    </section>
-  );
-}
+  const trade = useMemo(() => toTrade({ deal, step, visible, certs, audits, catalogue, draftRules, reference, supplierName: offer?.supplierName || "Supplier", supplierEmail: offer?.supplierEmail || "" }), [deal, step, visible, certs, audits, catalogue, draftRules, reference, offer]);
 
-function Certificates({ dealId, certs, pending, run }: { dealId: string; certs: Cert[]; pending: boolean; run: (work: () => Promise<{ ok: boolean; message: string }>) => void }) {
-  return (
-    <div className="tb-stack">
-      <p className="tb-muted">1 Upload → 2 Supplier details removed → 3 Review side by side → 4 Approve for the buyer. Scans are checked by the desk. Nothing is read automatically.</p>
-      <div className="tb-kpis three" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-        {(["COA", "COO", "TDS"] as const).map((type) => <CertificateCard key={type} dealId={dealId} type={type} row={certs.find((item) => item.cert_type === type)} pending={pending} run={run} />)}
-      </div>
-    </div>
-  );
-}
+  const buyerDocs = trade.documents.filter((doc) => !["not_for_party", "not_needed"].includes(doc.buyerCopy.status));
+  const supplierDocs = trade.documents.filter((doc) => !["not_for_party", "not_needed"].includes(doc.supplierCopy.status));
+  const buyerSent = buyerDocs.filter((doc) => ["sent", "accepted", "ready"].includes(doc.buyerCopy.status) && doc.buyerVisible).length;
+  const supplierSent = supplierDocs.filter((doc) => ["sent", "accepted", "ready"].includes(doc.supplierCopy.status)).length;
 
-function CertificateCard({ dealId, type, row, pending, run }: { dealId: string; type: "COA" | "COO" | "TDS"; row?: Cert; pending: boolean; run: (work: () => Promise<{ ok: boolean; message: string }>) => void }) {
-  const [rules, setRules] = useState(() => normaliseRules((row?.rules as RedactionRule[] | null) ?? DEFAULT_REDACTION));
-  const extracted = (row?.extracted && typeof row.extracted === "object" ? row.extracted : {}) as { product?: string; origin?: string; lab?: string; results?: string };
-  const [fields, setFields] = useState({ product: extracted.product || "", origin: extracted.origin || "", lab: extracted.lab || "", results: extracted.results || "" });
-  const state = row?.state || "not_uploaded";
-  const progress = state === "approved" ? 4 : state === "ready_to_review" ? 3 : state === "requested" ? 1 : row?.original_path ? 2 : 0;
-  const title = type === "COA" ? "Certificate of analysis" : type === "COO" ? "Certificate of origin" : "Technical data sheet";
-  return (
-    <article className="tb-card tb-pad">
-      <strong>{type}</strong>
-      <p>{title}</p>
-      <p className="tb-muted">{state === "approved" ? "Approved" : state === "ready_to_review" ? "Ready to review" : state === "requested" ? "Requested" : "Not uploaded"}</p>
-      <span className="tb-bar" aria-hidden>{[0, 1, 2, 3].map((step) => <i key={step} className={step < progress ? "ok" : ""} />)}</span>
-      {type === "COO" ? <p className="tb-warn">This is an official certificate. The original still travels with the shipping documents.</p> : null}
-      <form action={(formData) => run(async () => {
-        formData.set("rules", JSON.stringify(rules));
-        return uploadCertificateAction(formData);
-      })}>
-        <input type="hidden" name="id" value={dealId} />
-        <input type="hidden" name="type" value={type} />
-        <label>Product<input name="product" value={fields.product} onChange={(event) => setFields({ ...fields, product: event.target.value })} /></label>
-        <label>Country of origin<input name="origin" value={fields.origin} onChange={(event) => setFields({ ...fields, origin: event.target.value })} /></label>
-        <label>Issuing lab and certificate no.<input name="lab" value={fields.lab} onChange={(event) => setFields({ ...fields, lab: event.target.value })} /></label>
-        <label>Results and methods<textarea name="results" value={fields.results} onChange={(event) => setFields({ ...fields, results: event.target.value })} /></label>
-        <label>PDF or image, up to 10 MB<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" /></label>
-        <button className="tb-btn" type="submit" disabled={pending}>{row?.original_path ? "Replace upload" : "Choose file"}</button>
-      </form>
-      <button type="button" className="tb-btn" disabled={pending} onClick={() => run(() => requestCertificateAction(dealId, type))}>Request from supplier</button>
-      {row?.original_path ? (
-        <div className="tb-split">
-          <section>
-            <h3>Supplier original · desk only</h3>
-            {rules.filter((rule) => rule.action === "remove").map((rule) => <p key={rule.field} className="tb-muted" style={{ textDecoration: "line-through" }}>{rule.label}</p>)}
-            <a href={`/admin/desk/execution/${dealId}/certificate/${type}`}>Open original</a>
-          </section>
-          <section>
-            <h3>Aquifert copy</h3>
-            {rules.filter((rule) => rule.action === "keep").map((rule) => <p key={rule.field}>{rule.label}</p>)}
-            {row.copy_path ? <a href={`/admin/desk/execution/${dealId}/certificate/${type}?copy=1`}>Download Aquifert PDF</a> : null}
-          </section>
-        </div>
-      ) : null}
-      <ul>
-        {rules.map((rule) => (
-          <li key={rule.field}>
-            <button type="button" className="tb-btn" disabled={rule.locked || pending} onClick={() => setRules(rules.map((item) => item.field === rule.field ? { ...item, action: item.action === "keep" ? "remove" : "keep" } : item))}>{rule.label}: {rule.locked ? "Kept" : rule.action === "keep" ? "Keep" : "Remove"}</button>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="tb-btn dark" disabled={pending || !row?.copy_path} onClick={() => run(() => saveCertificateAction({ id: dealId, type, state: "approved", rulesJson: JSON.stringify(rules) }))}>Approve for the buyer</button>
-    </article>
-  );
-}
-
-function Send({ deal, docs, recipient, setRecipient, picked, setPicked, offerEmail, pending, run }: { deal: DeskDeal; docs: CatalogDoc[]; recipient: "buyer" | "supplier"; setRecipient: (value: "buyer" | "supplier") => void; picked: string[]; setPicked: (value: string[]) => void; offerEmail: string; pending: boolean; run: (work: () => Promise<{ ok: boolean; message: string }>) => void }) {
-  const [subject, setSubject] = useState(`${displayRfqCode(deal.requestId)} | ${deal.product} | ${recipient === "supplier" ? "Order documents" : "Documents"}`);
-  const [body, setBody] = useState("Please find the documents for this trade.");
-  const [copyTo, setCopyTo] = useState("");
-  const [when, setWhen] = useState("");
-  const to = recipient === "buyer" ? deal.buyerEmail : offerEmail;
-  const name = recipient === "buyer" ? (deal.buyerName || "the buyer") : "the supplier";
-  return (
-    <section className="tb-card tb-pad">
-      <div className="tb-seg">
-        <button type="button" aria-selected={recipient === "buyer"} onClick={() => { setRecipient("buyer"); setPicked([]); }}>Buyer</button>
-        <button type="button" aria-selected={recipient === "supplier"} onClick={() => { setRecipient("supplier"); setPicked([]); }}>Supplier</button>
-      </div>
-      <p>To {to || "No email on file"}</p>
-      {docs.map((doc) => {
-        const copy = recipient === "buyer" ? doc.buyerCopy : doc.supplierCopy;
-        const allowed = (recipient === "buyer" ? doc.buyerSafe : doc.supplierSafe) && copy === "ready";
-        return (
-          <label key={doc.id} style={{ display: "flex", gap: 8, minHeight: 44, alignItems: "center" }}>
-            <input type="checkbox" disabled={!allowed} checked={picked.includes(doc.id)} onChange={() => setPicked(picked.includes(doc.id) ? picked.filter((id) => id !== doc.id) : [...picked, doc.id])} />
-            {doc.name}{allowed ? "" : ` — ${recipient === "buyer" ? doc.buyerNote : doc.supplierNote}`}
-          </label>
-        );
-      })}
-      <p className="tb-muted">{recipient === "buyer" ? "Buyer check: no supplier name or cost. Certificates are Aquifert copies." : "Supplier check: no buyer price. The supplier cost is used and the reference is on the documents."}</p>
-      <div className="tb-tabs">{picked.map((id) => <span key={id} className="tb-pill">{docs.find((doc) => doc.id === id)?.name}{docs.find((doc) => doc.id === id)?.certificate ? " · Aquifert copy" : ""}</span>)}</div>
-      <label>Cc<input className="tb-field" type="email" value={copyTo} onChange={(event) => setCopyTo(event.target.value)} placeholder="Desk copy" /></label>
-      <label>Subject<input className="tb-field" value={subject} onChange={(event) => setSubject(event.target.value)} /></label>
-      <label>Message<textarea value={body} onChange={(event) => setBody(event.target.value)} rows={4} /></label>
-      <label>Schedule<input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} /></label>
-      <div className="tb-tabs">
-        <button type="button" className="tb-btn" disabled={pending} onClick={() => run(async () => {
-          const result = await sendDocumentsAction({ id: deal.id, recipient, to, subject, body, documentIds: picked, mode: "send_to_me_first", key: `${deal.id}:me:${picked.join(",")}:${subject}`, copyTo });
-          return { ok: result.ok, message: result.message || "Could not send those documents." };
-        })}>Send to my email first</button>
-        <button type="button" className="tb-btn" disabled={pending || !when} onClick={() => run(async () => {
-          const result = await sendDocumentsAction({ id: deal.id, recipient, to, subject, body, documentIds: picked, mode: "schedule", scheduledAt: new Date(when).toISOString(), key: `${deal.id}:schedule:${picked.join(",")}:${when}`, copyTo });
-          return { ok: result.ok, message: result.message || "Could not schedule those documents." };
-        })}>Schedule</button>
-        <button type="button" className="tb-btn dark" disabled={pending} onClick={() => {
-          if (!window.confirm(`Send these documents to ${name}?`)) return;
-          run(async () => {
-            const result = await sendDocumentsAction({ id: deal.id, recipient, to, subject, body, documentIds: picked, mode: "send_now", key: `${deal.id}:${recipient}:${picked.join(",")}:${subject}`, copyTo });
-            return { ok: result.ok, message: result.message || "Could not send those documents." };
-          });
-        }}>Send to {name}</button>
-      </div>
-    </section>
-  );
-}
-
-function Tracking({ deal, step, pending, run }: { deal: DeskDeal; step: number | null; pending: boolean; run: (work: () => Promise<{ ok: boolean; message: string }>) => void }) {
-  const current = step ?? 1;
-  const next = Math.min(10, current + 1);
-  const prev = Math.max(1, current - 1);
-  return (
-    <section className="tb-stack">
-      <TradeTracker step={step} />
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" className="tb-btn" disabled={pending || !isTrackerStep(current) || current <= 1} onClick={() => run(async () => {
-          const result = await moveTrackerAction(deal.id, prev);
-          return { ok: result.ok, message: result.message || "Could not move the tracker." };
-        })}>← Back a step</button>
-        <button type="button" className="tb-btn dark" disabled={pending || current >= 10} onClick={() => run(async () => {
-          const result = await moveTrackerAction(deal.id, step == null ? 1 : next);
-          return { ok: result.ok, message: result.message || "Could not move the tracker." };
-        })}>{step == null ? "Start at step 1" : `Mark step ${next} done →`}</button>
-      </div>
-      <article className="tb-card tb-pad">
-        <strong>Supplier status requests</strong>
-        <p className="tb-muted">Email the supplier. Choose how often.</p>
-        <div className="tb-tabs">
-          {CADENCE_FREQUENCIES.map((frequency) => (
-            <button key={frequency} type="button" className="tb-btn" disabled={pending} onClick={() => run(async () => {
-              const saved = await saveCadenceAction({ id: deal.id, audience: "supplier", enabled: true, frequency, subject: "[RFQ] | Status", body: "Please send a status update on [RFQ]." });
-              return saved.ok ? { ok: true, message: `Supplier requests are on, ${frequency.toLowerCase()}.` } : { ok: false, message: saved.message || "Could not save that cadence." };
-            })}>{frequency}</button>
-          ))}
-          <button type="button" className="tb-btn" disabled={pending} onClick={() => run(async () => {
-            const saved = await saveCadenceAction({ id: deal.id, audience: "supplier", enabled: false, frequency: "Every 2 days", subject: "[RFQ] | Status", body: "Please send a status update on [RFQ]." });
-            return saved.ok ? { ok: true, message: "Supplier requests are off." } : { ok: false, message: saved.message || "Could not save that cadence." };
-          })}>Turn off</button>
-        </div>
-      </article>
-      <article className="tb-card tb-pad">
-        <strong>Buyer updates</strong>
-        <p className="tb-muted">Every 2 days, plus an email at every step change. Buyers cannot change this.</p>
-        <button type="button" className="tb-btn" disabled={pending} onClick={() => run(async () => {
-          const saved = await saveCadenceAction({ id: deal.id, audience: "buyer", enabled: true, frequency: "Every 2 days", subject: "[RFQ] | [PRODUCT] | Update", body: "Update on [RFQ]." });
-          if (!saved.ok) return { ok: false, message: saved.message || "Could not save that cadence." };
-          return { ok: true, message: "Buyer updates are on, every 2 days." };
-        })}>Turn buyer updates on</button>
-        <button type="button" className="tb-btn" disabled={pending} onClick={() => run(async () => {
-          const sent = await sendCadenceNowAction({ id: deal.id, audience: "buyer" });
-          if (!sent.ok) return { ok: false, message: sent.message || "The update was not sent." };
-          return { ok: true, message: "Update sent." };
-        })}>Send update now</button>
-      </article>
-      <article className="tb-card tb-pad">
-        <h2>Replies</h2>
-        {deal.messages.length === 0 ? <p className="tb-muted">No replies yet.</p> : deal.messages.slice(-8).reverse().map((message) => (
-          <p key={message.id}><span className="tb-pill">{message.channel}</span> {message.from}: {message.text}</p>
-        ))}
-      </article>
-      <p className="tb-muted">{TRACKER_STEPS[Math.max(0, (step ?? 1) - 1)]}</p>
-    </section>
-  );
-}
-
-function History({ deal, audits }: { deal: DeskDeal; audits: Audit[] }) {
-  const download = () => {
-    const csv = [["time", "who", "what", "detail"], ...audits.map((row) => [row.at, row.actor ?? "", row.what, row.detail ?? ""])].map((line) => line.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${displayRfqCode(deal.requestId)}-execution-audit.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const actions: ExecutionActions = {
+    toggleVisible: (docId) => {
+      const doc = catalogue.find((item) => item.id === docId);
+      const on = visible[docId] ?? doc?.defaultVisible ?? false;
+      run(() => setVisibilityAction(deal.id, docId, !on));
+    },
+    showAllReady: () => start(async () => {
+      for (const doc of catalogue) {
+        const on = visible[doc.id] ?? doc.defaultVisible;
+        if (on || doc.buyerCopy !== "ready" || !doc.buyerSafe) continue;
+        const result = await setVisibilityAction(deal.id, doc.id, true);
+        if (!result.ok) { toast.error(result.message); return; }
+      }
+      toast.success("Ready documents are now visible to the buyer.");
+      router.refresh();
+    }),
+    approve: (cert) => run(() => saveCertificateAction({ id: deal.id, type: cert, state: "approved", rulesJson: JSON.stringify(storedRules(draftRules[cert] ?? designRules(certs.find((row) => row.cert_type === cert)?.rules))) })),
+    upload: (cert, file) => {
+      const form = new FormData();
+      form.set("id", deal.id);
+      form.set("type", cert);
+      if (file) form.set("file", file);
+      form.set("product", deal.product);
+      form.set("origin", deal.execution?.origin || "");
+      form.set("rules", JSON.stringify(storedRules(draftRules[cert] ?? designRules(undefined))));
+      run(() => uploadCertificateAction(form));
+    },
+    request: (cert) => run(() => requestCertificateAction(deal.id, cert)),
+    setRule: (cert, key, action) => setDraftRules((current) => {
+      const rules = current[cert] ?? designRules(certs.find((row) => row.cert_type === cert)?.rules);
+      return { ...current, [cert]: rules.map((rule) => rule.key === key ? { ...rule, action } : rule) };
+    }),
+    moveStep: (by) => {
+      const target = Math.min(10, Math.max(1, (step ?? 1) + by));
+      run(() => moveTrackerAction(deal.id, target));
+    },
+    setCadence: (id, patch) => {
+      const current = id === "supplier" ? deal.followUp?.supplierCadence : deal.followUp?.buyerCadence;
+      const frequency = (patch.frequency && (CADENCE_FREQUENCIES as readonly string[]).includes(patch.frequency) ? patch.frequency : current?.frequency || "Every 2 days") as CadenceFrequency;
+      run(() => saveCadenceAction({ id: deal.id, audience: id, enabled: patch.enabled ?? current?.enabled ?? true, frequency, subject: current?.subject || `${reference} | Update`, body: current?.body || `Update on ${reference}.` }));
+    },
+    log: () => undefined,
+    deliver: (input) => run(() => sendDocumentsAction({ id: deal.id, recipient: input.recipient, to: input.to, subject: input.subject, body: input.body, documentIds: input.ids, mode: "send_now", key: `${deal.id}:${input.recipient}:${input.ids.join(",")}:${input.subject}` })),
   };
+
+  const goTo = (next: "certificates" | "send", recipient?: "buyer" | "supplier") => {
+    if (recipient) setSendTo(recipient);
+    setTab(next);
+  };
+
   return (
-    <section className="tb-card tb-pad">
-      {audits.length === 0 ? <p className="tb-empty">No execution history yet.</p> : audits.map((row) => <p key={row.id}><strong>{row.what}</strong><br /><span className="tb-muted">{row.actor} · {row.detail}</span></p>)}
-      <button type="button" className="tb-btn" onClick={download}>Download audit log</button>
-    </section>
+    <div className="aq-trade flex flex-col gap-5">
+      <Breadcrumb items={[{ label: "Trade execution", to: "/admin/desk/execution" }, { label: reference, mono: true }]} />
+      <WorkspaceHeader trade={trade} stats={{ buyerSent, buyerTotal: buyerDocs.length, supplierSent, supplierTotal: supplierDocs.length, certsApproved: approved.size }} tabHref={(next) => `#${next}`} onNavigate={setTab} messageHref={`/admin/desk/${deal.id}`} />
+      <Tabs value={tab} onValueChange={(value) => setTab(value as WorkspaceTab)} className="flex flex-col">
+        <TabsList id="trade-sections" aria-label="Trade execution sections">
+          {(["documents", "certificates", "send", "tracking", "history"] as const).map((item) => (
+            <TabsTrigger key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}{item === "documents" ? ` ${trade.documents.length}` : item === "certificates" ? " 3" : ""}</TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="documents"><DocumentsTab trade={trade} actions={actions} goTo={goTo} /></TabsContent>
+        <TabsContent value="certificates"><CertificatesTab trade={trade} actions={actions} /></TabsContent>
+        <TabsContent value="send"><SendTab key={sendTo} trade={trade} actions={actions} initialRecipient={sendTo} /></TabsContent>
+        <TabsContent value="tracking"><TrackingTab trade={trade} actions={actions} onCertificates={() => setTab("certificates")} /></TabsContent>
+        <TabsContent value="history"><HistoryTab events={trade.history} /></TabsContent>
+      </Tabs>
+    </div>
   );
+}
+
+function toTrade(input: { deal: DeskDeal; step: number | null; visible: Record<string, boolean>; certs: CertificateRow[]; audits: AuditRow[]; catalogue: CatalogDoc[]; draftRules: Partial<Record<CertificateType, RedactionRule[]>>; reference: string; supplierName: string; supplierEmail: string }): ExecutionTrade {
+  const { deal, step, visible, certs, audits, catalogue, draftRules, reference, supplierName, supplierEmail } = input;
+  const documents: ExecutionDocument[] = catalogue.map((doc) => ({
+    id: doc.id,
+    group: GROUPS[doc.group],
+    name: doc.name,
+    reference,
+    format: "PDF",
+    madeBy: doc.madeBy,
+    buyerCopy: { status: doc.buyerCopy, note: doc.buyerNote },
+    supplierCopy: { status: doc.supplierCopy, note: doc.supplierNote },
+    certificate: doc.certificate ?? undefined,
+    buyerVisible: Boolean(visible[doc.id] ?? doc.defaultVisible) && doc.buyerSafe,
+  }));
+  const certificates: Certificate[] = CERTS.map((type) => {
+    const row = certs.find((item) => item.cert_type === type);
+    const extracted = (row?.extracted ?? {}) as { product?: string; origin?: string; lab?: string; results?: string };
+    return {
+      type,
+      name: CERT_NAME[type],
+      fileName: row?.original_path || `${type}.pdf`,
+      title: CERT_NAME[type],
+      official: row?.state === "approved",
+      fields: [
+        { label: "Product", value: extracted.product || deal.product, rule: "product" },
+        { label: "Origin", value: extracted.origin || deal.execution?.origin || "—", rule: "country_of_origin" },
+        { label: "Issuing lab", value: extracted.lab || "—", rule: "issuing_lab_cert_no" },
+      ],
+      results: extracted.results ? [{ parameter: "Results", method: "—", specification: "—", result: extracted.results }] : [],
+      rules: draftRules[type] ?? designRules(row?.rules),
+      footer: "Aquifert copy. Supplier name, cost and letterhead stay on the desk.",
+    };
+  });
+  const buyer = buyerLabel(deal);
+  const history: AuditEvent[] = [
+    ...deal.messages.map((message) => ({ id: message.id, at: message.at, channel: asChannel(message.channel), actor: message.from === "buyer" ? buyer : "Desk", what: message.text, area: "Close trade" })),
+    ...audits.map((row) => ({ id: row.id, at: row.at, channel: asChannel(row.channel), actor: row.actor || "Desk", what: row.what, detail: row.detail || undefined, area: row.area || "Trade execution" })),
+  ];
+  const follow = deal.followUp;
+  return {
+    id: deal.id,
+    reference,
+    title: deal.product,
+    subtitle: `${deal.incoterm || "Incoterm to confirm"} → ${deal.destination || "destination to confirm"}`,
+    shortLabel: `${deal.incoterm || "Trade"} ${deal.quantityMt ?? ""}`.trim(),
+    buyerPricePerMT: deal.buyerPrice ?? 0,
+    supplierCostPerMT: selectedOffer(deal)?.unitPrice ?? 0,
+    buyer: { name: buyer, email: deal.buyerEmail || "", initials: initials(buyer) },
+    supplier: { name: supplierName, email: supplierEmail, initials: initials(supplierName) },
+    trackerStep: stepOf(step),
+    documents,
+    certificates,
+    approved: { COA: approvedOf(certs, "COA"), COO: approvedOf(certs, "COO"), TDS: approvedOf(certs, "TDS") },
+    uploaded: { COA: uploadedOf(certs, "COA"), COO: uploadedOf(certs, "COO"), TDS: uploadedOf(certs, "TDS") },
+    cadences: [
+      cadence("supplier", "Supplier updates", supplierEmail, follow?.supplierCadence),
+      cadence("buyer", "Buyer updates", deal.buyerEmail || "", follow?.buyerCadence, true),
+    ],
+    replies: deal.messages.filter((message) => message.from === "buyer").map((message) => ({ id: message.id, from: "buyer" as const, name: buyer, initials: initials(buyer), channel: "Email" as const, at: message.at, text: message.text, action: "Update tracker" })),
+    history,
+  };
+}
+
+function approvedOf(certs: CertificateRow[], type: CertificateType) {
+  return certs.some((row) => row.cert_type === type && row.state === "approved");
+}
+
+function uploadedOf(certs: CertificateRow[], type: CertificateType) {
+  return certs.some((row) => row.cert_type === type && (row.state === "approved" || row.state === "ready_to_review" || Boolean(row.original_path)));
+}
+
+function cadence(id: "supplier" | "buyer", title: string, to: string, current: { enabled: boolean; frequency: string; subject: string; body: string; nextRunAt: string | null } | undefined, locked = false) {
+  return {
+    id,
+    title,
+    to,
+    frequency: current?.frequency || "Every 2 days",
+    frequencies: [...CADENCE_FREQUENCIES],
+    enabled: current?.enabled ?? false,
+    nextRun: current?.nextRunAt || "Not scheduled",
+    subject: current?.subject || "",
+    body: current?.body || "",
+    onStepChange: id === "buyer",
+    locked,
+  };
 }
