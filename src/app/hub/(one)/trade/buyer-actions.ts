@@ -59,7 +59,7 @@ export async function declineQuoteAction(id: string, reason: string) {
   if ("error" in owned) return { ok: false as const, message: owned.error };
   if (owned.deal.firmOffer?.status !== "sent") return { ok: false as const, message: "There is no firm offer waiting for you." };
   await note(owned.deal, `Buyer declined the firm offer. ${reason.trim().slice(0, 500)}`);
-  return { ok: true as const, message: "The desk has your decline. This trade stays in Close trade." };
+  return { ok: true as const, message: "The desk has your decline. This trade stays in Closed Trade." };
 }
 
 export async function buyerUploadAction(formData: FormData) {

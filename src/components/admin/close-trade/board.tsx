@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
@@ -66,9 +66,13 @@ function deskTrade(deal: DeskDeal): DeskTrade {
   };
 }
 
-export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[] }) {
+export function CloseTradeBoard({ deal, template, step, audits, focusThread = false }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[]; focusThread?: boolean }) {
   const router = useRouter();
   const [tab, setTab] = useState("details");
+  useEffect(() => {
+    if (!focusThread) return;
+    document.getElementById("buyer-thread")?.scrollIntoView({ block: "start" });
+  }, [focusThread]);
   const [pending, start] = useTransition();
   const offer = selectedOffer(deal);
   const trade = { ...deskTrade(deal), trackerStep: position(step) };
@@ -108,12 +112,21 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
     link.click();
     URL.revokeObjectURL(url);
   };
+  const threadPanel = (
+    <BuyerThread buyerName={trade.buyer.name} messages={thread} onSend={(text) => start(async () => {
+      const result = await sendDeskReplyAction({ id: deal.id, text });
+      if (!result.ok) { toast.error(result.message); return; }
+      toast.success("Sent to the buyer.");
+      router.refresh();
+    })} />
+  );
   return (
     <div className="aq-trade flex flex-col gap-5">
-      <Breadcrumb items={[{ label: "Close trade", to: "/admin/desk" }, { label: trade.reference, mono: true }]} />
+      <Breadcrumb items={[{ label: "Closed Trade", to: "/admin/desk" }, { label: trade.reference, mono: true }]} />
       <DeskTradeHeader trade={trade} />
+      {focusThread ? threadPanel : null}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList aria-label="Close trade sections">
+        <TabsList aria-label="Closed Trade sections">
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="history">History and audit</TabsTrigger>
         </TabsList>
@@ -125,12 +138,7 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
           <Card className="p-5">
             <PhaseOne deal={deal} template={template} />
           </Card>
-          <BuyerThread buyerName={trade.buyer.name} messages={thread} onSend={(text) => start(async () => {
-            const result = await sendDeskReplyAction({ id: deal.id, text });
-            if (!result.ok) { toast.error(result.message); return; }
-            toast.success("Sent to the buyer.");
-            router.refresh();
-          })} />
+          {focusThread ? null : threadPanel}
           <HandOffCard tradeId={deal.id} reference={trade.reference} buyerName={trade.buyer.name} />
           <Button disabled={pending} onClick={() => start(async () => {
             const result = await acceptExecutionAction(deal.id);
@@ -145,7 +153,7 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
             onDownload={download}
             people={peopleOnTrade(deal).map((person) => ({ initials: person.name.slice(0, 2).toUpperCase(), name: person.name, role: person.role }))}
             groups={[
-              { title: "Close trade", accent: "blue", events: deal.messages.map((message) => ({ id: message.id, at: whenLondon(message.at), channel: message.channel === "whatsapp" ? "WhatsApp" : message.channel === "email" ? "Email" : "Desk", actor: message.from, what: message.text, area: "Close trade" })) },
+              { title: "Closed Trade", accent: "blue", events: deal.messages.map((message) => ({ id: message.id, at: whenLondon(message.at), channel: message.channel === "whatsapp" ? "WhatsApp" : message.channel === "email" ? "Email" : "Desk", actor: message.from, what: message.text, area: "Closed Trade" })) },
               { title: "Trade execution", accent: "green", events: audits.map((row) => ({ id: row.id, at: whenLondon(row.at), channel: row.channel === "email" ? "Email" : "Desk", actor: row.actor || "Desk", what: row.what, detail: row.detail || undefined, area: "Trade execution" })) },
             ]}
           />

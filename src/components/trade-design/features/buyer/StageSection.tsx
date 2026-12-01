@@ -16,7 +16,7 @@ interface StageSectionProps {
 
 const META = {
   1: {
-    title: 'Close trade', accent: 'bg-orange', border: 'border-t-orange', text: 'text-orange', col: 'Shipment window',
+    title: 'Closed Trade', accent: 'bg-orange', border: 'border-t-orange', text: 'text-orange', col: 'Shipment window',
     desc: 'From your enquiry to an agreed firm offer. The desk finds suppliers and prices; you review the firm offer and accept it.',
     steps: ['Enquiry', 'Quotes', 'Firm offer', 'You accept'], empty: 'No trades are being closed right now.',
   },

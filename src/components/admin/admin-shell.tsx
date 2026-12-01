@@ -130,7 +130,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
     {
       title: "Trade book",
       items: [
-        { href: "/admin/desk", label: flags.closeTrade ? "Close trade" : "Desk shortlists", icon: "desk", badge: deskWaiting ? `${deskWaiting} wait` : deskNav.total },
+        { href: "/admin/desk", label: flags.closeTrade ? "Closed Trade" : "Desk shortlists", icon: "desk", badge: deskWaiting ? `${deskWaiting} wait` : deskNav.total },
         ...(flags.execution ? [{ href: "/admin/desk/execution", label: "Trade execution", icon: "desk" as const, badge: executionLive }] : []),
         { href: "/admin/desk/matching", label: "Needs matching", icon: "inbox" },
         { href: "/admin/desk/negotiation", label: "Shortlist Negotiation", icon: "desk", badge: negotiating || undefined },

@@ -23,7 +23,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto max-w-5xl pb-16">
       <PageHeader
-        crumbs={[{ href: "/admin/desk", label: "Desk shortlists" }]}
+        crumbs={[{ href: "/admin/desk", label: "Closed Trade" }]}
         title="Needs matching"
         description="Supplier email is matched to a trade by the inquiry ID in the subject or body. Anything still unmatched waits here. Market notes from the analytics inbox are listed underneath."
       />

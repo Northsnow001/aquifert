@@ -48,7 +48,7 @@ export function CloseTradeList({ deals, executionIds }: { deals: DeskDeal[]; exe
       <PageHeader
         eyebrow="Trade book · Stage 1 of 2"
         eyebrowClassName="text-blue"
-        title="Close trade"
+        title="Closed Trade"
         description="Every request from quote to firm offer: supplier quotes, Matt’s pick and margin, negotiation with the supplier and buyer, and the firm offer. When the buyer accepts the firm offer, the trade moves to Trade execution."
         actions={open.length ? <Button variant="secondary" disabled={pending} onClick={() => {
           if (!window.confirm(`Close all ${open.length} open requests? Trade ids are kept.`)) return;

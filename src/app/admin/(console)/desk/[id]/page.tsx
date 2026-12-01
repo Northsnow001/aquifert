@@ -14,8 +14,9 @@ import { effectiveStep } from "@/lib/trade-execution/tracker";
 
 export const dynamic = "force-dynamic";
 
-export default async function DeskDealPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function DeskDealPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ conversation?: string }> }) {
   const { id } = await params;
+  const { conversation } = await searchParams;
   const settings = await getDeskSettings();
   let deal = await getDeskDeal(id);
   if (!deal) notFound();
@@ -23,11 +24,13 @@ export default async function DeskDealPage({ params }: { params: Promise<{ id: s
     await refreshDeskShortlistByRequestId(deal.requestId).catch(() => undefined);
     deal = (await getDeskDeal(id)) || deal;
   }
-  if (tradeFlags().closeTrade && !(deal.mattThread && deal.status === "negotiating")) {
+  const messagingBuyer = conversation === "buyer";
+  const legacyNegotiation = Boolean(deal.mattThread && deal.status === "negotiating") && !messagingBuyer;
+  if ((tradeFlags().closeTrade && !legacyNegotiation) || messagingBuyer) {
     const [steps, audits, ids] = await Promise.all([stepsFor(deal.id), auditFor(deal.id), executionIds()]);
     return (
       <DeskShortlistsShell>
-        <CloseTradeBoard deal={deal} template={settings.indicationTemplate} step={effectiveStep(steps, ids.has(deal.id) || dealInExecution(deal))} audits={audits} />
+        <CloseTradeBoard deal={deal} template={settings.indicationTemplate} step={effectiveStep(steps, ids.has(deal.id) || dealInExecution(deal))} audits={audits} focusThread={messagingBuyer} />
       </DeskShortlistsShell>
     );
   }

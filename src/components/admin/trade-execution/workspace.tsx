@@ -137,7 +137,7 @@ export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { dea
   return (
     <div className="aq-trade flex flex-col gap-5">
       <Breadcrumb items={[{ label: "Trade execution", to: "/admin/desk/execution" }, { label: reference, mono: true }]} />
-      <WorkspaceHeader trade={trade} stats={{ buyerSent, buyerTotal: buyerDocs.length, supplierSent, supplierTotal: supplierDocs.length, certsApproved: approved.size }} tabHref={(next) => `#${next}`} onNavigate={setTab} messageHref={`/admin/desk/${deal.id}`} />
+      <WorkspaceHeader trade={trade} stats={{ buyerSent, buyerTotal: buyerDocs.length, supplierSent, supplierTotal: supplierDocs.length, certsApproved: approved.size }} tabHref={(next) => `#${next}`} onNavigate={setTab} messageHref={`/admin/desk/${deal.id}?conversation=buyer#buyer-thread`} />
       <Tabs value={tab} onValueChange={(value) => setTab(value as WorkspaceTab)} className="flex flex-col">
         <TabsList id="trade-sections" aria-label="Trade execution sections">
           {(["documents", "certificates", "send", "tracking", "history"] as const).map((item) => (
@@ -189,7 +189,7 @@ function toTrade(input: { deal: DeskDeal; step: number | null; visible: Record<s
   });
   const buyer = buyerLabel(deal);
   const history: AuditEvent[] = [
-    ...deal.messages.map((message) => ({ id: message.id, at: message.at, channel: asChannel(message.channel), actor: message.from === "buyer" ? buyer : "Desk", what: message.text, area: "Close trade" })),
+    ...deal.messages.map((message) => ({ id: message.id, at: message.at, channel: asChannel(message.channel), actor: message.from === "buyer" ? buyer : "Desk", what: message.text, area: "Closed Trade" })),
     ...audits.map((row) => ({ id: row.id, at: row.at, channel: asChannel(row.channel), actor: row.actor || "Desk", what: row.what, detail: row.detail || undefined, area: row.area || "Trade execution" })),
   ];
   const follow = deal.followUp;

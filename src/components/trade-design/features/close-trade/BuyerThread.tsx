@@ -13,7 +13,7 @@ export function BuyerThread({ buyerName, messages, onSend }: { buyerName: string
   const [draft, setDraft] = useState('');
 
   return (
-    <Card className="overflow-hidden">
+    <Card id="buyer-thread" className="overflow-hidden">
       <CardHeader>
         <div>
           <CardTitle className="text-eyebrow uppercase text-blue">3 · Buyer thread</CardTitle>

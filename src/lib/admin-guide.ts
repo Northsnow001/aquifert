@@ -78,7 +78,7 @@ export const GUIDE: GuideSection[] = [
         title: "Every day",
         steps: [
           "Post the day's intel in Telex and clear any drafts.",
-          "Check Desk shortlists for WF8 offers waiting for a margin and WhatsApp indication.",
+          "Check Closed Trade for WF8 offers waiting for a margin and WhatsApp indication.",
           "Check Enquiries for new Order Desk requests and Contact messages.",
           "Check Aquifert Zero for registrations still marked New.",
           "Glance at the Freight Calculator badge. Check means a market data source failed on its last refresh.",
@@ -428,7 +428,7 @@ export const GUIDE: GuideSection[] = [
   {
     id: "desk",
     group: "Desk",
-    title: "Desk shortlists",
+    title: "Closed Trade",
     icon: "desk",
     href: "/admin/desk",
     summary:
@@ -437,7 +437,7 @@ export const GUIDE: GuideSection[] = [
       {
         title: "Send an indication",
         steps: [
-          "Open Desk shortlists. Needs Matt means WF8 posted offers and nobody has priced them yet.",
+          "Open Closed Trade. Needs Matt means WF8 posted offers and nobody has priced them yet.",
           "Tap a deal, pick one of the three offers, type your margin percent. The buyer unit price is supplier × (1 + margin%).",
           "Send indication to buyer. n8n picks it up and WhatsApps the buyer. You do not message them from Twilio yourself.",
         ],
