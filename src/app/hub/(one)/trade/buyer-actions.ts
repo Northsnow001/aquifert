@@ -15,7 +15,7 @@ const mail = (value: string | null | undefined) => value?.trim().toLowerCase() ?
 export async function acceptQuoteAction(id: string) {
   if (!tradeFlags().buyerTrades) return { ok: false as const, message: "Trades are not open." };
   const user = await getSession();
-  if (!user) return { ok: false as const, message: "Sign in to accept this quote." };
+  if (!user) return { ok: false as const, message: "Sign in to accept this firm offer." };
   const deal = await getDeskDeal(id);
   if (!deal || mail(deal.buyerEmail) !== mail(user.email)) return { ok: false as const, message: "That trade was not found." };
   if (deal.firmOffer?.status !== "sent") return { ok: false as const, message: "There is no firm offer waiting for you." };
@@ -25,7 +25,7 @@ export async function acceptQuoteAction(id: string) {
   revalidatePath(`/hub/trade/${id}`);
   revalidatePath("/admin/desk");
   revalidatePath("/admin/desk/execution");
-  return { ok: true as const, message: "Quote accepted. Trade execution has started." };
+  return { ok: true as const, message: "Firm offer accepted. Trade execution has started." };
 }
 
 async function ownDeal(id: string) {

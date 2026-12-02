@@ -1,7 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { BuyerTrades } from "@/components/hub/trades/buyer-trades";
-import { TradeDetail } from "@/components/hub/trades/trade-detail";
-import { TradeSectionNav } from "@/components/hub/trades/trade-section-nav";
+import { BuyerPortal } from "@/components/hub/trades/portal";
 import { isAdminUser } from "@/lib/admin-access";
 import { memberTrade } from "@/lib/buyer-trades/live";
 import type { MemberTrade } from "@/lib/buyer-trades/member";
@@ -28,18 +26,10 @@ export default async function TradeDetailPage({ params }: { params: Promise<{ re
     if (preview) trade = deskPreview(preview);
   }
   if (!trade) notFound();
-  if (tradeFlags().buyerTrades) {
-    const deal = preview ?? await getDeskDeal(trade.id);
-    const own = deal && deal.buyerEmail?.trim().toLowerCase() === user.email.trim().toLowerCase() ? deal : null;
-    const steps = deal ? await stepsFor(deal.id) : [];
-    return <BuyerTrades view="trade" trades={[trade]} steps={{ [trade.id]: effectiveStep(steps, deal ? dealInExecution(deal) : false) }} offerOpen={own?.firmOffer?.status === "sent"} />;
-  }
-  return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
-      <TradeSectionNav current="trades" />
-      <TradeDetail trade={trade} />
-    </div>
-  );
+  const deal = preview ?? (tradeFlags().buyerTrades ? await getDeskDeal(trade.id) : null);
+  const own = deal && deal.buyerEmail?.trim().toLowerCase() === user.email.trim().toLowerCase() ? deal : null;
+  const recorded = deal ? await stepsFor(deal.id) : [];
+  return <BuyerPortal view="detail" trades={[trade]} steps={{ [trade.id]: effectiveStep(recorded, deal ? dealInExecution(deal) : false) }} offerOpen={own?.firmOffer?.status === "sent"} />;
 }
 
 function deskPreview(deal: DeskDeal): MemberTrade {
@@ -52,7 +42,7 @@ function deskPreview(deal: DeskDeal): MemberTrade {
     quantityMt: deal.quantityMt,
     route: [deal.incoterm, deal.destination].filter(Boolean).join(" · ") || "Route to be confirmed",
     stage: deal.status === "closed" ? "completed" : "quote",
-    stageLabel: deal.status === "closed" ? "Completed" : "Quote",
+    stageLabel: deal.status === "closed" ? "Completed" : "With the desk",
     stageNote: "",
     shipment: "Not nominated",
     shipmentNote: "",
