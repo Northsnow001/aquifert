@@ -43,6 +43,7 @@ export type MailKind =
   | "supplier-pack-mill"
   | "rfq-submitted-admin"
   | "desk-cadence"
+  | "member-broadcast"
   | "billing-cancelled"
   | "billing-deleted"
   | "test";
