@@ -23,15 +23,15 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
   const [email, setEmail] = useState(offer.supplierEmail || "");
   const quality = offer.qualityRequest;
   const firm = offer.firmOfferRequest;
-  const needsEmail = !email.includes("@") && !offer.supplierEmail?.includes("@");
+  const address = email.trim();
 
   const send = (kind: "quality" | "firm_offer", again = false) => {
-    if (needsEmail) {
-      toast.error("Add the supplier email first.");
+    if (!address.includes("@") || address.startsWith("@") || address.endsWith("@")) {
+      toast.error("Enter the full supplier email, then send.");
       return;
     }
     start(async () => {
-      const result = await emailSupplierRequestAction({ id: deal.id, offerId: offer.id, kind, again, email });
+      const result = await emailSupplierRequestAction({ id: deal.id, offerId: offer.id, kind, again, email: address });
       if (!result.ok) {
         toast.error(result.message);
         return;
@@ -53,14 +53,10 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
     <div style={{ display: "grid", gap: 14 }}>
       <div>
         <p style={{ margin: "0 0 6px", fontSize: 13, color: "var(--ds-muted, #5c6b73)" }}>COA, TDS and product photos go in one email. The supplier uploads each one on the form.</p>
-        {needsEmail ? (
-          <label style={{ display: "grid", gap: 4, maxWidth: 320, fontSize: 13, fontWeight: 700 }}>
-            Supplier email
-            <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@mill.com" style={{ fontWeight: 500, minHeight: 36, borderRadius: 8, border: "1px solid #d7dde3", padding: "0 10px" }} />
-          </label>
-        ) : (
-          <p style={{ margin: 0, fontSize: 13 }}>To {offer.supplierName} &lt;{quality?.sentTo || firm?.sentTo || offer.supplierEmail || email}&gt;</p>
-        )}
+        <label style={{ display: "grid", gap: 4, maxWidth: 360, fontSize: 13, fontWeight: 700 }}>
+          Supplier email
+          <input type="text" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@mill.com" style={{ fontWeight: 500, minHeight: 36, borderRadius: 8, border: "1px solid #d7dde3", padding: "0 10px" }} />
+        </label>
         <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0 }}>
           {QUALITY.map((slot) => (
             <li key={slot} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 0", borderTop: "1px solid var(--ds-line-soft, #e6ebe8)" }}>

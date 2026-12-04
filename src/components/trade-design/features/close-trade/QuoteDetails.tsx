@@ -24,15 +24,15 @@ export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; dea
   const inputId = `msg-${quote.id}`;
   const qualitySent = Boolean(offer.qualityRequest);
   const firmSent = Boolean(offer.firmOfferRequest);
-  const needsEmail = !email.includes("@");
+  const address = email.trim();
 
   const request = (kind: "quality" | "firm_offer", again = false) => {
-    if (needsEmail) {
-      toast.error("Add the supplier email, then request the documents.");
+    if (!address.includes("@") || address.startsWith("@") || address.endsWith("@")) {
+      toast.error("Enter the full supplier email, then request the documents.");
       return;
     }
     start(async () => {
-      const result = await emailSupplierRequestAction({ id: deal.id, offerId: offer.id, kind, again, email });
+      const result = await emailSupplierRequestAction({ id: deal.id, offerId: offer.id, kind, again, email: address });
       if (!result.ok) {
         toast.error(result.message);
         return;
@@ -61,14 +61,10 @@ export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; dea
         <div>
           <p className="text-eyebrow uppercase text-ink-muted">Documents</p>
           <p className="mt-2 text-xs leading-relaxed text-ink-muted">COA, TDS and product photos go in one email. The firm offer is a separate email. The supplier uploads each file on the form.</p>
-          {needsEmail ? (
-            <label className="mt-2 block text-xs font-bold text-ink-muted">
-              Supplier email
-              <Input className="mt-1" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@mill.com" />
-            </label>
-          ) : (
-            <p className="mt-2 text-xs text-ink-muted">To {offer.supplierName} &lt;{offer.supplierEmail || email}&gt;</p>
-          )}
+          <label className="mt-2 block text-xs font-bold text-ink-muted">
+            Supplier email
+            <Input className="mt-1" type="text" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@mill.com" />
+          </label>
           <ul className="mt-2 flex flex-col gap-2">
             {quote.documents.map((d) => {
               const quality = QUALITY.has(d.type);
