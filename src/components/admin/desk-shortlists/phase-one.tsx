@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -23,6 +23,7 @@ import {
   uploadFoAttachmentAction,
 } from "@/app/admin/(console)/desk/actions";
 import { bestPrice, buyerMessages, chosenBy, docCount, money, offerChecks, whenLondon } from "@/components/admin/desk-shortlists/present";
+import { SupplierRequests } from "@/components/admin/desk-shortlists/supplier-requests";
 import { indicationDraftText, firmOfferSubject } from "@/lib/desk-hitl/gates";
 import { applyMargin, selectedOffer } from "@/lib/desk-hitl/logic";
 import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
@@ -54,7 +55,8 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
   const chosen = selectedOffer(deal);
   const [offerId, setOfferId] = useState(deal.selectedOfferId ?? deal.offers.find((item) => item.shortlisted !== false)?.id ?? deal.offers[0]?.id ?? "");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [margin, setMargin] = useState(zero ? "0" : deal.marginPct != null ? String(deal.marginPct) : "8");
+  const fixed = !zero && deal.marginPerMt != null;
+  const [margin, setMargin] = useState(zero ? "0" : fixed ? "" : deal.marginPct != null ? String(deal.marginPct) : "8");
   const [perMt, setPerMt] = useState(deal.marginPerMt != null ? String(deal.marginPerMt) : "");
   const [plan, setPlan] = useState<BuyerPlan>(deal.buyerPlan ?? "aq_one");
   const [pending, start] = useTransition();
@@ -63,7 +65,37 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
   const preview = priced && !("error" in priced) ? priced.buyerPrice : zero && offer ? offer.unitPrice : null;
   const priceText = preview != null && offer ? money(preview, offer.currency) : "";
   const generated = useMemo(() => (offer && priceText ? indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, priceText) : ""), [deal, offer, priceText, template]);
-  const [draft, setDraft] = useState(deal.indicationDraft?.text || generated);
+  const savedDraft = deal.indicationDraft?.text ?? "";
+  const [draft, setDraft] = useState(savedDraft || generated);
+  const [draftEdited, setDraftEdited] = useState(Boolean(savedDraft) && savedDraft !== generated);
+
+  const applyGenerated = (next: string) => {
+    if (!next) return;
+    if (draftEdited && draft.trim() && draft.trim() !== next.trim()) {
+      const replace = window.confirm("The price in the indication has changed. Replace your edits with the new price?");
+      if (!replace) return;
+    }
+    setDraft(next);
+    setDraftEdited(false);
+  };
+
+  const usePercent = (value: string) => {
+    setMargin(value);
+    setPerMt("");
+    if (!offer) return;
+    const next = applyMargin(offer.unitPrice, value.trim() === "" ? null : Number(value), null);
+    if ("error" in next) return;
+    applyGenerated(indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, money(next.buyerPrice, offer.currency)));
+  };
+
+  const useAmount = (value: string) => {
+    setPerMt(value);
+    setMargin("");
+    if (!offer) return;
+    const next = applyMargin(offer.unitPrice, null, value.trim() === "" ? null : Number(value));
+    if ("error" in next) return;
+    applyGenerated(indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, money(next.buyerPrice, offer.currency)));
+  };
   const lowest = bestPrice(deal.offers);
   const who = chosenBy(deal, chosen ?? offer);
 
@@ -121,17 +153,17 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
                 <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <label className="ds-field" style={{ maxWidth: 160 }}>
                     Margin %
-                    <input inputMode="decimal" value={margin} onChange={(event) => setMargin(event.target.value)} />
+                    <input inputMode="decimal" value={margin} onChange={(event) => usePercent(event.target.value)} />
                   </label>
                   <label className="ds-field" style={{ maxWidth: 180 }}>
-                    Margin per MT
-                    <input inputMode="decimal" value={perMt} onChange={(event) => setPerMt(event.target.value)} placeholder="Amount" />
+                    Fixed amount / MT
+                    <input inputMode="decimal" value={perMt} onChange={(event) => useAmount(event.target.value)} placeholder="Amount" />
                   </label>
                 </div>
                 {priced && "error" in priced ? <p style={{ color: "var(--ds-muted)", margin: 0 }}>{priced.error}</p> : null}
                 <label className="ds-field">
                   Indication to the buyer
-                  <textarea rows={8} value={draft} onChange={(event) => setDraft(event.target.value)} />
+                  <textarea rows={8} value={draft} onChange={(event) => { setDraft(event.target.value); setDraftEdited(true); }} />
                 </label>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || !draft.trim()} onClick={() => start(async () => {
@@ -216,8 +248,6 @@ function QuoteDetail({ deal, item, onUse }: { deal: DeskDeal; item: DeskOffer; o
   const [docHref, setDocHref] = useState("");
   const [docKind, setDocKind] = useState<(typeof CHECKS)[number]["kind"]>("coa");
   const [pending, start] = useTransition();
-  const docs = item.documents ?? {};
-  const received = (kind: (typeof CHECKS)[number]["kind"]) => (kind === "photos" ? docs.photos ?? [] : docs[kind] ? [docs[kind]] : []);
 
   return (
     <div style={{ padding: 16, borderTop: "1px solid var(--ds-line)", display: "grid", gap: 16 }}>
@@ -226,16 +256,8 @@ function QuoteDetail({ deal, item, onUse }: { deal: DeskDeal; item: DeskOffer; o
         <p style={{ color: "var(--ds-muted)", marginTop: 4 }}>{[item.incoterm, item.loadPort, item.destination].filter(Boolean).join(" · ") || "No route on the quote."}</p>
         {deal.status === "waiting_desk" && item.shortlisted !== false ? <button type="button" className="ds-btn" style={{ marginTop: 10 }} onClick={onUse}>Use this supplier</button> : null}
       </div>
+      <SupplierRequests deal={deal} offer={item} />
       <div>
-        {CHECKS.map((check) => {
-          const files = received(check.kind).filter(Boolean);
-          return (
-            <div key={check.kind} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 0", borderTop: "1px solid var(--ds-line-soft)" }}>
-              <span>{check.label}: {files.length ? "Received" : "Missing"} {files.map((file) => file.href ? <a key={file.filename} href={file.href}>{file.filename}</a> : <span key={file.filename}>{file.filename}</span>)}</span>
-              {files.length === 0 ? <button type="button" className="ds-btn ds-btn-ghost" style={{ minHeight: 36 }} onClick={() => setText(`Please send the ${check.label} for ${item.product || deal.product}, enquiry ${displayRfqCode(deal.requestId)}.`)}>Request</button> : <span className="ds-pill" style={{ background: "var(--ds-ok-soft)", color: "var(--ds-ok-text)" }}>View</span>}
-            </div>
-          );
-        })}
         <div className="ds-split" style={{ marginTop: 10 }}>
           <label className="ds-field">Document<select value={docKind} onChange={(event) => setDocKind(event.target.value as typeof docKind)}>{CHECKS.map((check) => <option key={check.kind} value={check.kind}>{check.label}</option>)}</select></label>
           <label className="ds-field">File name<input value={docName} onChange={(event) => setDocName(event.target.value)} /></label>
@@ -292,6 +314,19 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
     return { ...seeded, buyerName: seeded.buyerName || deal.buyerName || "", buyerEmail: seeded.buyerEmail || deal.buyerEmail || "", buyerPhone: seeded.buyerPhone || deal.buyerPhone || "" };
   });
   const [body, setBody] = useState(() => deal.firmEmail?.body?.trim() || (order ? letterFrom(order, values, opening) : ""));
+  const sentOffer = deal.firmOffer?.status === "sent";
+  useEffect(() => {
+    if (deal.buyerPrice == null || sentOffer) return;
+    const current = firmOfferDraftFromDeal(deal);
+    if (!current) return;
+    const nextPrice = String(deal.buyerPrice);
+    setValues((prev) => (prev.unitPrice === nextPrice ? prev : { ...prev, unitPrice: nextPrice }));
+    setBody((prev) => {
+      if (prev.trim()) return prev;
+      const next = letterFrom(current, { ...valuesFromPi(current), unitPrice: nextPrice }, opening);
+      return next === prev ? prev : next;
+    });
+  }, [deal, sentOffer, opening]);
   const flags = offerChecks(deal);
   if (!order || deal.status === "waiting_desk") {
     return <section className="ds-card" style={{ padding: 16 }}><h2>Firm offer</h2><p style={{ color: "var(--ds-muted)", marginTop: 6 }}>The firm offer is prepared after a supplier is chosen.</p></section>;

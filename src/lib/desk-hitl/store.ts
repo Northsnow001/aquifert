@@ -7,7 +7,7 @@ import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify
 import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
-import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
+import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, DeskPi, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { tradeFlags } from "@/lib/trade-execution/flags";
@@ -26,6 +26,12 @@ function emptyFoPack(existing?: DeskFoPack | null): DeskFoPack {
     supplierConfirmedAt: existing?.supplierConfirmedAt ?? null,
     supplierConfirmedBy: existing?.supplierConfirmedBy ?? null,
   };
+}
+
+/** Unsent buyer documents follow the price just chosen. A sent document stays as it was sent. */
+function withSelectedBuyerPrice(doc: DeskPi | null | undefined, buyerPrice: number): DeskPi | null | undefined {
+  if (!doc || doc.status === "sent" || doc.order.unit_price_usd === buyerPrice) return doc;
+  return { ...doc, updatedAt: now(), order: { ...doc.order, unit_price_usd: buyerPrice } };
 }
 
 function parkFirmOffer(deal: DeskDeal): DeskDeal {
@@ -257,6 +263,9 @@ export async function confirmIndication(input: {
     marginPerMt: priced.marginPerMt,
     buyerPrice,
     currency: offer.currency || deal.currency,
+    firmOffer: withSelectedBuyerPrice(deal.firmOffer, buyerPrice),
+    pi: withSelectedBuyerPrice(deal.pi, buyerPrice),
+    salesContract: withSelectedBuyerPrice(deal.salesContract, buyerPrice),
     messages: [
       ...deal.messages,
       message({
@@ -289,6 +298,7 @@ export async function confirmIndication(input: {
     whatsappBody: body,
     buyerPrice: saved.buyerPrice,
     marginPct: saved.marginPct,
+    marginPerMt: saved.marginPerMt ?? null,
     currency: saved.currency,
     product: saved.product,
     supplierName: offer.supplierName,
@@ -1712,6 +1722,9 @@ export async function saveIndicationDraft(input: { id: string; offerId: string; 
     marginPerMt: priced.marginPerMt,
     buyerPrice: priced.buyerPrice,
     currency: offer.currency || deal.currency,
+    firmOffer: withSelectedBuyerPrice(deal.firmOffer, priced.buyerPrice),
+    pi: withSelectedBuyerPrice(deal.pi, priced.buyerPrice),
+    salesContract: withSelectedBuyerPrice(deal.salesContract, priced.buyerPrice),
     indicationDraft: { text, savedAt: now(), savedBy: input.actor || "Desk" },
   });
   return saved ?? { error: "Could not save the draft." };

@@ -13,6 +13,7 @@ import {
   setOfferShortlistAction,
 } from "@/app/admin/(console)/desk/actions";
 import { btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
+import { SupplierRequests } from "@/components/admin/desk-shortlists/supplier-requests";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { indicationDraftText } from "@/lib/desk-hitl/gates";
 import { applyMargin } from "@/lib/desk-hitl/logic";
@@ -45,7 +46,8 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
   const zero = deal.buyerPlan === "aq_zero";
   const [offerId, setOfferId] = useState(deal.selectedOfferId ?? deal.offers.find((item) => item.shortlisted !== false)?.id ?? deal.offers[0]?.id ?? "");
   const [openId, setOpenId] = useState<string | null>(offerId || null);
-  const [margin, setMargin] = useState(zero ? "0" : deal.marginPct != null ? String(deal.marginPct) : "8");
+  const fixed = !zero && deal.marginPerMt != null;
+  const [margin, setMargin] = useState(zero ? "0" : fixed ? "" : deal.marginPct != null ? String(deal.marginPct) : "8");
   const [perMt, setPerMt] = useState(deal.marginPerMt != null ? String(deal.marginPerMt) : "");
   const [plan, setPlan] = useState<BuyerPlan>(deal.buyerPlan ?? "aq_one");
   const [pending, start] = useTransition();
@@ -79,13 +81,22 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
     applyGenerated(nextText);
   };
 
-  const onMargin = (value: string, per = perMt) => {
+  const onMargin = (value: string) => {
     setMargin(value);
+    setPerMt("");
     if (!offer) return;
-    const next = applyMargin(offer.unitPrice, value.trim() === "" ? null : Number(value), per.trim() === "" ? null : Number(per));
+    const next = applyMargin(offer.unitPrice, value.trim() === "" ? null : Number(value), null);
     if ("error" in next) return;
-    const nextText = indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, money(next.buyerPrice, offer.currency));
-    applyGenerated(nextText);
+    applyGenerated(indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, money(next.buyerPrice, offer.currency)));
+  };
+
+  const onAmount = (value: string) => {
+    setPerMt(value);
+    setMargin("");
+    if (!offer) return;
+    const next = applyMargin(offer.unitPrice, null, value.trim() === "" ? null : Number(value));
+    if ("error" in next) return;
+    applyGenerated(indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, money(next.buyerPrice, offer.currency)));
   };
 
   return (
@@ -209,8 +220,8 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
                   <input id="margin" inputMode="decimal" value={margin} onChange={(event) => onMargin(event.target.value)} className={`${input} mt-1 max-w-[8rem]`} />
                 </div>
                 <div>
-                  <label className={label} htmlFor="margin-mt">Margin per MT</label>
-                  <input id="margin-mt" inputMode="decimal" value={perMt} placeholder="Amount" onChange={(event) => { setPerMt(event.target.value); onMargin(margin, event.target.value); }} className={`${input} mt-1 max-w-[8rem]`} />
+                  <label className={label} htmlFor="margin-mt">Fixed amount / MT</label>
+                  <input id="margin-mt" inputMode="decimal" value={perMt} placeholder="Amount" onChange={(event) => onAmount(event.target.value)} className={`${input} mt-1 max-w-[8rem]`} />
                 </div>
               </div>
               {priced && "error" in priced ? <p className="mt-2 text-[12.5px] text-mid">{priced.error}</p> : null}
@@ -314,8 +325,6 @@ function QuoteRows({
   const [docKind, setDocKind] = useState<(typeof CHECKS)[number]["kind"]>("coa");
   const [localPending, start] = useTransition();
   const router = useRouter();
-  const docs = item.documents ?? {};
-  const received = (kind: (typeof CHECKS)[number]["kind"]) => (kind === "photos" ? (docs.photos?.length ? docs.photos : null) : docs[kind] ? [docs[kind]] : null);
 
   return (
     <>
@@ -358,36 +367,11 @@ function QuoteRows({
                 <p className="mt-1 whitespace-pre-wrap text-[13px] text-ink">{item.notes || "No extra terms on this quote."}</p>
                 <p className="mt-2 text-[12.5px] text-mid">{[item.incoterm, item.loadPort, item.destination].filter(Boolean).join(" · ") || "No route on the quote."}</p>
               </div>
-              <div>
+              <div className="lg:col-span-3">
                 <p className="text-[12px] font-semibold uppercase tracking-wide text-dim">Documents</p>
-                <ul className="mt-1 space-y-1 text-[13px]">
-                  {CHECKS.map((check) => {
-                    const files = received(check.kind);
-                    return (
-                      <li key={check.kind} className="flex items-start justify-between gap-2">
-                        <span>
-                          {check.label}: {files ? <span className="text-ink">Received</span> : <span className="text-mid">Missing</span>}
-                          {files?.map((file) =>
-                            file.href ? (
-                              <a key={file.filename} href={file.href} className="ml-2 text-blue no-underline hover:underline">
-                                {file.filename}
-                              </a>
-                            ) : (
-                              <span key={file.filename} className="ml-2 text-ink">
-                                {file.filename}
-                              </span>
-                            ),
-                          )}
-                        </span>
-                        {!files ? (
-                          <button type="button" className="shrink-0 text-[12px] font-semibold text-blue" onClick={() => setText(`Please send the ${check.label} for ${item.product || deal.product}, enquiry ${displayRfqCode(deal.requestId)}.`)}>
-                            Request
-                          </button>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <div className="mt-2">
+                  <SupplierRequests deal={deal} offer={item} />
+                </div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <select className={input} value={docKind} onChange={(event) => setDocKind(event.target.value as typeof docKind)}>
                     {CHECKS.map((check) => (

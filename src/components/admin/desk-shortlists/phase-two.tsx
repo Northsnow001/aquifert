@@ -73,7 +73,7 @@ function DocEditor({ deal, file, supplierCost, onOpenOffer }: { deal: DeskDeal; 
     );
   }
   if (!order) return <section className="ds-card" style={{ padding: 16 }}><h2>{file.title}</h2><p style={{ marginTop: 8 }}>This document is not on the trade yet.</p></section>;
-  return <OrderForm deal={deal} file={file} initial={valuesFromPi(order)} pending={pending} start={start} />;
+  return <OrderForm key={`${file.id}-${order.unit_price_usd ?? ""}`} deal={deal} file={file} initial={valuesFromPi(order)} pending={pending} start={start} />;
 }
 
 function OrderForm({ deal, file, initial, pending, start }: { deal: DeskDeal; file: TradeFile; initial: PiEditorValues; pending: boolean; start: (work: () => Promise<void>) => void }) {

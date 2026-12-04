@@ -37,6 +37,7 @@ import { FO_ATTACHMENT_LABEL } from "@/lib/desk-hitl/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { firmOfferEmailDocument, firmOfferEmailFromMarkdown } from "@/lib/firm-order/offer-email";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
+import { emailSupplierRequest } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
 import { getSession } from "@/lib/session";
 
@@ -123,6 +124,24 @@ export async function markSupplierDocumentAction(input: { id: string; offerId: s
   if ("error" in deal) return { ok: false as const, message: deal.error };
   refreshDeal(deal.id);
   return { ok: true as const };
+}
+
+export async function emailSupplierRequestAction(input: { id: string; offerId: string; kind: "quality" | "firm_offer"; again?: boolean; email?: string }) {
+  const user = await requireAdmin();
+  const deal = await emailSupplierRequest({
+    id: String(input.id ?? "").trim(),
+    offerId: String(input.offerId ?? "").trim(),
+    kind: input.kind,
+    again: Boolean(input.again),
+    email: String(input.email ?? ""),
+    actor: user.name || user.email,
+  });
+  if ("error" in deal) return { ok: false as const, message: deal.error };
+  refreshDeal(deal.id);
+  const offer = deal.offers.find((item) => item.id === input.offerId);
+  const to = input.kind === "quality" ? offer?.qualityRequest?.sentTo : offer?.firmOfferRequest?.sentTo;
+  const what = input.kind === "quality" ? "COA, TDS and product photos" : "firm offer";
+  return { ok: true as const, message: input.again ? `Sent again to ${to}. Same link. The next reply appears on Trade execution.` : `Emailed ${to} one form for the ${what}.` };
 }
 
 export async function saveFirmEmailAction(input: { id: string; subject: string; note: string; body?: string }) {

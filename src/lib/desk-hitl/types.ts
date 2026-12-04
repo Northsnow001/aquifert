@@ -53,6 +53,26 @@ export type OfferChannel = "email" | "wechat" | "whatsapp";
 
 export type SupplierDoc = { filename: string; href: string; receivedAt: string };
 
+/** A stable supplier form. `round` 2 means the next upload also appears on Trade execution. */
+export type SupplierRequestLink = {
+  token: string;
+  sentAt: string;
+  sentTo: string;
+  round: 1 | 2;
+  resentAt: string | null;
+};
+
+export type SupplierAnswer = {
+  at: string;
+  round: 1 | 2;
+  /** Where this reply is reviewed. The second send of the same link is Trade execution. */
+  destination: "close_trade" | "trade_execution";
+  filename: string;
+  contentType: string;
+  fields: { label: string; value: string }[];
+  note: string;
+};
+
 export type SupplierMessage = {
   id: string;
   at: string;
@@ -80,6 +100,16 @@ export type DeskOffer = {
   product?: string;
   supplierEmail?: string;
   messages?: SupplierMessage[];
+  /** One link for COA, TDS and product photos. Round 2 is a resend of that same link. */
+  qualityRequest?: SupplierRequestLink | null;
+  /** Separate link. The firm offer is never bundled with the quality documents. */
+  firmOfferRequest?: SupplierRequestLink | null;
+  qualityAnswers?: {
+    coa?: SupplierAnswer | null;
+    tds?: SupplierAnswer | null;
+    photos?: SupplierAnswer | null;
+  };
+  firmOfferAnswer?: SupplierAnswer | null;
   documents?: {
     coa?: SupplierDoc | null;
     tds?: SupplierDoc | null;

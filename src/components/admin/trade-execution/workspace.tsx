@@ -7,6 +7,7 @@ import { moveTrackerAction, requestCertificateAction, saveCertificateAction, sen
 import { saveCadenceAction } from "@/app/admin/(console)/desk/follow-up-actions";
 import { buyerLabel } from "@/components/admin/desk-shortlists/present";
 import type { ExecutionActions } from "@/components/trade-design/actions";
+import { SupplierReplyBoard } from "@/components/admin/desk-shortlists/supplier-requests";
 import { CertificatesTab } from "@/components/trade-design/features/trade-execution/certificates/CertificatesTab";
 import { DocumentsTab } from "@/components/trade-design/features/trade-execution/documents/DocumentsTab";
 import { HistoryTab } from "@/components/trade-design/features/trade-execution/HistoryTab";
@@ -145,7 +146,10 @@ export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { dea
           ))}
         </TabsList>
         <TabsContent value="documents"><DocumentsTab trade={trade} actions={actions} goTo={goTo} /></TabsContent>
-        <TabsContent value="certificates"><CertificatesTab trade={trade} actions={actions} /></TabsContent>
+        <TabsContent value="certificates">
+          <SupplierReplyBoard deal={deal} offer={offer ?? null} onlyExecution />
+          <CertificatesTab trade={trade} actions={actions} />
+        </TabsContent>
         <TabsContent value="send"><SendTab key={sendTo} trade={trade} actions={actions} initialRecipient={sendTo} /></TabsContent>
         <TabsContent value="tracking"><TrackingTab trade={trade} actions={actions} onCertificates={() => setTab("certificates")} /></TabsContent>
         <TabsContent value="history"><HistoryTab events={trade.history} /></TabsContent>
