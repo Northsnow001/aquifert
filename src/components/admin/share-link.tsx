@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Check, Copy, ExternalLink, Link2, Mail, Share2 } from "lucide-react";
-import { distributeArticleAction } from "@/app/admin/(console)/distribute/actions";
+import { BuyerMailDialog } from "@/components/admin/buyer-mail-dialog";
 import { linkedInShare, shareUrl, type ShareKind } from "@/lib/share-links";
 
 function useCopy(text: string) {
@@ -80,35 +80,18 @@ export function ShareLinkPanel({ kind, shareKey, published }: { kind: ShareKind;
 }
 
 function DistributeButton({ kind, shareKey }: { kind: ShareKind; shareKey: string }) {
-  const [pending, start] = useTransition();
-  const [note, setNote] = useState<string | null>(null);
-  const label = kind === "telex" ? "Distribute to all users" : "Distribute to all users via email";
+  const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
-        disabled={pending}
-        onClick={() => {
-          const ok = window.confirm(`Email this ${kind === "telex" ? "Telex" : "AQ View"} to every member? Each person gets their own copy.`);
-          if (!ok) return;
-          setNote(null);
-          start(async () => {
-            const result = await distributeArticleAction({ kind, key: shareKey });
-            if (!result.ok) {
-              setNote(result.message);
-              return;
-            }
-            const failed = result.failed ? ` ${result.failed} could not be sent.` : "";
-            const held = result.held ? ` ${result.held} stayed in the outbox.` : "";
-            setNote(`Sent to ${result.sent} of ${result.recipients} members.${failed}${held}`);
-          });
-        }}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-[13px] font-semibold text-ink hover:bg-s2 disabled:opacity-60"
+        onClick={() => setOpen(true)}
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-[13px] font-semibold text-ink hover:bg-s2"
       >
         <Mail className="h-4 w-4" aria-hidden />
-        {pending ? "Sending…" : label}
+        Send buyers via mail
       </button>
-      {note ? <span className="basis-full text-[12px] text-mid">{note}</span> : null}
+      {open ? <BuyerMailDialog kind={kind} shareKey={shareKey} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
