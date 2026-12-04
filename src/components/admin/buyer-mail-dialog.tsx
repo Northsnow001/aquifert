@@ -15,6 +15,7 @@ export function BuyerMailDialog({ kind, shareKey, onClose }: { kind: ShareKind; 
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const [loading, startLoad] = useTransition();
   const [pending, startSend] = useTransition();
 
@@ -71,17 +72,23 @@ export function BuyerMailDialog({ kind, shareKey, onClose }: { kind: ShareKind; 
     });
   };
 
-  const send = (ids: string[], label: string) => {
+  const ask = (ids: string[]) => {
     if (!ids.length) {
       setError("Choose at least one buyer.");
       return;
     }
-    const ok = window.confirm(`Send “${subject.trim() || "aquifert weekly report"}” to ${label}?`);
-    if (!ok) return;
+    setError(null);
+    setConfirmIds(ids);
+  };
+
+  const send = () => {
+    if (!confirmIds?.length) return;
+    const ids = confirmIds;
     setError(null);
     setNote(null);
     startSend(async () => {
       const result = await sendBuyerMailAction({ kind, key: shareKey, buyerIds: ids, subject, body });
+      setConfirmIds(null);
       if (!result.ok) {
         setError(result.message);
         return;
@@ -91,6 +98,8 @@ export function BuyerMailDialog({ kind, shareKey, onClose }: { kind: ShareKind; 
       setNote(`Sent to ${result.sent} of ${result.recipients} buyers.${failed}${held}`);
     });
   };
+
+  const confirming = confirmIds ? buyers.filter((buyer) => confirmIds.includes(buyer.id)) : [];
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Send buyers via mail">
@@ -127,7 +136,7 @@ export function BuyerMailDialog({ kind, shareKey, onClose }: { kind: ShareKind; 
                     <p className="truncate text-[13px] font-semibold text-ink">{buyer.name}</p>
                     <p className="truncate text-[12px] text-mid">{buyer.company ? `${buyer.company} · ` : ""}{buyer.email}</p>
                   </div>
-                  <button type="button" className={btnSecondary} disabled={pending} onClick={() => send([buyer.id], buyer.name)}>
+                  <button type="button" className={btnSecondary} disabled={pending} onClick={() => ask([buyer.id])}>
                     Send
                   </button>
                 </li>
@@ -148,7 +157,7 @@ export function BuyerMailDialog({ kind, shareKey, onClose }: { kind: ShareKind; 
               <button type="button" className={btnSecondary} disabled={loading} onClick={refreshPreview}>
                 {loading ? "Updating…" : "Update preview"}
               </button>
-              <button type="button" className={btnPrimary} disabled={pending || picked.size === 0} onClick={() => send([...picked], `${picked.size} ${picked.size === 1 ? "buyer" : "buyers"}`)}>
+              <button type="button" className={btnPrimary} disabled={pending || picked.size === 0} onClick={() => ask([...picked])}>
                 {pending ? "Sending…" : `Send to ${picked.size} ${picked.size === 1 ? "buyer" : "buyers"}`}
               </button>
             </div>
@@ -162,6 +171,29 @@ export function BuyerMailDialog({ kind, shareKey, onClose }: { kind: ShareKind; 
             </div>
           </section>
         </div>
+        {confirmIds ? (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-4" role="dialog" aria-modal="true" aria-labelledby="mail-confirm-title">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+              <h3 id="mail-confirm-title" className="text-[18px] font-bold text-ink">Send this report?</h3>
+              <p className="mt-2 text-[13.5px] leading-relaxed text-mid">
+                <span className="font-semibold text-ink">{subject.trim() || "aquifert weekly report"}</span> will be emailed to {confirming.length === 1 ? "this buyer" : `these ${confirming.length} buyers`}.
+              </p>
+              <ul className="mt-3 max-h-40 overflow-y-auto rounded-xl border border-border">
+                {confirming.slice(0, 8).map((buyer) => (
+                  <li key={buyer.id} className="border-b border-border px-3 py-2 last:border-0">
+                    <p className="text-[13px] font-semibold text-ink">{buyer.name}</p>
+                    <p className="text-[12px] text-mid">{buyer.email}</p>
+                  </li>
+                ))}
+                {confirming.length > 8 ? <li className="px-3 py-2 text-[12px] text-mid">and {confirming.length - 8} more</li> : null}
+              </ul>
+              <div className="mt-4 flex justify-end gap-2">
+                <button type="button" className={btnSecondary} disabled={pending} onClick={() => setConfirmIds(null)}>Go back</button>
+                <button type="button" className={btnPrimary} disabled={pending} onClick={send}>{pending ? "Sending…" : "Send now"}</button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
