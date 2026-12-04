@@ -6,10 +6,11 @@ import { Table, TableScroll, Td, Th } from '@/components/trade-design/ui/table';
 import { formatMT } from '@/components/trade-design/lib/format';
 import { cn } from '@/components/trade-design/cn';
 import type { SupplierQuote } from '@/components/trade-design/types';
+import type { DeskDeal } from '@/lib/desk-hitl/types';
 import { QuoteDetails } from './QuoteDetails';
 
 /** Step 1 of Close trade: every supplier quote, with expandable detail rows. */
-export function SupplierQuotesTable({ quotes }: { quotes: SupplierQuote[] }) {
+export function SupplierQuotesTable({ deal, quotes }: { deal: DeskDeal; quotes: SupplierQuote[] }) {
   const [openId, setOpenId] = useState<string | null>(quotes.find((q) => q.chosen)?.id ?? null);
   const best = Math.min(...quotes.map((q) => q.pricePerMT));
 
@@ -38,6 +39,7 @@ export function SupplierQuotesTable({ quotes }: { quotes: SupplierQuote[] }) {
           <tbody>
             {quotes.map((quote) => {
               const open = openId === quote.id;
+              const offer = deal.offers.find((item) => item.id === quote.id);
               const received = quote.documents.filter((d) => d.status === 'received').length;
               return (
                 <Fragment key={quote.id}>
@@ -66,7 +68,7 @@ export function SupplierQuotesTable({ quotes }: { quotes: SupplierQuote[] }) {
                   {open ? (
                     <tr id={`quote-${quote.id}`}>
                       <td colSpan={8} className="border-b border-line-soft p-0">
-                        <QuoteDetails quote={quote} />
+                        {offer ? <QuoteDetails quote={quote} deal={deal} offer={offer} /> : null}
                       </td>
                     </tr>
                   ) : null}

@@ -1,69 +1,164 @@
-import { Send, Upload } from 'lucide-react';
-import { useState } from 'react';
-import { Badge } from '@/components/trade-design/ui/badge';
-import { Button } from '@/components/trade-design/ui/button';
-import { Input } from '@/components/trade-design/ui/input';
-import type { SupplierQuote } from '@/components/trade-design/types';
+"use client";
 
-/** Expanded quote row: terms, documents to request/upload and the supplier conversation. */
-export function QuoteDetails({ quote }: { quote: SupplierQuote }) {
-  const [message, setMessage] = useState('');
+import { Send } from "lucide-react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { emailSupplierRequestAction, messageSupplierAction } from "@/app/admin/(console)/desk/actions";
+import { SupplierReplyBoard } from "@/components/admin/desk-shortlists/supplier-requests";
+import { Badge } from "@/components/trade-design/ui/badge";
+import { Button } from "@/components/trade-design/ui/button";
+import { Input } from "@/components/trade-design/ui/input";
+import type { SupplierQuote } from "@/components/trade-design/types";
+import { formPath } from "@/lib/desk-hitl/supplier-intake";
+import type { DeskDeal, DeskOffer, OfferChannel } from "@/lib/desk-hitl/types";
+
+const QUALITY = new Set(["COA", "TDS", "Product photos"]);
+
+/** Expanded quote row. Request emails the supplier a form; the reply opens underneath. */
+export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; deal: DeskDeal; offer: DeskOffer }) {
+  const router = useRouter();
+  const [message, setMessage] = useState("");
+  const [email, setEmail] = useState(offer.supplierEmail || "");
+  const [pending, start] = useTransition();
   const inputId = `msg-${quote.id}`;
+  const qualitySent = Boolean(offer.qualityRequest);
+  const firmSent = Boolean(offer.firmOfferRequest);
+  const needsEmail = !email.includes("@");
+
+  const request = (kind: "quality" | "firm_offer", again = false) => {
+    if (needsEmail) {
+      toast.error("Add the supplier email, then request the documents.");
+      return;
+    }
+    start(async () => {
+      const result = await emailSupplierRequestAction({ id: deal.id, offerId: offer.id, kind, again, email });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success(result.message);
+      router.refresh();
+    });
+  };
+
+  const copy = (token: string) => {
+    void navigator.clipboard.writeText(`${window.location.origin}${formPath(token)}`).then(
+      () => toast.success("Form link copied."),
+      () => toast.error("Could not copy the link."),
+    );
+  };
+
+  const channel: OfferChannel = offer.channel || (quote.channel === "WeChat" ? "wechat" : quote.channel === "WhatsApp" ? "whatsapp" : "email");
+
   return (
-    <div className="grid gap-5 bg-surface-muted px-5 py-4 lg:grid-cols-3">
-      <div>
-        <p className="text-eyebrow uppercase text-ink-muted">Terms</p>
-        <p className="mt-2 text-sm">{quote.terms}</p>
+    <div className="bg-surface-muted px-5 py-4">
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div>
+          <p className="text-eyebrow uppercase text-ink-muted">Terms</p>
+          <p className="mt-2 text-sm">{quote.terms || "No extra terms on this quote."}</p>
+        </div>
+        <div>
+          <p className="text-eyebrow uppercase text-ink-muted">Documents</p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-muted">COA, TDS and product photos go in one email. The firm offer is a separate email. The supplier uploads each file on the form.</p>
+          {needsEmail ? (
+            <label className="mt-2 block text-xs font-bold text-ink-muted">
+              Supplier email
+              <Input className="mt-1" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@mill.com" />
+            </label>
+          ) : (
+            <p className="mt-2 text-xs text-ink-muted">To {offer.supplierName} &lt;{offer.supplierEmail || email}&gt;</p>
+          )}
+          <ul className="mt-2 flex flex-col gap-2">
+            {quote.documents.map((d) => {
+              const quality = QUALITY.has(d.type);
+              const sent = quality ? qualitySent : firmSent;
+              return (
+                <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold">{d.type}</span>
+                  <span className="flex items-center gap-1.5">
+                    <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
+                      {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
+                    </Badge>
+                    {sent ? null : (
+                      <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request(quality ? "quality" : "firm_offer")}>
+                        Request
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {qualitySent ? (
+              <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("quality", true)}>
+                Send again
+              </Button>
+            ) : null}
+            {offer.qualityRequest ? (
+              <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => copy(offer.qualityRequest!.token)}>
+                Copy form link
+              </Button>
+            ) : null}
+            {firmSent ? (
+              <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("firm_offer", true)}>
+                Send firm offer again
+              </Button>
+            ) : null}
+            {offer.firmOfferRequest ? (
+              <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => copy(offer.firmOfferRequest!.token)}>
+                Copy firm offer link
+              </Button>
+            ) : null}
+          </div>
+          {offer.qualityRequest?.round === 2 || offer.firmOfferRequest?.round === 2 ? (
+            <p className="mt-2 text-xs text-ink-muted">The same link was sent again. The next upload appears on Trade execution.</p>
+          ) : null}
+        </div>
+        <div>
+          <p className="text-eyebrow uppercase text-ink-muted">Messages</p>
+          {quote.messages.length === 0 ? <p className="mt-2 text-sm text-ink-muted">No messages yet.</p> : null}
+          <ul className="mt-2 flex flex-col gap-2">
+            {quote.messages.map((m) => (
+              <li key={m.at + m.author} className="rounded-xl border border-line bg-white p-3 text-sm">
+                <p className="text-xs text-ink-muted">
+                  {m.at} · {m.author}
+                </p>
+                <p className="mt-1">{m.text}</p>
+              </li>
+            ))}
+          </ul>
+          <form
+            className="mt-3 flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const text = message.trim();
+              if (!text) return;
+              start(async () => {
+                const result = await messageSupplierAction({ id: deal.id, offerId: offer.id, channel, text });
+                if (!result.ok) {
+                  toast.error(result.message);
+                  return;
+                }
+                setMessage("");
+                toast.success(channel === "email" ? "Emailed to the supplier." : "Saved on this trade.");
+                router.refresh();
+              });
+            }}
+          >
+            <label htmlFor={inputId} className="sr-only">
+              Message {quote.supplierName}
+            </label>
+            <Input id={inputId} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={`Message ${quote.supplierName}`} />
+            <Button type="submit" variant="blue" size="icon" aria-label="Send message" disabled={pending || !message.trim()}>
+              <Send />
+            </Button>
+          </form>
+        </div>
       </div>
-      <div>
-        <p className="text-eyebrow uppercase text-ink-muted">Documents</p>
-        <ul className="mt-2 flex flex-col gap-2">
-          {quote.documents.map((d) => (
-            <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
-              <span className="font-semibold">{d.type}</span>
-              <span className="flex items-center gap-1.5">
-                <Badge tone={d.status === 'received' ? 'green' : d.status === 'requested' ? 'orange' : 'neutral'}>
-                  {d.status === 'missing' ? 'Missing' : d.status === 'requested' ? 'Requested' : 'Received'}
-                </Badge>
-                {/* TODO: request via the supplier's channel (WeChat/email) and record it. */}
-                <Button variant="secondary" size="sm">Request</Button>
-                <Button variant="ghost" size="icon" className="size-9" aria-label={`Upload ${d.type} for ${quote.supplierName}`}>
-                  <Upload />
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div>
-        <p className="text-eyebrow uppercase text-ink-muted">Messages</p>
-        {quote.messages.length === 0 ? <p className="mt-2 text-sm text-ink-muted">No messages yet.</p> : null}
-        <ul className="mt-2 flex flex-col gap-2">
-          {quote.messages.map((m) => (
-            <li key={m.at + m.author} className="rounded-xl border border-line bg-white p-3 text-sm">
-              <p className="text-xs text-ink-muted">
-                {m.at} · {m.author}
-              </p>
-              <p className="mt-1">{m.text}</p>
-            </li>
-          ))}
-        </ul>
-        <form
-          className="mt-3 flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            // TODO: send through the supplier channel API.
-            setMessage('');
-          }}
-        >
-          <label htmlFor={inputId} className="sr-only">
-            Message {quote.supplierName}
-          </label>
-          <Input id={inputId} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={`Message ${quote.supplierName}`} />
-          <Button type="submit" variant="blue" size="icon" aria-label="Send message" disabled={!message.trim()}>
-            <Send />
-          </Button>
-        </form>
+      <div className="mt-5">
+        <SupplierReplyBoard deal={deal} offer={offer} />
       </div>
     </div>
   );

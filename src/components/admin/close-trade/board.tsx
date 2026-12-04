@@ -87,10 +87,10 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
     chosen: item.id === offer?.id,
     onShortlist: item.shortlisted !== false,
     documents: [
-      { type: "COA", status: item.documents?.coa ? "received" : "missing" },
-      { type: "TDS", status: item.documents?.tds ? "received" : "missing" },
-      { type: "Product photos", status: item.documents?.photos?.length ? "received" : "missing" },
-      { type: "Firm offer", status: item.documents?.firmOffer ? "received" : "missing" },
+      { type: "COA", status: item.documents?.coa || item.qualityAnswers?.coa ? "received" : item.qualityRequest ? "requested" : "missing" },
+      { type: "TDS", status: item.documents?.tds || item.qualityAnswers?.tds ? "received" : item.qualityRequest ? "requested" : "missing" },
+      { type: "Product photos", status: item.documents?.photos?.length || item.qualityAnswers?.photos ? "received" : item.qualityRequest ? "requested" : "missing" },
+      { type: "Firm offer", status: item.documents?.firmOffer || item.firmOfferAnswer ? "received" : item.firmOfferRequest ? "requested" : "missing" },
     ],
     messages: (item.messages ?? []).map((message) => ({ at: whenLondon(message.at), author: message.from, text: message.text })),
   }));
@@ -134,7 +134,7 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
           <TradeTracker current={position(step)} title="Where this trade is" description="Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts." />
           <StageStepper current={1} />
           <SupplierPick trade={trade} />
-          <SupplierQuotesTable quotes={quotes} />
+          <SupplierQuotesTable deal={deal} quotes={quotes} />
           <Card className="p-5">
             <PhaseOne deal={deal} template={template} />
           </Card>
