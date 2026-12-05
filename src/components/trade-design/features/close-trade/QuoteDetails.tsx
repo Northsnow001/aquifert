@@ -65,48 +65,64 @@ export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; dea
             Supplier email
             <Input className="mt-1" type="text" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@mill.com" />
           </label>
-          <ul className="mt-2 flex flex-col gap-2">
-            {quote.documents.map((d) => {
-              const quality = QUALITY.has(d.type);
-              const sent = quality ? qualitySent : firmSent;
-              return (
+          <div className="mt-3 rounded-xl border border-line bg-white p-3">
+            <p className="text-xs font-bold text-ink">One email for these three</p>
+            <ul className="mt-2 flex flex-col gap-2">
+              {quote.documents.filter((d) => QUALITY.has(d.type)).map((d) => (
                 <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-semibold">{d.type}</span>
-                  <span className="flex items-center gap-1.5">
-                    <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
-                      {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
-                    </Badge>
-                    {sent ? null : (
-                      <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request(quality ? "quality" : "firm_offer")}>
-                        Request
-                      </Button>
-                    )}
-                  </span>
+                  <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
+                    {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
+                  </Badge>
                 </li>
-              );
-            })}
-          </ul>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {qualitySent ? (
-              <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("quality", true)}>
-                Send again
-              </Button>
-            ) : null}
-            {offer.qualityRequest ? (
-              <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => copy(offer.qualityRequest!.token)}>
-                Copy form link
-              </Button>
-            ) : null}
-            {firmSent ? (
-              <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("firm_offer", true)}>
-                Send firm offer again
-              </Button>
-            ) : null}
-            {offer.firmOfferRequest ? (
-              <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => copy(offer.firmOfferRequest!.token)}>
-                Copy firm offer link
-              </Button>
-            ) : null}
+              ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {qualitySent ? null : (
+                <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("quality")}>
+                  Request these three
+                </Button>
+              )}
+              {qualitySent ? (
+                <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("quality", true)}>
+                  Send again
+                </Button>
+              ) : null}
+              {offer.qualityRequest ? (
+                <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => copy(offer.qualityRequest!.token)}>
+                  Copy form link
+                </Button>
+              ) : null}
+            </div>
+          </div>
+          <div className="mt-3 rounded-xl border border-line bg-white p-3">
+            <ul>
+              {quote.documents.filter((d) => d.type === "Firm offer").map((d) => (
+                <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold">{d.type}</span>
+                  <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
+                    {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {firmSent ? null : (
+                <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("firm_offer")}>
+                  Request firm offer
+                </Button>
+              )}
+              {firmSent ? (
+                <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("firm_offer", true)}>
+                  Send again
+                </Button>
+              ) : null}
+              {offer.firmOfferRequest ? (
+                <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => copy(offer.firmOfferRequest!.token)}>
+                  Copy form link
+                </Button>
+              ) : null}
+            </div>
           </div>
           {offer.qualityRequest?.round === 2 || offer.firmOfferRequest?.round === 2 ? (
             <p className="mt-2 text-xs text-ink-muted">The same link was sent again. The next upload appears on Trade execution.</p>
