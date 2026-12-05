@@ -75,6 +75,7 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
   }, [focusThread]);
   const [pending, start] = useTransition();
   const offer = selectedOffer(deal);
+  const view = shortlistView(deal);
   const trade = { ...deskTrade(deal), trackerStep: position(step) };
   const quotes: SupplierQuote[] = deal.offers.map((item) => ({
     id: item.id,
@@ -131,7 +132,7 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
           <TabsTrigger value="history">History and audit</TabsTrigger>
         </TabsList>
         <TabsContent value="details" className="flex flex-col gap-5">
-          <TradeTracker current={position(step)} title="Where this trade is" description="Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts." />
+          <TradeTracker current={position(step)} title="Where this trade is" description="Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts." place={position(step) === 0 ? view.label : undefined} placeDetail={position(step) === 0 ? view.next : undefined} />
           <StageStepper current={1} />
           <SupplierPick trade={trade} />
           <SupplierQuotesTable deal={deal} quotes={quotes} />
