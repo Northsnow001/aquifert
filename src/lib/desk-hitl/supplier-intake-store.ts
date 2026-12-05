@@ -3,7 +3,7 @@ import "server-only";
 import { randomBytes } from "crypto";
 import { getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
-import { putLibraryFile } from "@/lib/data/files";
+import { putLibraryFile, readLibraryFile } from "@/lib/data/files";
 import type { DeskDeal, DeskMessage, DeskOffer, SupplierAnswer, SupplierRequestLink } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { brandedHtml, brandedText, type EmailBlock } from "@/lib/email/brand";
@@ -150,7 +150,9 @@ export async function emailSupplierRequest(input: { id: string; offerId: string;
       ),
     ],
   });
-  return saved ?? { error: "The email was sent, but the trade could not be updated." };
+  if (!saved) return { error: "The email was sent, but the trade could not be updated." };
+  if (again) await settleSupplierTrade(saved);
+  return saved;
 }
 
 export type SupplierUpload = {
@@ -238,10 +240,72 @@ export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok:
     ],
   });
   if (!saved) return { error: "The file was stored, but the trade could not be updated." };
-  if (destination === "trade_execution" && (input.slot === "coa" || input.slot === "tds")) {
-    await mirrorToExecution(saved, answer, input.bytes, input.slot === "coa" ? "COA" : "TDS");
+  if (destination === "trade_execution") {
+    if (input.slot === "coa" || input.slot === "tds") await mirrorToExecution(saved, answer, input.bytes, input.slot === "coa" ? "COA" : "TDS");
+    await settleSupplierTrade(saved);
   }
   return { ok: true };
+}
+
+function qualityUploaded(offer: DeskOffer) {
+  const answers = offer.qualityAnswers;
+  return Boolean(answers?.coa || answers?.tds || answers?.photos);
+}
+
+function onExecution(answer: SupplierAnswer): SupplierAnswer {
+  return answer.destination === "trade_execution" ? answer : { ...answer, destination: "trade_execution" };
+}
+
+/** Send-again plus a completed upload parks the trade on Trade execution. Round 1 stays on Closed Trade. */
+export async function settleSupplierTrade(deal: DeskDeal): Promise<DeskDeal> {
+  if (deal.status === "closed") return deal;
+  const mirror: Array<{ offerId: string; slot: "coa" | "tds"; answer: SupplierAnswer }> = [];
+  let ready = false;
+  const offers = deal.offers.map((offer) => {
+    const qualityReady = offer.qualityRequest?.round === 2 && qualityUploaded(offer);
+    const firmReady = offer.firmOfferRequest?.round === 2 && Boolean(offer.firmOfferAnswer);
+    if (!qualityReady && !firmReady) return offer;
+    ready = true;
+    let next = offer;
+    if (qualityReady && offer.qualityAnswers) {
+      const answers = { ...offer.qualityAnswers };
+      let movedAnswer = false;
+      for (const slot of ["coa", "tds", "photos"] as const) {
+        const answer = answers[slot];
+        if (!answer || answer.destination === "trade_execution") continue;
+        answers[slot] = onExecution(answer);
+        movedAnswer = true;
+        if (slot === "coa" || slot === "tds") mirror.push({ offerId: offer.id, slot, answer });
+      }
+      if (movedAnswer) next = { ...next, qualityAnswers: answers };
+    }
+    if (firmReady && offer.firmOfferAnswer && offer.firmOfferAnswer.destination !== "trade_execution") {
+      next = { ...next, firmOfferAnswer: onExecution(offer.firmOfferAnswer) };
+    }
+    return next;
+  });
+  let current = deal;
+  if (offers.some((offer, index) => offer !== deal.offers[index])) {
+    current = await save({
+      ...deal,
+      offers,
+      messages: [...deal.messages, message("The supplier form was sent again and a file came back. This trade is now on Trade execution.")],
+    });
+  }
+  if (!ready) return current;
+  const { acceptIntoExecution } = await import("@/lib/trade-execution/service");
+  await acceptIntoExecution(current, "Desk", { because: "supplier_documents" }).catch(() => undefined);
+  for (const item of mirror) {
+    const bytes = await readLibraryFile({ id: intakeFileId(item.offerId, item.slot), storedName: item.answer.filename });
+    if (bytes) await mirrorToExecution(current, onExecution(item.answer), new Uint8Array(bytes), item.slot === "coa" ? "COA" : "TDS");
+  }
+  return (await getRecord(DESK_DEALS, current.id)) ?? current;
+}
+
+export async function settleSupplierTrades(deals: DeskDeal[]) {
+  const next: DeskDeal[] = [];
+  for (const deal of deals) next.push(await settleSupplierTrade(deal));
+  return next;
 }
 
 async function mirrorToExecution(deal: DeskDeal, answer: SupplierAnswer, bytes: Uint8Array, type: "COA" | "TDS") {

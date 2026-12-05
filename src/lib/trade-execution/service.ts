@@ -65,8 +65,9 @@ async function addAudit(row: Omit<AuditRow, "id" | "at"> & { at?: string }) {
   await saveBundle(bundle);
 }
 
-export async function acceptIntoExecution(deal: DeskDeal, actor: string, options?: { notify?: boolean }) {
-  const notify = options?.notify !== false;
+export async function acceptIntoExecution(deal: DeskDeal, actor: string, options?: { notify?: boolean; because?: "supplier_documents" }) {
+  const supplierDocs = options?.because === "supplier_documents";
+  const notify = options?.notify !== false && !supplierDocs;
   const fresh = await getRecord(DESK_DEALS, deal.id);
   if (!fresh) return { error: "That trade was not found." };
   if (notify && fresh.updatedAt !== deal.updatedAt) return { error: "This trade was updated. Reload it and try again." };
@@ -79,9 +80,9 @@ export async function acceptIntoExecution(deal: DeskDeal, actor: string, options
     bundle.stages = bundle.stages.map((row) => row.deal_id === deal.id ? { ...row, stage: "trade_execution", accepted_at: row.accepted_at ?? now(), accepted_by: row.accepted_by ?? actor } : row);
   }
   if (!bundle.events.some((row) => row.deal_id === deal.id && row.step === 1)) {
-    bundle.events.push({ id: `trk-${deal.id}-1`, deal_id: deal.id, step: 1, at: now(), note: "Quote accepted", moved_by: actor });
+    bundle.events.push({ id: `trk-${deal.id}-1`, deal_id: deal.id, step: 1, at: now(), note: supplierDocs ? "Supplier documents received" : "Quote accepted", moved_by: actor });
   }
-  bundle.audits.push({ id: idOf("aud"), deal_id: deal.id, stage: "trade_execution", area: "Closed Trade", at: now(), channel: "Desk", actor, what: "Quote accepted", detail: "The trade moved to Trade execution at step 1." });
+  bundle.audits.push({ id: idOf("aud"), deal_id: deal.id, stage: "trade_execution", area: "Closed Trade", at: now(), channel: "Desk", actor, what: supplierDocs ? "Moved to Trade execution" : "Quote accepted", detail: supplierDocs ? "The supplier form was sent again and a file came back, so the trade is now on Trade execution." : "The trade moved to Trade execution at step 1." });
   if (!(await saveBundle(bundle))) return { error: UNSAVED };
   if (!notify) return { ok: true as const };
   const next = {

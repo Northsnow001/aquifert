@@ -66,7 +66,10 @@ export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { dea
   const [sendTo, setSendTo] = useState<"buyer" | "supplier">("buyer");
   const [draftRules, setDraftRules] = useState<Partial<Record<CertificateType, RedactionRule[]>>>({});
   const [, start] = useTransition();
-  const offer = selectedOffer(deal);
+  const offer = deal.offers.find((item) => {
+    const answers = item.qualityAnswers;
+    return Boolean(answers?.coa?.destination === "trade_execution" || answers?.tds?.destination === "trade_execution" || answers?.photos?.destination === "trade_execution" || item.firmOfferAnswer?.destination === "trade_execution");
+  }) ?? selectedOffer(deal);
   const reference = displayRfqCode(deal.requestId);
   const approved = new Set(certs.filter((row) => row.state === "approved").map((row) => row.cert_type));
   const catalogue = documentCatalogue(deal, approved);
