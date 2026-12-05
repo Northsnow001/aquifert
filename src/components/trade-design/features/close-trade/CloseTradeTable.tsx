@@ -33,10 +33,12 @@ export function CloseTradeTable({ rows }: { rows: CloseTradeRow[] }) {
         <tbody>
           {rows.map((row, i) => {
             const meta = CLOSE_TRADE_STATUS_META[row.status];
+            const href = `/admin/desk/${row.id}`;
+            const cell = "block px-3.5 py-3 text-inherit no-underline";
             return (
-              <tr key={row.id} className="hover:bg-surface-muted">
-                <Td>
-                  <div className="flex items-center gap-3">
+              <tr key={row.id} className="cursor-pointer hover:bg-surface-muted">
+                <Td className="p-0">
+                  <Link href={href} className={cn(cell, "flex items-center gap-3")} aria-label={`Open ${row.reference} ${row.product}`}>
                     <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold', TINTS[i % TINTS.length])} aria-hidden="true">
                       {row.product.charAt(0)}
                     </span>
@@ -47,23 +49,29 @@ export function CloseTradeTable({ rows }: { rows: CloseTradeRow[] }) {
                       </p>
                       <p className="font-mono text-[11px] text-ink-subtle">{row.reference}</p>
                     </div>
-                  </div>
+                  </Link>
                 </Td>
-                <Td>
-                  <Badge tone={meta.tone}>{meta.label}</Badge>
+                <Td className="p-0">
+                  <Link href={href} tabIndex={-1} aria-hidden="true" className={cell}>
+                    <Badge tone={meta.tone}>{meta.label}</Badge>
+                  </Link>
                 </Td>
-                <Td>
-                  <SegmentBar total={2} done={0} showCurrent doneClass="bg-blue" className="w-28" label="Stage 1 of 2" />
-                  <p className="mt-1.5 text-xs text-ink-muted">{meta.line}</p>
+                <Td className="p-0">
+                  <Link href={href} tabIndex={-1} aria-hidden="true" className={cell}>
+                    <SegmentBar total={2} done={0} showCurrent doneClass="bg-blue" className="w-28" label="Stage 1 of 2" />
+                    <p className="mt-1.5 text-xs text-ink-muted">{meta.line}</p>
+                  </Link>
                 </Td>
-                <Td className="text-[13px]">{meta.next}</Td>
-                <Td className="text-right">
-                  <Link
-                    href={`/admin/desk/${row.id}`}
-                    className="inline-flex size-10 items-center justify-center rounded-full border border-line hover:bg-surface-subtle"
-                    aria-label={`Open ${row.reference} ${row.product}`}
-                  >
-                    <ArrowRight className="size-4" aria-hidden="true" />
+                <Td className="p-0 text-[13px]">
+                  <Link href={href} tabIndex={-1} aria-hidden="true" className={cell}>
+                    {meta.next}
+                  </Link>
+                </Td>
+                <Td className="p-0 text-right">
+                  <Link href={href} tabIndex={-1} aria-hidden="true" className={cn(cell, "text-right")}>
+                    <span className="inline-flex size-10 items-center justify-center rounded-full border border-line">
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </span>
                   </Link>
                 </Td>
               </tr>
