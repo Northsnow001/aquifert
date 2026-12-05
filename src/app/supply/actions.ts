@@ -1,14 +1,14 @@
 "use server";
 
 import { acceptSupplierUpload, findIntake } from "@/lib/desk-hitl/supplier-intake-store";
-import { SLOT_TEMPLATE } from "@/lib/desk-hitl/supplier-intake";
+import { SLOT_LABEL, SLOT_TEMPLATE } from "@/lib/desk-hitl/supplier-intake";
 
-export async function submitSupplierForm(formData: FormData): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+export async function submitSupplierForm(formData: FormData): Promise<{ ok: true; received: string[] } | { ok: false; message: string }> {
   const token = String(formData.get("token") || "");
   const found = await findIntake(token);
   if (!found) return { ok: false, message: "This link is no longer active." };
   const slots = found.kind === "quality" ? (["coa", "tds", "photos"] as const) : (["firm_offer"] as const);
-  let saved = 0;
+  const received: string[] = [];
   for (const slot of slots) {
     const file = formData.get(slot);
     if (!(file instanceof File) || file.size === 0) continue;
@@ -23,8 +23,8 @@ export async function submitSupplierForm(formData: FormData): Promise<{ ok: true
       note: String(formData.get(`${slot}:note`) || ""),
     });
     if ("error" in result) return { ok: false, message: result.error };
-    saved += 1;
+    received.push(SLOT_LABEL[slot]);
   }
-  if (saved === 0) return { ok: false, message: "Add at least one file. You can come back to this same link for the others." };
-  return { ok: true, message: "Received. Thank you. This link stays open if another document is still to come." };
+  if (received.length === 0) return { ok: false, message: "Add at least one file. You can come back to this same link for the others." };
+  return { ok: true, received };
 }

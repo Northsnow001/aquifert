@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import Image from "next/image";
 import { findIntake } from "@/lib/desk-hitl/supplier-intake-store";
 import { answerFor, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -7,32 +9,80 @@ import { SupplierForm } from "./form";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Upload documents | Aquifert", robots: { index: false, follow: false } };
 
+const ADDRESS = "Aquifert Ltd · 71-75 Shelton Street, London WC2H 9JQ";
+
 export default async function SupplierUploadPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const found = await findIntake(token);
   if (!found) {
     return (
-      <main style={{ maxWidth: 640, margin: "48px auto", padding: 24, fontFamily: "Georgia, serif" }}>
-        <h1>This link is not active</h1>
-        <p>Ask the Aquifert desk to send it again.</p>
-      </main>
+      <Shell>
+        <section className="rounded-2xl border border-line bg-white px-6 py-10 text-center shadow-sm">
+          <h1 className="font-serif text-3xl text-navy-900">This link is not active</h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink-muted">Ask the Aquifert desk to send the form again. The address in the email is the one that opens this page.</p>
+        </section>
+      </Shell>
     );
   }
   const { deal, offer, kind } = found;
   const slots: Array<QualitySlot | "firm_offer"> = kind === "quality" ? ["coa", "tds", "photos"] : ["firm_offer"];
   const received = slots.filter((slot) => answerFor(offer, slot));
+  const facts = [
+    ["Enquiry", displayRfqCode(deal.requestId)],
+    ["Product", offer.product || deal.product || "—"],
+    ["Quantity", deal.quantityMt ? `${deal.quantityMt} MT` : "—"],
+    ["Terms", [offer.incoterm || deal.incoterm, offer.loadPort].filter(Boolean).join(" · ") || "—"],
+  ];
   return (
-    <main style={{ maxWidth: 720, margin: "32px auto", padding: 24, color: "#17221C" }}>
-      <p style={{ letterSpacing: "0.12em", fontSize: 12, fontWeight: 800, color: "#0E5B45" }}>AQUIFERT</p>
-      <h1 style={{ fontFamily: "Georgia, serif", fontSize: 32, margin: "8px 0 18px" }}>{kind === "quality" ? "Upload the documents" : "Upload the firm offer"}</h1>
-      <SupplierForm
-        token={token}
-        kind={kind}
-        product={offer.product || deal.product}
-        reference={displayRfqCode(deal.requestId)}
-        quantity={deal.quantityMt ? `${deal.quantityMt} MT` : ""}
-        received={received}
-      />
-    </main>
+    <Shell>
+      <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
+        <div className="border-b border-line-soft px-6 py-6 sm:px-8">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-teal-600">{kind === "quality" ? "Documents" : "Firm offer"}</p>
+          <h1 className="mt-2 font-serif text-3xl text-navy-900 sm:text-4xl">{kind === "quality" ? "Upload the documents" : "Upload the firm offer"}</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-2">
+            {kind === "quality"
+              ? "Three documents, one form. Send what you have now. This same link stays open for anything still missing."
+              : "Send your firm offer on this form. Certificates and photos use a different link."}
+          </p>
+          <dl className="mt-5 grid gap-3 sm:grid-cols-4">
+            {facts.map(([label, value]) => (
+              <div key={label} className="rounded-xl bg-surface-subtle px-3 py-2.5">
+                <dt className="text-[10px] font-extrabold uppercase tracking-wider text-ink-subtle">{label}</dt>
+                <dd className="mt-1 text-sm font-semibold text-navy-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div className="px-6 py-6 sm:px-8">
+          <SupplierForm
+            token={token}
+            kind={kind}
+            product={offer.product || deal.product}
+            reference={displayRfqCode(deal.requestId)}
+            quantity={deal.quantityMt ? String(deal.quantityMt) : ""}
+            received={received}
+          />
+        </div>
+      </section>
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-page text-navy-900">
+      <header className="bg-navy-800">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
+          <Image src="/brand/logo-v2-light.png" alt="Aquifert" width={814} height={214} priority className="h-8 w-auto" />
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/70">Trade desk</p>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">{children}</main>
+      <footer className="mx-auto max-w-3xl px-5 pb-10 text-center text-xs leading-relaxed text-ink-subtle">
+        {ADDRESS}
+        <br />
+        aquifert.com
+      </footer>
+    </div>
   );
 }
