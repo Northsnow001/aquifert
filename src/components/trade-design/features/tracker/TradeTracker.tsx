@@ -32,20 +32,10 @@ export function TradeTracker({ current, title, description, place, placeDetail, 
           <h2 className="text-lg font-bold">{title}</h2>
           {description ? <p className="mt-0.5 text-[13px] text-ink-muted">{description}</p> : null}
         </div>
-        <Badge tone={waiting || current > 0 ? "blue" : "dark"} className="px-3 py-1.5 text-[13px]">
-          {waiting ? `Now · ${place}` : trackerPill(current)}
+        <Badge tone={current > 0 ? "blue" : "dark"} className="px-3 py-1.5 text-[13px]">
+          {trackerPill(current)}
         </Badge>
       </div>
-      {waiting ? (
-        <div className="mb-5 flex items-center gap-3 rounded-2xl border-2 border-blue bg-blue-soft px-4 py-3" aria-current="step">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-blue text-[11px] font-extrabold uppercase tracking-wide text-white ring-[6px] ring-blue/25">Now</span>
-          <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-blue">You are here</p>
-            <p className="text-base font-extrabold text-navy-900">{place}</p>
-            {placeDetail ? <p className="text-[13px] text-ink-muted">{placeDetail}</p> : null}
-          </div>
-        </div>
-      ) : null}
 
       {/* Groups stack on phones and sit side by side from md up. */}
       <ol className="grid gap-5 md:grid-cols-[3fr_2fr_3fr_2fr] md:gap-3.5" aria-label="Trade steps">
@@ -65,7 +55,14 @@ export function TradeTracker({ current, title, description, place, placeDetail, 
                   </Badge>
                 ) : null}
               </div>
-              <ol className="grid grid-cols-3 gap-1.5 md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
+              <ol className={cn('grid gap-1.5', waiting && group.from === 1 ? 'grid-cols-4' : 'grid-cols-3 md:auto-cols-fr md:grid-flow-col md:grid-cols-none')}>
+                {waiting && group.from === 1 ? (
+                  <li className="flex flex-col items-center gap-1.5 rounded-2xl bg-blue-soft px-1 py-2 text-center" aria-current="step" title={placeDetail}>
+                    <span className="flex size-9 items-center justify-center rounded-full border-2 border-blue bg-blue text-[10px] font-extrabold uppercase text-white ring-[6px] ring-blue/30">Now</span>
+                    <span className="text-xs font-extrabold leading-tight text-ink">{place}</span>
+                    <Badge tone="blue" className="px-1.5 py-px text-[10px]">You are here</Badge>
+                  </li>
+                ) : null}
                 {stepsInGroup(group.from, group.to).map((step) => {
                   const s = stepState(step, current);
                   return (
