@@ -1,0 +1,232 @@
+{
+  "_note": "MOCK for UI development only. Shape matches openapi.yaml; values are NOT Signal data (built from prototype data). Replace via the AQ API.",
+  "source": "mock",
+  "asOf": "2026-12-02T06:00:00Z",
+  "flows": [
+    {
+      "originIso3": "OMN",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 814895,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "RUS",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 221868,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "EGY",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 177424,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "QAT",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 150729,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "SAU",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 103469,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "MYS",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 31278,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "TKM",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 40879,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "LBY",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 18570,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "UZB",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 14924,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "AZE",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 12479,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "HRV",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 10994,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "IRN",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 10798,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "BLR",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 9956,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "originIso3": "UKR",
+      "destIso3": "TUR",
+      "origin": null,
+      "dest": {
+        "portId": null,
+        "name": "Samsun",
+        "unlocode": null,
+        "iso3": "TUR",
+        "lat": 41.29,
+        "lng": 36.34
+      },
+      "tonnes": 9028,
+      "voyages": null,
+      "estimatedShare": 0
+    }
+  ],
+  "byCountry": []
+}

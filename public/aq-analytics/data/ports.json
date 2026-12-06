@@ -1,0 +1,184 @@
+{
+  "note": "Approximate coordinates for globe points and arcs. 'approx:true' entries are regions, not single ports. Verify before production.",
+  "ports": {
+    "Onne": {
+      "country": "Nigeria",
+      "lat": 4.72,
+      "lng": 7.15
+    },
+    "New Orleans": {
+      "country": "USA",
+      "lat": 29.95,
+      "lng": -90.07
+    },
+    "Mississippi": {
+      "country": "USA",
+      "lat": 29.95,
+      "lng": -90.07,
+      "approx": true
+    },
+    "Sur (Oman)": {
+      "country": "Oman",
+      "lat": 22.57,
+      "lng": 59.53
+    },
+    "Sohar": {
+      "country": "Oman",
+      "lat": 24.5,
+      "lng": 56.62
+    },
+    "Pipavav": {
+      "country": "India",
+      "lat": 20.92,
+      "lng": 71.51
+    },
+    "Kolkata": {
+      "country": "India",
+      "lat": 22.55,
+      "lng": 88.3
+    },
+    "Mesaieed": {
+      "country": "Qatar",
+      "lat": 24.99,
+      "lng": 51.55
+    },
+    "Paranaguá": {
+      "country": "Brazil",
+      "lat": -25.5,
+      "lng": -48.52
+    },
+    "São Francisco do Sul": {
+      "country": "Brazil",
+      "lat": -26.24,
+      "lng": -48.64
+    },
+    "Jose": {
+      "country": "Venezuela",
+      "lat": 10.1,
+      "lng": -64.85
+    },
+    "Abu Qir": {
+      "country": "Egypt",
+      "lat": 31.32,
+      "lng": 30.06
+    },
+    "Damietta": {
+      "country": "Egypt",
+      "lat": 31.47,
+      "lng": 31.76
+    },
+    "Port Sudan": {
+      "country": "Sudan",
+      "lat": 19.61,
+      "lng": 37.22
+    },
+    "Arzew": {
+      "country": "Algeria",
+      "lat": 35.85,
+      "lng": -0.32
+    },
+    "Szczecin": {
+      "country": "Poland",
+      "lat": 53.43,
+      "lng": 14.55
+    },
+    "Klaipeda": {
+      "country": "Lithuania",
+      "lat": 55.7,
+      "lng": 21.13
+    },
+    "Batumi": {
+      "country": "Georgia",
+      "lat": 41.65,
+      "lng": 41.64
+    },
+    "Poti": {
+      "country": "Georgia",
+      "lat": 42.15,
+      "lng": 41.67
+    },
+    "Termini Imerese": {
+      "country": "Italy",
+      "lat": 37.98,
+      "lng": 13.7
+    },
+    "Italy": {
+      "country": "Italy",
+      "lat": 40.85,
+      "lng": 14.27,
+      "approx": true
+    },
+    "Trabzon": {
+      "country": "Turkey",
+      "lat": 41.0,
+      "lng": 39.73
+    },
+    "Izmail": {
+      "country": "Ukraine",
+      "lat": 45.35,
+      "lng": 28.84
+    },
+    "Gresik": {
+      "country": "Indonesia",
+      "lat": -7.16,
+      "lng": 112.65
+    },
+    "Davao": {
+      "country": "Philippines",
+      "lat": 7.07,
+      "lng": 125.61
+    },
+    "Bacolod": {
+      "country": "Philippines",
+      "lat": 10.68,
+      "lng": 122.95
+    },
+    "Zhenjiang": {
+      "country": "China",
+      "lat": 32.21,
+      "lng": 119.45
+    },
+    "East Med": {
+      "country": "",
+      "lat": 34.5,
+      "lng": 33.5,
+      "approx": true
+    },
+    "Baltic": {
+      "country": "",
+      "lat": 56.5,
+      "lng": 19.0,
+      "approx": true
+    },
+    "Samsun": {
+      "country": "Turkey",
+      "lat": 41.29,
+      "lng": 36.34
+    },
+    "Isdemir": {
+      "country": "Turkey",
+      "lat": 36.73,
+      "lng": 36.2
+    },
+    "Iskenderun": {
+      "country": "Turkey",
+      "lat": 36.59,
+      "lng": 36.17
+    },
+    "Aliaga": {
+      "country": "Turkey",
+      "lat": 38.8,
+      "lng": 26.97
+    },
+    "Ust-Luga": {
+      "country": "Russia",
+      "lat": 59.68,
+      "lng": 28.4
+    },
+    "Jorf Lasfar": {
+      "country": "Morocco",
+      "lat": 33.11,
+      "lng": -8.64
+    }
+  }
+}

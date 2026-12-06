@@ -26,6 +26,13 @@ const nextConfig: NextConfig = {
     { source: "/legal/payments-and-refunds", destination: "/legal/payments", permanent: true },
     { source: "/hub/tools/analytics/home", destination: "/hub/dashboard", permanent: false },
     { source: "/hub/tools/analytics/calculator", destination: "/hub/freight-calculator", permanent: false },
+    { source: "/hub/tools/analytics/board", destination: "/hub/tools/analytics/freight", permanent: false },
+    { source: "/hub/tools/analytics/enquiries", destination: "/hub/tools/analytics/freight", permanent: false },
+    { source: "/hub/tools/analytics/market", destination: "/hub/tools/analytics/tracker/TUR", permanent: false },
+    { source: "/hub/tools/analytics/producers", destination: "/hub/tools/analytics/exporters", permanent: false },
+    { source: "/hub/tools/analytics/reports", destination: "/hub/tools/analytics", permanent: false },
+    { source: "/hub/tools/analytics/alerts", destination: "/hub/tools/analytics", permanent: false },
+    { source: "/hub/tools/analytics/plans", destination: "/hub/plans/aq-analytics", permanent: false },
   ],
 };
 

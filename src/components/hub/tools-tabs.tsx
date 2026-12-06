@@ -11,23 +11,25 @@ const TOOLS: { href: string; label: string; id: string }[] = [
 ];
 
 const ANALYTICS: { href: string; label: string; id: string }[] = [
-  { href: "/hub/tools/analytics", label: "Intelligent Map", id: "map" },
-  { href: "/hub/tools/analytics/board", label: "Freight Board", id: "board" },
-  { href: "/hub/tools/analytics/market", label: "My Market", id: "market" },
-  { href: "/hub/tools/analytics/producers", label: "Producers", id: "producers" },
-  { href: "/hub/tools/analytics/reports", label: "Reports", id: "reports" },
-  { href: "/hub/tools/analytics/alerts", label: "Alerts", id: "alerts" },
-  { href: "/hub/tools/analytics/plans", label: "Plans", id: "plans" },
+  { href: "/hub/tools/analytics", label: "Overview", id: "overview" },
+  { href: "/hub/tools/analytics/exporters", label: "Exporters", id: "exporters" },
+  { href: "/hub/tools/analytics/importers", label: "Importers", id: "importers" },
+  { href: "/hub/tools/analytics/seasonal", label: "Seasonal Trends", id: "seasonal" },
+  { href: "/hub/tools/analytics/country/TUR", label: "Country Report", id: "country" },
+  { href: "/hub/tools/analytics/freight", label: "Freight", id: "freight" },
+  { href: "/hub/tools/analytics/tracker/TUR", label: "Market Tracker", id: "tracker" },
+  { href: "/hub/tools/analytics/prices", label: "Prices", id: "prices" },
 ];
 
 function analyticsId(pathname: string) {
-  if (pathname.startsWith("/hub/tools/analytics/board")) return "board";
-  if (pathname.startsWith("/hub/tools/analytics/market")) return "market";
-  if (pathname.startsWith("/hub/tools/analytics/producers")) return "producers";
-  if (pathname.startsWith("/hub/tools/analytics/reports")) return "reports";
-  if (pathname.startsWith("/hub/tools/analytics/alerts")) return "alerts";
-  if (pathname.startsWith("/hub/tools/analytics/plans")) return "plans";
-  return "map";
+  if (pathname.startsWith("/hub/tools/analytics/exporters")) return "exporters";
+  if (pathname.startsWith("/hub/tools/analytics/importers")) return "importers";
+  if (pathname.startsWith("/hub/tools/analytics/seasonal")) return "seasonal";
+  if (pathname.startsWith("/hub/tools/analytics/country")) return "country";
+  if (pathname.startsWith("/hub/tools/analytics/freight")) return "freight";
+  if (pathname.startsWith("/hub/tools/analytics/tracker")) return "tracker";
+  if (pathname.startsWith("/hub/tools/analytics/prices")) return "prices";
+  return "overview";
 }
 
 function TabRow({ items, current }: { items: { href: string; label: string; id: string }[]; current: string }) {
@@ -59,7 +61,7 @@ export function ToolsTabs() {
   return <TabRow items={TOOLS} current={pathname.startsWith("/hub/tools/analytics") ? "" : current} />;
 }
 
-/** Intelligence map, freight board and the rest of the AQ Analytics desk. */
+/** Secondary destinations inside AQ Analytics. The workspace sidebar is the one shown on those pages. */
 export function AnalyticsTabs() {
   const pathname = usePathname();
   return <TabRow items={ANALYTICS} current={analyticsId(pathname)} />;

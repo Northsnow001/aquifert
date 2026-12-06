@@ -1,0 +1,21 @@
+{
+  "_note": "Placeholder list. Real list comes from voyages-api/v4/filters/availableVesselClasses (VesselTypeId 3). IDs unknown until called.",
+  "vesselClasses": [
+    {
+      "id": null,
+      "name": "Handysize"
+    },
+    {
+      "id": null,
+      "name": "Supramax"
+    },
+    {
+      "id": null,
+      "name": "Panamax"
+    },
+    {
+      "id": null,
+      "name": "Capesize"
+    }
+  ]
+}

@@ -28,7 +28,7 @@ export function HubChrome({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const product = pathname.startsWith("/hub/tools/analytics") ? "analytics" : pathname.startsWith("/hub/aq-zero") || pathname.startsWith("/hub/zero") ? "zero" : null;
+  const product = pathname.startsWith("/hub/aq-zero") || pathname.startsWith("/hub/zero") ? "zero" : null;
   return (
     <AppShell user={user} admin={admin} unlocked={unlocked} theme={theme} ticker={ticker} access={access} buyerTrades={buyerTrades} rail={product ? <ProductRail product={product} /> : null}>
       {children}

@@ -1,0 +1,116 @@
+{
+  "source": "AQ Vessel Flow Intelligence (prototype)",
+  "asOf": "2026-11-30T08:21:00Z",
+  "byCountry": {
+    "Turkey": {
+      "totalVol": "14.9M t",
+      "currentVol": "450K t",
+      "ureaShare": "21.8%",
+      "vesselClass": "Handysize",
+      "vesselNote": "41% of vessel calls",
+      "origins": [
+        {
+          "label": "Russia",
+          "pct": 24.6
+        },
+        {
+          "label": "China",
+          "pct": 15.2
+        },
+        {
+          "label": "Morocco",
+          "pct": 13.2
+        },
+        {
+          "label": "Egypt",
+          "pct": 10
+        },
+        {
+          "label": "UAE",
+          "pct": 4.8
+        },
+        {
+          "label": "Oman",
+          "pct": 4.4
+        },
+        {
+          "label": "Saudi Arabia",
+          "pct": 4.2
+        }
+      ],
+      "cargo": [
+        {
+          "label": "Phosphate",
+          "pct": 36.5
+        },
+        {
+          "label": "Urea",
+          "pct": 21.8,
+          "amber": true
+        },
+        {
+          "label": "Sulphur",
+          "pct": 17.2
+        },
+        {
+          "label": "MOP",
+          "pct": 13.7
+        }
+      ],
+      "vessels": [
+        {
+          "label": "Handysize",
+          "pct": 41
+        },
+        {
+          "label": "Panamax",
+          "pct": 21
+        },
+        {
+          "label": "Post-Panamax",
+          "pct": 24
+        },
+        {
+          "label": "Small / Handy",
+          "pct": 14
+        }
+      ],
+      "dischargePorts": [
+        {
+          "label": "Samsun",
+          "pct": 22.8
+        },
+        {
+          "label": "Isdemir",
+          "pct": 21.8
+        },
+        {
+          "label": "Iskenderun",
+          "pct": 10.7
+        },
+        {
+          "label": "Aliaga",
+          "pct": 9.6
+        }
+      ],
+      "loadPorts": [
+        {
+          "label": "Ust-Luga",
+          "pct": 17.4
+        },
+        {
+          "label": "Jorf Lasfar",
+          "pct": 12.4
+        },
+        {
+          "label": "Damietta",
+          "pct": 6.9
+        },
+        {
+          "label": "Sohar",
+          "pct": 4.4
+        }
+      ]
+    }
+  }
+}

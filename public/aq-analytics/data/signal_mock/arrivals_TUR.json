@@ -1,0 +1,134 @@
+{
+  "_note": "MOCK for UI development only. Shape matches openapi.yaml; values are NOT Signal data (built from prototype data). Replace via the AQ API. Arrivals copied from TurkStat customs months.",
+  "source": "mock",
+  "asOf": "2026-12-02T06:00:00Z",
+  "months": [
+    {
+      "month": "2025-01",
+      "tonnes": 405659,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-02",
+      "tonnes": 336201,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-03",
+      "tonnes": 197589,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-04",
+      "tonnes": 200550,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-05",
+      "tonnes": 164340,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-06",
+      "tonnes": 89946,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-07",
+      "tonnes": 107154,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-08",
+      "tonnes": 132498,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-09",
+      "tonnes": 179220,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-10",
+      "tonnes": 112780,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-11",
+      "tonnes": 147785,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2025-12",
+      "tonnes": 428698,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2026-01",
+      "tonnes": 513678,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2026-02",
+      "tonnes": 390547,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2026-03",
+      "tonnes": 198732,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2026-04",
+      "tonnes": 164496,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2026-05",
+      "tonnes": 64387,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2026-06",
+      "tonnes": 25908,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2026-07",
+      "tonnes": 125094,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2026-08",
+      "tonnes": 69621,
+      "voyages": null,
+      "estimatedShare": 0
+    },
+    {
+      "month": "2026-09",
+      "tonnes": 77598,
+      "voyages": null,
+      "estimatedShare": 0
+    }
+  ],
+  "pipelineNext30dT": null
+}
