@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { agreedPriceFromThread, applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, emptyExecution, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, shouldTakeLocked } from "@/lib/desk-hitl/logic";
+import { agreedPriceFromThread, applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, shouldTakeLocked } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 
 describe("buyerUnitPrice", () => {
@@ -396,5 +396,25 @@ describe("firm terms after YES", () => {
     assert.doesNotMatch(originAsk.text, /load port/i);
     exec = applyBuyerTermAnswer(exec, "China ok");
     assert.equal(nextFirmAsk(exec).kind, "recap");
+    const text = finalConfirmationText({
+      reference: "RFQ#111",
+      buyerName: "Daniel Toba",
+      company: "Greek fert",
+      product: "AgricGlow",
+      quantity: "600 MT",
+      packing: "jumbo pack",
+      origin: "India",
+      destination: "Apapa, Nigeria",
+      incoterm: "FOB",
+      shipmentWindow: "4 weeks",
+      payment: "CAD",
+      inspection: "BV",
+      documents: "COO",
+    });
+    assert.match(text, /Please confirm these details — RFQ#111/);
+    assert.match(text, /Packing: jumbo pack/);
+    assert.match(text, /Delivery window: 4 weeks/);
+    assert.match(text, /Documents: COO/);
+    assert.doesNotMatch(text, /\//);
   });
 });

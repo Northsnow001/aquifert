@@ -596,17 +596,64 @@ export function applyBuyerTermAnswer(exec: DeskExecution, text: string): DeskExe
   return { ...exec, notes: [exec.notes, value].filter(Boolean).join(" · ") };
 }
 
-export function firmTermsRecap(exec: DeskExecution) {
+export type ConfirmationFields = {
+  reference?: string;
+  buyerName?: string;
+  company?: string;
+  product?: string;
+  quantity?: string;
+  packing?: string;
+  origin?: string;
+  destination?: string;
+  incoterm?: string;
+  shipmentWindow?: string;
+  payment?: string;
+  inspection?: string;
+  documents?: string;
+};
+
+/** The last check before a firm offer. Same labelled lines as the indication. */
+export function finalConfirmationText(fields: ConfirmationFields) {
+  const line = (label: string, value?: string) => {
+    const text = (value || "").trim();
+    return text ? `${label}: ${text}` : "";
+  };
+  const who = [fields.buyerName, fields.company].map((item) => (item || "").trim()).filter(Boolean);
+  const details = [
+    line("Product", fields.product),
+    line("Quantity", fields.quantity),
+    line("Packing", fields.packing),
+    line("Origin", fields.origin),
+    line("Destination", fields.destination),
+    line("Incoterm", fields.incoterm),
+    line("Delivery window", fields.shipmentWindow),
+    line("Payment", fields.payment),
+    line("Inspection", fields.inspection),
+    line("Documents", fields.documents),
+  ].filter(Boolean);
   return [
-    "Please confirm so we can prepare the firm offer:",
-    exec.packing ? `Packing: ${exec.packing}` : "",
-    exec.paymentTerms ? `Payment: ${exec.paymentTerms}` : "",
-    exec.origin ? `Origin: ${exec.origin}` : "",
-    exec.inspection ? `Inspection: ${exec.inspection}` : "",
+    fields.reference?.trim() ? `Please confirm these details — ${fields.reference.trim()}` : "Please confirm these details",
+    "",
+    ...who,
+    ...(who.length ? [""] : []),
+    ...details,
+    "",
     "Reply YES if that is correct, or tell us what to change.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  ].join("\n").trim();
+}
+
+export function firmTermsRecap(exec: DeskExecution, enquiry?: Omit<ConfirmationFields, "packing" | "origin" | "payment" | "inspection" | "documents">) {
+  return finalConfirmationText({
+    ...enquiry,
+    packing: exec.packing,
+    origin: enquiry?.origin || exec.origin,
+    destination: enquiry?.destination || exec.destinationPort,
+    incoterm: enquiry?.incoterm || exec.incoterm,
+    shipmentWindow: enquiry?.shipmentWindow || exec.shipmentWindow,
+    payment: exec.paymentTerms,
+    inspection: exec.inspection,
+    documents: exec.documentation,
+  });
 }
 
 export function nextFirmAsk(exec: DeskExecution): { kind: "question" | "recap"; text: string } {

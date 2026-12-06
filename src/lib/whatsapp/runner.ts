@@ -15,7 +15,7 @@ import {
   updateTradeBuyer,
 } from "@/lib/trade/store";
 import type { TradeBuyer, TradeMessage } from "@/lib/trade/types";
-import { firmOfferPackingAsk } from "@/lib/desk-hitl/logic";
+import { finalConfirmationText, firmOfferPackingAsk } from "@/lib/desk-hitl/logic";
 import { identityFromParts, mergeIdentity } from "@/lib/whatsapp/buyer-identity";
 import { asString, parseJsonObject } from "@/lib/wechat/agent-parse";
 import { getTradeAgent } from "@/lib/wechat/agent-store";
@@ -344,6 +344,36 @@ function deskUserPrompt(input: {
   ].join("\n");
 }
 
+function packedConfirm(reply: string) {
+  return /please confirm/i.test(reply) && (reply.match(/\//g) || []).length >= 3;
+}
+
+function pickText(...values: unknown[]) {
+  return values.map(asString).map((value) => value.trim()).find(Boolean) || "";
+}
+
+function confirmationReply(rfq: Record<string, unknown> | null, buyer: TradeBuyer, commercial: Record<string, unknown>) {
+  const qty = pickText(rfq?.quantity_mt, commercial.quantity_mt, commercial.quantity);
+  const port = pickText(commercial.destination_port, commercial.discharge_port, rfq?.destination_port);
+  const country = pickText(rfq?.destination_country);
+  const destination = [port, country && country.toLowerCase() !== port.toLowerCase() ? country : ""].filter(Boolean).join(", ");
+  return finalConfirmationText({
+    reference: displayRfqCode(asString(rfq?.code)),
+    buyerName: buyer.contactName,
+    company: buyer.companyName,
+    product: pickText(rfq?.product_label, commercial.product),
+    quantity: qty ? `${qty.replace(/\s*mt$/i, "")} MT` : "",
+    packing: pickText(commercial.packing, rfq?.packing),
+    origin: pickText(commercial.origin_preference, commercial.origin),
+    destination,
+    incoterm: pickText(commercial.incoterm, rfq?.incoterm),
+    shipmentWindow: pickText(commercial.shipment_window, commercial.timing_notes, commercial.shipping, rfq?.shipment_window),
+    payment: pickText(commercial.payment_terms, commercial.payment),
+    inspection: pickText(commercial.inspection_requirements, commercial.inspection),
+    documents: pickText(commercial.documentation_requirements, commercial.documentation),
+  });
+}
+
 function postYesPackingAsk(rfq: Record<string, unknown> | null) {
   const extras = extrasOf(rfq);
   const price = Number(extras.buyer_unit_price);
@@ -485,6 +515,9 @@ export async function runKnownBuyerTurn(input: {
       if (askingForProductAgain(reply) || waitingOnIndication(reply) || !asString(data.reply)) {
         reply = postYesPackingAsk(latest);
       }
+    }
+    if (phase !== "rfq" && commercial && packedConfirm(reply)) {
+      reply = confirmationReply(latest, input.buyer, commercial);
     }
     if (
       !forceNew &&
