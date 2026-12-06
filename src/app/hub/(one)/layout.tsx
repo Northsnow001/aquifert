@@ -7,9 +7,8 @@ import { MarketTicker, stanceOf, type TickerItem } from "@/components/hub/market
 import { SuspendedNotice } from "@/components/hub/suspended-notice";
 import { AddressRefusedNotice } from "@/components/hub/address-refused-notice";
 import { isAdminUser } from "@/lib/admin-access";
-import { hasActiveSubscription, hasAqAnalytics } from "@/lib/aq-analytics-access";
+import { canPreviewAqAnalytics, hasActiveSubscription } from "@/lib/aq-analytics-access";
 import { canPreviewAqZero } from "@/lib/aq-zero/audience";
-import { getPrefs } from "@/lib/aq-modules/members";
 import { getAqModules } from "@/lib/aq-modules/store";
 import { publishedTelex } from "@/lib/aq-modules/telex";
 import { unlockedModules } from "@/lib/aq-modules/types";
@@ -33,9 +32,9 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   if (ban) return <SuspendedNotice email={user.email} />;
   if (addressRefused) return <AddressRefusedNotice email={user.email} />;
   const admin = isAdminUser(user);
-  const [modules, content, prefs] = await Promise.all([modulesPromise, contentPromise, getPrefs(user).catch(() => null)]);
+  const [modules, content] = await Promise.all([modulesPromise, contentPromise]);
   const access = {
-    analytics: hasAqAnalytics({ plan: user.plan, admin, mockPlan: prefs?.mockPlan ?? null }),
+    analytics: canPreviewAqAnalytics(user.email),
     zero: canPreviewAqZero(user.email) && hasActiveSubscription(user, "aq_zero"),
   };
   const unlocked = unlockedModules(modules.access, { plan: user.plan, admin });

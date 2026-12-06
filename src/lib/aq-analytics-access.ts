@@ -1,5 +1,12 @@
 import type { Plan } from "@/lib/session-shared";
 
+/** The new AQ Analytics workspace. Everyone else keeps the subscription page. */
+const AQ_ANALYTICS_PREVIEW_EMAILS = new Set(["ayodeji.ogunmola09@gmail.com", "kaytoba49@gmail.com"]);
+
+export function canPreviewAqAnalytics(email: string | null | undefined) {
+  return Boolean(email && AQ_ANALYTICS_PREVIEW_EMAILS.has(email.trim().toLowerCase()));
+}
+
 export type MockProductPlan = "growth" | "enterprise" | null;
 
 /**

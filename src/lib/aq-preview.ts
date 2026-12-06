@@ -2,8 +2,7 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
-import { hasAqAnalytics } from "@/lib/aq-analytics-access";
-import { getPrefs } from "@/lib/aq-modules/members";
+import { canPreviewAqAnalytics } from "@/lib/aq-analytics-access";
 import { getSession } from "@/lib/session";
 
 /** Admin-only gate for previews that are still closed. Trades is open to every member and shows that member's own records. */
@@ -18,11 +17,9 @@ export async function requireAqPreview(fallback: string) {
   return access.user;
 }
 
-/** The AQ Analytics desk. Opens after the membership is active, including an admin mock subscription. */
+/** The AQ Analytics desk. Only the two preview addresses can open it. Everyone else stays on the subscription page. */
 export async function requireAqAnalytics(fallback: string) {
   const user = await getSession();
-  if (!user) redirect(fallback);
-  const prefs = await getPrefs(user);
-  if (!hasAqAnalytics({ plan: user.plan, admin: isAdminUser(user), mockPlan: prefs.mockPlan })) redirect(fallback);
+  if (!user || !canPreviewAqAnalytics(user.email)) redirect(fallback);
   return user;
 }
