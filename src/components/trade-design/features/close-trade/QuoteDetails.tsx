@@ -16,7 +16,7 @@ import type { DeskDeal, DeskOffer, OfferChannel } from "@/lib/desk-hitl/types";
 const QUALITY = new Set(["COA", "TDS", "Product photos"]);
 
 /** Expanded quote row. Request emails the supplier a form; the reply opens underneath. */
-export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; deal: DeskDeal; offer: DeskOffer }) {
+export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { quote: SupplierQuote; deal: DeskDeal; offer: DeskOffer; active?: boolean; onUse?: (offerId: string) => void }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState(offer.supplierEmail || "");
@@ -53,38 +53,35 @@ export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; dea
 
   return (
     <div className="bg-surface-muted px-5 py-4">
+      {onUse && offer.shortlisted !== false && deal.status !== "closed" && deal.firmOffer?.status !== "sent" ? (
+        <div className="mb-4">
+          {active ? (
+            <p className="text-sm font-semibold">This supplier is selected.</p>
+          ) : (
+            <Button type="button" variant="blue" size="sm" onClick={() => onUse(offer.id)}>
+              Select this supplier
+            </Button>
+          )}
+        </div>
+      ) : null}
       <div className="grid gap-5 lg:grid-cols-3">
         <div>
-          <p className="text-eyebrow uppercase text-ink-muted">Terms</p>
-          <p className="mt-2 text-sm">{quote.terms || "No extra terms on this quote."}</p>
-        </div>
-        <div>
           <p className="text-eyebrow uppercase text-ink-muted">Documents</p>
-          <p className="mt-2 text-xs leading-relaxed text-ink-muted">COA, TDS and product photos go in one email. The firm offer is a separate email. The supplier uploads each file on the form.</p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-muted">COA, TDS and product photos go in one email. The firm offer is a separate email.</p>
           <label className="mt-2 block text-xs font-bold text-ink-muted">
             Supplier email
             <Input className="mt-1" type="text" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@mill.com" />
           </label>
           <div className="mt-3 rounded-xl border border-line bg-white p-3">
             <p className="text-xs font-bold text-ink">One email for these three</p>
-            <ul className="mt-2 flex flex-col gap-2">
-              {quote.documents.filter((d) => QUALITY.has(d.type)).map((d) => (
-                <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-semibold">{d.type}</span>
-                  <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
-                    {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
             <div className="mt-3 flex flex-wrap gap-2">
               {qualitySent ? null : (
-                <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("quality")}>
+                <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => request("quality")}>
                   Request these three
                 </Button>
               )}
               {qualitySent ? (
-                <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("quality", true)}>
+                <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => request("quality", true)}>
                   Send again
                 </Button>
               ) : null}
@@ -94,10 +91,8 @@ export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; dea
                 </Button>
               ) : null}
             </div>
-          </div>
-          <div className="mt-3 rounded-xl border border-line bg-white p-3">
-            <ul>
-              {quote.documents.filter((d) => d.type === "Firm offer").map((d) => (
+            <ul className="mt-3 flex flex-col gap-2">
+              {quote.documents.filter((d) => QUALITY.has(d.type)).map((d) => (
                 <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-semibold">{d.type}</span>
                   <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
@@ -106,14 +101,16 @@ export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; dea
                 </li>
               ))}
             </ul>
-            <div className="mt-3 flex flex-wrap gap-2">
+          </div>
+          <div className="mt-3 rounded-xl border border-line bg-white p-3">
+            <div className="flex flex-wrap gap-2">
               {firmSent ? null : (
-                <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("firm_offer")}>
+                <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => request("firm_offer")}>
                   Request firm offer
                 </Button>
               )}
               {firmSent ? (
-                <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => request("firm_offer", true)}>
+                <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => request("firm_offer", true)}>
                   Send again
                 </Button>
               ) : null}
@@ -123,24 +120,27 @@ export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; dea
                 </Button>
               ) : null}
             </div>
+            <ul className="mt-3">
+              {quote.documents.filter((d) => d.type === "Firm offer").map((d) => (
+                <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold">{d.type}</span>
+                  <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
+                    {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
           </div>
           {offer.qualityRequest?.round === 2 || offer.firmOfferRequest?.round === 2 ? (
             <p className="mt-2 text-xs text-ink-muted">The same link was sent again. The next upload appears on Trade execution.</p>
           ) : null}
         </div>
         <div>
+          <p className="text-eyebrow uppercase text-ink-muted">Terms</p>
+          <p className="mt-2 text-sm">{quote.terms || "No extra terms on this quote."}</p>
+        </div>
+        <div>
           <p className="text-eyebrow uppercase text-ink-muted">Messages</p>
-          {quote.messages.length === 0 ? <p className="mt-2 text-sm text-ink-muted">No messages yet.</p> : null}
-          <ul className="mt-2 flex flex-col gap-2">
-            {quote.messages.map((m) => (
-              <li key={m.at + m.author} className="rounded-xl border border-line bg-white p-3 text-sm">
-                <p className="text-xs text-ink-muted">
-                  {m.at} · {m.author}
-                </p>
-                <p className="mt-1">{m.text}</p>
-              </li>
-            ))}
-          </ul>
           <form
             className="mt-3 flex gap-2"
             onSubmit={(event) => {
@@ -167,6 +167,17 @@ export function QuoteDetails({ quote, deal, offer }: { quote: SupplierQuote; dea
               <Send />
             </Button>
           </form>
+          {quote.messages.length === 0 ? <p className="mt-3 text-sm text-ink-muted">No messages yet.</p> : null}
+          <ul className="mt-3 flex flex-col gap-2">
+            {quote.messages.map((m) => (
+              <li key={m.at + m.author} className="rounded-xl border border-line bg-white p-3 text-sm">
+                <p className="text-xs text-ink-muted">
+                  {m.at} · {m.author}
+                </p>
+                <p className="mt-1">{m.text}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
       <div className="mt-5">

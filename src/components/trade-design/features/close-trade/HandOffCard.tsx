@@ -13,18 +13,18 @@ export function HandOffCard({ tradeId, reference, buyerName }: { tradeId: string
         <h2 className="text-lg font-bold">Trade execution</h2>
         <Badge tone="green">Starts when the buyer accepts</Badge>
       </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button asChild>
+          <Link href={base}>Open in Trade execution <ArrowRight /></Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link href={base}>Trade documents <ArrowRight /></Link>
+        </Button>
+      </div>
       <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ink-2">
         Once {buyerName} accepts the firm offer, {reference} moves to Trade execution: every document for the buyer and the supplier,
         Aquifert-branded COA, COO and TDS, and the 10-step tracker with update emails.
       </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button asChild variant="secondary">
-          <Link href={base}>Trade documents <ArrowRight /></Link>
-        </Button>
-        <Button asChild>
-          <Link href={base}>Open in Trade execution <ArrowRight /></Link>
-        </Button>
-      </div>
     </section>
   );
 }

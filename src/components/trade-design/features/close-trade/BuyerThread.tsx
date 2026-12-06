@@ -16,11 +16,28 @@ export function BuyerThread({ buyerName, messages, onSend }: { buyerName: string
     <Card id="buyer-thread" className="overflow-hidden">
       <CardHeader>
         <div>
-          <CardTitle className="text-eyebrow uppercase text-blue">3 · Buyer thread</CardTitle>
+          <CardTitle className="text-eyebrow uppercase text-blue">Buyer thread</CardTitle>
           <CardDescription>{buyerName} on WhatsApp. You have this conversation; the agent stays quiet.</CardDescription>
         </div>
         <Badge tone="green">● WhatsApp · desk in control</Badge>
       </CardHeader>
+      <form
+        className="flex gap-2 border-b border-line-soft px-5 py-3.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!draft.trim()) return;
+          if (onSend) onSend(draft.trim());
+          else setThread((all) => [...all, { id: `m-${all.length}`, kind: 'desk', text: draft.trim(), at: 'Now' }]);
+          setDraft('');
+        }}
+      >
+        <label htmlFor="wa-reply" className="sr-only">Reply on WhatsApp</label>
+        <Input id="wa-reply" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Reply on WhatsApp" />
+        <Button type="submit" variant="blue" disabled={!draft.trim()}>
+          <Send />
+          Send
+        </Button>
+      </form>
       <ol className="flex max-h-[440px] flex-col gap-2.5 overflow-y-auto bg-surface-subtle px-5 py-4" aria-label="Messages" aria-live="polite">
         {thread.map((m) => (
           <li key={m.id} className={cn('flex', m.kind === 'note' ? 'justify-center' : m.kind === 'buyer' ? 'justify-end' : 'justify-start')}>
@@ -37,23 +54,6 @@ export function BuyerThread({ buyerName, messages, onSend }: { buyerName: string
           </li>
         ))}
       </ol>
-      <form
-        className="flex gap-2 border-t border-line-soft px-5 py-3.5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!draft.trim()) return;
-          if (onSend) onSend(draft.trim());
-          else setThread((all) => [...all, { id: `m-${all.length}`, kind: 'desk', text: draft.trim(), at: 'Now' }]);
-          setDraft('');
-        }}
-      >
-        <label htmlFor="wa-reply" className="sr-only">Reply on WhatsApp</label>
-        <Input id="wa-reply" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Reply on WhatsApp" />
-        <Button type="submit" variant="blue" disabled={!draft.trim()}>
-          <Send />
-          Send
-        </Button>
-      </form>
     </Card>
   );
 }

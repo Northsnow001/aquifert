@@ -13,7 +13,7 @@ export function fillTemplate(template: string, values: Record<string, string>) {
 }
 
 export function indicationValues(deal: DeskDeal, price: string) {
-  const offer = selectedOffer(deal) ?? deal.offers.find((item) => item.shortlisted !== false) ?? deal.offers[0];
+  const offer = selectedOffer(deal);
   return {
     buyer_name: deal.buyerName || "Buyer",
     company: deal.buyerCompany || "",

@@ -14,6 +14,7 @@ import {
   saveFirmEmailAction,
   saveFirmOfferDraftAction,
   saveIndicationDraftAction,
+  selectSupplierOfferAction,
   sendDeskReplyAction,
   sendFirmOfferDraftToMeAction,
   sendFirmOfferToBuyerAction,
@@ -25,7 +26,7 @@ import {
 import { bestPrice, buyerMessages, chosenBy, docCount, money, offerChecks, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { SupplierRequests } from "@/components/admin/desk-shortlists/supplier-requests";
 import { indicationDraftText, firmOfferSubject } from "@/lib/desk-hitl/gates";
-import { applyMargin, selectedOffer } from "@/lib/desk-hitl/logic";
+import { applyMargin, recommendedOffer } from "@/lib/desk-hitl/logic";
 import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
 import { firmOfferEmailFromMarkdown, firmOfferLetterMarkdown } from "@/lib/firm-order/offer-email";
@@ -48,12 +49,41 @@ function channelOf(offer: DeskOffer): OfferChannel {
   return offer.channel ?? (offer.wechatOpenId ? "wechat" : "email");
 }
 
-export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string }) {
+export function PhaseOne({
+  deal,
+  template,
+  showQuotes = true,
+  showThread = true,
+  offerId: offerIdProp,
+  onOfferId,
+}: {
+  deal: DeskDeal;
+  template: string;
+  showQuotes?: boolean;
+  showThread?: boolean;
+  offerId?: string;
+  onOfferId?: (offerId: string) => void;
+}) {
   const router = useRouter();
   const waiting = deal.status === "waiting_desk";
   const zero = deal.buyerPlan === "aq_zero";
-  const chosen = selectedOffer(deal);
-  const [offerId, setOfferId] = useState(deal.selectedOfferId ?? deal.offers.find((item) => item.shortlisted !== false)?.id ?? deal.offers[0]?.id ?? "");
+  const [offerIdState, setOfferIdState] = useState(deal.selectedOfferId ?? "");
+  const offerId = offerIdProp ?? offerIdState;
+  const setOfferId = (id: string) => {
+    if (offerIdProp == null) setOfferIdState(id);
+    onOfferId?.(id);
+    if (onOfferId || !id || id === offerId) return;
+    start(async () => {
+      const result = await selectSupplierOfferAction({ id: deal.id, offerId: id });
+      if (!result.ok) {
+        setOfferIdState(offerId);
+        toast.error(result.message);
+        return;
+      }
+      toast.success("Supplier selected.");
+      router.refresh();
+    });
+  };
   const [openId, setOpenId] = useState<string | null>(null);
   const fixed = !zero && deal.marginPerMt != null;
   const [margin, setMargin] = useState(zero ? "0" : fixed ? "" : deal.marginPct != null ? String(deal.marginPct) : "8");
@@ -79,6 +109,14 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
     setDraftEdited(false);
   };
 
+  const draftedFor = useRef(offerId);
+  useEffect(() => {
+    if (draftedFor.current === offerId) return;
+    draftedFor.current = offerId;
+    if (!offer || !priceText) return;
+    applyGenerated(indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, priceText));
+  }, [offerId, offer, priceText, deal, template]);
+
   const usePercent = (value: string) => {
     setMargin(value);
     setPerMt("");
@@ -97,15 +135,19 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
     applyGenerated(indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, money(next.buyerPrice, offer.currency)));
   };
   const lowest = bestPrice(deal.offers);
-  const who = chosenBy(deal, chosen ?? offer);
+  const recommendation = recommendedOffer(deal.offers);
+  const choiceOpen = deal.status !== "closed" && deal.firmOffer?.status !== "sent";
+  const who = chosenBy(deal, offer);
 
+  const firmFirst = deal.status !== "waiting_desk";
   return (
     <div className="ds-stack">
+      {firmFirst ? <FirmOffer deal={deal} /> : null}
       <section className="ds-card" style={{ padding: 16 }}>
         <div className="ds-head">
           <div>
             <h2>Supplier and margin</h2>
-            <p style={{ color: "var(--ds-muted)", marginTop: 4 }}>Who chose: {who}. Supplier names stay on the desk.</p>
+            <p style={{ color: "var(--ds-muted)", marginTop: 4 }}>{offer ? `Who chose: ${who}. ` : "Select a supplier. The lowest price is a recommendation, not the choice. "}Supplier names stay on the desk.</p>
           </div>
           <label className="ds-field" style={{ minWidth: 180 }}>
             Buyer plan
@@ -134,6 +176,19 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
             </select>
           </label>
         </div>
+        {choiceOpen ? (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+            {deal.offers.filter((item) => item.shortlisted !== false).map((item) => {
+              const on = item.id === offerId;
+              const recommended = recommendation?.id === item.id;
+              return (
+                <button key={item.id} type="button" className={on ? "ds-btn" : "ds-btn ds-btn-ghost"} disabled={pending || on} onClick={() => setOfferId(item.id)}>
+                  {on ? "Selected" : "Select"} · {item.supplierName} · {money(item.unitPrice, item.currency)}{recommended ? " · Lowest" : ""}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         <div className="ds-facts" style={{ marginTop: 14 }}>
           <div className="ds-fact"><dt>SUPPLIER COST</dt><dd>{offer ? `${money(offer.unitPrice, offer.currency)} / MT` : "—"}</dd></div>
           <div className="ds-fact"><dt>MARGIN</dt><dd>{zero ? "0%" : priced && !("error" in priced) ? (priced.marginPerMt != null ? `${money(priced.marginPerMt, offer?.currency || "USD")} / MT` : `${priced.marginPct}%`) : "—"}</dd></div>
@@ -161,31 +216,31 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
                   </label>
                 </div>
                 {priced && "error" in priced ? <p style={{ color: "var(--ds-muted)", margin: 0 }}>{priced.error}</p> : null}
-                <label className="ds-field">
-                  Indication to the buyer
-                  <textarea rows={8} value={draft} onChange={(event) => { setDraft(event.target.value); setDraftEdited(true); }} />
-                </label>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || !draft.trim()} onClick={() => start(async () => {
-                    const result = await saveIndicationDraftAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
-                    if (!result.ok) { toast.error(result.message); return; }
-                    toast.success("Draft saved.");
-                    router.refresh();
-                  })}>Save draft</button>
                   <button type="button" className="ds-btn" disabled={pending || !draft.trim() || !offer || offer.shortlisted === false} onClick={() => start(async () => {
                     const result = await confirmIndicationAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
                     if (!result.ok) { toast.error(result.message); return; }
                     toast.success("Indication sent.");
                     router.refresh();
                   })}>Send indication</button>
+                  <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || !draft.trim()} onClick={() => start(async () => {
+                    const result = await saveIndicationDraftAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
+                    if (!result.ok) { toast.error(result.message); return; }
+                    toast.success("Draft saved.");
+                    router.refresh();
+                  })}>Save draft</button>
                 </div>
+                <label className="ds-field">
+                  Indication to the buyer
+                  <textarea rows={8} value={draft} onChange={(event) => { setDraft(event.target.value); setDraftEdited(true); }} />
+                </label>
               </div>
             )}
           </div>
         ) : null}
       </section>
 
-      <section className="ds-card">
+      {showQuotes ? <section className="ds-card">
         <div style={{ padding: "14px 16px" }}><h2>Supplier quotes</h2></div>
         <div className="ds-table-wrap">
           <table>
@@ -197,7 +252,7 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
             <tbody>
               {deal.offers.map((item) => {
                 const on = item.shortlisted !== false;
-                const gap = lowest == null ? "—" : item.unitPrice === lowest ? "Best price" : `+${money(item.unitPrice - lowest, item.currency)}`;
+                const gap = lowest == null ? "—" : item.unitPrice === lowest ? "Lowest" : `+${money(item.unitPrice - lowest, item.currency)}`;
                 return (
                   <tr key={item.id} className={openId === item.id ? "ds-open" : undefined} onClick={() => setOpenId(openId === item.id ? null : item.id)} style={{ cursor: "pointer" }}>
                     <td><strong>{item.supplierName}</strong>{item.id === offerId ? <div style={{ fontSize: 12, color: "var(--ds-blue)" }}>Selected</div> : null}</td>
@@ -232,10 +287,10 @@ export function PhaseOne({ deal, template }: { deal: DeskDeal; template: string 
           const open = deal.offers.find((item) => item.id === openId);
           return open ? <QuoteDetail deal={deal} item={open} onUse={() => setOfferId(open.id)} /> : null;
         })()}
-      </section>
+      </section> : null}
 
-      <FirmOffer deal={deal} />
-      <BuyerThread deal={deal} />
+      {firmFirst ? null : <FirmOffer deal={deal} />}
+      {showThread ? <BuyerThread deal={deal} /> : null}
     </div>
   );
 }
@@ -352,6 +407,20 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
   return (
     <section className="ds-card" style={{ padding: 16 }}>
       <h2>Firm offer</h2>
+      <p style={{ color: "var(--ds-muted)", marginTop: 4 }}>Send this to the buyer. Supplier name and cost stay off it.</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+        <button type="button" className="ds-btn" disabled={pending || closed} onClick={() => run(() => sendFirmOfferToBuyerAction({ id: deal.id, values, subject, note, body }), "Firm offer sent.")}>Send firm offer</button>
+        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => saveFirmOfferDraftAction({ id: deal.id, values }), "Firm offer saved.")}>Save offer</button>
+        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => saveFirmEmailAction({ id: deal.id, subject, note, body }), "Email draft saved.")}>Save email draft</button>
+        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => sendFirmOfferDraftToMeAction({ id: deal.id, values, subject, note, body }), "Draft emailed to you.")}>Send to my email</button>
+        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => setBody(letterFrom(order, values, note))}>Reload letter</button>
+        {deal.firmOffer?.status === "sent" ? <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(async () => {
+          const result = await sendMillFirmOfferAction({ id: deal.id });
+          return result.ok ? { ok: true } : result;
+        }, "Firm offer emailed to the supplier at mill price.")}>Email supplier</button> : null}
+        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => rejectFirmOfferAction({ id: deal.id }), "Back to negotiate.")}>Back to negotiate</button>
+        <button type="button" className="ds-btn ds-btn-bad" disabled={pending || closed} onClick={() => run(() => closeDealAction({ id: deal.id }), `${displayRfqCode(deal.requestId)} closed. The trade id is kept.`)}>Close request</button>
+      </div>
       <div className="ds-checks" style={{ marginTop: 12 }}>
         <strong>Checks before you send</strong>
         {flags.length ? <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>{flags.map((flag) => <li key={flag}>{flag}</li>)}</ul> : <p style={{ marginTop: 6 }}>No difference found between the supplier quote, the thread and this firm offer.</p>}
@@ -421,19 +490,6 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           </div>
         </div>
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
-        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => setBody(letterFrom(order, values, note))}>Reload letter</button>
-        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => saveFirmEmailAction({ id: deal.id, subject, note, body }), "Email draft saved.")}>Save email draft</button>
-        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => sendFirmOfferDraftToMeAction({ id: deal.id, values, subject, note, body }), "Draft emailed to you.")}>Send to my email</button>
-        <button type="button" className="ds-btn ds-btn-bad" disabled={pending || closed} onClick={() => run(() => closeDealAction({ id: deal.id }), `${displayRfqCode(deal.requestId)} closed. The trade id is kept.`)}>Close request</button>
-        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => rejectFirmOfferAction({ id: deal.id }), "Back to negotiate.")}>Back to negotiate</button>
-        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => saveFirmOfferDraftAction({ id: deal.id, values }), "Firm offer saved.")}>Save offer</button>
-        <button type="button" className="ds-btn" disabled={pending || closed} onClick={() => run(() => sendFirmOfferToBuyerAction({ id: deal.id, values, subject, note, body }), "Firm offer sent.")}>Send firm offer</button>
-        {deal.firmOffer?.status === "sent" ? <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(async () => {
-          const result = await sendMillFirmOfferAction({ id: deal.id });
-          return result.ok ? { ok: true } : result;
-        }, "Firm offer emailed to the supplier at mill price.")}>Email supplier</button> : null}
-      </div>
     </section>
   );
 }
@@ -456,6 +512,14 @@ function BuyerThread({ deal }: { deal: DeskDeal }) {
     <section className="ds-card" style={{ padding: 16 }}>
       <h2>Buyer thread</h2>
       {deal.mattThread ? <p className="ds-note" style={{ marginTop: 10 }}>The desk is in control of this thread.</p> : null}
+      <label className="ds-field" style={{ marginTop: 12 }}>Reply<textarea value={text} onChange={(event) => setText(event.target.value)} /></label>
+      <button type="button" className="ds-btn" style={{ marginTop: 8 }} disabled={pending || !text.trim()} onClick={() => start(async () => {
+        const result = await sendDeskReplyAction({ id: deal.id, text });
+        if (!result.ok) { toast.error(result.message); return; }
+        setText("");
+        toast.success("Reply sent.");
+        router.refresh();
+      })}>Send reply</button>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
         {messages.length === 0 ? <p style={{ color: "var(--ds-muted)" }}>No messages yet.</p> : null}
         {messages.map((message) => message.from === "system" ? (
@@ -467,14 +531,6 @@ function BuyerThread({ deal }: { deal: DeskDeal }) {
           </div>
         ))}
       </div>
-      <label className="ds-field" style={{ marginTop: 12 }}>Reply<textarea value={text} onChange={(event) => setText(event.target.value)} /></label>
-      <button type="button" className="ds-btn" style={{ marginTop: 8 }} disabled={pending || !text.trim()} onClick={() => start(async () => {
-        const result = await sendDeskReplyAction({ id: deal.id, text });
-        if (!result.ok) { toast.error(result.message); return; }
-        setText("");
-        toast.success("Reply sent.");
-        router.refresh();
-      })}>Send reply</button>
     </section>
   );
 }

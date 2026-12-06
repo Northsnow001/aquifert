@@ -16,6 +16,7 @@ import {
   recordDealSend,
   saveFirmEmail,
   saveIndicationDraft,
+  selectSupplierOffer,
   setBuyerPlan,
   setOfferShortlist,
   confirmSupplierFo,
@@ -89,6 +90,14 @@ export async function saveIndicationDraftAction(input: { id: string; offerId: st
 export async function setOfferShortlistAction(input: { id: string; offerId: string; shortlisted: boolean }) {
   const user = await requireAdmin();
   const deal = await setOfferShortlist({ ...input, id: String(input.id ?? "").trim(), actor: user.name || user.email });
+  if ("error" in deal) return { ok: false as const, message: deal.error };
+  refreshDeal(deal.id);
+  return { ok: true as const };
+}
+
+export async function selectSupplierOfferAction(input: { id: string; offerId: string }) {
+  const user = await requireAdmin();
+  const deal = await selectSupplierOffer({ id: String(input.id ?? "").trim(), offerId: String(input.offerId ?? "").trim(), actor: user.name || user.email });
   if ("error" in deal) return { ok: false as const, message: deal.error };
   refreshDeal(deal.id);
   return { ok: true as const };

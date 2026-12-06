@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { agreedPriceFromThread, applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, shouldTakeLocked } from "@/lib/desk-hitl/logic";
+import { agreedPriceFromThread, applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, recommendedOffer, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, shouldTakeLocked } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 
 describe("buyerUnitPrice", () => {
@@ -185,6 +185,8 @@ describe("parseShortlistBody", () => {
     assert.equal(parsed.offers.length, 4);
     assert.equal(parsed.offers[2].shortlisted, true);
     assert.equal(parsed.offers[3].shortlisted, false);
+    assert.equal(recommendedOffer(parsed.offers)?.supplierName, "C");
+    assert.equal(recommendedOffer(parsed.offers)?.unitPrice, 390);
     assert.equal(parsed.offers[0].channel, "wechat");
     assert.equal(parsed.buyerPhone, "+2348010000000");
     assert.equal(parsed.buyerEmail, "");

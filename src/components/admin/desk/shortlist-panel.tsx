@@ -9,6 +9,7 @@ import {
   markSupplierDocumentAction,
   messageSupplierAction,
   saveIndicationDraftAction,
+  selectSupplierOfferAction,
   setBuyerPlanAction,
   setOfferShortlistAction,
 } from "@/app/admin/(console)/desk/actions";
@@ -44,14 +45,14 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
   const router = useRouter();
   const waiting = deal.status === "waiting_desk";
   const zero = deal.buyerPlan === "aq_zero";
-  const [offerId, setOfferId] = useState(deal.selectedOfferId ?? deal.offers.find((item) => item.shortlisted !== false)?.id ?? deal.offers[0]?.id ?? "");
+  const [offerId, setOfferId] = useState(deal.selectedOfferId ?? "");
   const [openId, setOpenId] = useState<string | null>(offerId || null);
   const fixed = !zero && deal.marginPerMt != null;
   const [margin, setMargin] = useState(zero ? "0" : fixed ? "" : deal.marginPct != null ? String(deal.marginPct) : "8");
   const [perMt, setPerMt] = useState(deal.marginPerMt != null ? String(deal.marginPerMt) : "");
   const [plan, setPlan] = useState<BuyerPlan>(deal.buyerPlan ?? "aq_one");
   const [pending, start] = useTransition();
-  const offer = deal.offers.find((item) => item.id === offerId) ?? deal.offers[0];
+  const offer = deal.offers.find((item) => item.id === offerId) ?? null;
   const priced = offer && !zero ? applyMargin(offer.unitPrice, margin.trim() === "" ? null : Number(margin), perMt.trim() === "" ? null : Number(perMt)) : null;
   const preview = priced && !("error" in priced) ? priced.buyerPrice : zero && offer ? offer.unitPrice : null;
   const priceText = preview != null && offer ? money(preview, offer.currency) : "";
@@ -79,6 +80,15 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
     const nextText = indicationDraftText({ ...deal, selectedOfferId: item.id }, template, money(next.buyerPrice, item.currency));
     setOfferId(item.id);
     applyGenerated(nextText);
+    start(async () => {
+      const result = await selectSupplierOfferAction({ id: deal.id, offerId: item.id });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success(`${item.supplierName} selected.`);
+      router.refresh();
+    });
   };
 
   const onMargin = (value: string) => {

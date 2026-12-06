@@ -114,6 +114,17 @@ export function selectedOffer(deal: DeskDeal): DeskOffer | null {
   return deal.offers.find((offer) => offer.id === deal.selectedOfferId) ?? null;
 }
 
+/** Lowest shortlisted quote. A recommendation for the desk, never an automatic choice. */
+export function recommendedOffer(offers: DeskOffer[]): DeskOffer | null {
+  let best: DeskOffer | null = null;
+  for (const offer of offers) {
+    if (offer.shortlisted === false) continue;
+    if (!Number.isFinite(offer.unitPrice) || offer.unitPrice <= 0) continue;
+    if (!best || offer.unitPrice < best.unitPrice) best = offer;
+  }
+  return best;
+}
+
 export type FollowUpIntent = "firm_order" | "chat";
 export type DeskPhase = "rfq" | "post_yes" | "offer_review" | "pi_sent";
 
@@ -642,7 +653,7 @@ export function finalConfirmationText(fields: ConfirmationFields) {
   ].join("\n").trim();
 }
 
-export function firmTermsRecap(exec: DeskExecution, enquiry?: Omit<ConfirmationFields, "packing" | "origin" | "payment" | "inspection" | "documents">) {
+export function firmTermsRecap(exec: DeskExecution, enquiry?: Omit<ConfirmationFields, "packing" | "payment" | "inspection" | "documents">) {
   return finalConfirmationText({
     ...enquiry,
     packing: exec.packing,

@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
+import { selectSupplierOfferAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
 import { PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
 import { buyerLabel, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
@@ -12,12 +12,10 @@ import { CloseTradeHistory } from "@/components/trade-design/features/close-trad
 import { DeskTradeHeader } from "@/components/trade-design/features/close-trade/DeskTradeHeader";
 import { HandOffCard } from "@/components/trade-design/features/close-trade/HandOffCard";
 import { StageStepper } from "@/components/trade-design/features/close-trade/StageStepper";
-import { SupplierPick } from "@/components/trade-design/features/close-trade/SupplierPick";
 import { SupplierQuotesTable } from "@/components/trade-design/features/close-trade/SupplierQuotesTable";
 import { Breadcrumb } from "@/components/trade-design/features/shared/Breadcrumb";
 import { TradeTracker } from "@/components/trade-design/features/tracker/TradeTracker";
 import { Button } from "@/components/trade-design/ui/button";
-import { Card } from "@/components/trade-design/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/trade-design/ui/tabs";
 import type { Channel, DeskTrade, Incoterm, SupplierQuote, ThreadMessage, TrackerPosition } from "@/components/trade-design/types";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
@@ -69,11 +67,32 @@ function deskTrade(deal: DeskDeal): DeskTrade {
 export function CloseTradeBoard({ deal, template, step, audits, focusThread = false }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[]; focusThread?: boolean }) {
   const router = useRouter();
   const [tab, setTab] = useState("details");
+  const savedOfferId = deal.selectedOfferId ?? "";
+  const [offerId, setOfferId] = useState(savedOfferId);
+  useEffect(() => {
+    setOfferId(savedOfferId);
+  }, [savedOfferId]);
   useEffect(() => {
     if (!focusThread) return;
     document.getElementById("buyer-thread")?.scrollIntoView({ block: "start" });
   }, [focusThread]);
   const [pending, start] = useTransition();
+  const chooseSupplier = (id: string) => {
+    if (!id || id === offerId) return;
+    const previous = offerId;
+    setOfferId(id);
+    start(async () => {
+      const result = await selectSupplierOfferAction({ id: deal.id, offerId: id });
+      if (!result.ok) {
+        setOfferId(previous);
+        toast.error(result.message);
+        return;
+      }
+      const name = deal.offers.find((item) => item.id === id)?.supplierName;
+      toast.success(name ? `${name} selected.` : "Supplier selected.");
+      router.refresh();
+    });
+  };
   const offer = selectedOffer(deal);
   const view = shortlistView(deal);
   const trade = { ...deskTrade(deal), trackerStep: position(step) };
@@ -132,13 +151,10 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
           <TabsTrigger value="history">History and audit</TabsTrigger>
         </TabsList>
         <TabsContent value="details" className="flex flex-col gap-5">
+          <PhaseOne deal={deal} template={template} showQuotes={false} showThread={false} offerId={offerId} onOfferId={chooseSupplier} />
           <TradeTracker current={position(step)} title="Where this trade is" description="Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts." place={position(step) === 0 ? view.label : undefined} placeDetail={position(step) === 0 ? view.next : undefined} />
           <StageStepper current={1} />
-          <SupplierPick trade={trade} />
-          <SupplierQuotesTable deal={deal} quotes={quotes} />
-          <Card className="p-5">
-            <PhaseOne deal={deal} template={template} />
-          </Card>
+          <SupplierQuotesTable deal={deal} quotes={quotes} activeId={offerId} onUse={chooseSupplier} />
           {focusThread ? null : threadPanel}
           <HandOffCard tradeId={deal.id} reference={trade.reference} buyerName={trade.buyer.name} />
           <Button disabled={pending} onClick={() => start(async () => {

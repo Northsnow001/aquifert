@@ -1767,7 +1767,7 @@ export async function setOfferShortlist(input: { id: string; offerId: string; sh
   const saved = await save({
     ...deal,
     offers,
-    selectedOfferId: input.shortlisted ? deal.selectedOfferId : deal.selectedOfferId === offer.id ? offers.find((item) => item.shortlisted !== false)?.id ?? null : deal.selectedOfferId,
+    selectedOfferId: !input.shortlisted && deal.selectedOfferId === offer.id ? null : deal.selectedOfferId,
     messages: [
       ...deal.messages,
       message({
@@ -1778,6 +1778,60 @@ export async function setOfferShortlist(input: { id: string; offerId: string; sh
     ],
   });
   return saved ?? { error: "Could not update the shortlist." };
+}
+
+export async function selectSupplierOffer(input: { id: string; offerId: string; actor: string }) {
+  const deal = await loadDeal(input.id);
+  if (!deal) return { error: "That shortlist was not found." };
+  if (deal.status === "closed") return { error: "This request is closed." };
+  if (deal.firmOffer?.status === "sent") return { error: "The firm offer has been sent, so the supplier stays as chosen." };
+  const offer = deal.offers.find((item) => item.id === input.offerId);
+  if (!offer) return { error: "That quote was not found." };
+  if (offer.shortlisted === false) return { error: "Add this supplier to the shortlist before choosing them." };
+  if (deal.selectedOfferId === offer.id) return deal;
+
+  let buyerPrice = deal.buyerPrice;
+  let marginPct = deal.marginPct;
+  let marginPerMt = deal.marginPerMt;
+  if (deal.buyerPlan === "aq_zero") {
+    buyerPrice = offer.unitPrice;
+    marginPct = 0;
+    marginPerMt = null;
+  } else if (deal.marginPerMt != null) {
+    const priced = applyMargin(offer.unitPrice, null, deal.marginPerMt);
+    if ("error" in priced) return { error: priced.error };
+    buyerPrice = priced.buyerPrice;
+    marginPct = priced.marginPct;
+    marginPerMt = priced.marginPerMt;
+  } else if (deal.marginPct != null) {
+    const priced = applyMargin(offer.unitPrice, deal.marginPct, null);
+    if ("error" in priced) return { error: priced.error };
+    buyerPrice = priced.buyerPrice;
+    marginPct = priced.marginPct;
+    marginPerMt = priced.marginPerMt;
+  }
+
+  const priceChanged = buyerPrice != null && buyerPrice !== deal.buyerPrice;
+  const saved = await save({
+    ...deal,
+    selectedOfferId: offer.id,
+    marginPct,
+    marginPerMt,
+    buyerPrice,
+    currency: offer.currency || deal.currency,
+    firmOffer: priceChanged ? (withSelectedBuyerPrice(deal.firmOffer, buyerPrice!) ?? null) : deal.firmOffer,
+    pi: priceChanged ? (withSelectedBuyerPrice(deal.pi, buyerPrice!) ?? null) : deal.pi,
+    salesContract: priceChanged ? (withSelectedBuyerPrice(deal.salesContract, buyerPrice!) ?? null) : deal.salesContract,
+    messages: [
+      ...deal.messages,
+      message({
+        from: "system",
+        channel: "app",
+        text: `${input.actor || "Desk"} chose ${offer.supplierName} at ${offer.currency} ${offer.unitPrice}/MT.`,
+      }),
+    ],
+  });
+  return saved ?? { error: "Could not select that supplier." };
 }
 
 export async function setBuyerPlan(input: { id: string; plan: BuyerPlan; actor: string }) {
