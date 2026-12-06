@@ -15,7 +15,6 @@ import { unlockedModules } from "@/lib/aq-modules/types";
 import { getHubContent } from "@/lib/hub-content";
 import { isLang, LANG_COOKIE } from "@/lib/i18n/locales";
 import { getSessionAccess } from "@/lib/session";
-import { tradeFlags } from "@/lib/trade-execution/flags";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -49,7 +48,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   ];
   return (
     <I18nProvider initial={isLang(saved) ? saved : "en"}>
-      <HubChrome user={user} admin={admin} unlocked={unlocked} theme={parseTheme(jar.get(THEME_COOKIE)?.value)} ticker={<MarketTicker items={ticker} />} access={access} buyerTrades={tradeFlags().buyerTrades}>
+      <HubChrome user={user} admin={admin} unlocked={unlocked} theme={parseTheme(jar.get(THEME_COOKIE)?.value)} ticker={<MarketTicker items={ticker} />} access={access}>
         {children}
       </HubChrome>
     </I18nProvider>

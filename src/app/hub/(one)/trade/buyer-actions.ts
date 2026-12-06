@@ -6,6 +6,7 @@ import { getRecord, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
+import { isAdminUser } from "@/lib/admin-access";
 import { getSession } from "@/lib/session";
 import { acceptIntoExecution } from "@/lib/trade-execution/service";
 import { tradeFlags } from "@/lib/trade-execution/flags";
@@ -15,7 +16,7 @@ const mail = (value: string | null | undefined) => value?.trim().toLowerCase() ?
 export async function acceptQuoteAction(id: string) {
   if (!tradeFlags().buyerTrades) return { ok: false as const, message: "Trades are not open." };
   const user = await getSession();
-  if (!user) return { ok: false as const, message: "Sign in to accept this firm offer." };
+  if (!user || !isAdminUser(user)) return { ok: false as const, message: "Sign in to accept this firm offer." };
   const deal = await getDeskDeal(id);
   if (!deal || mail(deal.buyerEmail) !== mail(user.email)) return { ok: false as const, message: "That trade was not found." };
   if (deal.firmOffer?.status !== "sent") return { ok: false as const, message: "There is no firm offer waiting for you." };
@@ -31,7 +32,7 @@ export async function acceptQuoteAction(id: string) {
 async function ownDeal(id: string) {
   if (!tradeFlags().buyerTrades) return { error: "Trades are not open." };
   const user = await getSession();
-  if (!user) return { error: "Sign in to continue." };
+  if (!user || !isAdminUser(user)) return { error: "Sign in to continue." };
   const deal = await getRecord(DESK_DEALS, id);
   if (!deal || mail(deal.buyerEmail) !== mail(user.email)) return { error: "That trade was not found." };
   return { user, deal };

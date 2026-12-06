@@ -16,7 +16,6 @@ import { loadSettings } from "@/lib/aq-zero/store";
 import { nextReleaseLabel, productImage, sectionOn, welcomeFromAnswers } from "@/lib/aq-zero/welcome";
 import { getHubContent } from "@/lib/hub-content";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
-import { tradeFlags } from "@/lib/trade-execution/flags";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +42,7 @@ export default async function AqZeroDashboardPage() {
   const openTrades = requests.filter((request) => ["awarded", "execution", "shipped"].includes(String(request.status))).length;
   const offers = requests.filter((request) => String(request.status) === "offers");
   const show = (id: string) => !answers.mod.length || sectionOn(answers, id);
-  const showTrades = isAdminUser(user) || tradeFlags().buyerTrades;
+  const showTrades = isAdminUser(user);
   const until = prices.find(({ price }) => price.valid_until)?.price.valid_until;
   const tiles: PriceTile[] = prices.map(({ price }) => {
     const currency = String(price.currency || "USD");

@@ -9,7 +9,6 @@ import { aqZeroGate } from "@/lib/aq-zero/gate";
 import { memberProfile, memberRequests } from "@/lib/aq-zero/members";
 import { listCatalogueProducts, loadSettings } from "@/lib/aq-zero/store";
 import { nextReleaseLabel, productImage, showWelcome, welcomeFromAnswers, welcomeLists } from "@/lib/aq-zero/welcome";
-import { tradeFlags } from "@/lib/trade-execution/flags";
 import { getHubContent } from "@/lib/hub-content";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +38,7 @@ export default async function AqZeroLayout({ children }: { children: React.React
     { href: "/hub/nitrogen-report", label: "Nitrogen report" },
     { href: "/hub/aq-zero/catalogue", label: "Order fertiliser" },
     { href: "/hub/community-call", label: "Market call" },
-    ...(isAdminUser(user) || tradeFlags().buyerTrades ? [{ href: "/hub/trade", label: "Trades" }] : []),
+    ...(isAdminUser(user) ? [{ href: "/hub/trade", label: "Trades" }] : []),
     { href: "/hub/order-desk", label: "Trade desk" },
   ];
   const visible = products.filter((product) => product.aqz_visible === true);
