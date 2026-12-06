@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
     { source: "/hub/tools/analytics/reports", destination: "/hub/tools/analytics", permanent: false },
     { source: "/hub/tools/analytics/alerts", destination: "/hub/tools/analytics", permanent: false },
     { source: "/hub/tools/analytics/plans", destination: "/hub/plans/aq-analytics", permanent: false },
+    { source: "/hub/tools/analytics/admin/argus", destination: "/admin/argus", permanent: false },
   ],
 };
 

@@ -10,7 +10,6 @@ import CountryReportPage from "@/analytics-workspace/pages/CountryReportPage";
 import FreightPage from "@/analytics-workspace/pages/FreightPage";
 import MarketTrackerPage from "@/analytics-workspace/pages/MarketTrackerPage";
 import PricesPage from "@/analytics-workspace/pages/PricesPage";
-import ArgusAdminPage from "@/analytics-workspace/pages/ArgusAdminPage";
 
 function Screen() {
   const { pathname } = useLocation();
@@ -28,7 +27,6 @@ function Screen() {
   if (pathname === "/freight") return <FreightPage />;
   if (pathname.startsWith("/tracker/")) return <MarketTrackerPage />;
   if (pathname === "/prices") return <PricesPage />;
-  if (pathname === "/admin/argus") return <ArgusAdminPage />;
   if (pathname === "/country" || pathname === "/tracker") return null;
   return (
     <div className="empty-state">

@@ -89,6 +89,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
         { href: "/admin/supply-demand", label: "Supply & demand", icon: "supplyDemand" },
         { href: "/admin/briefing", label: "The Briefing", icon: "briefing", badge: aq.briefings.length },
         { href: "/admin/membership-requests", label: "Membership requests", icon: "requests", badge: requestsNew ? `${requestsNew} new` : requests.total },
+        { href: "/admin/argus", label: "Argus intake", icon: "library" },
         { href: "/admin/nitrogen-reports", label: "Nitrogen reports", icon: "nitrogen", badge: nitrogenReports },
         { href: "/admin/nitrogen-reports/template", label: "Nitrogen report template", icon: "nitrogen" },
       ],
