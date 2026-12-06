@@ -19,7 +19,7 @@ const green = "inline-flex h-10 items-center gap-2 rounded-[12px] bg-[#0E5B45] p
 const ghost = "inline-flex h-10 items-center gap-2 rounded-[12px] border border-[#E4E2D9] bg-white px-4 text-[13px] font-semibold text-[#17221C]";
 
 const BUCKETS: { key: Bucket; label: string }[] = [
-  { key: "enquiry", label: "With the desk" },
+  { key: "enquiry", label: "Trade Negotiation" },
   { key: "confirmed", label: "Confirmed" },
   { key: "pre-shipment", label: "Pre-shipment" },
   { key: "in-transit", label: "In transit" },
@@ -29,14 +29,24 @@ const BUCKETS: { key: Bucket; label: string }[] = [
 
 const JOURNEY = TRACKER_STEPS.map((step, index) => (index === 0 ? "Offer accepted" : step));
 
-export function BuyerPortal({ view, trades, steps, offerOpen = false, listTab = "active" }: { view: View; trades: MemberTrade[]; steps: Record<string, number | null>; offerOpen?: boolean; listTab?: "active" | "completed" | "all" }) {
+export type TradeHeadings = { overview: string; overviewIntro: string; list: string; documents: string; documentsIntro: string };
+
+const DEFAULT_HEADINGS: TradeHeadings = {
+  overview: "Your trades",
+  overviewIntro: "Every trade with Aquifert in one place: where it is, what has been paid, and every document the desk has sent.",
+  list: "Trades",
+  documents: "Documents",
+  documentsIntro: "One folder per trade. The desk marks each file when it is sent, so you can see which copy is on the trade.",
+};
+
+export function BuyerPortal({ view, trades, steps, offerOpen = false, listTab = "active", headings = DEFAULT_HEADINGS }: { view: View; trades: MemberTrade[]; steps: Record<string, number | null>; offerOpen?: boolean; listTab?: "active" | "completed" | "all"; headings?: TradeHeadings }) {
   return (
     <div className="aq-portal -mx-3 -mt-4 bg-[#F6F5F1] px-3 pb-10 pt-0 text-[#17221C] sm:-mx-6 sm:-mt-5 sm:px-6 lg:-mx-8 lg:-mt-7 lg:px-8">
       <SubNav current={view === "overview" ? "overview" : view === "documents" ? "documents" : "trades"} />
       <div className="mx-auto flex w-full max-w-[1184px] flex-col gap-6 py-6">
-        {view === "overview" ? <Overview trades={trades} steps={steps} /> : null}
-        {view === "list" ? <TradeList trades={trades} steps={steps} initialTab={listTab} /> : null}
-        {view === "documents" ? <Documents trades={trades} /> : null}
+        {view === "overview" ? <Overview trades={trades} steps={steps} headings={headings} /> : null}
+        {view === "list" ? <TradeList trades={trades} steps={steps} initialTab={listTab} headings={headings} /> : null}
+        {view === "documents" ? <Documents trades={trades} headings={headings} /> : null}
         {view === "detail" && trades[0] ? <Detail trade={trades[0]} step={steps[trades[0].id] ?? null} offerOpen={offerOpen} /> : null}
       </div>
     </div>
@@ -62,7 +72,7 @@ function SubNav({ current }: { current: "overview" | "trades" | "documents" }) {
   );
 }
 
-function Overview({ trades, steps }: { trades: MemberTrade[]; steps: Record<string, number | null> }) {
+function Overview({ trades, steps, headings }: { trades: MemberTrade[]; steps: Record<string, number | null>; headings: TradeHeadings }) {
   const active = trades.filter((trade) => bucketOf(trade, steps[trade.id] ?? null) !== "completed");
   const completed = trades.length - active.length;
   const volume = active.reduce((sum, trade) => sum + (trade.quantityMt ?? 0), 0);
@@ -71,7 +81,7 @@ function Overview({ trades, steps }: { trades: MemberTrade[]; steps: Record<stri
   const updates = trades.flatMap((trade) => trade.updates.map((update) => ({ ...update, ref: trade.ref }))).slice(0, 4);
   return (
     <>
-      <PageHead title="Your trades" actionHref="/hub/order-desk?tab=desk" />
+      <PageHead title={headings.overview} intro={headings.overviewIntro} actionHref="/hub/order-desk?tab=desk" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Active trades" value={String(active.length)} sub={`${completed} completed`} />
         <Stat label="Active volume" value={volume ? `${volume.toLocaleString("en-GB")} MT` : "—"} sub={products ? `Across ${products} ${products === 1 ? "product" : "products"}` : "No volume recorded"} />
@@ -126,7 +136,7 @@ function Overview({ trades, steps }: { trades: MemberTrade[]; steps: Record<stri
   );
 }
 
-function TradeList({ trades, steps, initialTab }: { trades: MemberTrade[]; steps: Record<string, number | null>; initialTab: "active" | "completed" | "all" }) {
+function TradeList({ trades, steps, initialTab, headings }: { trades: MemberTrade[]; steps: Record<string, number | null>; initialTab: "active" | "completed" | "all"; headings: TradeHeadings }) {
   const [tab, setTab] = useState(initialTab);
   const counts = BUCKETS.map((item) => ({ ...item, count: trades.filter((trade) => bucketOf(trade, steps[trade.id] ?? null) === item.key).length }));
   const active = trades.filter((trade) => bucketOf(trade, steps[trade.id] ?? null) !== "completed");
@@ -134,7 +144,7 @@ function TradeList({ trades, steps, initialTab }: { trades: MemberTrade[]; steps
   const shown = tab === "active" ? active : tab === "completed" ? completed : trades;
   return (
     <>
-      <PageHead title="Trades" actionHref="/hub/order-desk?tab=desk" />
+      <PageHead title={headings.list} intro={headings.overviewIntro} actionHref="/hub/order-desk?tab=desk" />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {counts.map((item) => (
           <div key={item.key} className={`${card} flex items-center justify-between px-4 py-3`}>
@@ -178,7 +188,7 @@ function TradeList({ trades, steps, initialTab }: { trades: MemberTrade[]; steps
   );
 }
 
-function Documents({ trades }: { trades: MemberTrade[] }) {
+function Documents({ trades, headings }: { trades: MemberTrade[]; headings: TradeHeadings }) {
   const rows = useMemo(() => trades.flatMap((trade) => rowsFor(trade)), [trades]);
   const [query, setQuery] = useState("");
   const [type, setType] = useState("All types");
@@ -204,8 +214,8 @@ function Documents({ trades }: { trades: MemberTrade[] }) {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-[640px]">
-          <h1 className="text-[26px] font-bold leading-8">Documents</h1>
-          <p className="mt-1.5 max-w-[640px] text-[13px] leading-[18px] text-[#4E5B53]">One folder per trade. The desk marks each file when it is sent, so you can see which copy is on the trade.</p>
+          <h1 className="text-[26px] font-bold leading-8">{headings.documents}</h1>
+          <p className="mt-1.5 max-w-[640px] text-[13px] leading-[18px] text-[#4E5B53]">{headings.documentsIntro}</p>
         </div>
         <DownloadAll hrefs={filtered.map((row) => row.href)} className={ghost} />
       </div>
@@ -407,12 +417,12 @@ function Detail({ trade, step, offerOpen }: { trade: MemberTrade; step: number |
   );
 }
 
-function PageHead({ title, actionHref }: { title: string; actionHref: string }) {
+function PageHead({ title, intro, actionHref }: { title: string; intro: string; actionHref: string }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-[620px]">
         <h1 className="text-[26px] font-bold leading-8">{title}</h1>
-        <p className="mt-1.5 text-[13px] leading-[18px] text-[#4E5B53]">Every trade with Aquifert in one place: where it is, what has been paid, and every document the desk has sent.</p>
+        {intro ? <p className="mt-1.5 text-[13px] leading-[18px] text-[#4E5B53]">{intro}</p> : null}
       </div>
       <Link href={actionHref} className={green}><Plus className="h-4 w-4" aria-hidden />Request Fertilizer</Link>
     </div>

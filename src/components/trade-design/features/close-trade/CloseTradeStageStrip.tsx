@@ -3,7 +3,7 @@ import { cn } from '@/components/trade-design/cn';
 const STAGES = [
   {
     n: 1,
-    title: 'Closed Trade · this page',
+    title: 'Trade Negotiation · this page',
     desc: 'Requests, supplier quotes, Matt’s pick and margin, negotiation with the supplier and buyer, and the firm offer.',
     accent: 'bg-blue',
   },

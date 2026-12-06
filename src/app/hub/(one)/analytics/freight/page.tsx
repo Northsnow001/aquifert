@@ -6,7 +6,8 @@ import { num, param, seriesStats, signedPct, sortedPoints, toneFor, TONE_TEXT, t
 import { PriceChart } from "@/components/hub/analytics/price-chart";
 import { AsOf, Metric } from "@/components/hub/analytics/ui";
 import { FreightCommentary, FreightTable } from "@/components/hub/freight-board";
-import { Disclaimer, HubPageHeader, Panel, Sparkline } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Disclaimer, Panel, Sparkline } from "@/components/hub/kit";
 import { LockedScreen } from "@/components/hub/locked-screen";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { formatDay, formatStamp, splitParagraphs } from "@/lib/content-types";
@@ -29,11 +30,8 @@ export default async function FreightAnalyticsPage({ searchParams }: { searchPar
 
   return (
     <div className="flex flex-col gap-5 pb-2">
-      <HubPageHeader
-        eyebrow="AQ Analytics"
-        title="Freight Analytics"
-        description="Open fertiliser enquiries, lane benchmarks and the desk's read on freight and vessel supply, so your timing stops being guesswork."
-        tip="Fixtures are open freight enquiries the desk is tracking. Lane benchmarks are desk freight rates per tonne on the major fertiliser routes. Use the Freight Calculator to price a specific voyage."
+      <AppHeading
+        page="hubFreight"
         actions={
           <Link href="/hub/freight-calculator" className={`${btnPrimary} h-10 px-4 text-[14.5px]`}>
             <Calculator className="h-4 w-4" aria-hidden /> Freight Calculator

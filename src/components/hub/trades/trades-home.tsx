@@ -31,7 +31,7 @@ export function TradesHome({ tab, trades }: { tab: "active" | "completed" | "all
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Active trades" value={String(active.length)} hint={activeMt ? `${activeMt.toLocaleString("en-GB")} MT on your account` : "Enquiries and confirmed orders"} />
-        <Stat label="With the desk" value={String(quotes.length)} hint={quotes.length ? "Waiting on the next step" : "Nothing waiting"} />
+        <Stat label="Trade Negotiation" value={String(quotes.length)} hint={quotes.length ? "Waiting on the next step" : "Nothing waiting"} />
         <Stat label="Confirmed" value={String(confirmed.length)} hint={confirmed.length ? "Firm interest or a firm offer" : "None confirmed yet"} />
         <Stat label="Documents sent" value={String(documents)} hint={documents ? "Firm offers, proformas and contracts" : "None sent yet"} />
       </div>

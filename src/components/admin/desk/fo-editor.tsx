@@ -219,7 +219,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
             </div>
             <Field id="dischargePort" caption="Discharge / basis" value={values.dischargePort} onChange={set} />
             <Field id="origin" caption="Origin" value={values.origin} onChange={set} />
-            <Field id="shipping" caption="Shipment window" value={values.shipping} onChange={set} />
+            <Field id="shipping" caption="Shipping window" value={values.shipping} onChange={set} />
           </fieldset>
           <fieldset className="space-y-3" disabled={closed}>
             <legend className="text-[12px] font-semibold uppercase tracking-wide text-dim">Document</legend>
@@ -254,7 +254,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
           </fieldset>
           <fieldset className="space-y-3" disabled={closed}>
             <legend className="text-[12px] font-semibold uppercase tracking-wide text-dim">Pack files (buyer only)</legend>
-            <p className="text-[12.5px] text-mid">PDF or image, 4 MB each. These go with the FO email. Do not upload supplier cost sheets.</p>
+            <p className="text-[12.5px] text-mid">COA and TDS from the selected supplier are attached here and go out with the firm offer. Remove one if it should not be sent. Extra files are PDF or image, 4 MB each. Do not upload supplier cost sheets.</p>
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[8rem]">
                 <label className={label} htmlFor="fo-kind">

@@ -4,7 +4,8 @@ import { ChartLine, Layers } from "lucide-react";
 import { num, param, seriesStats, signedPct, sortedPoints, toneFor, TONE_TEXT, type SearchParams } from "@/components/hub/analytics/format";
 import { PriceChart } from "@/components/hub/analytics/price-chart";
 import { AsOf, DownloadLink, Metric } from "@/components/hub/analytics/ui";
-import { Disclaimer, EmptyPanel, HubPageHeader, Panel, Sparkline } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Disclaimer, EmptyPanel, Panel, Sparkline } from "@/components/hub/kit";
 import { LockedScreen } from "@/components/hub/locked-screen";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { dataAsOf } from "@/lib/aq-modules/signal";
@@ -27,11 +28,8 @@ export default async function MarketDataPage({ searchParams }: { searchParams: P
 
   return (
     <div className="flex flex-col gap-5 pb-2">
-      <HubPageHeader
-        eyebrow="AQ Analytics"
-        title="Market Data"
-        description="Benchmark price series for nitrogen, phosphate, potash and freight. Pick a series to chart it, and download everything for your own models."
-        tip="Each series is a desk benchmark for one product and basis, updated as the desk publishes prices. Week-on-week compares the latest price with the one a week earlier; four-week compares it with 28 days earlier."
+      <AppHeading
+        page="hubMarketData"
         actions={series.length ? <DownloadLink href="/hub/analytics/market-data/csv" label="Download CSV (all series)" /> : null}
       />
 

@@ -20,11 +20,14 @@ import {
   setBuyerPlan,
   setOfferShortlist,
   confirmSupplierFo,
+  getDeskDeal,
   handNegotiationToAgent,
   issueSupplierPack,
   markFirmOfferSent,
   markPiSent,
   markSalesContractSent,
+  noteQualitySentToBuyer,
+  preloadFirmOfferQuality,
   rejectFirmOffer,
   removeFoAttachment,
   saveFirmOfferDraft,
@@ -33,12 +36,15 @@ import {
   sendDeskReply,
   sendMillFirmOfferNow,
 } from "@/lib/desk-hitl/store";
+import { readLibraryFile } from "@/lib/data/files";
 import { parseFoUpload, readFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
+import { answerFor, SLOT_LABEL } from "@/lib/desk-hitl/supplier-intake";
 import { FO_ATTACHMENT_LABEL } from "@/lib/desk-hitl/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
+import { buyerQualityDocsEmail } from "@/lib/email/templates";
 import { firmOfferEmailDocument, firmOfferEmailFromMarkdown } from "@/lib/firm-order/offer-email";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
-import { emailSupplierRequest } from "@/lib/desk-hitl/supplier-intake-store";
+import { emailSupplierRequest, intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
 import { getSession } from "@/lib/session";
 
@@ -150,7 +156,71 @@ export async function emailSupplierRequestAction(input: { id: string; offerId: s
   const offer = deal.offers.find((item) => item.id === input.offerId);
   const to = input.kind === "quality" ? offer?.qualityRequest?.sentTo : offer?.firmOfferRequest?.sentTo;
   const what = input.kind === "quality" ? "COA, TDS and product photos" : "firm offer";
-  return { ok: true as const, message: input.again ? `Sent again to ${to}. Same link. The next reply appears on Trade execution.` : `Emailed ${to} one form for the ${what}.` };
+  const wechat = "formWechat" in deal ? deal.formWechat : undefined;
+  const wechatNote = wechat === "sent"
+    ? " The same link was sent on WeChat."
+    : wechat === "missing"
+      ? " No WeChat id matches this email, so it went by email only."
+      : wechat === "failed"
+        ? " The email was sent. WeChat did not accept the link."
+        : "";
+  return {
+    ok: true as const,
+    message: input.again
+      ? `Sent again to ${to}. Same link. The next reply appears on Trade execution.${wechatNote}`
+      : `Emailed ${to} one form for the ${what}.${wechatNote}`,
+  };
+}
+
+const BUYER_QUALITY = ["coa", "tds", "photos"] as const;
+
+export async function sendQualityToBuyerAction(input: {
+  id: string;
+  offerId: string;
+  slots: Array<"coa" | "tds" | "photos">;
+}): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+  const user = await requireAdmin();
+  const id = String(input.id ?? "").trim();
+  const offerId = String(input.offerId ?? "").trim();
+  const slots = BUYER_QUALITY.filter((slot) => input.slots?.includes(slot));
+  if (!slots.length) return { ok: false, message: "Choose COA, TDS or product photos." };
+  const deal = await getDeskDeal(id);
+  if (!deal) return { ok: false, message: "That trade was not found." };
+  const offer = deal.offers.find((item) => item.id === offerId);
+  if (!offer) return { ok: false, message: "That supplier was not found." };
+  const to = deal.buyerEmail?.trim() || "";
+  if (!to.includes("@")) return { ok: false, message: "Set the buyer email on this trade before sending." };
+  const missing: string[] = [];
+  const attachments: { filename: string; content: Buffer; contentType: string }[] = [];
+  for (const slot of slots) {
+    const answer = answerFor(offer, slot);
+    const label = SLOT_LABEL[slot];
+    if (!answer) {
+      missing.push(label);
+      continue;
+    }
+    const bytes = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename });
+    if (!bytes) {
+      missing.push(label);
+      continue;
+    }
+    const ext = (answer.filename.split(".").pop() || "pdf").replace(/[^\w]/g, "").slice(0, 8) || "pdf";
+    attachments.push({ filename: `${label}.${ext}`, content: bytes, contentType: answer.contentType || "application/octet-stream" });
+  }
+  if (missing.length) return { ok: false, message: `${missing.join(", ")} ${missing.length === 1 ? "has" : "have"} not come back on the form yet.` };
+  const labels = slots.map((slot) => SLOT_LABEL[slot]);
+  const copy = buyerQualityDocsEmail({ requestId: deal.requestId, product: deal.product, buyerName: deal.buyerName, documents: labels });
+  const settings = await getDeskSettings();
+  const mailed = await sendEmail(
+    { kind: "buyer-quality-docs", to, subject: copy.subject, html: copy.html, text: copy.text, attachments },
+    settings.delivery,
+  );
+  if (mailed.status === "failed") return { ok: false, message: mailed.error || "Email failed." };
+  if (mailed.status === "held") return { ok: false, message: "Email is not connected. Nothing was sent." };
+  const noted = await noteQualitySentToBuyer(id, user.name || user.email, to, labels, copy.subject, copy.text);
+  if ("error" in noted) return { ok: false, message: noted.error };
+  refreshDeal(id);
+  return { ok: true, message: `Emailed ${labels.join(", ")} to ${to}.` };
 }
 
 export async function saveFirmEmailAction(input: { id: string; subject: string; note: string; body?: string }) {
@@ -220,13 +290,14 @@ export async function saveFirmOfferDraftAction(input: {
 async function firmOfferMail(id: string, values: PiEditorValues, subject: string, note: string, body: string, actor: string) {
   const saved = await saveFirmOfferDraft(id, values, actor);
   if ("error" in saved) return saved;
+  const withFiles = await preloadFirmOfferQuality(saved);
   await saveFirmEmail({ id, subject, note, body, actor });
-  const order = saved.firmOffer?.order;
+  const order = withFiles.firmOffer?.order;
   if (!order) return { error: "No firm offer on this deal yet." };
   const settings = await getDeskSettings();
   const letter = body.trim() ? firmOfferEmailFromMarkdown(body) : firmOfferEmailDocument({ order, note });
   const attachments = [];
-  for (const file of saved.foPack?.attachments ?? []) {
+  for (const file of withFiles.foPack?.attachments ?? []) {
     const content = await readFoAttachmentFile(file);
     if (!content) return { error: `Could not read ${file.filename}. Upload it again.` };
     attachments.push({ filename: `${FO_ATTACHMENT_LABEL[file.kind]}-${file.filename}`, content, contentType: file.contentType });

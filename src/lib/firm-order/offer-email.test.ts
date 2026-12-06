@@ -44,6 +44,9 @@ describe("firmOfferEmailDocument", () => {
     assert.match(letter, /Dear Harbour Buyer/);
     assert.match(letter, /I have just received an updated price/);
     assert.match(letter, /\*\*Product:\*\*/);
+    assert.match(letter, /\*\*Shipping window:\*\*/);
+    assert.doesNotMatch(letter, /Delivery window/);
+    assert.doesNotMatch(letter, /Shipment Period/);
     assert.match(letter, /SBLC/);
     assert.doesNotMatch(letter, /Reply YES/);
     const edited = firmOfferEmailFromMarkdown(letter.replace("I have just received an updated price.", "This is the revised offer."));

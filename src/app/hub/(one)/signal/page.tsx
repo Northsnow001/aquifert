@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Activity, AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, Lock, LockOpen, Newspaper, Radio } from "lucide-react";
 import { SignalWindow } from "@/components/hub/aq1/signal-window";
-import { Disclaimer, EmptyPanel, HubPageHeader, Panel, Sparkline, Tag, ToneBadge } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Disclaimer, EmptyPanel, Panel, Sparkline, Tag, ToneBadge } from "@/components/hub/kit";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { getPrefs } from "@/lib/aq-modules/members";
 import { signalGroups, SIGNAL_WINDOWS, windowNarrative, type SignalItem } from "@/lib/aq-modules/signal";
@@ -112,13 +113,7 @@ export default async function SignalPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="mx-auto max-w-5xl pb-2">
-      <HubPageHeader
-        eyebrow="AQ ONE Free plan"
-        title="AQ Signal"
-        description="Rolling windows on benchmark fertiliser and freight prices: where each series started, where it is now, how far it moved and where it sits in its range."
-        tip="Pick a 7, 30, 60 or 90-day window. Each card compares the first and latest price in the window. The bar shows where today's price sits between the window's low and high. A move under half a percent counts as flat."
-        guide="signal"
-      />
+      <AppHeading page="hubSignal" guide="signal" />
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SignalWindow windows={SIGNAL_WINDOWS} value={days} />

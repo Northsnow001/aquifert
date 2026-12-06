@@ -4,7 +4,8 @@ import { CalendarDays, Check, Clock, Mail, Mic, PlayCircle, UserRound } from "lu
 import { btnSecondary } from "@/components/app/form";
 import { CallRegistration, QuickRegister } from "@/components/hub/aq1/call-registration";
 import { CallWhen, Countdown } from "@/components/hub/aq1/call-time";
-import { Disclaimer, EmptyPanel, HubPageHeader, Panel, Tag } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Disclaimer, EmptyPanel, Panel, Tag } from "@/components/hub/kit";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { upcomingCalls } from "@/lib/aq-modules/store";
 import { callRegisterUrl } from "@/lib/aq-modules/weekly-call";
@@ -21,13 +22,7 @@ export default async function CommunityCallPage() {
 
   return (
     <div className="mx-auto max-w-5xl pb-2">
-      <HubPageHeader
-        eyebrow="AQ ONE Free plan"
-        title="Weekly Market Call"
-        description="A free live call with the Aquifert desk on fertiliser prices and freight. Register once and we email you the joining link."
-        tip="The desk walks through the market and freight, then answers members' questions. Registration is free on every plan, and your confirmation email has the joining link."
-        guide="call"
-      />
+      <AppHeading page="hubCall" guide="call" />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">

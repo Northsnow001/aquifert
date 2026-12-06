@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 const AREAS = [
   { key: "site", label: "Public website" },
   { key: "hub", label: "Hub plan pages" },
+  { key: "app", label: "App pages" },
 ] as const;
 
 const stamp = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -32,8 +33,8 @@ export default async function SiteContentPage({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto max-w-[1440px]">
       <PageHeader
-        title="Website & hub pages"
-        description="Edit the wording, pictures, videos, links and menus on the public website and the hub's plan pages, hide or show any section, and reorder the sections on hub pages. Each save shows straight away."
+        title="Content Management"
+        description="Edit the wording on the public website, the hub plan pages, and every page inside the app. Hide or show a section, and reorder the sections on hub plan pages. Each save shows straight away. A single Telex, trade or published note keeps the text on that record."
       />
 
       <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-border" aria-label="Pages">

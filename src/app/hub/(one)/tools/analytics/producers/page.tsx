@@ -3,6 +3,7 @@ import { BarList, KpiCard, KpiGrid } from "@/components/admin/aq-analytics/kpi";
 import { fmtMTFull } from "@/lib/aq-analytics/contracts";
 import { producerPanel } from "@/lib/aq-analytics/queries";
 import { getAqAnalytics } from "@/lib/aq-analytics/store";
+import { pageHeading } from "@/lib/site-content/page-heading";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +17,8 @@ export default async function ProducersPage({ searchParams }: { searchParams: Pr
     <>
       <div>
         <p className="text-[13px] text-mid">Map / {origin}</p>
-        <h2 className="text-[28px] font-semibold tracking-[-0.02em]">{origin} · exports</h2>
-        <p className="max-w-2xl text-[14px] text-mid">Producer view: how much capacity is already committed, and how much is left to sell. Names stay anonymised.</p>
+        <h2 className="text-[28px] font-semibold tracking-[-0.02em]">{origin} · {(await pageHeading("hubProducers")).title}</h2>
+        <p className="max-w-2xl text-[14px] text-mid">{(await pageHeading("hubProducers")).description}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {[...new Set([...state.markets.originCountries, "Egypt", "Morocco", "China"])].map((item) => (

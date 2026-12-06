@@ -1,12 +1,15 @@
 import "server-only";
 
 import { dataClient } from "@/lib/data/db";
+import { readLibraryFile } from "@/lib/data/files";
 import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
 import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
 import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
+import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
+import { intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, DeskPi, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
@@ -26,7 +29,57 @@ function emptyFoPack(existing?: DeskFoPack | null): DeskFoPack {
     attachments: existing?.attachments ?? [],
     supplierConfirmedAt: existing?.supplierConfirmedAt ?? null,
     supplierConfirmedBy: existing?.supplierConfirmedBy ?? null,
+    seenQuality: existing?.seenQuality ?? {},
   };
+}
+
+/** Copy the selected supplier's COA and TDS onto the firm offer so they go out with the email. */
+export async function preloadFirmOfferQuality(deal: DeskDeal): Promise<DeskDeal> {
+  if (deal.status === "closed") return deal;
+  const offer = selectedOffer(deal);
+  if (!offer) return deal;
+  const sources = (["coa", "tds"] as const).flatMap((kind) => {
+    const answer = offer.qualityAnswers?.[kind];
+    const doc = offer.documents?.[kind];
+    const filename = answer?.filename || doc?.filename || "";
+    const at = answer?.at || doc?.receivedAt || "";
+    if (!filename || !at) return [];
+    return [{ kind, filename, contentType: answer?.contentType || "application/pdf", at }];
+  });
+  const pack = emptyFoPack(deal.foPack);
+  const plan = planQualityPreload(pack, offer.id, sources);
+  if (!plan.actions.length && !plan.dropIds.length) return deal;
+  let attachments = pack.attachments.filter((file) => !plan.dropIds.includes(file.id));
+  for (const id of plan.dropIds) await deleteFoAttachmentFile(id);
+  const seen = { ...(pack.seenQuality ?? {}) };
+  const added: string[] = [];
+  for (const action of plan.actions) {
+    if (action.mode === "add" && attachments.length >= FO_MAX_FILES) continue;
+    const bytes = await readLibraryFile({ id: intakeFileId(offer.id, action.source.kind), storedName: action.source.filename });
+    if (!bytes) continue;
+    await storeFoAttachmentFile(action.id, action.source.filename, new Uint8Array(bytes), action.source.contentType);
+    const file = {
+      id: action.id,
+      kind: action.source.kind,
+      filename: action.source.filename,
+      contentType: action.source.contentType,
+      uploadedAt: action.source.at,
+    };
+    attachments = action.mode === "replace" ? attachments.map((item) => (item.id === action.id ? file : item)) : [...attachments, file];
+    seen[action.source.kind] = action.source.at;
+    added.push(`${action.source.kind === "coa" ? "COA" : "TDS"} (${action.source.filename})`);
+  }
+  const sameFiles = attachments.length === pack.attachments.length && attachments.every((file, index) => file.id === pack.attachments[index]?.id && file.uploadedAt === pack.attachments[index]?.uploadedAt);
+  const sameSeen = JSON.stringify(seen) === JSON.stringify(pack.seenQuality ?? {});
+  if (sameFiles && sameSeen) return deal;
+  const next: DeskDeal = {
+    ...deal,
+    foPack: { ...pack, attachments, seenQuality: seen },
+    messages: added.length
+      ? [...deal.messages, message({ from: "system", channel: "app", text: `${added.join(" and ")} from ${offer.supplierName} ${added.length === 1 ? "is" : "are"} on the firm offer and will be sent with it.` })]
+      : deal.messages,
+  };
+  return (await save(next)) ?? deal;
 }
 
 /** Unsent buyer documents follow the price just chosen. A sent document stays as it was sent. */
@@ -147,14 +200,14 @@ export async function deskNavCounts(): Promise<{ total: number; waiting: number;
 export async function getDeskDeal(id: string) {
   const deal = await getRecord(DESK_DEALS, id);
   if (!deal) return null;
-  const withRequest = await copyRequestTerms(deal);
+  let withRequest = await copyRequestTerms(deal);
   try {
     if (withRequest.execution?.confirmedAt && withRequest.buyerPrice != null && withRequest.firmOffer?.status !== "sent" && !withRequest.firmOffer) {
-      return (await save(parkFirmOffer(withRequest))) ?? withRequest;
+      withRequest = (await save(parkFirmOffer(withRequest))) ?? withRequest;
+    } else if (withRequest.buyerEmail && withRequest.firmOffer?.order && !withRequest.firmOffer.order.buyer.email) {
+      withRequest = (await save(applyBuyerEmail(withRequest, withRequest.buyerEmail))) ?? withRequest;
     }
-    if (withRequest.buyerEmail && withRequest.firmOffer?.order && !withRequest.firmOffer.order.buyer.email) {
-      return (await save(applyBuyerEmail(withRequest, withRequest.buyerEmail))) ?? withRequest;
-    }
+    withRequest = await preloadFirmOfferQuality(withRequest);
   } catch (error) {
     console.error("[desk] the stored offer could not be refreshed", error);
   }
@@ -1993,6 +2046,18 @@ export async function saveDeskFollowUp(input: { id: string; followUp: DeskFollow
       : deal.messages,
   });
   return saved ?? { error: "Could not save the shipment update." };
+}
+
+export async function noteQualitySentToBuyer(id: string, actor: string, to: string, labels: string[], subject: string, body: string) {
+  const deal = await loadDeal(id);
+  if (!deal) return { error: "That shortlist was not found." };
+  const who = actor || "Desk";
+  const saved = await save({
+    ...deal,
+    sends: [...(deal.sends ?? []), { id: idOf("send"), at: now(), actor: who, channel: "email", to, subject, body }],
+    messages: [...deal.messages, message({ from: "system", channel: "email", text: `${who} emailed ${labels.join(", ")} to ${to}.` })],
+  });
+  return saved ?? { error: "Could not record the send." };
 }
 
 export async function recordDealSend(input: { id: string; actor: string; channel: string; to: string; subject: string; body: string }) {

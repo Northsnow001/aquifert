@@ -5,6 +5,7 @@ import { usageFor, type Usage } from "@/lib/aquibot-engine/chat";
 import { engineStatus, getSessionRow, listUserSessions, nextMonthStart, sessionMessages } from "@/lib/aquibot-engine/store";
 import { getHubContent } from "@/lib/hub-content";
 import { getSession } from "@/lib/session";
+import { pageHeading } from "@/lib/site-content/page-heading";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +43,11 @@ export default async function AquibotPage({ searchParams }: { searchParams: Prom
     }
   }
 
+  const heading = await pageHeading("hubAquibot");
   return (
     <AquibotChat
+      headingTitle={heading.title}
+      headingIntro={heading.description}
       key={active?.id ?? `new-${q ?? ""}`}
       draft={active ? "" : (q ?? "").slice(0, 500)}
       sessions={sessions}

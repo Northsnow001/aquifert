@@ -1,4 +1,7 @@
-export default function VoyagePage() {
+import { pageHeading } from "@/lib/site-content/page-heading";
+
+export default async function VoyagePage() {
+  const heading = await pageHeading("hubVoyage");
   const lanes = [
     { lane: "AG to Brazil", vessel: "Supramax", rate: "$42–46", change: "+1.5" },
     { lane: "Baltic to ECSA", vessel: "Handymax", rate: "$38–41", change: "-0.5" },
@@ -7,8 +10,8 @@ export default function VoyagePage() {
   return (
     <section className="rounded-xl border border-border bg-surface">
       <div className="border-b border-border px-5 py-4">
-        <h1 className="text-lg font-black">Voyage</h1>
-        <p className="text-sm text-mid">Sample freight analytics. Live fixtures connect in a later phase.</p>
+        <h1 className="text-lg font-black">{heading.title}</h1>
+        {heading.description ? <p className="text-sm text-mid">{heading.description}</p> : null}
       </div>
       <table className="w-full text-[14.5px]">
         <thead>

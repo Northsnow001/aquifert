@@ -64,7 +64,7 @@ export default async function InquiriesPage({
   return (
     <div className="mx-auto max-w-[1600px]">
       <PageHeader
-        crumbs={[{ href: "/admin/desk", label: "Closed Trade" }]}
+        crumbs={[{ href: "/admin/desk", label: "Trade Negotiation" }]}
         title={view === "enquiries" ? "General enquiries" : "Trade enquiries"}
         description={
           view === "enquiries"

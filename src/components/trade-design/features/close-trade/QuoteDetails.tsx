@@ -4,16 +4,17 @@ import { Send } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { emailSupplierRequestAction, messageSupplierAction } from "@/app/admin/(console)/desk/actions";
+import { emailSupplierRequestAction, messageSupplierAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
 import { SupplierReplyBoard } from "@/components/admin/desk-shortlists/supplier-requests";
 import { Badge } from "@/components/trade-design/ui/badge";
 import { Button } from "@/components/trade-design/ui/button";
 import { Input } from "@/components/trade-design/ui/input";
 import type { SupplierQuote } from "@/components/trade-design/types";
-import { formPath } from "@/lib/desk-hitl/supplier-intake";
+import { answerFor, formPath, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import type { DeskDeal, DeskOffer, OfferChannel } from "@/lib/desk-hitl/types";
 
 const QUALITY = new Set(["COA", "TDS", "Product photos"]);
+const SLOT_OF: Record<string, QualitySlot> = { COA: "coa", TDS: "tds", "Product photos": "photos" };
 
 /** Expanded quote row. Request emails the supplier a form; the reply opens underneath. */
 export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { quote: SupplierQuote; deal: DeskDeal; offer: DeskOffer; active?: boolean; onUse?: (offerId: string) => void }) {
@@ -24,7 +25,20 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
   const inputId = `msg-${quote.id}`;
   const qualitySent = Boolean(offer.qualityRequest);
   const firmSent = Boolean(offer.firmOfferRequest);
+  const qualityBack = (["coa", "tds", "photos"] as const).filter((slot) => answerFor(offer, slot));
+  const firmBack = Boolean(answerFor(offer, "firm_offer"));
   const address = email.trim();
+  const sendBuyer = (slots: Array<"coa" | "tds" | "photos">) => {
+    start(async () => {
+      const result = await sendQualityToBuyerAction({ id: deal.id, offerId: offer.id, slots });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success(result.message);
+      router.refresh();
+    });
+  };
 
   const request = (kind: "quality" | "firm_offer", again = false) => {
     if (!address.includes("@") || address.startsWith("@") || address.endsWith("@")) {
@@ -67,6 +81,14 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
       <div className="grid gap-5 lg:grid-cols-3">
         <div>
           <p className="text-eyebrow uppercase text-ink-muted">Documents</p>
+          {qualityBack.length ? (
+            <div className="mt-3">
+              <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => sendBuyer(["coa", "tds", "photos"])}>
+                Send all to buyer
+              </Button>
+              {qualityBack.length < 3 ? <p className="mt-2 text-xs text-ink-muted">This sends COA, TDS and product photos together. Use Send to buyer on a single file until all three are back.</p> : null}
+            </div>
+          ) : null}
           <p className="mt-2 text-xs leading-relaxed text-ink-muted">COA, TDS and product photos go in one email. The firm offer is a separate email.</p>
           <label className="mt-2 block text-xs font-bold text-ink-muted">
             Supplier email
@@ -80,7 +102,7 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
                   Request these three
                 </Button>
               )}
-              {qualitySent ? (
+              {qualitySent && qualityBack.length === 0 ? (
                 <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => request("quality", true)}>
                   Send again
                 </Button>
@@ -92,14 +114,25 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
               ) : null}
             </div>
             <ul className="mt-3 flex flex-col gap-2">
-              {quote.documents.filter((d) => QUALITY.has(d.type)).map((d) => (
-                <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-semibold">{d.type}</span>
-                  <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
-                    {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
-                  </Badge>
-                </li>
-              ))}
+              {quote.documents.filter((d) => QUALITY.has(d.type)).map((d) => {
+                const slot = SLOT_OF[d.type];
+                const back = slot ? Boolean(answerFor(offer, slot)) : false;
+                return (
+                  <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="font-semibold">{d.type}</span>
+                    <span className="flex items-center gap-2">
+                      {back && slot ? (
+                        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => sendBuyer([slot])}>
+                          Send to buyer
+                        </Button>
+                      ) : null}
+                      <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
+                        {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
+                      </Badge>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
           <div className="mt-3 rounded-xl border border-line bg-white p-3">
@@ -109,7 +142,7 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
                   Request firm offer
                 </Button>
               )}
-              {firmSent ? (
+              {firmSent && !firmBack ? (
                 <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => request("firm_offer", true)}>
                   Send again
                 </Button>

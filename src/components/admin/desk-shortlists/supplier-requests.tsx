@@ -3,8 +3,8 @@
 import { useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { emailSupplierRequestAction } from "@/app/admin/(console)/desk/actions";
-import { answerFor, fieldValue, fileHref, firmOfferGaps, formPath, missingLabels, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { emailSupplierRequestAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
+import { answerFor, DOCX_MIME, fieldValue, fileHref, firmOfferGaps, formPath, missingLabels, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import type { DeskDeal, DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
@@ -23,7 +23,20 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
   const [email, setEmail] = useState(offer.supplierEmail || "");
   const quality = offer.qualityRequest;
   const firm = offer.firmOfferRequest;
+  const qualityBack = QUALITY.filter((slot) => answerFor(offer, slot));
+  const firmBack = Boolean(answerFor(offer, "firm_offer"));
   const address = email.trim();
+  const sendBuyer = (slots: Array<"coa" | "tds" | "photos">) => {
+    start(async () => {
+      const result = await sendQualityToBuyerAction({ id: deal.id, offerId: offer.id, slots });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success(result.message);
+      router.refresh();
+    });
+  };
 
   const send = (kind: "quality" | "firm_offer", again = false) => {
     if (!address.includes("@") || address.startsWith("@") || address.endsWith("@")) {
@@ -52,6 +65,14 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <div>
+        {qualityBack.length ? (
+          <div style={{ marginBottom: 10 }}>
+            <button type="button" disabled={pending} onClick={() => sendBuyer(["coa", "tds", "photos"])} style={btn}>
+              Send all to buyer
+            </button>
+            {qualityBack.length < 3 ? <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--ds-muted, #5c6b73)" }}>This sends COA, TDS and product photos together. Use Send to buyer on a single file until all three are back.</p> : null}
+          </div>
+        ) : null}
         <p style={{ margin: "0 0 6px", fontSize: 13, color: "var(--ds-muted, #5c6b73)" }}>COA, TDS and product photos go in one email. The supplier uploads each one on the form.</p>
         <label style={{ display: "grid", gap: 4, maxWidth: 360, fontSize: 13, fontWeight: 700 }}>
           Supplier email
@@ -59,9 +80,16 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
         </label>
         <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0 }}>
           {QUALITY.map((slot) => (
-            <li key={slot} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 0", borderTop: "1px solid var(--ds-line-soft, #e6ebe8)" }}>
+            <li key={slot} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "8px 0", borderTop: "1px solid var(--ds-line-soft, #e6ebe8)" }}>
               <span>{SLOT_LABEL[slot]}</span>
-              <strong>{statusOf(offer, slot, Boolean(quality))}</strong>
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                {answerFor(offer, slot) ? (
+                  <button type="button" disabled={pending} onClick={() => sendBuyer([slot])} style={btn}>
+                    Send to buyer
+                  </button>
+                ) : null}
+                <strong>{statusOf(offer, slot, Boolean(quality))}</strong>
+              </span>
             </li>
           ))}
         </ul>
@@ -69,7 +97,7 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
           <button type="button" disabled={pending || Boolean(quality)} onClick={() => send("quality")} style={btn}>
             {quality ? "Form emailed" : "Email COA, TDS and photos"}
           </button>
-          {quality ? (
+          {quality && qualityBack.length === 0 ? (
             <button type="button" disabled={pending} onClick={() => send("quality", true)} style={btn}>
               Send again
             </button>
@@ -92,7 +120,7 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
           <button type="button" disabled={pending || Boolean(firm)} onClick={() => send("firm_offer")} style={btn}>
             {firm ? "Firm offer form emailed" : "Email firm offer form"}
           </button>
-          {firm ? (
+          {firm && !firmBack ? (
             <button type="button" disabled={pending} onClick={() => send("firm_offer", true)} style={btn}>
               Send again
             </button>
@@ -129,17 +157,54 @@ export function SupplierReplyBoard({ deal, offer, onlyExecution = false }: { dea
   );
 }
 
+function DocumentView({ href, answer }: { href: string; answer: SupplierAnswer }) {
+  const name = answer.filename.toLowerCase();
+  const pdf = answer.contentType === "application/pdf" || name.endsWith(".pdf");
+  const image = answer.contentType.startsWith("image/");
+  const docx = answer.contentType === DOCX_MIME || name.endsWith(".docx");
+  if (pdf) {
+    return <iframe title={answer.filename} src={href} style={{ width: "100%", height: 480, border: "1px solid #e4e2d9", borderRadius: 12, background: "#fff" }} />;
+  }
+  if (image) {
+    return <img src={href} alt={answer.filename} style={{ display: "block", maxHeight: 420, width: "100%", objectFit: "contain", borderRadius: 12, border: "1px solid #e4e2d9", background: "#fff" }} />;
+  }
+  return (
+    <a href={href} style={{ ...paper, minHeight: 0, display: "flex", alignItems: "center", gap: 12, textDecoration: "none", color: "inherit" }}>
+      <span style={{ width: 44, height: 44, borderRadius: 10, background: "#163049", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{docx ? "DOC" : "FILE"}</span>
+      <span>
+        <strong style={{ display: "block" }}>{answer.filename}</strong>
+        <span style={{ fontSize: 13, color: "#5c6b73" }}>{docx ? "Word document" : "Document"} · Open</span>
+      </span>
+    </a>
+  );
+}
+
 function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: DeskOffer; slot: QualitySlot | "firm_offer"; answer: SupplierAnswer }) {
+  const href = fileHref(deal.id, offer.id, slot);
+  const where = answer.destination === "trade_execution" ? `On Trade execution · ${displayRfqCode(deal.requestId)}` : "On this Trade Negotiation record";
+  if (slot === "photos") {
+    return (
+      <section>
+        <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{SLOT_LABEL[slot]}</h3>
+        <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>
+          {where}
+          {answer.destination === "trade_execution" ? <a href={`/admin/desk/execution/${deal.id}`} style={{ marginLeft: 8 }}>Open Trade execution</a> : null}
+        </p>
+        <DocumentView href={href} answer={answer} />
+      </section>
+    );
+  }
   const gaps = slot === "firm_offer" ? firmOfferGaps(deal, answer) : missingLabels(slot, answer);
   const template = SLOT_TEMPLATE[slot];
   return (
     <section>
       <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{SLOT_LABEL[slot]}</h3>
       <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>
-        {answer.destination === "trade_execution" ? `On Trade execution · ${displayRfqCode(deal.requestId)}` : "On this Closed Trade record"}
+        {where}
         {answer.destination === "trade_execution" ? <a href={`/admin/desk/execution/${deal.id}`} style={{ marginLeft: 8 }}>Open Trade execution</a> : null}
       </p>
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+      <DocumentView href={href} answer={answer} />
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: 12 }}>
         <article style={paper}>
           <p style={eyebrow}>Supplier response</p>
           <dl style={{ margin: 0 }}>
@@ -152,7 +217,7 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
           </dl>
           {answer.note ? <p style={{ margin: "10px 0 0", fontSize: 13 }}>{answer.note}</p> : null}
           <p style={{ margin: "12px 0 0" }}>
-            <a href={fileHref(deal.id, offer.id, slot)}>{answer.filename}</a>
+            <a href={href}>{answer.filename}</a>
           </p>
         </article>
         <article style={{ ...paper, border: "1.5px solid #9FC9AE" }}>

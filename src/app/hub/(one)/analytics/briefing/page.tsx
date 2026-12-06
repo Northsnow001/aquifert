@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, ScrollText } from "lucide-react";
 import { btnPrimary } from "@/components/app/form";
 import { BriefEmailToggle } from "@/components/hub/analytics/switch";
-import { EmptyPanel, HubPageHeader, Panel, Tag } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { EmptyPanel, Panel, Tag } from "@/components/hub/kit";
 import { LockedScreen } from "@/components/hub/locked-screen";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { getPrefs } from "@/lib/aq-modules/members";
@@ -23,12 +24,7 @@ export default async function BriefingPage() {
 
   return (
     <div className="flex flex-col gap-5 pb-2">
-      <HubPageHeader
-        eyebrow="AQ Analytics"
-        title="The Briefing"
-        description="The desk's weekly written briefing: what happened, why it matters and what to watch, with plain-language takeaways for buyers."
-        tip="A new issue lands each week. Open any issue to read it in full, print it or save it as a PDF, and step through the back catalogue with the previous and next links."
-      />
+      <AppHeading page="hubBriefing" />
 
       {!latest ? (
         <EmptyPanel title="The first issue is on its way" body="The desk publishes The Briefing weekly. Each issue appears here the moment it goes out, with the full back catalogue below." />

@@ -353,3 +353,26 @@ export function contactReceiptEmail(input: { name: string; reference: string; to
     deskEmail: input.deskEmail,
   });
 }
+
+/** The supplier's uploaded file, sent to the buyer. No supplier name, cost, or template. */
+export function buyerQualityDocsEmail(input: { requestId: string; product: string; buyerName: string; documents: string[] }) {
+  const code = displayRfqCode(input.requestId);
+  const first = firstName(input.buyerName) || "there";
+  const product = input.product.trim();
+  const list = input.documents.join(", ");
+  return compose(`Documents for ${code}`, {
+    title: "Documents for your enquiry",
+    preheader: `${list}${product ? ` for ${product}` : ""}.`,
+    tagline: "Transparent Global Fertiliser Access",
+    eyebrow: code,
+    heading: `Hi ${first}`,
+    blocks: [
+      {
+        kind: "text",
+        html: inline(product ? `Please find attached the ${list} for the ${product}.` : `Please find attached the ${list} for your enquiry.`),
+      },
+    ],
+    footerNote: "Sent by the Aquifert desk with the documents for this enquiry.",
+    signature: true,
+  });
+}

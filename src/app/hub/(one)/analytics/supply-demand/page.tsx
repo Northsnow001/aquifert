@@ -3,7 +3,8 @@ import { Gauge, MessageSquareText, Scale, TrendingUp } from "lucide-react";
 import { InfoTip } from "@/components/app/info-tip";
 import { num } from "@/components/hub/analytics/format";
 import { AsOf } from "@/components/hub/analytics/ui";
-import { Disclaimer, EmptyPanel, HubPageHeader, Panel, StatTile, Tag, type TagTone } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Disclaimer, EmptyPanel, Panel, StatTile, Tag, type TagTone } from "@/components/hub/kit";
 import { LockedScreen } from "@/components/hub/locked-screen";
 import { Markdown } from "@/components/hub/markdown";
 import { getHubAccess } from "@/lib/aq-modules/access";
@@ -68,12 +69,7 @@ export default async function SupplyDemandPage() {
 
   return (
     <div className="flex flex-col gap-5 pb-2">
-      <HubPageHeader
-        eyebrow="AQ Analytics"
-        title="Supply & Demand"
-        description="Season balance sheets for the major nutrients: production, consumption, trade and stocks, with the direction of travel and what would change it."
-        tip="Each row is one product and region for a season. Surplus and stocks-to-use are worked out from the desk's figures, so you can see at a glance which balances are tight."
-      />
+      <AppHeading page="hubSupply" />
 
       {updated ? <AsOf>Balances updated {formatDay(updated)}</AsOf> : null}
 

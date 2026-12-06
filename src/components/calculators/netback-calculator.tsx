@@ -79,7 +79,7 @@ function heroStatus(margin: number) {
   return { label: "No viable origin at this price", className: "bg-[#fdecec] text-[#dc2626]" };
 }
 
-export function NetbackCalculator({ ports, config, usage: initialUsage }: { ports: PortRecord[]; config: NetbackConfig; usage: NetbackUsage }) {
+export function NetbackCalculator({ ports, config, usage: initialUsage, heading = { title: "Granular Urea — Netback & Landed Cost", description: "FOB Netback · On-Farm Landed Cost · Origin Ranking" } }: { ports: PortRecord[]; config: NetbackConfig; usage: NetbackUsage; heading?: { title: string; description: string } }) {
   const params = useSearchParams();
   const router = useRouter();
   const initialCurrency = findCurrency(params.get("currency") ?? "USD");
@@ -212,7 +212,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage }: { port
   if (!config.origins.length) {
     return (
       <section className="space-y-4">
-        <h1 className="text-[28px] font-semibold tracking-tight text-ink">Granular Urea — Netback & Landed Cost</h1>
+        <h1 className="text-[28px] font-semibold tracking-tight text-ink">{heading.title}</h1>
         <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface/70 px-8 py-10 text-center lg:min-h-[420px]">
           <PackageOpen className="mb-3 h-8 w-8 text-dim" />
           <p className="text-base font-semibold text-ink">Awaiting pricing data</p>
@@ -225,8 +225,8 @@ export function NetbackCalculator({ ports, config, usage: initialUsage }: { port
   return (
     <section className="space-y-4">
       <div>
-        <h1 className="text-[28px] font-semibold tracking-tight text-ink">Granular Urea — Netback & Landed Cost</h1>
-        <p className="text-sm text-mid">FOB Netback · On-Farm Landed Cost · Origin Ranking{config.week ? ` · ${config.week}` : ""}</p>
+        <h1 className="text-[28px] font-semibold tracking-tight text-ink">{heading.title}</h1>
+        <p className="text-sm text-mid">{heading.description}{config.week ? ` · ${config.week}` : ""}</p>
       </div>
 
       <div className="rounded-xl border border-border bg-surface px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-mid">{usageLine(usage)}</div>

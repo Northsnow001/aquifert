@@ -7,13 +7,14 @@ import { putLibraryFile, readLibraryFile } from "@/lib/data/files";
 import type { DeskDeal, DeskMessage, DeskOffer, SupplierAnswer, SupplierRequestLink } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { brandedHtml, brandedText, type EmailBlock } from "@/lib/email/brand";
-import { formPath, SLOT_LABEL, type IntakeKind, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { FORM_SLOT_LABEL, formPath, SLOT_LABEL, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadTypeError, type IntakeKind, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 
 const now = () => new Date().toISOString();
 const idOf = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 const FILE_TYPES: Record<string, string> = {
   "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
@@ -36,6 +37,22 @@ function origin() {
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char] ?? char);
+}
+
+async function supplierWechat(offer: DeskOffer, email: string) {
+  try {
+    const { listTradeSuppliers } = await import("@/lib/trade/store");
+    const rows = await listTradeSuppliers();
+    const byEmail = supplierOpenIdForEmail(rows, email);
+    if (byEmail) return byEmail;
+    const onOffer = offer.wechatOpenId?.trim() || "";
+    if (onOffer) return onOffer;
+    const want = offer.supplierName.trim().toLowerCase();
+    const hit = rows.find((row) => want && row.companyName.trim().toLowerCase() === want && row.wechatOpenid?.trim());
+    return hit?.wechatOpenid?.trim() ?? "";
+  } catch {
+    return offer.wechatOpenId?.trim() || "";
+  }
 }
 
 async function supplierEmail(offer: DeskOffer, typed: string) {
@@ -111,12 +128,12 @@ export async function emailSupplierRequest(input: { id: string; offerId: string;
       ? {
           to,
           kind: "supplier-quality-request",
-          subject: `${reference} | Please upload the COA, TDS and product photos`,
+          subject: `${reference} | Please upload ${FORM_SLOT_LABEL.coa}, ${FORM_SLOT_LABEL.tds} and product photos`,
           heading: `Documents for ${product}`,
-          preheader: `One form for the certificate of analysis, the technical data sheet and product photos. ${reference}.`,
+          preheader: `One form for ${FORM_SLOT_LABEL.coa}, ${FORM_SLOT_LABEL.tds} and product photos. ${reference}.`,
           blocks: [
             { kind: "text", html: `Hello ${escapeHtml(offer.supplierName)},<br><br>Please upload three documents for ${escapeHtml(reference)} · ${escapeHtml(product)}${deal.quantityMt ? ` · ${escapeHtml(String(deal.quantityMt))} MT` : ""}. They go in one form. You can send one now and use this same link later for the rest.` },
-            { kind: "steps", title: "Upload each of these", items: [SLOT_LABEL.coa, SLOT_LABEL.tds, SLOT_LABEL.photos] },
+            { kind: "steps", title: "Upload each of these", items: [FORM_SLOT_LABEL.coa, FORM_SLOT_LABEL.tds, FORM_SLOT_LABEL.photos] },
             { kind: "button", label: again ? "Open the same form" : "Upload the documents", href: url },
             { kind: "note", html: again ? "This is the same link as the first email. Your next upload is reviewed on the trade." : "Keep this link. If we ask again, it will be the same address." },
           ],
@@ -135,9 +152,31 @@ export async function emailSupplierRequest(input: { id: string; offerId: string;
         },
   );
   if (!("ok" in sent)) return sent;
+  const openid = await supplierWechat(offer, to);
+  const what = input.kind === "quality" ? "the COA, TDS and product photos" : "the firm offer";
+  const wechatBody = supplierFormWechatText({ kind: input.kind, again, reference, product, url });
+  let wechat: "sent" | "missing" | "failed" = openid ? "failed" : "missing";
+  if (openid) {
+    try {
+      const { sendWechatText } = await import("@/lib/wechat/send");
+      const delivered = await sendWechatText(openid, wechatBody);
+      wechat = delivered.ok ? "sent" : "failed";
+    } catch {
+      wechat = "failed";
+    }
+  }
+  const wechatNote = wechat === "sent"
+    ? " The same link was sent on WeChat."
+    : wechat === "missing"
+      ? " No WeChat id matches this email, so the link went by email only."
+      : " The email was sent. WeChat did not accept the link.";
   const offers = patchOffer(deal, offer.id, (item) => ({
     ...item,
     supplierEmail: to,
+    wechatOpenId: openid || item.wechatOpenId,
+    messages: wechat === "sent"
+      ? [...(item.messages ?? []), { id: idOf("sup"), at: now(), from: "desk" as const, channel: "wechat" as const, text: wechatBody, actor: input.actor || "Desk" }]
+      : item.messages,
     ...(input.kind === "quality" ? { qualityRequest: link } : { firmOfferRequest: link }),
   }));
   const saved = await save({
@@ -146,13 +185,13 @@ export async function emailSupplierRequest(input: { id: string; offerId: string;
     messages: [
       ...deal.messages,
       message(
-        `${input.actor || "Desk"} emailed ${offer.supplierName} <${to}> ${again ? "again, same link," : "a form link"} for ${input.kind === "quality" ? "the COA, TDS and product photos" : "the firm offer"}.${again ? " The next reply is on Trade execution." : ""}`,
+        `${input.actor || "Desk"} emailed ${offer.supplierName} <${to}> ${again ? "again, same link," : "a form link"} for ${what}.${again ? " The next reply is on Trade execution." : ""}${wechatNote}`,
       ),
     ],
   });
   if (!saved) return { error: "The email was sent, but the trade could not be updated." };
   if (again) await settleSupplierTrade(saved);
-  return saved;
+  return Object.assign(saved, { formWechat: wechat });
 }
 
 export type SupplierUpload = {
@@ -189,12 +228,10 @@ export function intakeFileId(offerId: string, slot: QualitySlot | "firm_offer") 
 }
 
 export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok: true } | { error: string }> {
-  if (!FILE_TYPES[input.contentType]) return { error: "Use a PDF or an image (JPG, PNG, WebP, GIF)." };
+  const contentType = input.contentType;
+  if (!FILE_TYPES[contentType] || !uploadAllowed(input.slot, contentType)) return { error: uploadTypeError(input.slot) };
   if (input.bytes.byteLength <= 0) return { error: "That file is empty." };
   if (input.bytes.byteLength > 4 * 1024 * 1024) return { error: "Each file must be 4 MB or smaller." };
-  if (input.slot === "photos" && !input.contentType.startsWith("image/") && input.contentType !== "application/pdf") {
-    return { error: "Product photos should be an image or a PDF." };
-  }
   const found = await findIntake(input.token);
   if (!found) return { error: "This link is no longer active." };
   if (found.kind === "quality" && input.slot === "firm_offer") return { error: "The firm offer uses its own link." };
@@ -203,14 +240,14 @@ export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok:
   const request = input.slot === "firm_offer" ? offer.firmOfferRequest : offer.qualityRequest;
   if (!request) return { error: "This link is no longer active." };
   const destination = request.round === 2 ? "trade_execution" : "close_trade";
-  const filename = input.filename.replace(/[^\w.\- ()&]+/g, "_").slice(0, 80) || `document.${FILE_TYPES[input.contentType]}`;
-  await putLibraryFile(intakeFileId(offer.id, input.slot), filename, input.bytes, input.contentType);
+  const filename = input.filename.replace(/[^\w.\- ()&]+/g, "_").slice(0, 80) || `document.${FILE_TYPES[contentType]}`;
+  await putLibraryFile(intakeFileId(offer.id, input.slot), filename, input.bytes, contentType);
   const answer: SupplierAnswer = {
     at: now(),
     round: request.round,
     destination,
     filename,
-    contentType: input.contentType,
+    contentType,
     fields: cleanFields(input.fields),
     note: input.note.trim().slice(0, 800),
   };
@@ -235,7 +272,7 @@ export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok:
     messages: [
       ...deal.messages,
       message(
-        `${offer.supplierName} uploaded ${SLOT_LABEL[input.slot]} on the form.${destination === "trade_execution" ? " It is on Trade execution." : " It is on this Closed Trade record."}`,
+        `${offer.supplierName} uploaded ${SLOT_LABEL[input.slot]} on the form.${destination === "trade_execution" ? " It is on Trade execution." : " It is on this Trade Negotiation record."}`,
       ),
     ],
   });

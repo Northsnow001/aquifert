@@ -70,7 +70,7 @@ export function ExecutionList({ rows }: { rows: { deal: DeskDeal; step: number }
         eyebrow="Trade book · Stage 2 of 2"
         title="Trade execution"
         description="Trades land here when the buyer accepts the firm offer. Keep every document for the buyer and the supplier in one place, turn supplier certificates into Aquifert copies and move each trade through the 10-step tracker."
-        actions={<Button asChild variant="link"><Link href="/admin/desk">← Back to Closed Trade</Link></Button>}
+        actions={<Button asChild variant="link"><Link href="/admin/desk">← Back to Trade Negotiation</Link></Button>}
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="In execution" value={String(mapped.length)} sub="Accepted quotes" />

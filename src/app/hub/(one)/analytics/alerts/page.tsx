@@ -3,7 +3,8 @@ import { Newspaper } from "lucide-react";
 import { AlertsManager, BriefProducts, type AlertRow, type SeriesOption } from "@/components/hub/analytics/alerts-manager";
 import { BriefEmailToggle } from "@/components/hub/analytics/switch";
 import { AsOf } from "@/components/hub/analytics/ui";
-import { HubPageHeader, Panel } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Panel } from "@/components/hub/kit";
 import { LockedScreen } from "@/components/hub/locked-screen";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { evaluateAlerts, latestPoint } from "@/lib/aq-modules/alerts";
@@ -49,12 +50,7 @@ export default async function AlertsPage() {
 
   return (
     <div className="flex flex-col gap-5 pb-2">
-      <HubPageHeader
-        eyebrow="AQ Analytics"
-        title="Alerts & Brief"
-        description="Set a price on the series you follow and see the moment it is crossed. Tune the weekly brief to the products you buy."
-        tip="An alert is hit while the latest desk price is at or beyond your threshold. Alerts are checked every time the desk updates prices, and hits also show on your dashboard. You can hold up to 25 alerts."
-      />
+      <AppHeading page="hubAlerts" />
 
       {asOf ? <AsOf>Latest desk prices {formatDay(asOf)}</AsOf> : null}
 

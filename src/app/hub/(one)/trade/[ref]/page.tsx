@@ -42,7 +42,7 @@ function deskPreview(deal: DeskDeal): MemberTrade {
     quantityMt: deal.quantityMt,
     route: [deal.incoterm, deal.destination].filter(Boolean).join(" · ") || "Route to be confirmed",
     stage: deal.status === "closed" ? "completed" : "quote",
-    stageLabel: deal.status === "closed" ? "Completed" : "With the desk",
+    stageLabel: deal.status === "closed" ? "Completed" : "Trade Negotiation",
     stageNote: "",
     shipment: "Not nominated",
     shipmentNote: "",

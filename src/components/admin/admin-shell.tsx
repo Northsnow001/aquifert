@@ -56,7 +56,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
 
   const groups: NavGroup[] = [
     { title: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: "dashboard" }] },
-    { title: "Content", items: [{ href: "/admin/site-content", label: "Website & hub pages", icon: "website" }] },
+    { title: "Content", items: [{ href: "/admin/site-content", label: "Content Management", icon: "website" }] },
     {
       title: "Publishing",
       items: [
@@ -130,7 +130,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
     {
       title: "Trade book",
       items: [
-        { href: "/admin/desk", label: flags.closeTrade ? "Closed Trade" : "Desk shortlists", icon: "desk", badge: deskWaiting ? `${deskWaiting} wait` : deskNav.total },
+        { href: "/admin/desk", label: flags.closeTrade ? "Trade Negotiation" : "Desk shortlists", icon: "desk", badge: deskWaiting ? `${deskWaiting} wait` : deskNav.total },
         ...(flags.execution ? [{ href: "/admin/desk/execution", label: "Trade execution", icon: "desk" as const, badge: executionLive }] : []),
         { href: "/admin/desk/matching", label: "Needs matching", icon: "inbox" },
         { href: "/admin/desk/negotiation", label: "Shortlist Negotiation", icon: "desk", badge: negotiating || undefined },

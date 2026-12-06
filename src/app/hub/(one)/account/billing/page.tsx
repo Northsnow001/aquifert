@@ -4,7 +4,8 @@ import { ArrowRight, Banknote, Building2, Clock, CreditCard, Download, ExternalL
 import { btnPrimary, btnSecondary, noticeOk } from "@/components/app/form";
 import { BillingNotice } from "@/components/hub/billing-notice";
 import { ManageBillingForm } from "@/components/hub/subscribe-form";
-import { AccountIntro, EmptyPanel, Panel, Tag, type TagTone } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { EmptyPanel, Panel, Tag, type TagTone } from "@/components/hub/kit";
 import { longDay } from "@/components/hub/plans/shared";
 import { cancelSubscription, resumeSubscription } from "@/app/hub/(one)/billing/actions";
 import { getHubAccess } from "@/lib/aq-modules/access";
@@ -81,8 +82,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="flex flex-col gap-6 pb-2">
-      <AccountIntro
-        description="The invoice for your AQ Analytics or AQ Zero subscription, the payments already taken, and cancellation when you want the plan to end."
+      <AppHeading
+        page="hubBilling"
+        variant="intro"
         actions={
           <Link href="/hub/contact?topic=Billing" className={btnSecondary}>
             <MessageSquare className="h-4 w-4" /> Talk to billing

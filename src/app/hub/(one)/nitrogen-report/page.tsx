@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { HubPageHeader, Disclaimer } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Disclaimer } from "@/components/hub/kit";
 import { NitrogenUsage } from "@/components/hub/nitrogen/usage-meter";
 import { NitrogenWorkspace, type ReportRow } from "@/components/hub/nitrogen/workspace";
 import { longDay, shortDay } from "@/components/hub/plans/shared";
@@ -30,13 +31,7 @@ export default async function NitrogenReportPage({ searchParams }: { searchParam
 
   return (
     <div className="flex flex-col gap-5 pb-2">
-      <HubPageHeader
-        eyebrow="AQ ONE"
-        title="Nitrogen Report"
-        tip="Answer six questions on one page about destination, products, tonnage, arrival months, shipment and packing. You get a branded AQ View brief to download as a PDF or send to the desk for a quote."
-        guide="nitrogen"
-        description="One page. Tell the desk what you need, where it goes and how it should ship. AI synthesis builds a branded AQ View intelligence brief you can download as a PDF."
-      />
+      <AppHeading page="hubNitrogen" guide="nitrogen" />
       <NitrogenUsage used={used} limit={limit} resets={resets} />
       <NitrogenWorkspace
         reports={rows}

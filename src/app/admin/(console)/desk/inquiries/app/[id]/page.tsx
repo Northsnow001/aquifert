@@ -55,7 +55,7 @@ export default async function AppInquiryPage({ params }: { params: Promise<{ id:
       <p className="mt-4 text-[13px] text-mid">
         This inquiry was typed into the hub. It is not an AI conversation, so there is no supplier thread yet.{" "}
         <Link href="/admin/desk" className="font-semibold text-blue no-underline">
-          Closed Trade
+          Trade Negotiation
         </Link>{" "}
         open when a WhatsApp enquiry has supplier quotes.
       </p>

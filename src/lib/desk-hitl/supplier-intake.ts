@@ -11,6 +11,13 @@ export const SLOT_LABEL: Record<QualitySlot | "firm_offer", string> = {
   firm_offer: "Firm offer",
 };
 
+/** Names the supplier sees on the form link. */
+export const FORM_SLOT_LABEL: Record<QualitySlot | "firm_offer", string> = {
+  ...SLOT_LABEL,
+  coa: "COA - Typical",
+  tds: "TDS - Typical",
+};
+
 /** What a complete document contains. The right-hand column is whatever the supplier left blank. */
 export const SLOT_TEMPLATE: Record<QualitySlot | "firm_offer", string[]> = {
   coa: ["Product", "Batch", "Quantity", "Sampled", "Origin", "Laboratory", "Results"],
@@ -56,4 +63,55 @@ export function fileHref(dealId: string, offerId: string, slot: QualitySlot | "f
 
 export function formPath(token: string) {
   return `/supply/${token}`;
+}
+
+export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+const IMAGE_BY_EXT: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+};
+
+/** Browsers often leave the type blank for a .docx. The file name fills that in. */
+export function resolveUploadType(filename: string, reported: string) {
+  const type = reported.trim().toLowerCase().split(";")[0]?.trim() ?? "";
+  if (type === "application/pdf" || type === DOCX_MIME || type.startsWith("image/")) return type;
+  const ext = filename.trim().toLowerCase().split(".").pop() ?? "";
+  if (ext === "pdf") return "application/pdf";
+  if (ext === "docx") return DOCX_MIME;
+  return IMAGE_BY_EXT[ext] ?? type;
+}
+
+export function uploadAllowed(slot: QualitySlot | "firm_offer", contentType: string) {
+  if (slot === "photos") return contentType.startsWith("image/") || contentType === "application/pdf";
+  if (slot === "coa" || slot === "tds") return contentType === "application/pdf" || contentType === DOCX_MIME || contentType.startsWith("image/");
+  return contentType === "application/pdf" || contentType.startsWith("image/");
+}
+
+export function uploadTypeError(slot: QualitySlot | "firm_offer") {
+  if (slot === "photos") return "Product photos should be an image or a PDF.";
+  if (slot === "coa" || slot === "tds") return "Use a PDF, a Word document (.docx), or an image.";
+  return "Use a PDF or an image (JPG, PNG, WebP, GIF).";
+}
+
+/** The WeChat openid on the suppliers table for this email. Names are not used. */
+export function supplierOpenIdForEmail(rows: { email: string; wechatOpenid?: string | null }[], email: string) {
+  const want = email.trim().toLowerCase();
+  if (!want.includes("@")) return "";
+  const hit = rows.find((row) => row.email.trim().toLowerCase() === want && row.wechatOpenid?.trim());
+  return hit?.wechatOpenid?.trim() ?? "";
+}
+
+/** The form link as a WeChat message. The same link as the email. No buyer price. */
+export function supplierFormWechatText(input: { kind: IntakeKind; again: boolean; reference: string; product: string; url: string }) {
+  const ask = input.kind === "quality"
+    ? `Please upload ${FORM_SLOT_LABEL.coa}, ${FORM_SLOT_LABEL.tds} and the product photos for ${input.product} on this form.`
+    : `Please upload your firm offer for ${input.product} on this form.`;
+  const lines = [`Aquifert — ${input.reference}`, ask];
+  if (input.again) lines.push("This is the same link as before.");
+  lines.push(input.url);
+  return lines.join("\n");
 }

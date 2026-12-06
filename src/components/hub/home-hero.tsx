@@ -20,7 +20,7 @@ const ACTIONS = [
 ];
 
 /** `hub` is the hub's centred greeting, without the shortcut buttons. */
-export function HomeHero({ name, variant = "dashboard" }: { name: string; variant?: "dashboard" | "hub" }) {
+export function HomeHero({ name, variant = "dashboard", line = "What do you want to check today?" }: { name: string; variant?: "dashboard" | "hub"; line?: string }) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [hint, setHint] = useState(0);
@@ -42,12 +42,12 @@ export function HomeHero({ name, variant = "dashboard" }: { name: string; varian
     <section className={`aq-rise flex flex-col items-center px-1 text-center ${hub ? "py-4" : "pb-2 pt-2 sm:pt-4"}`}>
       {hub ? (
         <h1 className="max-w-[18ch] text-[22px] font-normal leading-tight tracking-tight text-ink sm:max-w-none sm:text-[32px] sm:leading-[40px]">
-          Hi, <span translate="no">{first}</span>! What do you want to check today?
+          Hi, <span translate="no">{first}</span>! {line}
         </h1>
       ) : (
         <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[32px]">
           Hi, <span translate="no">{first}</span>.
-          <span className="block text-mid sm:inline"> What do you want to check today?</span>
+          <span className="block text-mid sm:inline"> {line}</span>
         </h1>
       )}
       <form

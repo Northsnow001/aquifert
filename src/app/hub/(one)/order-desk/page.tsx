@@ -11,6 +11,7 @@ import { resolvePort } from "@/lib/ports";
 import { getSession } from "@/lib/session";
 import { findZeroRegistration } from "@/lib/zero-interest";
 import { zeroSummary } from "@/lib/zero-types";
+import { pageHeading } from "@/lib/site-content/page-heading";
 
 export default async function OrderDeskPage({ searchParams }: { searchParams: Promise<{ tab?: string; product?: string; destination?: string }> }) {
   const [{ tab, product, destination }, user] = await Promise.all([searchParams, getSession()]);
@@ -21,13 +22,14 @@ export default async function OrderDeskPage({ searchParams }: { searchParams: Pr
   const zero = showZero && (tab === "zero" || (tab !== "desk" && !prefilled));
   const [registration, modules] = zero ? await Promise.all([user ? findZeroRegistration(user) : null, getAqModules()]) : [null, null];
   const allowances = modules ? await planAllowances(modules) : null;
+  const heading = await pageHeading("hubOrder");
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">Buy Fertiliser</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">{heading.title}</h1>
         <p className="mt-1 text-[15.5px] text-mid">
-          {zero ? "Supplier-cost buying with a fixed operations fee. Register now for the pilot." : "Your enquiry goes directly to the Aquifert trading desk."}
+          {zero ? heading.tip : heading.description}
         </p>
       </div>
 

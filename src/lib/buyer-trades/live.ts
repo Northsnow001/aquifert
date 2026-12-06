@@ -32,7 +32,7 @@ function stageOf(status: string): { stage: MemberStage; label: string } {
   if (status === "lost" || status === "expired") return { stage: "completed", label: "Closed" };
   if (status === "closed" || status === "won") return { stage: "completed", label: "Completed" };
   if (status === "firm_interest" || status === "firm_offer_sent") return { stage: "confirmed", label: "Confirmed" };
-  return { stage: "quote", label: "With the desk" };
+  return { stage: "quote", label: "Trade Negotiation" };
 }
 
 const SENT_DOCS: { kind: MemberDoc["kind"]; name: string; sent: (deal: DeskDeal) => boolean; at: (deal: DeskDeal) => string | null | undefined }[] = [

@@ -4,6 +4,7 @@ import { fmtMTFull, fmtPct, PACE_META } from "@/lib/aq-analytics/contracts";
 import { countryPanel } from "@/lib/aq-analytics/queries";
 import { getAqAnalytics } from "@/lib/aq-analytics/store";
 import { qtyOf } from "@/lib/aq-analytics/types";
+import { pageHeading } from "@/lib/site-content/page-heading";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export default async function MyMarketPage({ searchParams }: { searchParams: Pro
           / {country}
         </p>
         <h2 className="text-[28px] font-semibold tracking-[-0.02em]">
-          {country} · import market
+          {country} · {(await pageHeading("hubMarket")).title}
         </h2>
         <p className="text-[14px] text-mid">
           {pace?.pctVsAvg != null

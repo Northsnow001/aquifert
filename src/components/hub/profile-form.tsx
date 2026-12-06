@@ -25,7 +25,7 @@ function Field({ label, children, className = "" }: { label: string; children: R
   );
 }
 
-export function ProfileForm({ user, saved }: { user: SessionUser; saved: boolean }) {
+export function ProfileForm({ user, saved, title = "Profile details" }: { user: SessionUser; saved: boolean; title?: string }) {
   const [state, action, pending] = useActionState(updateProfile, {} as ProfileState);
   const [country, setCountry] = useState(user.country === "United Kingdom (UK)" ? "United Kingdom" : (user.country ?? ""));
   const name = splitName(user);
@@ -44,7 +44,7 @@ export function ProfileForm({ user, saved }: { user: SessionUser; saved: boolean
       ) : null}
 
       <section className="aq-card p-5 md:p-6">
-        <h2 className="text-[17px] font-semibold text-ink">Profile details</h2>
+        <h2 className="text-[17px] font-semibold text-ink">{title}</h2>
         <p className="mt-0.5 text-[15px] text-mid">How the desk addresses you and where replies go.</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <Field label="First name">

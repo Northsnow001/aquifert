@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { btnSecondary } from "@/components/app/form";
-import { EmptyPanel, HubPageHeader } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { EmptyPanel } from "@/components/hub/kit";
 import { LibraryCard } from "@/components/hub/library/library-card";
 import { LibraryControls } from "@/components/hub/library/library-controls";
 import { LibraryPagination } from "@/components/hub/library/library-pagination";
@@ -30,12 +31,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="flex flex-col pb-2">
-      <HubPageHeader
-        title="Library - Reports & Analysis"
-        description="Weekly market reports and research from the Aquifert desk."
-        tip="Every report and research file the desk publishes. Files outside your plan stay listed so you can see what an upgrade includes."
-        guide="library"
-      />
+      <AppHeading page="hubLibrary" guide="library" />
 
       <LibraryControls
         filters={filters}

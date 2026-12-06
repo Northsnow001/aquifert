@@ -4,7 +4,8 @@ import { Activity, ArrowRight, Minus, Newspaper, RadioTower, TrendingDown, Trend
 import { momentumOf, num, param, shiftDays, signedPct, TONE_TEXT, type SearchParams } from "@/components/hub/analytics/format";
 import { SignalTable } from "@/components/hub/analytics/signal-table";
 import { AsOf, RangeBar, SegLinks } from "@/components/hub/analytics/ui";
-import { Disclaimer, EmptyPanel, HubPageHeader, Panel, Sparkline, StatTile, Tag, ToneBadge } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Disclaimer, EmptyPanel, Panel, Sparkline, StatTile, Tag, ToneBadge } from "@/components/hub/kit";
 import { LockedScreen } from "@/components/hub/locked-screen";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { getPrefs } from "@/lib/aq-modules/members";
@@ -35,7 +36,7 @@ export default async function SignalProPage({ searchParams }: { searchParams: Pr
   if (!asOf) {
     return (
       <div className="flex flex-col gap-5 pb-2">
-        <HubPageHeader eyebrow="AQ Analytics" title="AQ Signal" tip="Signal windows measure each price series back from the latest desk price." />
+        <AppHeading page="hubAnalyticsSignal" />
         <EmptyPanel title="Signals start with the first prices" body="Once the desk publishes benchmark prices, every series gets 7 to 180-day windows with momentum and the drivers behind each move." />
       </div>
     );
@@ -63,11 +64,8 @@ export default async function SignalProPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="flex flex-col gap-5 pb-2">
-      <HubPageHeader
-        eyebrow="AQ Analytics"
-        title="AQ Signal"
-        description="Rolling windows up to 180 days on every tracked series: how far each price moved, whether the move is building or fading, and what drove it."
-        tip="Each window runs back from the latest desk price. Range position shows where today's price sits between the window low (0) and high (100). Momentum compares the move in the recent half of the window with the earlier half."
+      <AppHeading
+        page="hubAnalyticsSignal"
         actions={<SegLinks label="Signal window" items={PRO_WINDOWS.map((w) => ({ href: `?w=${w}`, label: `${w}D`, title: `${w} days`, active: w === days }))} />}
       />
 

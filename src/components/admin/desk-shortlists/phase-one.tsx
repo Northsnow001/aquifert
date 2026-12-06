@@ -441,7 +441,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           <Field caption="Load port" value={values.loadPort} empty={!values.loadPort.trim()} onChange={(value) => set("loadPort", value)} />
           <Field caption="Discharge" value={values.dischargePort} onChange={(value) => set("dischargePort", value)} />
           <Field caption="Origin" value={values.origin} onChange={(value) => set("origin", value)} />
-          <Field caption="Shipment window" value={values.shipping} onChange={(value) => set("shipping", value)} />
+          <Field caption="Shipping window" value={values.shipping} onChange={(value) => set("shipping", value)} />
           <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--ds-muted)" }}>PAYMENT</p>
           <label className="ds-field">Payment terms<textarea value={values.paymentTerms} onChange={(event) => set("paymentTerms", event.target.value)} /></label>
           <label className="ds-field">Additional information<textarea value={values.additionalInformation} onChange={(event) => set("additionalInformation", event.target.value)} /></label>
@@ -466,6 +466,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           <label className="ds-field">Personal note<textarea value={note} onChange={(event) => setNote(event.target.value)} /></label>
           <div>
             <p style={{ fontWeight: 700, marginBottom: 8 }}>Pack files for the buyer</p>
+            <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>COA and TDS from the selected supplier are attached here and go out with the firm offer. Remove one if it should not be sent.</p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
               <label className="ds-field">Type<select value={kind} onChange={(event) => setKind(event.target.value as FoAttachmentKind)}>{FO_ATTACHMENT_KINDS.map((item) => <option key={item} value={item}>{FO_ATTACHMENT_LABEL[item]}</option>)}</select></label>
               <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" disabled={pending || closed} onChange={(event) => {

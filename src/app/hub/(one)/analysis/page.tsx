@@ -3,11 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Radio } from "lucide-react";
 import { btnSecondary } from "@/components/app/form";
-import { Disclaimer, EmptyPanel, FeedThumb, HubPageHeader, Tag, ToneBadge } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Disclaimer, EmptyPanel, FeedThumb, Tag, ToneBadge } from "@/components/hub/kit";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { publishedAnalysis } from "@/lib/aq-modules/store";
 import { productOf, THUMBS, TELEX_PRODUCTS, toneOf, type AnalysisNote, type TelexProduct } from "@/lib/aq-modules/types";
 import { excerpt, formatDay, plainText } from "@/lib/content-types";
+import { pageHeading } from "@/lib/site-content/page-heading";
 
 export const metadata: Metadata = { title: "AQ View" };
 export const dynamic = "force-dynamic";
@@ -74,16 +76,10 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto max-w-5xl pb-2">
-      <HubPageHeader
-        eyebrow="AQ ONE Free plan"
-        title="AQ View"
-        description={
-          notes[0]
-            ? `What a move means, not just what happened. The desk's interpretation for buyers, with what to watch next. Latest note ${formatDay(notes[0].note.publishedAt)}.`
-            : "What a move means, not just what happened. The desk's interpretation for buyers, with what to watch next."
-        }
-        tip="The Telex reports what happened. AQ View notes explain why it matters, who it affects and what would change the picture. Each note links back to the flashes it interprets."
+      <AppHeading
+        page="hubAnalysis"
         guide="analysis"
+        description={`${(await pageHeading("hubAnalysis")).description}${notes[0] ? ` Latest note ${formatDay(notes[0].note.publishedAt)}.` : ""}`}
         actions={
           <Link href="/hub/telex" className={btnSecondary}>
             <Radio className="h-4 w-4" /> TELEX

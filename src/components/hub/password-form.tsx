@@ -6,7 +6,7 @@ import { CheckCircle2, CircleAlert, Eye, EyeOff } from "lucide-react";
 import { updatePassword, type PasswordState } from "@/app/(auth)/actions";
 import { btnPrimary, btnSecondary, fieldClass, hintClass, labelClass, noticeError, noticeOk } from "@/components/app/form";
 
-export function PasswordForm() {
+export function PasswordForm({ title = "Update password", description = "Choose a strong password to keep your account secure." }: { title?: string; description?: string }) {
   const [state, action, pending] = useActionState(updatePassword, {} as PasswordState);
   const [show, setShow] = useState(false);
 
@@ -24,8 +24,8 @@ export function PasswordForm() {
         </p>
       ) : null}
       <section className="aq-card p-5 md:p-6">
-        <h2 className="text-[17px] font-semibold text-ink">Update password</h2>
-        <p className="mt-0.5 text-[15px] text-mid">Choose a strong password to keep your account secure.</p>
+        <h2 className="text-[17px] font-semibold text-ink">{title}</h2>
+        {description ? <p className="mt-0.5 text-[15px] text-mid">{description}</p> : null}
         <div className="mt-5 flex flex-col gap-4">
           <label className="block">
             <span className={labelClass}>New password</span>

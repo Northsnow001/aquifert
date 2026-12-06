@@ -6,6 +6,7 @@ import { CsvButton } from "@/components/admin/aq-analytics/csv-button";
 import { input } from "@/components/admin/ui";
 import { fmtMTFull, fmtPct, stageOf } from "@/lib/aq-analytics/contracts";
 import { board, enquiryBoard } from "@/lib/aq-analytics/queries";
+import { AppHeading } from "@/components/hub/app-heading";
 import { qtyOf } from "@/lib/aq-analytics/types";
 
 export const dynamic = "force-dynamic";
@@ -30,10 +31,7 @@ export default async function FreightBoardPage({
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-[28px] font-semibold tracking-[-0.02em]">Freight board</h2>
-          <p className="text-[14px] text-mid">Every imported enquiry, combined unless you pick one report. Aggregates need at least three observations.</p>
-        </div>
+        <AppHeading page="hubFreightBoard" variant="plain" />
         <CsvButton
           filename={`aq-freight-board-${data.now}.csv`}
           rows={data.rows.map((row) => ({

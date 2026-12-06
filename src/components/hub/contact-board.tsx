@@ -12,7 +12,7 @@ const WHATSAPP = "https://wa.me/447401608015?text=" + encodeURIComponent("Hello 
 
 type View = "cards" | "meeting" | "message";
 
-export function ContactBoard({ name, email, topic = "" }: { name: string; email: string; topic?: string }) {
+export function ContactBoard({ name, email, topic = "", title = "Trade Desk", intro = "Choose how you want to reach the Aquifert Trade Desk." }: { name: string; email: string; topic?: string; title?: string; intro?: string }) {
   const [view, setView] = useState<View>(topic ? "message" : "cards");
   const [about, setAbout] = useState(topic);
   const [sent, setSent] = useState<"remote" | "local" | null>(null);
@@ -32,8 +32,8 @@ export function ContactBoard({ name, email, topic = "" }: { name: string; email:
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">Trade Desk</h1>
-        <p className="mt-1 text-[15.5px] text-mid">Choose how you want to reach the Aquifert Trade Desk.</p>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">{title}</h1>
+        <p className="mt-1 text-[15.5px] text-mid">{intro}</p>
       </div>
 
       <div className="aq-stagger grid gap-3 sm:grid-cols-2">

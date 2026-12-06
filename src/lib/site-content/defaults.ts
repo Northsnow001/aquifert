@@ -1,5 +1,6 @@
 import { MEMBERSHIP_OFFERS, type MembershipOffer } from "@/lib/aq-modules/membership";
 import { moduleInfo, type ModuleKey } from "@/lib/aq-modules/types";
+import { APP_PAGES, type AppPageKey } from "@/lib/site-content/app-pages";
 import type { SiteContent } from "@/lib/site-content/schema";
 import { SITE_SHARE_DESCRIPTION } from "@/lib/site-share";
 
@@ -27,6 +28,10 @@ const BALANCE = moduleDefaults("supply-demand");
 const BRIEFING = moduleDefaults("briefing");
 const ALERTS = moduleDefaults("alerts");
 const ANALYTICS = offer("analytics");
+
+const APP_PAGE_DEFAULTS = Object.fromEntries(
+  APP_PAGES.map((page) => [page.key, { heading: { eyebrow: page.eyebrow, title: page.title, description: page.description, tip: page.tip } }]),
+) as unknown as Pick<SiteContent, AppPageKey>;
 
 /** The wording the site launched with. Saved edits replace it section by section; "Reset" brings it back. */
 export const DEFAULT_SITE_CONTENT: SiteContent = {
@@ -568,4 +573,5 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     },
     _order: ["plan", "crossSell", "closing"],
   },
+  ...APP_PAGE_DEFAULTS,
 };

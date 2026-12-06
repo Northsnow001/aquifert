@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Activity, Archive, ArrowLeftRight, ArrowRight, Bot, Calculator, CalendarClock, Crown, FileStack, FlaskConical, Lock, Newspaper, PhoneCall, Radio, Unlock } from "lucide-react";
 import { btnPrimary, btnSecondary } from "@/components/app/form";
-import { AccountIntro, Panel, Tag } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Panel, Tag } from "@/components/hub/kit";
+import { pageHeading } from "@/lib/site-content/page-heading";
 import { AllowanceRow, IncludedRow } from "@/components/hub/plans/allowance-row";
 import { planAllowances } from "@/components/hub/plans/load";
 import { longDay, shortDay } from "@/components/hub/plans/shared";
@@ -38,7 +40,7 @@ export default async function PlanUsagePage() {
 
   return (
     <div className="flex flex-col gap-6 pb-2">
-      <AccountIntro description={`Metered allowances reset on ${longDay(resetDate)}. Reading is always unlimited.`} />
+      <AppHeading page="hubUsage" variant="intro" description={`Metered allowances reset on ${longDay(resetDate)}. ${(await pageHeading("hubUsage")).description}`} />
 
       <section className="aq-card aq-rise relative overflow-hidden p-5 md:p-6">
         <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-teal-100/60 blur-2xl" aria-hidden />

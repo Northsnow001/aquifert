@@ -6,6 +6,7 @@ import { refreshStaleMarketData } from "@/lib/freight-desk/market";
 import { activePorts, getFreightDesk, monthlyUsage, nextReset } from "@/lib/freight-desk/store";
 import { planLimit } from "@/lib/freight-desk/types";
 import { getSession } from "@/lib/session";
+import { pageHeading } from "@/lib/site-content/page-heading";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export default async function FreightPage() {
   return (
     <Suspense fallback={<p className="text-sm text-mid">Loading calculator…</p>}>
       <FreightCalculator
+        heading={await pageHeading("hubFreightCalc")}
         ports={activePorts(desk)}
         bunkers={settings.showBunkerBar ? desk.bunker.prices : []}
         defaultBunker={desk.bunker.prices[0]?.price ?? 700}

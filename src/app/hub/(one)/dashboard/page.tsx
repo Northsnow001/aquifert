@@ -25,6 +25,7 @@ import { needsProductOnboarding, productPlan } from "@/lib/onboarding/gate";
 import { answerTerms, feedIsPersonal, matchesFeed } from "@/lib/onboarding/questions";
 import { getOnboardingQuestions } from "@/lib/onboarding/store";
 import { getNetbackDesk, netbackUsage } from "@/lib/netback-desk/store";
+import { pageHeading } from "@/lib/site-content/page-heading";
 import { planLimit as netbackLimit } from "@/lib/netback-desk/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -96,7 +97,7 @@ export default async function DashboardPage() {
   return (
     <div className="flex flex-col gap-6 pb-2">
       <div>
-        <HomeHero name={user.name} />
+        <HomeHero name={user.name} line={(await pageHeading("hubDashboard")).title} />
         <p className="mt-1 text-center text-[14.5px] text-mid">
           <Tag tone="teal" className="mr-1.5 align-middle">
             {PLAN_LABEL[user.plan]} plan

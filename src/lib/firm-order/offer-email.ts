@@ -53,7 +53,7 @@ function firmOfferFields(order: FirmOrderDraft): OfferLine[] {
     { label: "Packing", value: packing },
     { label: "Destination", value: destination },
     { label: "Free Days", value: FREE_DAYS },
-    { label: "Shipment Period", value: shipment },
+    { label: "Shipping window", value: shipment },
     { label: "Price", value: price },
     { label: "Inspection", value: INSPECTION },
     { label: "Insurance", value: insurance },

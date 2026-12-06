@@ -13,6 +13,7 @@ import { publishedTelex } from "@/lib/aq-modules/telex";
 import { productOf, TELEX_PRODUCTS, type AnalysisNote } from "@/lib/aq-modules/types";
 import { deskNow, formatDay } from "@/lib/content-types";
 import { feedViewCookie, parseFeedView, type FeedView } from "@/lib/feed-view";
+import { pageHeading } from "@/lib/site-content/page-heading";
 import { getHubContent, sortHedge } from "@/lib/hub-content";
 import { answerTerms, feedIsPersonal, matchesFeed } from "@/lib/onboarding/questions";
 import { getOnboardingQuestions } from "@/lib/onboarding/store";
@@ -82,7 +83,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-6 pb-2">
-      <HomeHero name={user.name} variant="hub" />
+      <HomeHero name={user.name} variant="hub" line={(await pageHeading("hubHome")).title} />
       <HubFreeStrip />
 
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start">

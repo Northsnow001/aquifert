@@ -4,6 +4,7 @@ import { PLAN_COMPARE, PLANS } from "@/lib/aq-analytics/contracts";
 import { isAdminUser } from "@/lib/admin-access";
 import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/lib/session";
+import { AppHeading } from "@/components/hub/app-heading";
 
 const OFFER = { standard: "sprout", premium: "harvest", enterprise: "scale" } as const;
 
@@ -18,9 +19,8 @@ export default async function PlansPage() {
   const trades = Boolean(user && isAdminUser(user));
   return (
     <>
-      <div className="text-center">
-        <h2 className="text-[28px] font-semibold tracking-[-0.02em]">Plans & access</h2>
-        <p className="mx-auto mt-1 max-w-xl text-[14px] text-mid">Annual membership, billed by Stripe. The plan you are on is marked. Choosing another opens checkout for that plan.</p>
+      <div className="text-center [&_h2]:mx-auto [&_p]:mx-auto">
+        <AppHeading page="hubPlansAccess" variant="plain" />
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {PLANS.map((plan) => (

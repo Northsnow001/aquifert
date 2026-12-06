@@ -82,7 +82,7 @@ export async function acceptIntoExecution(deal: DeskDeal, actor: string, options
   if (!bundle.events.some((row) => row.deal_id === deal.id && row.step === 1)) {
     bundle.events.push({ id: `trk-${deal.id}-1`, deal_id: deal.id, step: 1, at: now(), note: supplierDocs ? "Supplier documents received" : "Quote accepted", moved_by: actor });
   }
-  bundle.audits.push({ id: idOf("aud"), deal_id: deal.id, stage: "trade_execution", area: "Closed Trade", at: now(), channel: "Desk", actor, what: supplierDocs ? "Moved to Trade execution" : "Quote accepted", detail: supplierDocs ? "The supplier form was sent again and a file came back, so the trade is now on Trade execution." : "The trade moved to Trade execution at step 1." });
+  bundle.audits.push({ id: idOf("aud"), deal_id: deal.id, stage: "trade_execution", area: "Trade Negotiation", at: now(), channel: "Desk", actor, what: supplierDocs ? "Moved to Trade execution" : "Quote accepted", detail: supplierDocs ? "The supplier form was sent again and a file came back, so the trade is now on Trade execution." : "The trade moved to Trade execution at step 1." });
   if (!(await saveBundle(bundle))) return { error: UNSAVED };
   if (!notify) return { ok: true as const };
   const next = {

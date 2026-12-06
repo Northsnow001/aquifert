@@ -142,11 +142,11 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
   );
   return (
     <div className="aq-trade flex flex-col gap-5">
-      <Breadcrumb items={[{ label: "Closed Trade", to: "/admin/desk" }, { label: trade.reference, mono: true }]} />
+      <Breadcrumb items={[{ label: "Trade Negotiation", to: "/admin/desk" }, { label: trade.reference, mono: true }]} />
       <DeskTradeHeader trade={trade} />
       {focusThread ? threadPanel : null}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList aria-label="Closed Trade sections">
+        <TabsList aria-label="Trade Negotiation sections">
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="history">History and audit</TabsTrigger>
         </TabsList>
@@ -170,7 +170,7 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
             onDownload={download}
             people={peopleOnTrade(deal).map((person) => ({ initials: person.name.slice(0, 2).toUpperCase(), name: person.name, role: person.role }))}
             groups={[
-              { title: "Closed Trade", accent: "blue", events: deal.messages.map((message) => ({ id: message.id, at: whenLondon(message.at), channel: message.channel === "whatsapp" ? "WhatsApp" : message.channel === "email" ? "Email" : "Desk", actor: message.from, what: message.text, area: "Closed Trade" })) },
+              { title: "Trade Negotiation", accent: "blue", events: deal.messages.map((message) => ({ id: message.id, at: whenLondon(message.at), channel: message.channel === "whatsapp" ? "WhatsApp" : message.channel === "email" ? "Email" : "Desk", actor: message.from, what: message.text, area: "Trade Negotiation" })) },
               { title: "Trade execution", accent: "green", events: audits.map((row) => ({ id: row.id, at: whenLondon(row.at), channel: row.channel === "email" ? "Email" : "Desk", actor: row.actor || "Desk", what: row.what, detail: row.detail || undefined, area: "Trade execution" })) },
             ]}
           />

@@ -1,10 +1,11 @@
 import "server-only";
 
 import type { Metadata } from "next";
+import type { AppPageKey } from "@/lib/site-content/app-pages";
 import { SITE_SCHEMA, type SitePageKey } from "@/lib/site-content/schema";
 import { getSiteContent } from "@/lib/site-content/store";
 
-type EditablePage = Exclude<SitePageKey, "global" | "aqZero" | "aqAnalytics">;
+type EditablePage = Exclude<SitePageKey, "global" | "aqZero" | "aqAnalytics" | AppPageKey>;
 
 const SHARE_IMAGE = "/media/hero-ship-containers.jpg";
 

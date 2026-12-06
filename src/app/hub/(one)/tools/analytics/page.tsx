@@ -5,6 +5,7 @@ import { WorldBoard } from "@/components/admin/aq-analytics/world-board";
 import { fmtMTFull, fmtPct, PACE_META } from "@/lib/aq-analytics/contracts";
 import { aqView, arcs, board, mapKpis, paceByCountry } from "@/lib/aq-analytics/queries";
 import { getAqAnalytics } from "@/lib/aq-analytics/store";
+import { AppHeading } from "@/components/hub/app-heading";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +26,7 @@ export default async function IntelligenceMapPage({
   ]);
   return (
     <>
-      <div>
-        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-dim">Freight analytics</p>
-        <h2 className="text-[28px] font-semibold tracking-[-0.02em]">Global intelligence map</h2>
-        <p className="text-[14px] text-mid">Following your markets. Click a country to open its intelligence panel.</p>
-      </div>
+      <AppHeading page="hubMap" variant="plain" />
       <FilterBar action="/hub/tools/analytics" values={params} products={options.options.products} origins={options.options.origins} destinations={options.options.destinations} />
       <KpiGrid>
         <KpiCard label="Stage 1 · quantity enquired" value={fmtMTFull(kpis.enquiredMt30d)} hint={fmtPct(kpis.enquiredWowPct)} />

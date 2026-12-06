@@ -28,6 +28,8 @@ export type DeskFoPack = {
   /** Matt confirmed the supplier OK’d this FO (WeChat until WF2 is wired). */
   supplierConfirmedAt: string | null;
   supplierConfirmedBy: string | null;
+  /** Supplier file time already placed on the pack. A removal stays off until a newer file arrives. */
+  seenQuality?: Partial<Record<"coa" | "tds", string>>;
 };
 
 /** Proforma parked on the deal for Matt. Buyer never sees this until he sends it. */

@@ -65,10 +65,10 @@ export function AnalyticsTabs() {
   return <TabRow items={ANALYTICS} current={analyticsId(pathname)} />;
 }
 
-export function ToolsHeading() {
+export function ToolsHeading({ title = "AQ Trader Tools" }: { title?: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h1 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">AQ Trader Tools</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">{title}</h1>
       <span className="rounded-full border border-border bg-s2 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-mid">Beta</span>
     </div>
   );

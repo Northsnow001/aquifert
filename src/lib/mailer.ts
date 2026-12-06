@@ -24,6 +24,7 @@ export type MailKind =
   | "supplier-message"
   | "supplier-quality-request"
   | "supplier-firm-offer-request"
+  | "buyer-quality-docs"
   | "sales-contract-buyer"
   | "negotiation-desk"
   | "supplier-wechat-invite"

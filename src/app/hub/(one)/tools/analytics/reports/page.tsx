@@ -5,6 +5,7 @@ import { btnSecondary, input } from "@/components/admin/ui";
 import { fmtDayYear, fmtMTFull, fmtPct } from "@/lib/aq-analytics/contracts";
 import { dataNow, marketReport } from "@/lib/aq-analytics/queries";
 import { getAqAnalytics } from "@/lib/aq-analytics/store";
+import { AppHeading } from "@/components/hub/app-heading";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +17,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const [now, report] = await Promise.all([dataNow(), marketReport(market, period)]);
   return (
     <>
-      <div>
-        <h2 className="text-[28px] font-semibold tracking-[-0.02em]">Reports</h2>
-        <p className="text-[14px] text-mid">A report written for your markets from the latest enquiries, lineups, shipments and AQ View commentary.</p>
-      </div>
+      <AppHeading page="hubReports" variant="plain" />
       <form method="get" className="flex flex-wrap gap-2">
         <select name="market" defaultValue={market} className={`${input} h-10 w-44`}>
           {state.markets.countries.map((item) => (

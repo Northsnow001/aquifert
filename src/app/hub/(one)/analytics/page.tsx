@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Lock } from "lucide-react";
-import { HubPageHeader, Tag } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Tag } from "@/components/hub/kit";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { MODULES, PLAN_LABEL } from "@/lib/aq-modules/types";
 
@@ -12,12 +13,7 @@ export default async function AnalyticsHome() {
   const { modules, can } = await getHubAccess();
   return (
     <div className="flex flex-col gap-5 pb-2">
-      <HubPageHeader
-        eyebrow="AQ Analytics"
-        title="AQ Analytics"
-        description="The desk's deeper data: the full Telex wire, price series, signals, freight, balances, the weekly briefing and your price alerts."
-        tip="Each module unlocks with your plan. Open a locked module to see what it covers and how to add it."
-      />
+      <AppHeading page="hubAnalytics" />
       <div className="aq-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {MODULES.map((item) => {
           const open = can(item.key);

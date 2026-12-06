@@ -1,7 +1,9 @@
 /**
- * The editable public website. One definition drives the admin editor, saving and validation,
- * and the shape the public pages read. Every value is a string; lists hold rows of strings.
+ * The editable public website and the signed-in app. One definition drives the admin editor, saving and validation,
+ * and the shape the pages read. Every value is a string; lists hold rows of strings.
  */
+
+import { APP_PAGES, type AppPageKey } from "@/lib/site-content/app-pages";
 
 type Base = { label: string; hint?: string; required?: boolean };
 
@@ -20,7 +22,7 @@ export type Field = LeafField | ListField;
 /** `hideable` sections can be switched off on the page without losing their content; `pinned` ones stay put when the rest are reordered. */
 export type SectionSchema = { label: string; description?: string; hideable: boolean; pinned?: boolean; fields: Record<string, Field> };
 /** `reorderable` pages store their section order in `_order`. */
-export type PageSchema = { label: string; path: string | null; description: string; area?: "site" | "hub"; reorderable?: boolean; sections: Record<string, SectionSchema> };
+export type PageSchema = { label: string; path: string | null; description: string; area?: "site" | "hub" | "app"; reorderable?: boolean; sections: Record<string, SectionSchema> };
 
 type Opts = { hint?: string; required?: boolean };
 
@@ -48,7 +50,7 @@ const seo = () =>
     "What Google, LinkedIn and WhatsApp show for this page.",
     {
       title: text("Page title", { max: 160, required: true, hint: "Shown in the browser tab and as the Google headline. Aim for under 65 characters." }),
-      description: long("Description", { max: 400, rows: 3, required: true, hint: "Shown under the Google headline. Aim for under 160 characters." }),
+      description: long("Description", { max: 600, rows: 5, required: true, hint: "Shown under the Google headline. Aim for under 160 characters." }),
     },
     { hideable: false },
   );
@@ -148,6 +150,23 @@ const closingBanner = () =>
     ...button("primary"),
     ...button("secondary"),
   });
+
+const appPageSchema = (page: (typeof APP_PAGES)[number]) => ({
+  label: page.label,
+  path: page.path,
+  description: page.about,
+  area: "app" as const,
+  sections: {
+    heading: section("Page heading", "The title and introduction on this page.", {
+      eyebrow: text("Small heading", { max: 80, hint: "Leave empty to hide it." }),
+      title: text("Title", { max: 160, required: true }),
+      description: long("Introduction", { max: 800, rows: 3, hint: "Leave empty to hide it." }),
+      tip: long("Help tip", { max: 800, rows: 3, hint: "Shown beside the title where this page has a help tip. Leave empty to hide it." }),
+    }, { hideable: false }),
+  },
+});
+
+const APP_PAGE_SCHEMA = Object.fromEntries(APP_PAGES.map((page) => [page.key, appPageSchema(page)])) as { [K in AppPageKey]: ReturnType<typeof appPageSchema> };
 
 export const SITE_SCHEMA = {
   home: {
@@ -541,6 +560,7 @@ export const SITE_SCHEMA = {
       }),
     },
   },
+  ...APP_PAGE_SCHEMA,
 } satisfies Record<string, PageSchema>;
 
 export type SitePageKey = keyof typeof SITE_SCHEMA;

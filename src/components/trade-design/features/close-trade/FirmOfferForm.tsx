@@ -36,7 +36,7 @@ export function FirmOfferForm({ trade }: { trade: DeskTrade }) {
         <Field label="Load port" htmlFor="fo-port"><Input id="fo-port" placeholder="Required" aria-invalid="true" className="border-amber-line" /></Field>
         <Field label="Discharge / basis" htmlFor="fo-discharge"><Input id="fo-discharge" defaultValue={trade.destination} /></Field>
         <Field label="Origin" htmlFor="fo-origin"><Input id="fo-origin" defaultValue={trade.origin} /></Field>
-        <Field label="Shipment window" htmlFor="fo-window"><Input id="fo-window" defaultValue={trade.shipment} /></Field>
+        <Field label="Shipping window" htmlFor="fo-window"><Input id="fo-window" defaultValue={trade.shipment} /></Field>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
         <Field label="Payment" htmlFor="fo-payment"><Input id="fo-payment" defaultValue={trade.payment} /></Field>

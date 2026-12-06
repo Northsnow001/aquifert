@@ -1,7 +1,7 @@
 "use server";
 
 import { acceptSupplierUpload, findIntake } from "@/lib/desk-hitl/supplier-intake-store";
-import { SLOT_LABEL, SLOT_TEMPLATE } from "@/lib/desk-hitl/supplier-intake";
+import { FORM_SLOT_LABEL, resolveUploadType, SLOT_TEMPLATE } from "@/lib/desk-hitl/supplier-intake";
 
 export async function submitSupplierForm(formData: FormData): Promise<{ ok: true; received: string[] } | { ok: false; message: string }> {
   const token = String(formData.get("token") || "");
@@ -17,13 +17,13 @@ export async function submitSupplierForm(formData: FormData): Promise<{ ok: true
       token,
       slot,
       filename: file.name || `${slot}.pdf`,
-      contentType: (file.type || "").toLowerCase(),
+      contentType: resolveUploadType(file.name || "", file.type || ""),
       bytes: new Uint8Array(await file.arrayBuffer()),
       fields,
       note: String(formData.get(`${slot}:note`) || ""),
     });
     if ("error" in result) return { ok: false, message: result.error };
-    received.push(SLOT_LABEL[slot]);
+    received.push(FORM_SLOT_LABEL[slot]);
   }
   if (received.length === 0) return { ok: false, message: "Add at least one file. You can come back to this same link for the others." };
   return { ok: true, received };

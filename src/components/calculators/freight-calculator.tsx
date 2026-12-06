@@ -66,6 +66,7 @@ export function FreightCalculator({
   cargoPremiums,
   iranLabel,
   usage: initialUsage,
+  heading = { title: "Freight Calculator — Dry Bulk Voyage Estimate", description: "Freight Rate · Route & Voyage Days · Cost Breakdown · Benchmark Check" },
 }: {
   ports: PortRecord[];
   bunkers: { city: string; price: number }[];
@@ -74,6 +75,7 @@ export function FreightCalculator({
   cargoPremiums: Record<string, number>;
   iranLabel: string;
   usage: Usage;
+  heading?: { title: string; description: string };
 }) {
   const params = useSearchParams();
   const router = useRouter();
@@ -159,8 +161,8 @@ export function FreightCalculator({
   return (
     <section className="space-y-4">
       <div>
-        <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">Freight Calculator — Dry Bulk Voyage Estimate</h1>
-        <p className="mt-1 text-sm text-mid">Freight Rate · Route & Voyage Days · Cost Breakdown · Benchmark Check</p>
+        <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">{heading.title}</h1>
+        {heading.description ? <p className="mt-1 text-sm text-mid">{heading.description}</p> : null}
         <p className="mt-2 max-w-3xl text-[13.5px] leading-relaxed text-dim">
           Designed for handymax, supra and panamax vessels on mainstream bulk fertiliser routes. For coaster, short-sea, or non-standard voyages, outputs will be unreliable and should not be used for commercial decisions.
         </p>

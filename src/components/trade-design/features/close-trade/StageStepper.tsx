@@ -3,7 +3,7 @@ import { cn } from '@/components/trade-design/cn';
 
 /** Two-step stepper: Close trade (current) → Trade execution. */
 export function StageStepper({ current }: { current: 1 | 2 }) {
-  const steps = ['Closed Trade', 'Trade execution'];
+  const steps = ['Trade Negotiation', 'Trade execution'];
   return (
     <ol className="grid grid-cols-2 rounded-card border border-line bg-white p-4" aria-label="Trade stages">
       {steps.map((label, i) => {

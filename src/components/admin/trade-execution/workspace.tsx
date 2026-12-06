@@ -196,7 +196,7 @@ function toTrade(input: { deal: DeskDeal; step: number | null; visible: Record<s
   });
   const buyer = buyerLabel(deal);
   const history: AuditEvent[] = [
-    ...deal.messages.map((message) => ({ id: message.id, at: message.at, channel: asChannel(message.channel), actor: message.from === "buyer" ? buyer : "Desk", what: message.text, area: "Closed Trade" })),
+    ...deal.messages.map((message) => ({ id: message.id, at: message.at, channel: asChannel(message.channel), actor: message.from === "buyer" ? buyer : "Desk", what: message.text, area: "Trade Negotiation" })),
     ...audits.map((row) => ({ id: row.id, at: row.at, channel: asChannel(row.channel), actor: row.actor || "Desk", what: row.what, detail: row.detail || undefined, area: row.area || "Trade execution" })),
   ];
   const follow = deal.followUp;

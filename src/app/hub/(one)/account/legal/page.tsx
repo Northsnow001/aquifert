@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { btnSecondary } from "@/components/app/form";
-import { AccountIntro } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { pageHeading } from "@/lib/site-content/page-heading";
 import { LegalContents, LegalSections } from "@/components/legal/legal-document";
 import { LEGAL_CONTACT, LEGAL_DOCS, LEGAL_UPDATED, legalDoc } from "@/lib/legal/documents";
 
@@ -14,8 +15,10 @@ export default async function LegalPage({ searchParams }: PageProps<"/hub/accoun
 
   return (
     <div className="flex flex-col gap-6 pb-2">
-      <AccountIntro
-        description={`The terms that apply to your account, your trades and your data. Effective ${LEGAL_UPDATED}.`}
+      <AppHeading
+        page="hubLegal"
+        variant="intro"
+        description={`${(await pageHeading("hubLegal")).description} Effective ${LEGAL_UPDATED}.`}
         actions={
           <a href={`/legal/${doc.slug}`} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
             Public page <ExternalLink className="h-4 w-4" />

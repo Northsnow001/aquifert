@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ArrowRight, Info, Lock, RadioTower } from "lucide-react";
 import { btnSecondary } from "@/components/app/form";
 import { TelexFilters } from "@/components/hub/aq1/telex-filters";
-import { Disclaimer, EmptyPanel, HubPageHeader } from "@/components/hub/kit";
+import { AppHeading } from "@/components/hub/app-heading";
+import { Disclaimer, EmptyPanel } from "@/components/hub/kit";
 import { TelexGuideButton } from "@/components/hub/telex-guide";
 import { TelexList } from "@/components/hub/telex-list";
 import { getHubAccess } from "@/lib/aq-modules/access";
@@ -60,11 +61,8 @@ export default async function TelexPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="mx-auto max-w-4xl pb-2">
-      <HubPageHeader
-        eyebrow="AQ ONE Free plan"
-        title="TELEX"
-        description="Desk-issued market flashes, newest first and grouped by day. Pick the products you trade and save them as your default, so the feed opens on what matters to you."
-        tip="Short, time-stamped flashes from the Aquifert desk: tenders, price moves, plant news and freight. Green chips lean firmer, red lean softer. Flashes above your plan show as locked rows."
+      <AppHeading
+        page="hubTelex"
         guide="telex"
         actions={
           <>

@@ -8,12 +8,12 @@ import { AquifertLogo } from "./AquifertLogo";
 
 const GROUPS = [
   { label: "Overview", href: "/admin" },
-  { label: "Content", href: "/admin/site-content" },
+  { label: "Content Management", href: "/admin/site-content" },
   { label: "Publishing", href: "/admin/telex" },
   { label: "Library", href: "/admin/library" },
   { label: "AQ modules", href: "/admin/aq-access" },
   { label: "Calculators", href: "/admin/freight-calculator" },
-  { label: "Desk", href: "/admin/desk" },
+  { label: "Trade Negotiation", href: "/admin/desk" },
 ] as const;
 
 const BOTTOM = [

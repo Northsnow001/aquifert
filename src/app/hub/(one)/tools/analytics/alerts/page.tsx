@@ -1,6 +1,7 @@
 import { saveHubMarketsAction } from "@/app/hub/(one)/tools/analytics/actions";
 import { btnPrimary } from "@/components/admin/ui";
 import { alertsPreview } from "@/lib/aq-analytics/queries";
+import { AppHeading } from "@/components/hub/app-heading";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,7 @@ export default async function AlertsPage() {
   const markets = preview.markets;
   return (
     <>
-      <div>
-        <h2 className="text-[28px] font-semibold tracking-[-0.02em]">Alerts</h2>
-        <p className="max-w-2xl text-[14px] text-mid">Tell us what you trade and where. When something moves in your markets, we message you. No need to check the platform.</p>
-      </div>
+      <AppHeading page="hubMarketAlerts" variant="plain" />
       <div className="grid gap-4 lg:grid-cols-2">
         <form action={saveHubMarketsAction} className="aq-card space-y-4 p-5">
           <h3 className="font-semibold">My markets</h3>

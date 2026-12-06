@@ -63,7 +63,7 @@ function LimitsTable({ limits, plan }: { limits: GuideLimits; plan: Plan | null 
   );
 }
 
-export function GuideBrowser({ limits, plan }: { limits: GuideLimits; plan: Plan | null }) {
+export function GuideBrowser({ limits, plan, eyebrow = "Help", title = "User Guide", intro = "Every part of Aquifert ONE explained, including what the numbers mean, not just where the buttons are." }: { limits: GuideLimits; plan: Plan | null; eyebrow?: string; title?: string; intro?: string }) {
   const [query, setQuery] = useState("");
   const [current, setCurrent] = useState(GUIDE_SECTIONS[0].id);
 
@@ -101,11 +101,9 @@ export function GuideBrowser({ limits, plan }: { limits: GuideLimits; plan: Plan
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-blue">Help</p>
-          <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">User Guide</h1>
-          <p className="mt-1 max-w-xl text-[15.5px] leading-relaxed text-mid">
-            Every part of Aquifert ONE explained, including what the numbers mean, not just where the buttons are.
-          </p>
+          {eyebrow ? <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-blue">{eyebrow}</p> : null}
+          <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">{title}</h1>
+          <p className="mt-1 max-w-xl text-[15.5px] leading-relaxed text-mid">{intro}</p>
         </div>
         <button type="button" onClick={startTour} className={`${btnPrimary} shrink-0 self-start sm:self-auto`}>
           <CirclePlay className="h-4 w-4" />
