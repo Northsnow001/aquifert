@@ -22,7 +22,7 @@ export function DocumentsBoard({ trades }: { trades: MemberTrade[] }) {
         <p className="aq-card px-4 py-8 text-center text-[14px] text-mid">
           No trades on your account yet.{" "}
           <Link href="/hub/order-desk?tab=desk" className="font-semibold text-blue no-underline">
-            Request Fertilizer
+            Request Fertiliser
           </Link>
         </p>
       ) : (

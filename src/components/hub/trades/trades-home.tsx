@@ -24,7 +24,7 @@ export function TradesHome({ tab, trades }: { tab: "active" | "completed" | "all
             All documents
           </Link>
           <Link href="/hub/order-desk?tab=desk" className="rounded-full bg-[#123a5f] px-4 py-2 text-[13.5px] font-semibold text-white no-underline">
-            Request Fertilizer
+            Request Fertiliser
           </Link>
         </div>
       </div>
@@ -71,7 +71,7 @@ export function TradesHome({ tab, trades }: { tab: "active" | "completed" | "all
             <p className="px-4 py-8 text-center text-[14px] text-mid">
               No trades in this view.{" "}
               <Link href="/hub/order-desk?tab=desk" className="font-semibold text-blue no-underline">
-                Request Fertilizer
+                Request Fertiliser
               </Link>
             </p>
           ) : (

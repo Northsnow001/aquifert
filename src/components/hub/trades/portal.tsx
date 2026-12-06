@@ -424,7 +424,7 @@ function PageHead({ title, intro, actionHref }: { title: string; intro: string; 
         <h1 className="text-[26px] font-bold leading-8">{title}</h1>
         {intro ? <p className="mt-1.5 text-[13px] leading-[18px] text-[#4E5B53]">{intro}</p> : null}
       </div>
-      <Link href={actionHref} className={green}><Plus className="h-4 w-4" aria-hidden />Request Fertilizer</Link>
+      <Link href={actionHref} className={green}><Plus className="h-4 w-4" aria-hidden />Request Fertiliser</Link>
     </div>
   );
 }

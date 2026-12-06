@@ -50,7 +50,7 @@ export async function generateDevSupplierQuotes(rfqId: string, addCount = DESK_Q
   if (!tradeDevToolsEnabled()) throw new Error("Dev quote tools are off.");
   const need = Math.min(8, Math.max(1, Math.floor(Number(addCount) || DESK_QUOTE_TARGET)));
   const rfq = await getTradeRfqRecord(rfqId);
-  if (!rfq) throw new Error("Buyer request not found. Pick an RFQ such as rfq#078.");
+  if (!rfq) throw new Error("Buyer request not found. Pick an RFQ such as RFQ#078.");
   const live = await listLiveRfqQuoteKeys(rfqId);
   const quoted = new Set(live.supplierIds);
   const usedPrices = new Set(live.prices.map((price) => Math.round(price)));

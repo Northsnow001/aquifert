@@ -65,7 +65,7 @@ export function DevQuoteBar({ rfqId }: { rfqId?: string }) {
         <label className="min-w-[16rem] flex-1 text-[12px] font-medium text-mid">
           Buyer request
           <select className={`${input} mt-1 h-9`} value={selected} onChange={(event) => setSelected(event.target.value)}>
-            <option value="">Select rfq#…</option>
+            <option value="">Select RFQ#…</option>
             {rfqs.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.code}

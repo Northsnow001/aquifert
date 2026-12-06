@@ -120,7 +120,7 @@ function YourTrades({ trades }: { trades: BuyerTrade[] }) {
         actions={
           <>
             <Button asChild variant="secondary"><Link href="/hub/trade/documents">All documents</Link></Button>
-            <Button asChild variant="portal"><Link href="/hub/order-desk">Request Fertilizer</Link></Button>
+            <Button asChild variant="portal"><Link href="/hub/order-desk">Request Fertiliser</Link></Button>
           </>
         }
       />

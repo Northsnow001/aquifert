@@ -309,7 +309,7 @@ export async function generateDevQuotesAction(rfqRef: string, addCount: number) 
   await requireAdmin();
   if (!tradeDevToolsEnabled()) return { ok: false as const, error: "Dev quote tools are off. Unset TRADE_DEV_TOOLS or set it to 1." };
   const raw = rfqRef.trim();
-  if (!raw) return { ok: false as const, error: "Pick a buyer request (for example rfq#078) so the dummy quotes can be tied to it." };
+  if (!raw) return { ok: false as const, error: "Pick a buyer request (for example RFQ#078) so the dummy quotes can be tied to it." };
   try {
     const rfqId = /^[0-9a-f-]{36}$/i.test(raw) ? raw : (await findRfqIdByCode(raw));
     if (!rfqId) return { ok: false as const, error: `No buyer request matches ${raw}.` };
