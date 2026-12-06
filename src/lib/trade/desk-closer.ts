@@ -54,6 +54,8 @@ export async function considerRfqForDesk(rfqId: string) {
     quantityMt: rfq.quantity_mt,
     destination: dest,
     incoterm: String(rfq.incoterm || ""),
+    packing: String(rfq.packing || ""),
+    shipmentWindow: String(rfq.shipment_window || ""),
     currency: picked.offers[0]?.currency || "USD",
     buyer: {
       name: desk?.buyerContact || "",

@@ -315,7 +315,7 @@ export function parseRfqRecap(text: string) {
     packing: grab("packing"),
     incoterm_pref: term.toUpperCase(),
     discharge_port: port,
-    timing_notes: grab("shipping"),
+    timing_notes: grab("shipping(?:\\s+window)?"),
   };
 }
 

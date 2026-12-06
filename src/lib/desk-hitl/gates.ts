@@ -21,12 +21,20 @@ export function indicationValues(deal: DeskDeal, price: string) {
     quantity: deal.quantityMt ? `${deal.quantityMt} MT` : "",
     destination: deal.destination || offer?.destination || "",
     incoterm: deal.incoterm || offer?.incoterm || "",
-    packing: deal.packing || "",
-    delivery_window: deal.shipmentWindow || "",
+    packing: deal.packing || deal.execution?.packing || "",
+    delivery_window: deal.shipmentWindow || deal.execution?.shipmentWindow || "",
     price_per_tonne: price,
     validity: "48 hours from this message",
     inquiry_id: displayRfqCode(deal.requestId),
   };
+}
+
+/** Fills a blank Packing or Delivery window line when the enquiry already has that detail. */
+export function fillBlankRequestLines(text: string, packing: string, delivery: string) {
+  let next = text;
+  if (packing.trim()) next = next.replace(/^Packing:\s*$/m, `Packing: ${packing.trim()}`);
+  if (delivery.trim()) next = next.replace(/^Delivery window:\s*$/m, `Delivery window: ${delivery.trim()}`);
+  return next;
 }
 
 export function indicationDraftText(deal: DeskDeal, template: string, price: string) {

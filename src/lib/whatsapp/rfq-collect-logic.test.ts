@@ -314,6 +314,8 @@ describe("RFQ recap confirm", () => {
     assert.equal(parsed.packing, "Bulk");
     assert.equal(parsed.incoterm_pref, "FOB");
     assert.equal(parsed.timing_notes, "4-week window");
+    assert.equal(parseRfqRecap("• Packing: jumbo pack\n• Shipping window: 4 weeks").packing, "jumbo pack");
+    assert.equal(parseRfqRecap("• Packing: jumbo pack\n• Shipping window: 4 weeks").timing_notes, "4 weeks");
     assert.equal(
       isRfqRecapConfirmTurn(
         [

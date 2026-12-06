@@ -4,6 +4,7 @@ import { dataClient } from "@/lib/data/db";
 import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
+import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
 import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
@@ -146,17 +147,35 @@ export async function deskNavCounts(): Promise<{ total: number; waiting: number;
 export async function getDeskDeal(id: string) {
   const deal = await getRecord(DESK_DEALS, id);
   if (!deal) return null;
+  const withRequest = await copyRequestTerms(deal);
   try {
-    if (deal.execution?.confirmedAt && deal.buyerPrice != null && deal.firmOffer?.status !== "sent" && !deal.firmOffer) {
-      return (await save(parkFirmOffer(deal))) ?? deal;
+    if (withRequest.execution?.confirmedAt && withRequest.buyerPrice != null && withRequest.firmOffer?.status !== "sent" && !withRequest.firmOffer) {
+      return (await save(parkFirmOffer(withRequest))) ?? withRequest;
     }
-    if (deal.buyerEmail && deal.firmOffer?.order && !deal.firmOffer.order.buyer.email) {
-      return (await save(applyBuyerEmail(deal, deal.buyerEmail))) ?? deal;
+    if (withRequest.buyerEmail && withRequest.firmOffer?.order && !withRequest.firmOffer.order.buyer.email) {
+      return (await save(applyBuyerEmail(withRequest, withRequest.buyerEmail))) ?? withRequest;
     }
   } catch (error) {
     console.error("[desk] the stored offer could not be refreshed", error);
   }
-  return deal;
+  return withRequest;
+}
+
+async function copyRequestTerms(deal: DeskDeal) {
+  if (deal.packing && deal.shipmentWindow) return deal;
+  const terms = await termsFromRfq(deal.requestId);
+  const packing = deal.packing || terms.packing || deal.execution?.packing || "";
+  const shipmentWindow = deal.shipmentWindow || terms.shipmentWindow || deal.execution?.shipmentWindow || "";
+  if (packing === deal.packing && shipmentWindow === deal.shipmentWindow) return deal;
+  const draft = deal.indicationDraft?.text ? fillBlankRequestLines(deal.indicationDraft.text, packing, shipmentWindow) : "";
+  const next: DeskDeal = {
+    ...deal,
+    packing,
+    shipmentWindow,
+    execution: deal.execution ? { ...deal.execution, packing: deal.execution.packing || packing, shipmentWindow: deal.execution.shipmentWindow || shipmentWindow } : deal.execution,
+    indicationDraft: deal.indicationDraft && draft && draft !== deal.indicationDraft.text ? { ...deal.indicationDraft, text: draft } : deal.indicationDraft,
+  };
+  return (await save(next)) ?? next;
 }
 
 function mergeOffers(incoming: DeskOffer[], previous: DeskOffer[] | undefined): DeskOffer[] {
@@ -255,6 +274,9 @@ export async function confirmIndication(input: {
   if ("error" in priced) return { error: priced.error };
 
   const buyerPrice = priced.buyerPrice;
+  const terms = deal.packing && deal.shipmentWindow ? {} : await termsFromRfq(deal.requestId);
+  const packing = deal.packing || terms.packing || deal.execution?.packing || "";
+  const shipmentWindow = deal.shipmentWindow || terms.shipmentWindow || deal.execution?.shipmentWindow || "";
   const next: DeskDeal = {
     ...deal,
     status: "indication_sent",
@@ -266,6 +288,8 @@ export async function confirmIndication(input: {
     firmOffer: withSelectedBuyerPrice(deal.firmOffer, buyerPrice),
     pi: withSelectedBuyerPrice(deal.pi, buyerPrice),
     salesContract: withSelectedBuyerPrice(deal.salesContract, buyerPrice),
+    packing,
+    shipmentWindow,
     messages: [
       ...deal.messages,
       message({
@@ -275,7 +299,7 @@ export async function confirmIndication(input: {
       }),
     ],
   };
-  const body = input.text?.trim() || indicationWhatsApp(next);
+  const body = fillBlankRequestLines(input.text?.trim() || indicationWhatsApp({ ...next, packing, shipmentWindow }), packing, shipmentWindow);
   next.indicationDraft = { text: body, savedAt: now(), savedBy: input.actor || "Desk" };
   next.sends = [
     ...(deal.sends ?? []),
