@@ -199,7 +199,7 @@ export function ZeroRegistrationsPanel({ rows }: { rows: ZeroRegistration[] }) {
   if (!rows.length) {
     return (
       <div className="rounded-2xl border border-border bg-surface p-5">
-        <EmptyState title="No registrations yet" body="When members register on the Aquifert Zero tab of the Order Desk, they appear here with their volume and product." />
+        <EmptyState title="No one on the waitlist yet" body="When a member picks a plan on Order Fertiliser and joins the waitlist, they appear here with their company, volume and product." />
       </div>
     );
   }

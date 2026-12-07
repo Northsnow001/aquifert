@@ -110,7 +110,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
           icon: "inbox",
           badge: inbox.total + (trade?.openRfqs ?? 0) || undefined,
         },
-        { href: "/admin/zero", label: "Aquifert Zero", icon: "zero", badge: zero.fresh ? `${zero.fresh} new` : zero.total },
+        { href: "/admin/zero", label: "Waitlist", icon: "zero", badge: zero.fresh ? `${zero.fresh} new` : zero.total },
       ],
     },
     {

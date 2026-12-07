@@ -478,11 +478,11 @@ export const GUIDE: GuideSection[] = [
   {
     id: "zero",
     group: "Desk",
-    title: "Aquifert Zero",
+    title: "Waitlist",
     icon: "zero",
     href: "/admin/zero",
     summary:
-      "Members who registered for the Zero pilot from the Aquifert Zero tab on the Order Desk. Move each one through the stages and keep notes for the desk.",
+      "People who picked a plan on Order Fertiliser and joined the waitlist, or asked for a call. Move each one through the stages and keep notes for the desk.",
     tasks: [
       {
         title: "Work the pipeline",
