@@ -47,7 +47,6 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
   const nextCallRegistered = nextCall ? registrations.filter((row) => row.callId === nextCall.id && row.status === "registered").length : 0;
   const requestsNew = requests.fresh;
   const deskWaiting = deskNav.waiting;
-  const negotiating = deskNav.negotiating;
   const flags = tradeFlags();
   const executionLive = flags.execution ? await (async () => {
     const [deals, ids] = await Promise.all([listDeskDeals(), executionIds()]);
@@ -133,8 +132,6 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
       items: [
         { href: "/admin/desk", label: flags.closeTrade ? "Trade Negotiation" : "Desk shortlists", icon: "desk", badge: deskWaiting ? `${deskWaiting} wait` : deskNav.total },
         ...(flags.execution ? [{ href: "/admin/desk/execution", label: "Trade execution", icon: "desk" as const, badge: executionLive }] : []),
-        { href: "/admin/desk/matching", label: "Needs matching", icon: "inbox" },
-        { href: "/admin/desk/negotiation", label: "Shortlist Negotiation", icon: "desk", badge: negotiating || undefined },
         { href: "/admin/trade", label: "Overview", icon: "trade", badge: trade?.toInvite ? `${trade.toInvite} invite` : trade?.suppliers || undefined },
       ],
     },
