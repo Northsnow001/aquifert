@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ElementType } from "react";
+import Link from "next/link";
+import { useEffect, useState, type ElementType, type ReactNode } from "react";
 import { InfoTip } from "@/components/app/info-tip";
 
 export type CmsHeading = { eyebrow: string; title: string; description: string; tip: string };
@@ -66,6 +67,18 @@ export function useCmsSectionValue(section: string | undefined, field: string, t
   if (!section || !sections?.[section]) return text;
   const value = sections[section][field];
   return typeof value === "string" ? value : text;
+}
+
+/** A link whose address and label follow the unsaved draft while this page is the Content Management preview. */
+export function CmsLink({ href, label, section, className, children }: { href: string; label: string; section?: string; className?: string; children?: ReactNode }) {
+  const nextHref = useCmsSectionValue(section, "link", href);
+  const nextLabel = useCmsSectionValue(section, "button", label);
+  return (
+    <Link href={nextHref || href} className={className}>
+      {nextLabel || label}
+      {children}
+    </Link>
+  );
 }
 
 /** One field from a named section, using the unsaved draft while this page is the Content Management preview. */

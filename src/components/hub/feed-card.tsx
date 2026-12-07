@@ -1,20 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { CmsSectionField, useCmsSectionValue } from "@/components/cms-preview";
+import { CmsLink, CmsSectionField } from "@/components/cms-preview";
 import { FeedViewToggle } from "@/components/hub/feed-view";
-
-function FeedOpenLink({ href, label, section }: { href: string; label: string; section?: string }) {
-  const nextHref = useCmsSectionValue(section, "link", href);
-  const nextLabel = useCmsSectionValue(section, "button", label);
-  return (
-    <Link
-      href={nextHref || href}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-white px-3 py-1.5 text-[12px] font-semibold text-navy-700 no-underline transition hover:border-navy-400 hover:bg-s2"
-    >
-      {nextLabel || label} <ArrowRight className="h-3 w-3" />
-    </Link>
-  );
-}
 
 /** Header shared by the AQ View and TELEX cards on the hub; must sit inside a `FeedViewFrame`. */
 export function FeedCardHeader({ id, title, subtitle, href, button = "Open feed", extra, previewSection }: { id: string; title: string; subtitle: string; href: string; button?: string; extra?: React.ReactNode; previewSection?: string }) {
@@ -33,7 +20,14 @@ export function FeedCardHeader({ id, title, subtitle, href, button = "Open feed"
       {extra ? <div className="order-last basis-full sm:order-none sm:basis-auto">{extra}</div> : null}
       <div className="flex shrink-0 items-center gap-2">
         <FeedViewToggle />
-        <FeedOpenLink href={href} label={button} section={previewSection} />
+        <CmsLink
+          href={href}
+          label={button}
+          section={previewSection}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-white px-3 py-1.5 text-[12px] font-semibold text-navy-700 no-underline transition hover:border-navy-400 hover:bg-s2"
+        >
+          <ArrowRight className="h-3 w-3" />
+        </CmsLink>
       </div>
     </header>
   );
