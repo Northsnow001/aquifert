@@ -22,6 +22,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+/** Read member data and page wording on the request. A static pass here is what leaves the page on the failed-load screen. */
+export const dynamic = "force-dynamic";
+
 export default async function HubLayout({ children }: { children: React.ReactNode }) {
   const sessionPromise = getSessionAccess();
   const modulesPromise = getAqModules();

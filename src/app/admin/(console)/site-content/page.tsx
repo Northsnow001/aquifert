@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { SiteContentEditor } from "@/components/admin/site-content/editor";
 import { PageHeader } from "@/components/admin/ui";
@@ -26,6 +27,7 @@ export default async function SiteContentPage({ searchParams }: { searchParams: 
   try {
     loaded = await getSiteContentForEdit();
   } catch (error) {
+    unstable_rethrow(error);
     loadError = error instanceof Error ? error.message : "The saved website content could not be read.";
   }
   const meta: SiteContentMeta = loaded?.meta ?? {};

@@ -1,6 +1,7 @@
 import "server-only";
 
-import { connection } from "next/server";
+import { unstable_rethrow } from "next/navigation";
+import { headers } from "next/headers";
 import { readDocument, updateDocument } from "@/lib/data/documents";
 import { DEFAULT_SITE_CONTENT } from "@/lib/site-content/defaults";
 import { normalizePage, normalizeSiteContent } from "@/lib/site-content/normalize";
@@ -24,10 +25,19 @@ function parse(raw: unknown): Stored {
   };
 }
 
+/**
+ * Read on the request, not during the static pass. `connection()` stalls that pass and the
+ * page error boundary then shows it as a failed load. `headers()` waits for the same moment
+ * and lets the page continue.
+ */
+async function liveRead(): Promise<unknown> {
+  await headers();
+  return readDocument("site-content");
+}
+
 /** Each call reads storage. A shared cache here would hand the admin refresh the copy from before the save. */
 async function load(): Promise<Stored> {
-  await connection();
-  return parse(await readDocument("site-content"));
+  return parse(await liveRead());
 }
 
 /** For the admin editor: throws when storage cannot be read, so an outage is never shown as the defaults. */
@@ -37,10 +47,10 @@ export function getSiteContentForEdit() {
 
 /** For the public site: falls back to the launch wording rather than failing the page. */
 export async function getSiteContent(): Promise<SiteContent> {
-  await connection();
   try {
-    return parse(await readDocument("site-content")).content;
+    return parse(await liveRead()).content;
   } catch (error) {
+    unstable_rethrow(error);
     console.error("[site-content] Could not read the saved website content, showing the defaults.", error);
     return DEFAULT_SITE_CONTENT;
   }

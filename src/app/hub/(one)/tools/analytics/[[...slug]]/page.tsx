@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { AnalyticsHost } from "@/analytics-workspace/host";
 import type { CmsHeading } from "@/components/cms-preview";
 import type { AppPageKey } from "@/lib/site-content/app-pages";
@@ -28,7 +29,8 @@ export default async function AnalyticsPage() {
     const stored = await getSiteContentForEdit();
     content = stored.content;
     meta = stored.meta;
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     meta = {};
   }
   const headings: Record<string, CmsHeading> = {};
