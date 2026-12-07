@@ -8,16 +8,17 @@ import { toast } from "sonner";
 import { deleteMyAquibotSession } from "@/app/hub/(one)/aquibot/actions";
 import { track } from "@/lib/analytics";
 import { AquibotAvatar } from "@/components/app/aquibot-avatar";
+import { CmsSectionField, useCmsSectionValue } from "@/components/cms-preview";
 import { useI18n } from "@/components/app/i18n";
 import { Markdown } from "@/components/hub/markdown";
 import { useAquibotChat, type ChatMessage, type ChatStage } from "@/components/hub/use-aquibot-chat";
 import type { Usage } from "@/lib/aquibot-engine/chat";
+import type { SiteContent } from "@/lib/site-content/schema";
+import { splitLines } from "@/lib/site-content/normalize";
 import { describeRange } from "@/lib/aquibot-engine/dates";
 
 export type { ChatMessage };
 export type SessionSummary = { id: string; title: string; updatedAt: string };
-
-const SUGGESTIONS = ["bot.s1", "bot.s2", "bot.s3", "bot.s4"];
 
 const JOURNEY = [
   { key: "bot.j1", href: "/hub/account" },
@@ -58,6 +59,7 @@ export function AquibotChat({
   draft = "",
   headingTitle = "Aquibot Trader AI",
   headingIntro,
+  chrome,
 }: {
   sessions: SessionSummary[];
   session: { id: string; title: string; messages: ChatMessage[] } | null;
@@ -73,9 +75,26 @@ export function AquibotChat({
   draft?: string;
   headingTitle?: string;
   headingIntro?: string;
+  chrome: SiteContent["hubAquibot"];
 }) {
   const router = useRouter();
   const { t, lang } = useI18n();
+  const journeyTitle = useCmsSectionValue("journey", "title", chrome.journey.title);
+  const journeyLabels = {
+    "bot.j1": useCmsSectionValue("journey", "join", chrome.journey.join),
+    "bot.j2": useCmsSectionValue("journey", "read", chrome.journey.read),
+    "bot.j3": useCmsSectionValue("journey", "price", chrome.journey.price),
+    "bot.j4": useCmsSectionValue("journey", "order", chrome.journey.order),
+    "bot.j5": useCmsSectionValue("journey", "upgrade", chrome.journey.upgrade),
+  };
+  const botName = useCmsSectionValue("chat", "name", chrome.chat.name);
+  const cardSub = useCmsSectionValue("chat", "status", chrome.chat.status);
+  const online = useCmsSectionValue("chat", "online", chrome.chat.online);
+  const offline = useCmsSectionValue("chat", "offline", chrome.chat.offline);
+  const placeholder = useCmsSectionValue("chat", "placeholder", chrome.chat.placeholder);
+  const sendLabel = useCmsSectionValue("chat", "send", chrome.chat.send);
+  const suggestions = splitLines(useCmsSectionValue("chat", "suggestions", chrome.chat.suggestions));
+  const disclaimer = useCmsSectionValue("chat", "disclaimer", chrome.chat.disclaimer);
   const [sessions, setSessions] = useState(initialSessions);
   const [input, setInput] = useState(draft);
   const [testMode, setTestMode] = useState(false);
@@ -157,9 +176,9 @@ export function AquibotChat({
         <p className="mt-1 max-w-2xl text-[15.5px] leading-6 text-mid">{headingIntro || t("bot.subtitle")}</p>
       </header>
 
-      <section className="aq-card mb-5 px-4 py-4 sm:px-5" aria-label={t("bot.journey")}>
+      <section className="aq-card mb-5 px-4 py-4 sm:px-5" aria-label={journeyTitle}>
         <p className="mb-3 flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.12em] text-mid">
-          <Route className="h-3.5 w-3.5 text-teal-500" /> {t("bot.journey")}
+          <Route className="h-3.5 w-3.5 text-teal-500" /> {journeyTitle}
         </p>
         <ol
           ref={stepsRef}
@@ -181,7 +200,7 @@ export function AquibotChat({
                 <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[11px] ${step.done ? "bg-white/25" : "bg-ink/10"}`}>
                   {step.done ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : index + 1}
                 </span>
-                {t(step.key)}
+                {journeyLabels[step.key as keyof typeof journeyLabels] ?? t(step.key)}
               </Link>
               {index < journey.length - 1 ? <span className="mx-1.5 h-px w-4 bg-border sm:w-6" aria-hidden /> : null}
             </li>
@@ -193,8 +212,8 @@ export function AquibotChat({
         <div className="flex items-center gap-3 border-b border-border bg-s2/50 px-4 py-3.5 sm:px-5">
           <AquibotAvatar size={40} active={chat.busy} />
           <div className="min-w-0 flex-1">
-            <p className="text-[15.5px] font-semibold text-ink">Aquibot</p>
-            <p className="truncate text-[13px] text-mid">{t("bot.cardSub")}</p>
+            <p className="text-[15.5px] font-semibold text-ink">{botName}</p>
+            <p className="truncate text-[13px] text-mid">{cardSub}</p>
           </div>
           {isAdmin ? (
             <button
@@ -227,7 +246,7 @@ export function AquibotChat({
             }`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${engine.ready ? "bg-emerald-500" : "bg-[#d97706]"}`} />
-            {engine.ready ? t("bot.online") : t("bot.offline")}
+            {engine.ready ? online : offline}
           </span>
         </div>
 
@@ -235,7 +254,7 @@ export function AquibotChat({
           <div className="flex gap-3">
             <AquibotAvatar size={32} className="mt-0.5" />
             <div className="max-w-[80%] space-y-1.5 rounded-2xl rounded-ss-md bg-s2 px-4 py-3 text-[15.5px] leading-relaxed text-ink shadow-[0_1px_2px_rgb(14_32_49/0.06)]">
-              {firstName ? <p className="font-semibold">{t("bot.hello", { name: firstName })}</p> : null}
+              {firstName ? <p className="font-semibold"><CmsSectionField section="chat" field="hello" text={chrome.chat.hello} tokens={{ name: firstName }} as="span" /></p> : null}
               {introLines.map((line, index) => (
                 <p key={index} className={index === introLines.length - 1 && introLines.length > 1 ? "text-[13px] text-mid" : ""}>
                   {line}
@@ -280,15 +299,15 @@ export function AquibotChat({
 
           {chat.messages.length < 6 ? (
             <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-28px),transparent)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:[mask-image:none] [&::-webkit-scrollbar]:hidden">
-              {SUGGESTIONS.map((key) => (
+              {suggestions.map((line) => (
                 <button
-                  key={key}
+                  key={line}
                   type="button"
-                  onClick={() => send(t(key))}
+                  onClick={() => send(line)}
                   disabled={!engine.ready || chat.busy || chat.limitReached}
                   className="shrink-0 whitespace-nowrap rounded-full border border-border bg-white px-3.5 py-2 text-start text-[13px] font-medium text-navy-800 transition hover:border-teal-500/40 hover:bg-teal-50 disabled:opacity-50 sm:shrink sm:whitespace-normal sm:py-1.5"
                 >
-                  {t(key)}
+                  {line}
                 </button>
               ))}
             </div>
@@ -315,8 +334,8 @@ export function AquibotChat({
               rows={1}
               maxLength={4000}
               disabled={!engine.ready || chat.limitReached}
-              placeholder={t("bot.inputPage")}
-              aria-label={t("bot.inputPage")}
+              placeholder={placeholder}
+              aria-label={placeholder}
               className="min-h-11 flex-1 resize-none rounded-xl border border-border bg-white px-4 py-[11px] text-[15.5px] leading-5 outline-none transition disabled:cursor-not-allowed"
             />
             {chat.busy ? (
@@ -327,8 +346,8 @@ export function AquibotChat({
               <button
                 type="submit"
                 disabled={!canSend}
-                aria-label={t("bot.send")}
-                title={t("bot.send")}
+                aria-label={sendLabel}
+                title={sendLabel}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-500 text-white shadow-[0_6px_16px_-8px_rgb(79_127_114/0.9)] transition hover:bg-teal-600 disabled:opacity-40"
               >
                 <Send className="h-4 w-4" />
@@ -336,6 +355,7 @@ export function AquibotChat({
             )}
           </form>
 
+          {disclaimer ? <p className="mt-2 px-1 text-center text-[11.5px] text-dim">{disclaimer}</p> : null}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-1 text-[12px] text-dim">
             <span className="pointer-coarse:hidden">
               {t("bot.enterHint")}

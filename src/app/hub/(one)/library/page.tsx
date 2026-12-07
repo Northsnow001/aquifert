@@ -9,12 +9,15 @@ import { LibraryControls } from "@/components/hub/library/library-controls";
 import { LibraryPagination } from "@/components/hub/library/library-pagination";
 import { loadLibrary } from "@/components/hub/library/load";
 import { PAGE_SIZE, isFiltered, libraryHref, matchFiles, readFilters, shelfTree, sortFiles } from "@/components/hub/library/model";
+import { CmsSectionField } from "@/components/cms-preview";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "Library - Reports & Analysis" };
 export const dynamic = "force-dynamic";
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [raw, { files, collections }] = await Promise.all([searchParams, loadLibrary()]);
+  const [raw, { files, collections }, site] = await Promise.all([searchParams, loadLibrary(), getSiteContent()]);
+  const copy = site.hubLibrary;
   const tree = shelfTree(collections, files);
   const shelf = tree.map((row) => row.item);
   const years = [...new Set(files.map((file) => file.day.slice(0, 4)).filter((year) => /^\d{4}$/.test(year)))].sort().reverse();
@@ -35,6 +38,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
       <LibraryControls
         filters={filters}
+        copy={copy.filters}
         years={years}
         collections={tree.map(({ item, depth }) => ({ id: item.id, label: `${"\u00a0\u00a0\u00a0".repeat(depth)}${depth ? "└ " : ""}${item.name}` }))}
       />
@@ -42,14 +46,14 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
       {files.length > 0 ? (
         <div className="mt-4 flex min-h-8 flex-wrap items-center justify-between gap-2">
           <p role="status" className="text-[14.5px] text-mid">
-            {matched.length} {matched.length === 1 ? "file" : "files"}
-            {filtered ? " match your filters" : " in the library"}
-            {pages > 1 ? ` · page ${page} of ${pages}` : ""}
+            <CmsSectionField section="results" field={matched.length === 1 ? "one" : "many"} text={matched.length === 1 ? copy.results.one : copy.results.many} tokens={{ count: String(matched.length) }} as="span" />
+            <CmsSectionField section="results" field={filtered ? "matched" : "library"} text={filtered ? copy.results.matched : copy.results.library} as="span" />
+            {pages > 1 ? <CmsSectionField section="results" field="page" text={copy.results.page} tokens={{ page: String(page), pages: String(pages) }} as="span" /> : null}
           </p>
           {filtered ? (
             <Link href={clearHref} className="inline-flex items-center gap-1 text-[14.5px] font-semibold text-blue no-underline hover:underline">
               <X className="h-3.5 w-3.5" aria-hidden />
-              Clear filters
+              <CmsSectionField section="results" field="clear" text={copy.results.clear} as="span" />
             </Link>
           ) : null}
         </div>
@@ -57,14 +61,14 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
       <div className="mt-3 flex flex-col gap-4">
         {files.length === 0 ? (
-          <EmptyPanel title="No files in the library yet" body="The desk adds weekly market reports and research here. Check back after the next issue." />
+          <EmptyPanel title={copy.results.emptyTitle} body={copy.results.emptyBody} />
         ) : matched.length === 0 ? (
           <EmptyPanel
-            title="No files match these filters"
-            body="Try a shorter search, another collection or a different year."
+            title={copy.results.noneTitle}
+            body={copy.results.noneBody}
             action={
               <Link href={clearHref} className={btnSecondary}>
-                Clear filters
+                {copy.results.clear}
               </Link>
             }
           />

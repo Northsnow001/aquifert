@@ -82,8 +82,9 @@ export function CmsLink({ href, label, section, className, children }: { href: s
 }
 
 /** One field from a named section, using the unsaved draft while this page is the Content Management preview. */
-export function CmsSectionField({ section, field, text, as, className }: { section: string; field: string; text: string; as?: ElementType; className?: string }) {
-  const value = useCmsSectionValue(section, field, text);
+export function CmsSectionField({ section, field, text, as, className, tokens }: { section: string; field: string; text: string; as?: ElementType; className?: string; tokens?: Record<string, string> }) {
+  let value = useCmsSectionValue(section, field, text);
+  if (tokens) for (const [key, replacement] of Object.entries(tokens)) value = value.split(`{${key}}`).join(replacement);
   if (!value) return null;
   const Tag = as ?? "span";
   return <Tag className={className}>{value}</Tag>;

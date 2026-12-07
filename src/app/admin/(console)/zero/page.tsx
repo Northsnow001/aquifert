@@ -56,8 +56,8 @@ export default async function ZeroAdminPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
-        title="Waitlist"
-        description="Everyone who picked a plan on Order Fertiliser and joined the waitlist, or asked for a call. Newest first. Open a row for the company, volume, product and notes."
+        title="Buy Fertiliser waitlist"
+        description="Everyone who picked a plan on Buy Fertiliser and joined the waitlist, or asked for a call. Newest first. Open a row for the company, volume, product and notes."
         actions={
           <div className="flex items-center gap-3">
             <Link href="/admin/settings?tab=zero" className="text-[12.5px] font-semibold text-blue no-underline">

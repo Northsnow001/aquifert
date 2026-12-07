@@ -47,7 +47,7 @@ const MODULES: Module[] = [
   { title: "Freight Calculator", body: "Market data, verified fixtures, pricing rules and calculation logs.", icon: Calculator, href: "/admin/freight-calculator" },
   { title: "Ports", body: "The port registry used by freight and netback.", icon: MapPin, href: "/admin/ports" },
   { title: "Netback", body: "Weekly FOB benchmarks, import duties, trade costs and calculation logs.", icon: Scale, href: "/admin/netback" },
-  { title: "Waitlist", body: "People who joined from Order Fertiliser, with their plan, volume and product.", icon: Zap, href: "/admin/zero" },
+  { title: "Buy Fertiliser waitlist", body: "People who joined from Buy Fertiliser, with their plan, volume and product.", icon: Zap, href: "/admin/zero" },
   { title: "Banned users", body: "Suspend a member's access, reinstate it, and keep the history.", icon: ShieldBan, href: "/admin/banned" },
   { title: "Settings", body: "Order Desk and Zero emails, sign-up rules and email delivery.", icon: Settings, href: "/admin/settings" },
 ];

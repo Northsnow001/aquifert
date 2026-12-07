@@ -3,21 +3,44 @@
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
+import { CmsSectionField, useCmsSectionValue } from "@/components/cms-preview";
+import type { SiteContent } from "@/lib/site-content/schema";
 import { ACCESS_OPTIONS, SORTS, libraryHref, type LibraryFilters, type LibrarySort } from "./model";
 import type { TelexAccess } from "@/lib/content-types";
 
 const control =
   "h-11 w-full rounded-xl border border-border bg-white px-3 text-[15px] text-ink outline-none hover:border-[#cdd7e1] sm:w-auto";
 
+type FilterCopy = SiteContent["hubLibrary"]["filters"];
+
 export function LibraryControls({
   filters,
   collections,
   years,
+  copy,
 }: {
   filters: LibraryFilters;
   collections: { id: string; label: string }[];
   years: string[];
+  copy: FilterCopy;
 }) {
+  const searchLabel = useCmsSectionValue("filters", "searchLabel", copy.searchLabel);
+  const searchPlaceholder = useCmsSectionValue("filters", "searchPlaceholder", copy.searchPlaceholder);
+  const collectionLabel = useCmsSectionValue("filters", "collectionLabel", copy.collectionLabel);
+  const allCollections = useCmsSectionValue("filters", "allCollections", copy.allCollections);
+  const yearLabel = useCmsSectionValue("filters", "yearLabel", copy.yearLabel);
+  const anyYear = useCmsSectionValue("filters", "anyYear", copy.anyYear);
+  const accessLabel = useCmsSectionValue("filters", "accessLabel", copy.accessLabel);
+  const allAccess = useCmsSectionValue("filters", "allAccess", copy.allAccess);
+  const accessFree = useCmsSectionValue("filters", "accessFree", copy.accessFree);
+  const accessAnalytics = useCmsSectionValue("filters", "accessAnalytics", copy.accessAnalytics);
+  const accessZero = useCmsSectionValue("filters", "accessZero", copy.accessZero);
+  const sortLabel = useCmsSectionValue("filters", "sortLabel", copy.sortLabel);
+  const sortNewest = useCmsSectionValue("filters", "sortNewest", copy.sortNewest);
+  const sortOldest = useCmsSectionValue("filters", "sortOldest", copy.sortOldest);
+  const sortAz = useCmsSectionValue("filters", "sortAz", copy.sortAz);
+  const accessLabels: Record<string, string> = { public: accessFree, growth: accessAnalytics, enterprise: accessZero };
+  const sortLabels: Record<string, string> = { newest: sortNewest, oldest: sortOldest, az: sortAz };
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [view, setView] = useOptimistic(filters, (state, next: Partial<LibraryFilters>) => ({ ...state, ...next }));
@@ -71,7 +94,7 @@ export function LibraryControls({
     >
       <div className="relative min-w-0 sm:min-w-[16rem] sm:flex-1">
         <label htmlFor="library-search" className="sr-only">
-          Search files
+          <CmsSectionField section="filters" field="searchLabel" text={searchLabel} as="span" />
         </label>
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-dim" aria-hidden />
         <input
@@ -79,7 +102,7 @@ export function LibraryControls({
           type="search"
           value={query}
           onChange={(event) => onSearch(event.target.value)}
-          placeholder="Search titles, summaries, collections…"
+          placeholder={searchPlaceholder}
           autoComplete="off"
           className={`${control} pl-10 sm:w-full`}
         />
@@ -88,7 +111,7 @@ export function LibraryControls({
 
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <label htmlFor="library-collection" className="sr-only">
-          Filter by collection
+          {collectionLabel}
         </label>
         <select
           id="library-collection"
@@ -96,7 +119,7 @@ export function LibraryControls({
           onChange={(event) => go({ collection: event.target.value }, query)}
           className={`${control} col-span-2 sm:max-w-[15rem]`}
         >
-          <option value="">All collections</option>
+          <option value="">{allCollections}</option>
           {collections.map((item) => (
             <option key={item.id} value={item.id}>
               {item.label}
@@ -105,10 +128,10 @@ export function LibraryControls({
         </select>
 
         <label htmlFor="library-year" className="sr-only">
-          Filter by year
+          {yearLabel}
         </label>
         <select id="library-year" value={view.year} onChange={(event) => go({ year: event.target.value }, query)} className={control}>
-          <option value="">Any year</option>
+          <option value="">{anyYear}</option>
           {years.map((year) => (
             <option key={year} value={year}>
               {year}
@@ -117,7 +140,7 @@ export function LibraryControls({
         </select>
 
         <label htmlFor="library-access" className="sr-only">
-          Filter by access
+          {accessLabel}
         </label>
         <select
           id="library-access"
@@ -125,16 +148,16 @@ export function LibraryControls({
           onChange={(event) => go({ access: event.target.value as TelexAccess | "" }, query)}
           className={control}
         >
-          <option value="">All access</option>
+          <option value="">{allAccess}</option>
           {ACCESS_OPTIONS.map((item) => (
             <option key={item.value} value={item.value}>
-              {item.label}
+              {accessLabels[item.value] || item.label}
             </option>
           ))}
         </select>
 
         <label htmlFor="library-sort" className="sr-only">
-          Sort files
+          {sortLabel}
         </label>
         <select
           id="library-sort"
@@ -144,7 +167,7 @@ export function LibraryControls({
         >
           {SORTS.map((item) => (
             <option key={item.value} value={item.value}>
-              {item.label}
+              {sortLabels[item.value] || item.label}
             </option>
           ))}
         </select>

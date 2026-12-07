@@ -12,10 +12,10 @@ import { getSession } from "@/lib/session";
 import { findZeroRegistration } from "@/lib/zero-interest";
 import { zeroSummary } from "@/lib/zero-types";
 import { CmsField } from "@/components/cms-preview";
-import { pageHeading } from "@/lib/site-content/page-heading";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export default async function OrderDeskPage({ searchParams }: { searchParams: Promise<{ tab?: string; product?: string; destination?: string }> }) {
-  const [{ tab, product, destination }, user] = await Promise.all([searchParams, getSession()]);
+  const [{ tab, product, destination }, user, site] = await Promise.all([searchParams, getSession(), getSiteContent()]);
   const [settings, freight] = await Promise.all([getDeskSettings(), getFreightDesk()]);
   const ports = activePorts(freight);
   const showZero = settings.zero.showOnHub;
@@ -23,16 +23,16 @@ export default async function OrderDeskPage({ searchParams }: { searchParams: Pr
   const zero = showZero && (tab === "zero" || (tab !== "desk" && !prefilled));
   const [registration, modules] = zero ? await Promise.all([user ? findZeroRegistration(user) : null, getAqModules()]) : [null, null];
   const allowances = modules ? await planAllowances(modules) : null;
-  const heading = await pageHeading("hubOrder");
+  const heading = site.hubOrder;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]"><CmsField field="title" text={heading.title} as="span" /></h1>
-        <CmsField field={zero ? "tip" : "description"} text={zero ? heading.tip : heading.description} as="p" className="mt-1 text-[15.5px] text-mid" />
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]"><CmsField field="title" text={heading.heading.title} as="span" /></h1>
+        <CmsField field={zero ? "tip" : "description"} text={zero ? heading.heading.tip : heading.heading.description} as="p" className="mt-1 text-[15.5px] text-mid" />
       </div>
 
-      <OrderSectionNav current={zero ? "zero" : "desk"} />
+      <OrderSectionNav current={zero ? "zero" : "desk"} labels={heading.tabs} />
 
       {zero ? (
         <ZeroPanel
@@ -43,6 +43,7 @@ export default async function OrderDeskPage({ searchParams }: { searchParams: Pr
           success={settings.zero.success}
           registered={registration ? zeroSummary(registration) : null}
           compare={modules && allowances ? <ComparePlans plan={user?.plan ?? null} allowances={allowances} access={modules.access} /> : null}
+          copy={heading.waitlist}
         />
       ) : (
         <OrderDeskBoard

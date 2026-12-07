@@ -301,6 +301,163 @@ const HUB_HOME_SCHEMA = {
   },
 };
 
+const HUB_DASHBOARD_SCHEMA = {
+  ...APP_PAGE_SCHEMA.hubDashboard,
+  description: "The dashboard: the greeting, the plan line, the action buttons, the four totals, requests, the upgrade card, the call, Telex and AQ View. Counts, prices and the member's name stay live.",
+  sections: {
+    ...APP_PAGE_SCHEMA.hubDashboard.sections,
+    plan: section("Plan line", "The line under the greeting. {plan} is the plan name.", {
+      personal: text("When their interests are saved", { max: 200, required: true }),
+      core: text("On AQ ONE", { max: 200, required: true }),
+      analytics: text("When AQ Analytics is included", { max: 200, required: true }),
+    }, { hideable: false }),
+    actions: section("Actions", "The heading and the two buttons.", {
+      title: text("Heading", { max: 40, required: true }),
+      nitrogen: text("Nitrogen Report button", { max: 40, required: true }),
+      buy: text("Buy Fertiliser button", { max: 40, required: true }),
+    }, { hideable: false }),
+    totals: section("Totals", "The four boxes. The numbers stay live. {date}, {freight} and {netback} are filled in.", {
+      orders: text("Order requests label", { max: 40, required: true }),
+      ordersHint: text("Hint when there are requests", { max: 40 }),
+      ordersEmpty: text("Hint when there are none", { max: 40 }),
+      reports: text("Nitrogen reports label", { max: 60, required: true }),
+      reportsReset: text("Hint with the reset date", { max: 60 }),
+      reportsUnlimited: text("Hint when unlimited", { max: 60 }),
+      calculators: text("Calculator runs label", { max: 60, required: true }),
+      calculatorsHint: text("Hint under calculator runs", { max: 80 }),
+      alerts: text("Price alerts label", { max: 40, required: true }),
+      alertsHit: text("Value when alerts have hit", { max: 40, hint: "{count} is the number." }),
+      alertsWatching: text("Hint while watching", { max: 80 }),
+      alertsOpen: text("Hint when prices moved", { max: 80 }),
+      alertsLocked: text("Value when locked", { max: 40 }),
+      alertsLockedHint: text("Hint when locked", { max: 80 }),
+    }, { hideable: false }),
+    requests: section("Recent requests", "The orders panel. The orders themselves stay live.", {
+      title: text("Heading", { max: 40, required: true }),
+      sub: text("Subtitle", { max: 80 }),
+      newRequest: text("New request link", { max: 40, required: true }),
+      status: text("Status on each request", { max: 40, required: true }),
+      emptyTitle: text("Empty heading", { max: 60, required: true }),
+      emptyBody: text("Empty text", { max: 200 }),
+      emptyButton: text("Empty button", { max: 40, required: true }),
+    }, { hideable: false }),
+    upgrade: section("Upgrade card", "Shown until the member is on AQ Zero.", {
+      title: text("Heading", { max: 60, required: true }),
+      body: text("Text", { max: 200 }),
+      points: lines("Included lines", { max: 400 }),
+      button: text("Button", { max: 40, required: true }),
+    }),
+    call: section("Next call", "Shown when a call is scheduled. The topic and time stay live.", {
+      eyebrow: text("Label", { max: 40, required: true }),
+      register: text("Register link", { max: 40, required: true }),
+      registered: text("Link once registered", { max: 40, required: true }),
+    }),
+    feeds: section("Telex and AQ View", "The lower panels. The flashes, notes and prices stay the live records.", {
+      alerts: text("Alerts heading", { max: 40, required: true }),
+      telexTitle: text("Telex heading", { max: 40, required: true }),
+      telexSub: text("Telex subtitle", { max: 80 }),
+      telexButton: text("Telex link", { max: 40, required: true }),
+      telexEmpty: text("Telex empty line", { max: 160 }),
+      viewTitle: text("AQ View heading", { max: 40, required: true }),
+      viewSub: text("AQ View subtitle", { max: 80 }),
+      viewEmpty: text("AQ View empty line", { max: 160 }),
+      viewFallback: text("Line when a note has no product", { max: 40 }),
+      argusTitle: text("ARGUS heading", { max: 40, required: true }),
+      argusSub: text("ARGUS subtitle", { max: 160 }),
+      argusEmpty: text("ARGUS empty line", { max: 200 }),
+    }, { hideable: false }),
+  },
+};
+
+const HUB_LIBRARY_SCHEMA = {
+  ...APP_PAGE_SCHEMA.hubLibrary,
+  description: "The library page: the heading, the search and filters, and the empty messages. The files themselves stay the ones published in Library.",
+  sections: {
+    ...APP_PAGE_SCHEMA.hubLibrary.sections,
+    filters: section("Search and filters", "The bar under the heading.", {
+      searchLabel: text("Search label", { max: 40, required: true }),
+      searchPlaceholder: text("Search prompt", { max: 80 }),
+      collectionLabel: text("Collection label", { max: 40, required: true }),
+      allCollections: text("All collections option", { max: 40, required: true }),
+      yearLabel: text("Year label", { max: 40, required: true }),
+      anyYear: text("Any year option", { max: 40, required: true }),
+      accessLabel: text("Access label", { max: 40, required: true }),
+      allAccess: text("All access option", { max: 40, required: true }),
+      accessFree: text("Free option", { max: 40, required: true }),
+      accessAnalytics: text("AQ Analytics option", { max: 40, required: true }),
+      accessZero: text("AQ Zero option", { max: 40, required: true }),
+      sortLabel: text("Sort label", { max: 40, required: true }),
+      sortNewest: text("Newest option", { max: 40, required: true }),
+      sortOldest: text("Oldest option", { max: 40, required: true }),
+      sortAz: text("A to Z option", { max: 40, required: true }),
+    }, { hideable: false }),
+    results: section("Results", "The count line and the empty messages. {count}, {page} and {pages} are filled in.", {
+      one: text("One file", { max: 40, required: true, hint: "{count} is the number." }),
+      many: text("Several files", { max: 40, required: true }),
+      matched: text("Ending when filters are on", { max: 40 }),
+      library: text("Ending when showing everything", { max: 40 }),
+      page: text("Page count", { max: 40, hint: "{page} and {pages} are the numbers." }),
+      clear: text("Clear filters", { max: 40, required: true }),
+      emptyTitle: text("Empty library heading", { max: 80, required: true }),
+      emptyBody: text("Empty library text", { max: 200 }),
+      noneTitle: text("No matches heading", { max: 80, required: true }),
+      noneBody: text("No matches text", { max: 200 }),
+    }, { hideable: false }),
+  },
+};
+
+const HUB_AQUIBOT_SCHEMA = {
+  ...APP_PAGE_SCHEMA.hubAquibot,
+  description: "Aquibot: the heading, the journey, and the chat box. Answers stay the assistant's. The opening message is set under Aquibot in the admin.",
+  sections: {
+    ...APP_PAGE_SCHEMA.hubAquibot.sections,
+    journey: section("Journey", "The steps above the chat. The links stay fixed.", {
+      title: text("Heading", { max: 40, required: true }),
+      join: text("First step", { max: 40, required: true }),
+      read: text("Second step", { max: 40, required: true }),
+      price: text("Third step", { max: 40, required: true }),
+      order: text("Fourth step", { max: 40, required: true }),
+      upgrade: text("Fifth step", { max: 40, required: true }),
+    }, { hideable: false }),
+    chat: section("Chat", "The box the member types in. {name} is their first name.", {
+      name: text("Assistant name", { max: 40, required: true }),
+      status: text("Line under the name", { max: 80 }),
+      hello: text("Greeting", { max: 80, required: true }),
+      online: text("Online label", { max: 40, required: true }),
+      offline: text("Setting-up label", { max: 40, required: true }),
+      placeholder: text("Question prompt", { max: 80 }),
+      send: text("Send label", { max: 40, required: true }),
+      suggestions: lines("Suggested questions", { max: 400 }),
+      disclaimer: text("Line under the box", { max: 120 }),
+    }, { hideable: false }),
+  },
+};
+
+const HUB_ORDER_SCHEMA = {
+  ...APP_PAGE_SCHEMA.hubOrder,
+  description: "Buy Fertiliser: the heading, the two tabs, and the Aquifert Zero waitlist. The enquiry form fields and where it is delivered stay fixed. People who join are listed under Buy Fertiliser in the admin.",
+  sections: {
+    ...APP_PAGE_SCHEMA.hubOrder.sections,
+    tabs: section("Tabs", "The switch between Aquifert Zero and the trading desk.", {
+      zero: text("Aquifert Zero tab", { max: 40, required: true }),
+      soon: text("Soon badge", { max: 20 }),
+      desk: text("Trading desk tab", { max: 40, required: true }),
+    }, { hideable: false }),
+    waitlist: section("Join the waitlist", "The Aquifert Zero tab. The programmes and the calendar stay fixed.", {
+      badge: text("Badge", { max: 30, required: true }),
+      intro: text("Line beside the badge", { max: 240, required: true }),
+      slots: text("Pilot slots line", { max: 160 }),
+      waitTitle: text("Waitlist choice", { max: 40, required: true }),
+      waitDetail: text("Waitlist explanation", { max: 160 }),
+      callTitle: text("Call choice", { max: 40, required: true }),
+      callDetail: text("Call explanation", { max: 160 }),
+      callBadge: text("Call badge", { max: 30 }),
+      join: text("Join button", { max: 40, required: true }),
+      joined: text("Confirmation heading", { max: 60, required: true }),
+    }, { hideable: false }),
+  },
+};
+
 export const SITE_SCHEMA = {
   home: {
     label: "Home",
@@ -713,6 +870,10 @@ export const SITE_SCHEMA = {
   ...APP_PAGE_SCHEMA,
   hubHome: HUB_HOME_SCHEMA,
   hubContact: HUB_CONTACT_SCHEMA,
+  hubDashboard: HUB_DASHBOARD_SCHEMA,
+  hubLibrary: HUB_LIBRARY_SCHEMA,
+  hubAquibot: HUB_AQUIBOT_SCHEMA,
+  hubOrder: HUB_ORDER_SCHEMA,
 } satisfies Record<string, PageSchema>;
 
 export type SitePageKey = keyof typeof SITE_SCHEMA;

@@ -11,7 +11,11 @@ import { CalendlyFrame } from "@/components/hub/calendly-frame";
 import { calendlyLink } from "@/lib/calendly";
 import { ZERO_PRODUCTS } from "@/lib/desk-settings/types";
 import type { Plan } from "@/lib/session-shared";
+import { CmsSectionField } from "@/components/cms-preview";
+import type { SiteContent } from "@/lib/site-content/schema";
 import { programmeName, ZERO_NEXT_STEP, ZERO_PROGRAMMES, type ZeroIntent, type ZeroProgrammeId, type ZeroSummary } from "@/lib/zero-types";
+
+type WaitlistCopy = SiteContent["hubOrder"]["waitlist"];
 
 const noop = () => () => {};
 
@@ -32,6 +36,7 @@ export function ZeroPanel({
   success,
   registered,
   compare,
+  copy,
 }: {
   name: string;
   email: string;
@@ -41,6 +46,7 @@ export function ZeroPanel({
   success: string;
   registered: ZeroSummary | null;
   compare?: ReactNode;
+  copy: WaitlistCopy;
 }) {
   const [done, setDone] = useState<ZeroSummary | null>(registered);
   const [dialog, setDialog] = useState<ZeroProgrammeId | null>(null);
@@ -53,9 +59,9 @@ export function ZeroPanel({
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-400 opacity-75" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-500" />
           </span>
-          Coming soon
+          <CmsSectionField section="waitlist" field="badge" text={copy.badge} as="span" />
         </span>
-        <span className="min-w-[15rem] flex-1">Choose the programme that fits how you buy and register your interest. The desk confirms pricing and availability with you.</span>
+        <CmsSectionField section="waitlist" field="intro" text={copy.intro} as="span" className="min-w-[15rem] flex-1" />
       </p>
 
       {done ? (
@@ -65,7 +71,7 @@ export function ZeroPanel({
           </span>
           <div className="min-w-0 flex-1 text-[15px]">
             <p className="font-semibold text-ink">
-              {done.intent === "call" ? (done.booked ? "You booked a call" : "You asked for a call") : "You joined the waitlist"}
+              {done.intent === "call" ? (done.booked ? "You booked a call" : "You asked for a call") : copy.joined}
               {done.programme ? ` for ${programmeName(done.programme)}` : ""} on {day(done.at)}.
             </p>
             <p className="text-mid">
@@ -158,12 +164,12 @@ export function ZeroPanel({
         {compare}
         <p className="mt-4 flex items-center gap-2 text-[13.5px] text-mid">
           <span className="h-2 w-2 shrink-0 rounded-full bg-[#d97706]" />
-          12 pilot slots per quarter. Fast-start: commit within 7 days of being offered a slot.
+          <CmsSectionField section="waitlist" field="slots" text={copy.slots} as="span" />
         </p>
       </div>
 
       {dialog ? (
-        <ZeroRegisterDialog key={dialog} initial={dialog} name={name} email={email} last={done} success={success} onSaved={setDone} onClose={() => setDialog(null)} />
+        <ZeroRegisterDialog key={dialog} initial={dialog} name={name} email={email} last={done} success={success} copy={copy} onSaved={setDone} onClose={() => setDialog(null)} />
       ) : null}
     </div>
   );
@@ -177,6 +183,7 @@ export function ZeroRegisterDialog({
   email,
   last,
   success,
+  copy,
   onSaved,
   onClose,
 }: {
@@ -185,6 +192,7 @@ export function ZeroRegisterDialog({
   email: string;
   last: ZeroSummary | null;
   success: string;
+  copy: WaitlistCopy;
   onSaved: (registration: ZeroSummary) => void;
   onClose: () => void;
 }) {
@@ -255,7 +263,7 @@ export function ZeroRegisterDialog({
               <CheckCircle2 className="h-6 w-6" />
             </span>
             <div role="status">
-              <p className="text-[17px] font-semibold text-ink">{saved.intent === "call" ? "Your call is booked" : "You're on the waitlist"}</p>
+              <p className="text-[17px] font-semibold text-ink">{saved.intent === "call" ? "Your call is booked" : <CmsSectionField section="waitlist" field="joined" text={copy.joined} as="span" />}</p>
               <p className="mt-1.5 text-[15px] leading-relaxed text-mid">{saved.intent === "call" ? CALL_BOOKED : ZERO_NEXT_STEP.waitlist}</p>
               <p className="mt-3 text-[13.5px] text-dim">{success}</p>
             </div>
@@ -312,7 +320,7 @@ export function ZeroRegisterDialog({
           >
             <div className={dialogBody}>
               <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute left-[-9999px] h-px w-px opacity-0" />
-              <IntentChoice value={intent} onChange={setIntent} />
+              <IntentChoice value={intent} onChange={setIntent} copy={copy} />
 
               <fieldset>
                 <legend className={labelClass}>Programme</legend>
@@ -388,7 +396,7 @@ export function ZeroRegisterDialog({
               ) : null}
               <button type="submit" disabled={pending} className={btnSubmit}>
                 {intent === "call" ? <CalendarClock className="h-4 w-4 shrink-0" /> : <Send className="h-4 w-4 shrink-0" />}
-                {pending ? "Saving…" : intent === "call" ? "Continue to pick a time" : "Join the waitlist"}
+                {pending ? "Saving…" : intent === "call" ? "Continue to pick a time" : <CmsSectionField section="waitlist" field="join" text={copy.join} as="span" />}
               </button>
               <p className="text-center text-[12.5px] leading-relaxed text-dim">No payment now. The desk confirms pricing and availability before anything is agreed.</p>
             </div>
@@ -400,7 +408,7 @@ export function ZeroRegisterDialog({
   );
 }
 
-function IntentChoice({ value, onChange }: { value: ZeroIntent; onChange: (intent: ZeroIntent) => void }) {
+function IntentChoice({ value, onChange, copy }: { value: ZeroIntent; onChange: (intent: ZeroIntent) => void; copy: WaitlistCopy }) {
   return (
     <fieldset>
       <legend className={labelClass}>How would you like to start?</legend>
@@ -419,10 +427,10 @@ function IntentChoice({ value, onChange }: { value: ZeroIntent; onChange: (inten
               <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${active ? "text-navy-600" : "text-dim"}`} aria-hidden />
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold text-ink">
-                  {item.title}
-                  {item.badge ? <span className="rounded-full bg-[#fff4de] px-2 py-px text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#9a5b00]">{item.badge}</span> : null}
+                  <CmsSectionField section="waitlist" field={item.id === "call" ? "callTitle" : "waitTitle"} text={item.id === "call" ? copy.callTitle : copy.waitTitle} as="span" />
+                  {item.badge ? <CmsSectionField section="waitlist" field="callBadge" text={copy.callBadge} as="span" className="rounded-full bg-[#fff4de] px-2 py-px text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#9a5b00]" /> : null}
                 </span>
-                <span className="block text-[12px] leading-snug text-dim">{item.detail}</span>
+                <CmsSectionField section="waitlist" field={item.id === "call" ? "callDetail" : "waitDetail"} text={item.id === "call" ? copy.callDetail : copy.waitDetail} as="span" className="block text-[12px] leading-snug text-dim" />
               </span>
             </label>
           );

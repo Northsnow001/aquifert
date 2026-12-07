@@ -5,14 +5,13 @@ import { usageFor, type Usage } from "@/lib/aquibot-engine/chat";
 import { engineStatus, getSessionRow, listUserSessions, nextMonthStart, sessionMessages } from "@/lib/aquibot-engine/store";
 import { getHubContent } from "@/lib/hub-content";
 import { getSession } from "@/lib/session";
-import { pageHeading } from "@/lib/site-content/page-heading";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AquibotPage({ searchParams }: { searchParams: Promise<{ chat?: string; q?: string }> }) {
-  const { chat, q } = await searchParams;
-  const user = await getSession();
-  const config = (await getHubContent()).aquibot;
+  const [{ chat, q }, user, hub, site] = await Promise.all([searchParams, getSession(), getHubContent(), getSiteContent()]);
+  const config = hub.aquibot;
   const isAdmin = isAdminUser(user);
   const status = await engineStatus();
   const limit = planLimit(config.settings, user?.plan ?? "core");
@@ -43,11 +42,11 @@ export default async function AquibotPage({ searchParams }: { searchParams: Prom
     }
   }
 
-  const heading = await pageHeading("hubAquibot");
   return (
     <AquibotChat
-      headingTitle={heading.title}
-      headingIntro={heading.description}
+      headingTitle={site.hubAquibot.heading.title}
+      headingIntro={site.hubAquibot.heading.description}
+      chrome={site.hubAquibot}
       key={active?.id ?? `new-${q ?? ""}`}
       draft={active ? "" : (q ?? "").slice(0, 500)}
       sessions={sessions}
