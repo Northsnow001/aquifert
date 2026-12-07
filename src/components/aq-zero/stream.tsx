@@ -90,6 +90,8 @@ export function AqZeroStream({
   scale,
   registerHref,
   talkHref,
+  closingHref = registerHref,
+  closingLabel = "Start with Sprout",
   badges,
 }: {
   framed?: boolean;
@@ -99,6 +101,8 @@ export function AqZeroStream({
   scale: ReactNode;
   registerHref: string;
   talkHref: string;
+  closingHref?: string;
+  closingLabel?: string;
   badges?: Partial<Record<"sprout" | "harvest" | "scale", string>>;
 }) {
   const band = (tone: string) => (framed ? `rounded-[22px] ${tone}` : tone);
@@ -254,8 +258,8 @@ export function AqZeroStream({
           <h2 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[34px]">Ready to see your next shipment tracked end-to-end?</h2>
           <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-white/75">One lane, ten steps, and the documents that close it.</p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <a href={registerHref} className={`${btn} bg-teal-500 text-white hover:bg-teal-400`}>
-              Start with Sprout
+            <a href={closingHref} className={`${btn} bg-teal-500 text-white hover:bg-teal-400`}>
+              {closingLabel}
             </a>
             <a href={talkHref} className={`${btn} border border-white/40 text-white hover:bg-white/10`}>
               Talk to the desk

@@ -5,6 +5,7 @@ import { PlanLink, heroGhost, heroPrimary } from "@/components/hub/plans/sales";
 import { BillingNotice } from "@/components/hub/billing-notice";
 import { ManageBillingForm, SubscribeForm } from "@/components/hub/subscribe-form";
 import { AqZeroStream, tierButton, tierButtonFeatured, tierButtonQuiet } from "@/components/aq-zero/stream";
+import { isAdminUser } from "@/lib/admin-access";
 import { createClient } from "@/lib/supabase/server";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { type MembershipTier } from "@/lib/aq-modules/membership";
@@ -19,6 +20,7 @@ const CONTACT = "/hub/contact?topic=AQ%20Zero";
 export default async function AqZeroPlanPage({ searchParams }: { searchParams: Promise<{ billing?: string }> }) {
   const { billing } = await searchParams;
   const { user } = await getHubAccess();
+  const member = !isAdminUser(user);
   const supabase = await createClient();
   const profile = supabase ? await supabase.from("profiles").select("membership_tier").eq("id", user.id).maybeSingle() : { data: null };
   const paidTier = user.plan === "enterprise" && (profile.data?.membership_tier === "sprout" || profile.data?.membership_tier === "harvest" || profile.data?.membership_tier === "scale") ? profile.data.membership_tier : null;
@@ -28,9 +30,16 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
   const active = (tier: MembershipTier) => paidTier === tier || currentTier === tier;
   const { hero } = content.aqZero;
 
+  const deskLink = (featured = false) => (
+    <Link href={CONTACT} className={featured ? tierButtonFeatured : tierButton}>
+      Talk to the Desk
+    </Link>
+  );
   const action = (tier: MembershipTier, label: string, featured = false) =>
     active(tier) ? (
       <ManageBillingForm className={tierButtonQuiet}>Manage billing</ManageBillingForm>
+    ) : member ? (
+      deskLink(featured)
     ) : (
       <SubscribeForm offer={tier} className={featured ? tierButtonFeatured : tierButton}>
         {label}
@@ -60,6 +69,8 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
         scale={
           active("scale") ? (
             <ManageBillingForm className={tierButtonQuiet}>Manage billing</ManageBillingForm>
+          ) : member ? (
+            deskLink()
           ) : (
             <Link href={CONTACT} className={tierButton}>
               Talk to us
@@ -68,6 +79,8 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
         }
         registerHref="#plans"
         talkHref={CONTACT}
+        closingHref={member ? CONTACT : "#plans"}
+        closingLabel={member ? "Talk to the trade desk" : "Start with Sprout"}
         badges={{
           sprout: active("sprout") ? "Current plan" : undefined,
           harvest: active("harvest") ? "Current plan" : "Most chosen",

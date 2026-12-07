@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { BillingError, beginCheckout, beginPortal, cancelSubscriptionNow, keepSubscription } from "@/lib/billing/stripe";
 import { recordBillingAudit, sendBillingEmail } from "@/lib/billing/audit";
+import { isAdminUser } from "@/lib/admin-access";
 import { checkoutCancelPath, isBillingOffer } from "@/lib/billing/catalog";
 import { getSession } from "@/lib/session";
 
@@ -18,6 +19,7 @@ export async function startCheckout(form: FormData) {
   const user = await getSession();
   if (!user) redirect(`/login?redirect_to=${encodeURIComponent(back)}`);
   if (!offer) redirect("/hub/account/membership?billing=invalid");
+  if (offer !== "analytics" && !isAdminUser(user)) redirect("/hub/contact?topic=AQ%20Zero");
   try {
     const url = await beginCheckout(user, offer);
     redirect(url);
