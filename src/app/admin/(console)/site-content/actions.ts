@@ -24,12 +24,21 @@ export async function saveSiteContent<K extends SitePageKey>(key: K, value: Site
   if (issues.length) return { ok: false, message: issues[0].message, issues };
 
   const by = user.name || user.email;
-  const { page, at } = await saveSitePage(key, value, by);
+  let saved: { page: SiteContent[K]; at: string };
+  try {
+    saved = await saveSitePage(key, value, by);
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "The page could not be saved. Try again." };
+  }
   const path = SITE_SCHEMA[key].path;
-  if (path) revalidatePath(path);
-  revalidatePath("/", "layout");
-  revalidatePath("/admin/site-content");
-  return { ok: true, page, at, by };
+  try {
+    if (path) revalidatePath(path);
+    revalidatePath("/", "layout");
+    revalidatePath("/admin/site-content");
+  } catch (error) {
+    console.error("[site-content] Saved, but the cached pages could not be cleared.", error);
+  }
+  return { ok: true, page: saved.page, at: saved.at, by };
 }
 
 export async function uploadSiteImage(form: FormData): Promise<Result<{ url: string }>> {

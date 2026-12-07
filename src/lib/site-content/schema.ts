@@ -168,6 +168,139 @@ const appPageSchema = (page: (typeof APP_PAGES)[number]) => ({
 
 const APP_PAGE_SCHEMA = Object.fromEntries(APP_PAGES.map((page) => [page.key, appPageSchema(page)])) as { [K in AppPageKey]: ReturnType<typeof appPageSchema> };
 
+const HUB_CONTACT_SCHEMA = {
+  ...APP_PAGE_SCHEMA.hubContact,
+  description: "How a member reaches the desk: the heading, the four ways in, and the message form. The calendar and where the message is delivered stay fixed.",
+  sections: {
+    ...APP_PAGE_SCHEMA.hubContact.sections,
+    channels: section("Ways to reach the desk", "The four cards under the heading.", {
+      whatsappTitle: text("WhatsApp title", { max: 60, required: true }),
+      whatsappBody: long("WhatsApp text", { max: 240, rows: 2 }),
+      whatsappAction: text("WhatsApp action", { max: 60, required: true }),
+      whatsappLink: link("WhatsApp link", { required: true }),
+      meetingTitle: text("Meeting title", { max: 60, required: true }),
+      meetingBody: long("Meeting text", { max: 240, rows: 2 }),
+      meetingAction: text("Meeting action", { max: 60, required: true }),
+      meetingDialog: text("Meeting window title", { max: 60, required: true }),
+      messageTitle: text("Message title", { max: 60, required: true }),
+      messageBody: long("Message text", { max: 240, rows: 2 }),
+      messageAction: text("Message action", { max: 60, required: true }),
+      buyTitle: text("Buy Fertiliser title", { max: 60, required: true }),
+      buyBody: long("Buy Fertiliser text", { max: 240, rows: 2 }),
+      buyAction: text("Buy Fertiliser action", { max: 60, required: true }),
+      buyLink: link("Buy Fertiliser link", { required: true }),
+    }, { hideable: false }),
+    form: section("Message form", "The form opened from Send us a message. The member's name and email stay filled from their account.", {
+      title: text("Heading", { max: 80, required: true }),
+      intro: text("Line under the heading", { max: 120 }),
+      nameLabel: text("Name label", { max: 40, required: true }),
+      emailLabel: text("Email label", { max: 40, required: true }),
+      companyLabel: text("Company label", { max: 60, required: true }),
+      messageLabel: text("Message label", { max: 40, required: true }),
+      placeholder: text("Message prompt", { max: 120 }),
+      topicPrompt: text("Prompt when a topic is already chosen", { max: 160, hint: "{topic} is the subject they arrived with." }),
+      topicNote: text("Note under the message", { max: 160 }),
+      sendLabel: text("Send button", { max: 40, required: true }),
+      sendingLabel: text("Send button while sending", { max: 40, required: true }),
+      sent: long("Confirmation after it is delivered", { max: 240, rows: 2, required: true }),
+      captured: long("Confirmation when delivery is not connected", { max: 240, rows: 2 }),
+    }, { hideable: false }),
+  },
+};
+
+const HUB_HOME_SCHEMA = {
+  ...APP_PAGE_SCHEMA.hubHome,
+  sections: {
+    ...APP_PAGE_SCHEMA.hubHome.sections,
+    aqView: section(
+      "AQ View",
+      "The market analysis card on the hub home, beside TELEX. The stories inside the card stay the notes published in AQ View.",
+      {
+        title: text("Title", { max: 40, required: true }),
+        subtitle: text("Subtitle", { max: 80, hint: "Leave empty to hide it." }),
+        button: text("Button", { max: 40, required: true }),
+        link: link("Button link", { required: true }),
+        empty: long("Empty message", { max: 240, rows: 2, hint: "Shown when the desk has not published a note yet." }),
+      },
+      { hideable: false },
+    ),
+    telex: section(
+      "TELEX",
+      "The flashes card beside AQ View. The flashes themselves stay the ones the desk publishes.",
+      {
+        title: text("Title", { max: 40, required: true }),
+        subtitle: text("Subtitle", { max: 80, hint: "Leave empty to hide it." }),
+        button: text("Button", { max: 40, required: true }),
+        link: link("Button link", { required: true }),
+        empty: long("Empty message", { max: 240, rows: 2 }),
+        filtered: long("Empty message when a member has saved products", { max: 240, rows: 2 }),
+        savedNote: text("Saved-products line", { max: 160, hint: "{products} is the member's saved list." }),
+        changeLabel: text("Change-products link", { max: 60 }),
+        changeLink: link("Change-products link destination"),
+      },
+      { hideable: false },
+    ),
+    free: section(
+      "Free on AQ ONE",
+      "The row of free tools under the greeting.",
+      {
+        title: text("Heading", { max: 80, required: true }),
+        subtitle: text("Line beside the heading", { max: 160, hint: "Leave empty to hide it." }),
+        cards: list(
+          "Cards",
+          "title",
+          {
+            eyebrow: text("Small heading", { max: 40 }),
+            title: text("Title", { max: 60, required: true }),
+            body: long("Text", { max: 240, rows: 2 }),
+            button: text("Button", { max: 40, required: true }),
+            link: link("Button link", { required: true }),
+          },
+          { min: 1, max: 8 },
+        ),
+      },
+      { hideable: false },
+    ),
+    hedge: section(
+      "Direct Hedge",
+      "The paper-forward card. The curves stay the report the desk publishes.",
+      {
+        title: text("Title", { max: 40, required: true }),
+        subtitle: text("Subtitle", { max: 80, hint: "Leave empty to hide it." }),
+        empty: long("Empty message", { max: 240, rows: 2, hint: "Shown when the desk has not published a curve yet." }),
+        emptyCurve: long("Empty curve", { max: 240, rows: 2, hint: "Shown when a report has no priced months." }),
+        commentary: text("Commentary label", { max: 40 }),
+      },
+      { hideable: false },
+    ),
+    rail: section(
+      "Side column",
+      "The column beside the feeds. Orders, the next call time, and whether the member is registered stay live.",
+      {
+        ordersTitle: text("Orders heading", { max: 40, required: true }),
+        ordersBody: long("Orders introduction", { max: 240, rows: 2 }),
+        ordersEmpty: text("No-orders line", { max: 80 }),
+        ordersButton: text("No-orders button", { max: 40 }),
+        ordersLink: link("No-orders button link"),
+        callEyebrow: text("Call label", { max: 40 }),
+        callTitle: text("Call heading", { max: 60, required: true }),
+        callFallback: text("Call line when none is scheduled", { max: 120 }),
+        callButton: text("Register button", { max: 40, required: true }),
+        callRegistered: text("Button once registered", { max: 40 }),
+        callLink: link("Call button link", { required: true }),
+        depthTitle: text("More-depth heading", { max: 60, required: true }),
+        analyticsLabel: text("AQ Analytics link", { max: 40, required: true }),
+        analyticsBody: text("AQ Analytics line", { max: 120 }),
+        analyticsLink: link("AQ Analytics link destination", { required: true }),
+        zeroLabel: text("AQ Zero link", { max: 40, required: true }),
+        zeroBody: text("AQ Zero line", { max: 160 }),
+        zeroLink: link("AQ Zero link destination", { required: true }),
+      },
+      { hideable: false },
+    ),
+  },
+};
+
 export const SITE_SCHEMA = {
   home: {
     label: "Home",
@@ -375,7 +508,7 @@ export const SITE_SCHEMA = {
   contact: {
     label: "Contact",
     path: "/contact",
-    description: "How to reach the desk. The form itself and where it sends are fixed.",
+    description: "How to reach the desk. The labels on the form are editable. Where the message is delivered stays fixed.",
     sections: {
       seo: seo(),
       hero: section("Hero", "The video at the top of the page.", {
@@ -393,6 +526,18 @@ export const SITE_SCHEMA = {
         callbackTitle: text("Callback title", { max: 60, required: true }),
         callbackDesc: long("Callback description", { max: 240, rows: 2 }),
       }),
+      form: section("Message form", "The form under the four options. Where the message is delivered stays fixed.", {
+        nameLabel: text("Name label", { max: 40, required: true }),
+        emailLabel: text("Email label", { max: 40, required: true }),
+        companyLabel: text("Company label", { max: 60, required: true }),
+        messageLabel: text("Message label", { max: 40, required: true }),
+        callbackHint: text("Hint when they ask for a callback", { max: 80 }),
+        callHint: text("Hint when they book a call", { max: 80 }),
+        sendLabel: text("Send button", { max: 40, required: true }),
+        sendingLabel: text("Send button while sending", { max: 40, required: true }),
+        received: text("Line shown after it is sent", { max: 40, required: true }),
+        sentToast: text("Confirmation after sending", { max: 80, required: true }),
+      }, { hideable: false }),
       faq: faq(),
       closing: section("Look around first", "The last section of the page.", {
         title: text("Heading", { max: 160, required: true }),
@@ -415,7 +560,12 @@ export const SITE_SCHEMA = {
         body: long("Text", { max: 400, rows: 2 }),
       }),
       assistant: section("Aquibot answers", "Aquibot on this page picks the answer whose keywords best match the question.", {
+        name: text("Assistant name", { max: 40, required: true }),
+        status: text("Line under the name", { max: 120 }),
         greeting: long("Opening message", { max: 400, rows: 2, required: true }),
+        placeholder: text("Question box prompt", { max: 80 }),
+        askLabel: text("Question box label", { max: 60, hint: "Read out to screen readers." }),
+        sendLabel: text("Send button label", { max: 40, hint: "Read out to screen readers." }),
         suggestions: lines("Suggested questions", { max: 600 }),
         answers: list(
           "Answers",
@@ -561,6 +711,8 @@ export const SITE_SCHEMA = {
     },
   },
   ...APP_PAGE_SCHEMA,
+  hubHome: HUB_HOME_SCHEMA,
+  hubContact: HUB_CONTACT_SCHEMA,
 } satisfies Record<string, PageSchema>;
 
 export type SitePageKey = keyof typeof SITE_SCHEMA;

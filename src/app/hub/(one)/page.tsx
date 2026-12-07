@@ -13,7 +13,9 @@ import { publishedTelex } from "@/lib/aq-modules/telex";
 import { productOf, TELEX_PRODUCTS, type AnalysisNote } from "@/lib/aq-modules/types";
 import { deskNow, formatDay } from "@/lib/content-types";
 import { feedViewCookie, parseFeedView, type FeedView } from "@/lib/feed-view";
-import { pageHeading } from "@/lib/site-content/page-heading";
+import { CmsSectionField } from "@/components/cms-preview";
+import { isShown } from "@/lib/site-content/schema";
+import { getSiteContent } from "@/lib/site-content/store";
 import { getHubContent, sortHedge } from "@/lib/hub-content";
 import { answerTerms, feedIsPersonal, matchesFeed } from "@/lib/onboarding/questions";
 import { getOnboardingQuestions } from "@/lib/onboarding/store";
@@ -28,13 +30,13 @@ const TELEX_MIN = 4;
 const noteProduct = (note: AnalysisNote) => productOf(`${note.products.join(" ")} ${note.title}`);
 
 /** AQ View on the hub: the newest Market Analysis notes the desk publishes in admin. */
-function AqViewCard({ notes, view }: { notes: AnalysisNote[]; view: FeedView }) {
+function AqViewCard({ notes, view, copy }: { notes: AnalysisNote[]; view: FeedView; copy: { title: string; subtitle: string; button: string; link: string; empty: string } }) {
   const odd = notes.length % 2 === 1;
   return (
     <FeedViewFrame feed="analysis" initial={view} labelledBy="aq-view-title" className="aq-card flex min-w-0 flex-col overflow-hidden">
-      <FeedCardHeader id="aq-view-title" title="AQ View" subtitle="Market Analysis" href="/hub/analysis" />
+      <FeedCardHeader id="aq-view-title" title={copy.title} subtitle={copy.subtitle} href={copy.link || "/hub/analysis"} button={copy.button} previewSection="aqView" />
       <FeedGrid>
-        {notes.length === 0 ? <p className="col-span-full py-4 text-center text-[13px] text-mid">No entries yet. The desk publishes most weekday mornings.</p> : null}
+        {notes.length === 0 ? <p className="col-span-full py-4 text-center text-[13px] text-mid"><CmsSectionField section="aqView" field="empty" text={copy.empty} as="span" /></p> : null}
         {notes.map((note, index) => {
           const lead = odd && index === 0;
           return (
@@ -65,7 +67,7 @@ function AqViewCard({ notes, view }: { notes: AnalysisNote[]; view: FeedView }) 
 
 export default async function HomePage() {
   const { user, admin, modules } = await getHubAccess();
-  const [content, prefs, jar, readIds] = await Promise.all([getHubContent(), getPrefs(user), cookies(), readTelexIds(user)]);
+  const [content, prefs, jar, readIds, site] = await Promise.all([getHubContent(), getPrefs(user), cookies(), readTelexIds(user), getSiteContent()]);
 
   const readable = publishedTelex(content.telex, admin ? "all" : user.plan).filter((item) => item.readable);
   const personal = feedIsPersonal({ admin, mockPlan: prefs.mockPlan, onboardingDone: prefs.onboardingDone });
@@ -83,27 +85,31 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-6 pb-2">
-      <HomeHero name={user.name} variant="hub" line={(await pageHeading("hubHome")).title} />
-      <HubFreeStrip />
+      <HomeHero name={user.name} variant="hub" line={site.hubHome.heading.title} />
+      {isShown(site.hubHome.free) ? <HubFreeStrip copy={site.hubHome.free} /> : null}
 
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start">
         <div className="order-2 flex min-w-0 flex-1 flex-col gap-6 lg:order-1">
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <HomeTelex items={shown.slice(0, telexCount)} latest={readable[0]?.publishedAt} now={deskNow()} filter={saved} view={parseFeedView(jar.get(feedViewCookie("telex"))?.value)} readIds={readIds} />
-            <AqViewCard notes={notes} view={parseFeedView(jar.get(feedViewCookie("analysis"))?.value)} />
+            {isShown(site.hubHome.telex) ? <HomeTelex items={shown.slice(0, telexCount)} latest={readable[0]?.publishedAt} now={deskNow()} filter={saved} view={parseFeedView(jar.get(feedViewCookie("telex"))?.value)} readIds={readIds} copy={site.hubHome.telex} /> : null}
+            {isShown(site.hubHome.aqView) ? <AqViewCard notes={notes} view={parseFeedView(jar.get(feedViewCookie("analysis"))?.value)} copy={site.hubHome.aqView} /> : null}
           </div>
 
-          {hedgeReports.length ? (
-            <PaperForwardBrief reports={hedgeReports} />
-          ) : (
-            <section className="aq-card px-5 py-4">
-              <h2 className="text-[19px] font-extrabold uppercase leading-none tracking-[0.12em] text-navy-800">Direct Hedge</h2>
-              <p className="mt-2 text-[14px] text-mid">The desk has not published a paper forward curve yet.</p>
-            </section>
-          )}
+          {isShown(site.hubHome.hedge) ? (
+            hedgeReports.length ? (
+              <PaperForwardBrief reports={hedgeReports} copy={site.hubHome.hedge} />
+            ) : (
+              <section className="aq-card px-5 py-4">
+                <h2 className="text-[19px] font-extrabold uppercase leading-none tracking-[0.12em] text-navy-800">
+                  <CmsSectionField section="hedge" field="title" text={site.hubHome.hedge.title} as="span" />
+                </h2>
+                <CmsSectionField section="hedge" field="empty" text={site.hubHome.hedge.empty} as="p" className="mt-2 text-[14px] text-mid" />
+              </section>
+            )
+          ) : null}
         </div>
 
-        <HubRail user={user} modules={modules} className="order-1 lg:order-2" />
+        {isShown(site.hubHome.rail) ? <HubRail user={user} modules={modules} copy={site.hubHome.rail} className="order-1 lg:order-2" /> : null}
       </div>
     </div>
   );

@@ -42,8 +42,8 @@ function Aquibot({ c }: { c: Help["assistant"] }) {
           <Bot className="h-5 w-5 text-white" aria-hidden="true" />
         </span>
         <div>
-          <p className="text-sm font-semibold text-white">Aquibot</p>
-          <p className="text-[11px] text-slate-300">Aquifert help assistant, human desk one click away</p>
+          <p className="text-sm font-semibold text-white">{c.name}</p>
+          {c.status ? <p className="text-[11px] text-slate-300">{c.status}</p> : null}
         </div>
       </div>
       <div ref={scrollRef} className="h-[340px] space-y-4 overflow-y-auto px-5 py-5" aria-live="polite">
@@ -88,17 +88,17 @@ function Aquibot({ c }: { c: Help["assistant"] }) {
             send(input);
           }}
         >
-          <label htmlFor="aquibot-input" className="sr-only">Ask Aquibot a question</label>
+          <label htmlFor="aquibot-input" className="sr-only">{c.askLabel}</label>
           <input
             id="aquibot-input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about membership, freight, quotes…"
+            placeholder={c.placeholder}
             className="h-10 w-full rounded-full border border-slate-300 bg-white px-4 text-sm text-navy-900 placeholder:text-slate-400 focus:border-navy-700 focus:outline-none"
           />
           <button
             type="submit"
-            aria-label="Send message"
+            aria-label={c.sendLabel}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-500 text-white transition-colors hover:bg-teal-400"
           >
             <Send className="h-4 w-4" aria-hidden="true" />

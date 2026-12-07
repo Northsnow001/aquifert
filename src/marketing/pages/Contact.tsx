@@ -35,7 +35,7 @@ const CONTACT_BREADCRUMB = breadcrumbJsonLd([
 ]);
 
 export default function ContactPage({ content }: { content: SiteContent["contact"] }) {
-  const { seo, hero, channels: copy, faq, closing } = content;
+  const { seo, hero, channels: copy, form, faq, closing } = content;
   const { footer } = useSiteGlobal();
   const [channel, setChannel] = useState<Channel>("message");
   const [name, setName] = useState("");
@@ -47,7 +47,7 @@ export default function ContactPage({ content }: { content: SiteContent["contact
     onSuccess: () => {
       setSent(true);
       track("generate_lead", { form_name: "contact", method: channel });
-      toast.success("Sent — the desk has it");
+      toast.success(form.sentToast);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -138,27 +138,27 @@ export default function ContactPage({ content }: { content: SiteContent["contact
             <CardContent className="grid gap-4 p-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="ct-name">Name</Label>
+                  <Label htmlFor="ct-name">{form.nameLabel}</Label>
                   <Input id="ct-name" className="mt-1" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
                 </div>
                 <div>
-                  <Label htmlFor="ct-email">Email</Label>
+                  <Label htmlFor="ct-email">{form.emailLabel}</Label>
                   <Input id="ct-email" type="email" className="mt-1" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
                 </div>
               </div>
               <div>
-                <Label htmlFor="ct-company">Company (optional)</Label>
+                <Label htmlFor="ct-company">{form.companyLabel}</Label>
                 <Input id="ct-company" className="mt-1" value={company} onChange={(e) => setCompany(e.target.value)} autoComplete="organization" />
               </div>
               <div>
                 <Label htmlFor="ct-msg">
-                  Message {channel === "callback" ? "(include your phone number)" : channel === "book_call" ? "(suggest a day and time)" : ""}
+                  {form.messageLabel} {channel === "callback" ? form.callbackHint : channel === "book_call" ? form.callHint : ""}
                 </Label>
                 <Textarea id="ct-msg" className="mt-1 min-h-28" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} />
               </div>
               {sent ? (
                 <p role="status" className="rounded-md bg-teal-50 p-3 text-sm text-teal-800 dark:bg-teal-500/10 dark:text-teal-200">
-                  Received. {channels.find((c) => c.key === channel)?.desc}
+                  {form.received} {channels.find((c) => c.key === channel)?.desc}
                 </p>
               ) : (
                 <div>
@@ -168,7 +168,7 @@ export default function ContactPage({ content }: { content: SiteContent["contact
                     onClick={() => send.mutate({ channel, name: name.trim(), email: email.trim(), company: company.trim() || undefined, message: message.trim() })}
                     className="inline-flex h-11 items-center rounded-lg bg-teal-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-teal-500 disabled:opacity-50 aqf-btn-press"
                   >
-                    {send.isPending ? "Sending…" : "Send to the desk"} <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
+                    {send.isPending ? form.sendingLabel : form.sendLabel} <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
                   </button>
                 </div>
               )}

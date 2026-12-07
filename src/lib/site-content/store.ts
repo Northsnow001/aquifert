@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cache } from "react";
+import { connection } from "next/server";
 import { readDocument, updateDocument } from "@/lib/data/documents";
 import { DEFAULT_SITE_CONTENT } from "@/lib/site-content/defaults";
 import { normalizePage, normalizeSiteContent } from "@/lib/site-content/normalize";
@@ -24,20 +24,27 @@ function parse(raw: unknown): Stored {
   };
 }
 
-const read = cache(async (): Promise<Stored> => parse(await readDocument("site-content")));
+/** Each call reads storage. A shared cache here would hand the admin refresh the copy from before the save. */
+async function load(): Promise<Stored> {
+  await connection();
+  return parse(await readDocument("site-content"));
+}
 
 /** For the admin editor: throws when storage cannot be read, so an outage is never shown as the defaults. */
-export const getSiteContentForEdit = read;
+export function getSiteContentForEdit() {
+  return load();
+}
 
 /** For the public site: falls back to the launch wording rather than failing the page. */
-export const getSiteContent = cache(async (): Promise<SiteContent> => {
+export async function getSiteContent(): Promise<SiteContent> {
+  await connection();
   try {
-    return (await read()).content;
+    return parse(await readDocument("site-content")).content;
   } catch (error) {
     console.error("[site-content] Could not read the saved website content, showing the defaults.", error);
     return DEFAULT_SITE_CONTENT;
   }
-});
+}
 
 export async function saveSitePage<K extends SitePageKey>(key: K, value: unknown, by: string) {
   const page = normalizePage(key, value);
@@ -47,5 +54,7 @@ export async function saveSitePage<K extends SitePageKey>(key: K, value: unknown
     const meta = isRecord(current.meta) ? current.meta : {};
     return { ...current, [key]: page, meta: { ...meta, [key]: { at, by } } };
   });
-  return { page, at };
+  const stored = parse(await readDocument("site-content"));
+  if (stored.meta[key]?.at !== at) throw new Error("The save did not reach the live page. Try again.");
+  return { page: stored.content[key], at };
 }

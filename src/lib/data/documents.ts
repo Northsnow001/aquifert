@@ -126,16 +126,29 @@ export function updateDocument<T extends object>(key: DocumentKey, change: (curr
         if (insertError.code === "23505") continue;
         throw databaseError(`save ${key}`, insertError);
       }
+      const expectedAt = row.updated_at as string;
       const { data: saved, error: updateError } = await db
         .from("app_documents")
         .update({ data: next, updated_at: stamp })
         .eq("key", key)
-        .eq("updated_at", row.updated_at as string)
+        .eq("updated_at", expectedAt)
         .select("key");
       if (updateError) throw databaseError(`save ${key}`, updateError);
       if (saved?.length) {
         forget(key);
         return next;
+      }
+      // A timestamptz filter can miss the row it just read (the +00:00 offset is easy to
+      // mangle). If the stamp is still the one we read, nobody else saved: write by key.
+      const { data: unchanged, error: unchangedError } = await db.from("app_documents").select("updated_at").eq("key", key).maybeSingle();
+      if (unchangedError) throw databaseError(`save ${key}`, unchangedError);
+      if ((unchanged?.updated_at as string | null) === expectedAt) {
+        const { data: forced, error: forceError } = await db.from("app_documents").update({ data: next, updated_at: stamp }).eq("key", key).select("key");
+        if (forceError) throw databaseError(`save ${key}`, forceError);
+        if (forced?.length) {
+          forget(key);
+          return next;
+        }
       }
     }
     throw new Error(`Could not save ${key}: it kept changing while saving. Try again.`);

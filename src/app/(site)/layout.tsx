@@ -1,8 +1,8 @@
 import { getSiteContent } from "@/lib/site-content/store";
 import { SiteGlobalProvider } from "@/marketing/lib/site-global";
 
-/** Saving in the admin refreshes pages straight away; this is the backstop. */
-export const revalidate = 300;
+/** Header, footer and page wording come from Content Management, so this shell is read on each request. */
+export const dynamic = "force-dynamic";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const { global } = await getSiteContent();

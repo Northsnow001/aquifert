@@ -6,14 +6,35 @@ import { CalendarClock, CheckCircle2, CircleAlert, FileText, MessageSquare, Phon
 import { sendContactMessage } from "@/app/hub/(one)/contact/actions";
 import { track } from "@/lib/analytics";
 import { areaClass, btnPrimary, fieldClass, labelClass, noticeError, noticeOk } from "@/components/app/form";
-import { CmsField, CmsTip } from "@/components/cms-preview";
+import { CmsField, CmsSectionField, CmsTip, useCmsSectionValue } from "@/components/cms-preview";
+import type { SiteContent } from "@/lib/site-content/schema";
 import { CalendlyFrame } from "@/components/hub/calendly-frame";
 
-const WHATSAPP = "https://wa.me/447401608015?text=" + encodeURIComponent("Hello Aquifert Trade Desk");
-
 type View = "cards" | "meeting" | "message";
+type Channels = SiteContent["hubContact"]["channels"];
+type FormCopy = SiteContent["hubContact"]["form"];
 
-export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "Trade Desk", intro = "Choose how you want to reach the Aquifert Trade Desk.", tip = "" }: { name: string; email: string; topic?: string; eyebrow?: string; title?: string; intro?: string; tip?: string }) {
+export function ContactBoard({
+  name,
+  email,
+  topic = "",
+  eyebrow = "",
+  title = "Trade Desk",
+  intro = "Choose how you want to reach the Aquifert Trade Desk.",
+  tip = "",
+  channels,
+  form,
+}: {
+  name: string;
+  email: string;
+  topic?: string;
+  eyebrow?: string;
+  title?: string;
+  intro?: string;
+  tip?: string;
+  channels: Channels;
+  form: FormCopy;
+}) {
   const [view, setView] = useState<View>(topic ? "message" : "cards");
   const [about, setAbout] = useState(topic);
   const [sent, setSent] = useState<"remote" | "local" | null>(null);
@@ -29,6 +50,8 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
     return () => document.removeEventListener("keydown", onKey);
   }, [view]);
 
+  const whatsapp = useCmsSectionValue("channels", "whatsappLink", channels.whatsappLink);
+  const buyLink = useCmsSectionValue("channels", "buyLink", channels.buyLink);
   const tile = "aq-card aq-lift group flex flex-col gap-3 p-5 text-left no-underline";
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -42,16 +65,16 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
       </div>
 
       <div className="aq-stagger grid gap-3 sm:grid-cols-2">
-        <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" className={tile}>
+        <a href={whatsapp || channels.whatsappLink} target="_blank" rel="noopener noreferrer" className={tile}>
           <span className="aq-chip flex h-10 w-10 items-center justify-center rounded-xl text-white">
             <MessageSquare className="h-[18px] w-[18px]" />
           </span>
           <div>
-            <h2 className="text-[17px] font-semibold text-ink">Start a WhatsApp chat</h2>
-            <p className="mt-1 text-[15px] leading-relaxed text-mid">Quick questions? Message Matt on +44 7401 608015 and get a fast reply.</p>
+            <h2 className="text-[17px] font-semibold text-ink"><CmsSectionField section="channels" field="whatsappTitle" text={channels.whatsappTitle} as="span" /></h2>
+            <CmsSectionField section="channels" field="whatsappBody" text={channels.whatsappBody} as="p" className="mt-1 text-[15px] leading-relaxed text-mid" />
           </div>
           <span className="mt-auto inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#2f8a66]">
-            <Phone className="h-4 w-4" /> WhatsApp +44 7401 608015
+            <Phone className="h-4 w-4" /> <CmsSectionField section="channels" field="whatsappAction" text={channels.whatsappAction} as="span" />
           </span>
         </a>
 
@@ -60,11 +83,11 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
             <CalendarClock className="h-[18px] w-[18px]" />
           </span>
           <div>
-            <h2 className="text-[17px] font-semibold text-ink">Arrange a meeting</h2>
-            <p className="mt-1 text-[15px] leading-relaxed text-mid">Pick a slot on the desk calendar that suits you.</p>
+            <h2 className="text-[17px] font-semibold text-ink"><CmsSectionField section="channels" field="meetingTitle" text={channels.meetingTitle} as="span" /></h2>
+            <CmsSectionField section="channels" field="meetingBody" text={channels.meetingBody} as="p" className="mt-1 text-[15px] leading-relaxed text-mid" />
           </div>
           <span className="mt-auto inline-flex items-center gap-1.5 text-[15px] font-semibold text-blue">
-            <CalendarClock className="h-4 w-4" /> Schedule a meeting
+            <CalendarClock className="h-4 w-4" /> <CmsSectionField section="channels" field="meetingAction" text={channels.meetingAction} as="span" />
           </span>
         </button>
 
@@ -81,24 +104,24 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
             <Send className="h-[18px] w-[18px]" />
           </span>
           <div>
-            <h2 className="text-[17px] font-semibold text-ink">Send us a message</h2>
-            <p className="mt-1 text-[15px] leading-relaxed text-mid">Write to the desk and we reply by email.</p>
+            <h2 className="text-[17px] font-semibold text-ink"><CmsSectionField section="channels" field="messageTitle" text={channels.messageTitle} as="span" /></h2>
+            <CmsSectionField section="channels" field="messageBody" text={channels.messageBody} as="p" className="mt-1 text-[15px] leading-relaxed text-mid" />
           </div>
           <span className="mt-auto inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#b87a12]">
-            <Send className="h-4 w-4" /> Open contact form
+            <Send className="h-4 w-4" /> <CmsSectionField section="channels" field="messageAction" text={channels.messageAction} as="span" />
           </span>
         </button>
 
-        <Link href="/hub/order-desk?tab=desk" className={tile}>
+        <Link href={buyLink || channels.buyLink || "/hub/order-desk?tab=desk"} className={tile}>
           <span className="aq-chip aq-chip-blue flex h-10 w-10 items-center justify-center rounded-xl text-white">
             <FileText className="h-[18px] w-[18px]" />
           </span>
           <div>
-            <h2 className="text-[17px] font-semibold text-ink">Buy Fertiliser</h2>
-            <p className="mt-1 text-[15px] leading-relaxed text-mid">Need pricing and availability? Submit a request and the trading desk responds with a quote.</p>
+            <h2 className="text-[17px] font-semibold text-ink"><CmsSectionField section="channels" field="buyTitle" text={channels.buyTitle} as="span" /></h2>
+            <CmsSectionField section="channels" field="buyBody" text={channels.buyBody} as="p" className="mt-1 text-[15px] leading-relaxed text-mid" />
           </div>
           <span className="mt-auto inline-flex items-center gap-1.5 text-[15px] font-semibold text-blue">
-            <FileText className="h-4 w-4" /> Open Buy Fertiliser
+            <FileText className="h-4 w-4" /> <CmsSectionField section="channels" field="buyAction" text={channels.buyAction} as="span" />
           </span>
         </Link>
       </div>
@@ -117,7 +140,7 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
             onClick={(event) => event.stopPropagation()}
           >
             <header className="flex items-center justify-between border-b border-border px-5 py-3.5">
-              <h2 id="meeting-title" className="text-[17px] font-semibold text-ink">Schedule a meeting</h2>
+              <h2 id="meeting-title" className="text-[17px] font-semibold text-ink"><CmsSectionField section="channels" field="meetingDialog" text={channels.meetingDialog} as="span" /></h2>
               <button type="button" onClick={() => setView("cards")} className="rounded-full bg-s3 p-1.5 text-mid hover:text-ink" aria-label="Close scheduler">
                 <X className="h-4 w-4" />
               </button>
@@ -131,8 +154,8 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
         <section className="aq-card aq-rise max-w-3xl p-5 md:p-6">
           <header className="flex items-center justify-between">
             <div>
-              <h2 className="text-[17px] font-semibold text-ink">Send the desk a message</h2>
-              <p className="mt-0.5 text-[15px] text-mid">We reply to the email below.</p>
+              <h2 className="text-[17px] font-semibold text-ink"><CmsSectionField section="form" field="title" text={form.title} as="span" /></h2>
+              <CmsSectionField section="form" field="intro" text={form.intro} as="p" className="mt-0.5 text-[15px] text-mid" />
             </div>
             <button type="button" onClick={() => setView("cards")} className="rounded-full bg-s3 p-1.5 text-mid hover:text-ink" aria-label="Close contact form">
               <X className="h-4 w-4" />
@@ -142,8 +165,8 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
             <p className={`${noticeOk} mt-5`}>
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               {sent === "remote"
-                ? "Message sent. The desk will reply to the email you entered."
-                : "Message captured in this preview. Connect Supabase to deliver it to the desk."}
+                ? form.sent
+                : form.captured}
             </p>
           ) : (
             <form
@@ -170,21 +193,21 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
               }}
             >
               <label className="block">
-                <span className={labelClass}>Name</span>
+                <span className={labelClass}>{form.nameLabel}</span>
                 <input name="name" required autoComplete="name" defaultValue={name} className={fieldClass} />
               </label>
               <label className="block">
-                <span className={labelClass}>Email</span>
+                <span className={labelClass}>{form.emailLabel}</span>
                 <input name="email" type="email" required autoComplete="email" defaultValue={email} className={fieldClass} />
               </label>
               <label className="block sm:col-span-2">
-                <span className={labelClass}>Company (optional)</span>
+                <span className={labelClass}>{form.companyLabel}</span>
                 <input name="company" autoComplete="organization" className={fieldClass} />
               </label>
               <div className="sm:col-span-2">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="contact-message" className="block text-[14.5px] font-medium text-mid">
-                    Message
+                    {form.messageLabel}
                   </label>
                   {about ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-blue-light py-0.5 pl-2.5 pr-1 text-[13px] font-semibold text-blue">
@@ -201,10 +224,10 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
                   required
                   rows={5}
                   autoFocus={Boolean(topic)}
-                  placeholder={about ? `What would you like to ask about ${about.toLowerCase()}?` : "What can the desk help with?"}
+                  placeholder={about ? form.topicPrompt.replace("{topic}", about.toLowerCase()) : form.placeholder}
                   className={areaClass}
                 />
-                {about ? <p className="mt-1.5 text-[13px] text-dim">The topic is added to your message so it reaches the right person.</p> : null}
+                {about ? <p className="mt-1.5 text-[13px] text-dim">{form.topicNote}</p> : null}
               </div>
               {error ? (
                 <p className={`${noticeError} sm:col-span-2`}>
@@ -214,7 +237,7 @@ export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "T
               <div className="flex justify-end sm:col-span-2">
                 <button type="submit" disabled={pending} className={`${btnPrimary} w-full sm:w-auto`}>
                   <Send className="h-4 w-4" />
-                  {pending ? "Sending…" : "Send message"}
+                  {pending ? form.sendingLabel : form.sendLabel}
                 </button>
               </div>
             </form>

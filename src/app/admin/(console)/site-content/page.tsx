@@ -70,7 +70,7 @@ export default async function SiteContentPage({ searchParams }: { searchParams: 
 
       {loaded ? (
         <SiteContentEditor
-          key={`${pageKey}-${meta[pageKey]?.at ?? "launch"}`}
+          key={pageKey}
           pageKey={pageKey}
           initial={loaded.content[pageKey]}
           defaults={DEFAULT_SITE_CONTENT[pageKey]}

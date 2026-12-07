@@ -34,6 +34,7 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
   const { modules, admin } = access;
   const copy = content.aqAnalytics;
   const { hero, plan, crossSell, closing } = copy;
+  const subscribed = access.user.plan === "growth" || access.user.plan === "enterprise" || (admin && prefs.mockPlan === "growth" && prefs.onboardingDone);
   const included = MODULES.filter((item) => PLAN_RANK.growth >= PLAN_RANK[modules.access[item.key]]);
 
   const blocks: Record<string, React.ReactNode> = {
@@ -60,6 +61,7 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
               </li>
             ))}
           </ul>
+          <PlanLink href={subscribed ? "/hub/analytics" : REGISTER} label={subscribed ? plan.openLabel : plan.registerLabel} className={`${heroPrimary} mt-6 justify-center`} />
         </div>
 
         <ul className="grid content-start gap-4 sm:grid-cols-2 lg:col-span-3">
@@ -81,6 +83,7 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
     closing: (
       <ClosingCta title={closing.title} body={closing.body} gradient="linear-gradient(115deg, #16304D 0%, #254F76 55%, #2F6FB3 100%)" glow="-right-20 -top-24 bg-[#3AB0FF]/20">
         <PlanLink href={closing.primaryLink} label={closing.primaryLabel} className={heroPrimary} arrow />
+        {!subscribed && closing.registerLabel ? <PlanLink href={REGISTER} label={closing.registerLabel} className={heroGhost} /> : null}
       </ClosingCta>
     ),
   };
@@ -90,6 +93,7 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
       <BillingNotice code={billing} />
       {admin ? <MockSubscribe subscribed={prefs.mockPlan === "growth" && prefs.onboardingDone} /> : null}
       <SalesHero src={hero.video} poster={hero.image} videoLabel={hero.label} eyebrow={hero.eyebrow} badge={hero.badge || undefined} title={<HeroTitle title={hero.title} highlight={hero.highlight} />} sub={hero.sub}>
+        <PlanLink href={subscribed ? "/hub/analytics" : REGISTER} label={subscribed ? hero.openLabel : hero.registerLabel} className={heroPrimary} arrow />
         <PlanLink href={hero.secondaryLink || REGISTER} label={hero.secondaryLabel} className={heroGhost} />
       </SalesHero>
 

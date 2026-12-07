@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CmsSectionField } from "@/components/cms-preview";
 import { FeedCardHeader, FeedGrid, FeedItem, tileSizes } from "@/components/hub/feed-card";
 import { FeedViewFrame } from "@/components/hub/feed-view";
 import { FeedThumb, FreshnessBadge, ProductChip, StoryImage } from "@/components/hub/kit";
@@ -18,6 +19,7 @@ export function HomeTelex({
   filter,
   view,
   readIds,
+  copy,
 }: {
   items: TelexView[];
   latest?: string;
@@ -26,15 +28,16 @@ export function HomeTelex({
   view: FeedView;
   /** Flashes this member has already read. */
   readIds?: Set<string>;
+  copy: { title: string; subtitle: string; button: string; link: string; empty: string; filtered: string; savedNote: string; changeLabel: string; changeLink: string };
 }) {
   const odd = items.length % 2 === 1;
   return (
     <FeedViewFrame feed="telex" initial={view} labelledBy="home-telex-title" className="aq-card flex min-w-0 flex-col overflow-hidden">
-      <FeedCardHeader id="home-telex-title" title="Telex" subtitle="Latest flashes" href="/hub/telex" extra={<FreshnessBadge stamp={latest} now={now} />} />
+      <FeedCardHeader id="home-telex-title" title={copy.title} subtitle={copy.subtitle} href={copy.link || "/hub/telex"} button={copy.button} extra={<FreshnessBadge stamp={latest} now={now} />} previewSection="telex" />
       <FeedGrid>
         {items.length === 0 ? (
           <p className="col-span-full py-4 text-center text-[13px] text-mid">
-            {filter.length ? "No recent flashes for your saved products." : "No flashes yet. The desk publishes through the trading day."}
+            <CmsSectionField section="telex" field={filter.length ? "filtered" : "empty"} text={filter.length ? copy.filtered : copy.empty} as="span" />
           </p>
         ) : null}
         {items.map((item, index) => {
@@ -66,9 +69,9 @@ export function HomeTelex({
       </FeedGrid>
       {filter.length ? (
         <p className="border-t border-border px-4 py-2.5 text-[11.5px] text-dim">
-          Showing your saved products: {filter.join(", ")}.{" "}
-          <Link href="/hub/telex" className="font-semibold text-navy-600 no-underline hover:underline">
-            Change in Telex Feed
+          <CmsSectionField section="telex" field="savedNote" text={copy.savedNote.replace("{products}", filter.join(", "))} as="span" />{" "}
+          <Link href={copy.changeLink || "/hub/telex"} className="font-semibold text-navy-600 no-underline hover:underline">
+            <CmsSectionField section="telex" field="changeLabel" text={copy.changeLabel} as="span" />
           </Link>
         </p>
       ) : null}

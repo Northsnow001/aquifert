@@ -1,26 +1,39 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { CmsSectionField, useCmsSectionValue } from "@/components/cms-preview";
 import { FeedViewToggle } from "@/components/hub/feed-view";
 
+function FeedOpenLink({ href, label, section }: { href: string; label: string; section?: string }) {
+  const nextHref = useCmsSectionValue(section, "link", href);
+  const nextLabel = useCmsSectionValue(section, "button", label);
+  return (
+    <Link
+      href={nextHref || href}
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-white px-3 py-1.5 text-[12px] font-semibold text-navy-700 no-underline transition hover:border-navy-400 hover:bg-s2"
+    >
+      {nextLabel || label} <ArrowRight className="h-3 w-3" />
+    </Link>
+  );
+}
+
 /** Header shared by the AQ View and TELEX cards on the hub; must sit inside a `FeedViewFrame`. */
-export function FeedCardHeader({ id, title, subtitle, href, extra }: { id: string; title: string; subtitle: string; href: string; extra?: React.ReactNode }) {
+export function FeedCardHeader({ id, title, subtitle, href, button = "Open feed", extra, previewSection }: { id: string; title: string; subtitle: string; href: string; button?: string; extra?: React.ReactNode; previewSection?: string }) {
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3.5">
       <div className="min-w-0 flex-1">
         <h2 id={id} className="text-[19px] font-extrabold uppercase leading-none tracking-[0.12em] text-navy-800">
-          {title}
+          {previewSection ? <CmsSectionField section={previewSection} field="title" text={title} as="span" /> : title}
         </h2>
-        <p className="mt-1.5 text-[12.5px] font-medium leading-tight text-mid">{subtitle}</p>
+        {previewSection ? (
+          <CmsSectionField section={previewSection} field="subtitle" text={subtitle} as="p" className="mt-1.5 text-[12.5px] font-medium leading-tight text-mid" />
+        ) : (
+          <p className="mt-1.5 text-[12.5px] font-medium leading-tight text-mid">{subtitle}</p>
+        )}
       </div>
       {extra ? <div className="order-last basis-full sm:order-none sm:basis-auto">{extra}</div> : null}
       <div className="flex shrink-0 items-center gap-2">
         <FeedViewToggle />
-        <Link
-          href={href}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-white px-3 py-1.5 text-[12px] font-semibold text-navy-700 no-underline transition hover:border-navy-400 hover:bg-s2"
-        >
-          Open feed <ArrowRight className="h-3 w-3" />
-        </Link>
+        <FeedOpenLink href={href} label={button} section={previewSection} />
       </div>
     </header>
   );

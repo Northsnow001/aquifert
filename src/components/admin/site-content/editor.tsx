@@ -24,6 +24,13 @@ function previewUrl(path: string | null, version: string) {
   return `${base}${join}cmsPreview=${encodeURIComponent(version)}`;
 }
 
+function liveHref(path: string | null, savedAt: string | null) {
+  const base = path === null || path === "/" ? "/" : path;
+  if (!savedAt) return base;
+  const join = base.includes("?") ? "&" : "?";
+  return `${base}${join}t=${encodeURIComponent(savedAt)}`;
+}
+
 export function SiteContentEditor<K extends SitePageKey>({
   pageKey,
   initial,
@@ -96,7 +103,11 @@ export function SiteContentEditor<K extends SitePageKey>({
       return;
     }
     setSaving(true);
-    const result = await saveSiteContent(pageKey, value as unknown as SiteContent[K]).catch(() => ({ ok: false as const, message: "Could not reach the server. Your edits are still here; try again.", issues: undefined }));
+    const result = await saveSiteContent(pageKey, value as unknown as SiteContent[K]).catch((error: unknown) => ({
+      ok: false as const,
+      message: error instanceof Error && error.message ? error.message : "Could not reach the server. Your edits are still here; try again.",
+      issues: undefined,
+    }));
     setSaving(false);
     if (!result.ok) {
       if (result.issues?.length) setShowIssues(true);
@@ -112,10 +123,8 @@ export function SiteContentEditor<K extends SitePageKey>({
     setPreviewKey((key) => key + 1);
     toast.success(
       page.path === null
-        ? "Saved. Every public page shows the new header and footer."
-        : page.area === "hub"
-          ? `Saved. Members see this version of ${page.label} now.`
-          : `Saved. ${page.label} is showing this version now.`,
+        ? "Saved and published. Every public page is showing the new header and footer."
+        : `Saved and published. ${page.label} is live with this version now.`,
     );
     router.refresh();
   };
@@ -136,8 +145,8 @@ export function SiteContentEditor<K extends SitePageKey>({
   const postDraft = () => {
     const frame = frameRef.current?.contentWindow;
     if (!frame || page.area !== "app") return;
-    const heading = dirty || savedAt ? draftHeading() : null;
-    frame.postMessage({ type: "aq-cms-preview", heading }, window.location.origin);
+    const showDraft = Boolean(dirty || savedAt);
+    frame.postMessage({ type: "aq-cms-preview", heading: showDraft ? draftHeading() : null, sections: showDraft ? value : null }, window.location.origin);
   };
 
   useEffect(() => {
@@ -158,7 +167,7 @@ export function SiteContentEditor<K extends SitePageKey>({
   return (
     <div className="space-y-4">
       <SaveBar dirty={dirty} saving={saving} savedAt={savedAt} onSave={() => void save()}>
-        <a href={page.path === null || page.path === "/" ? "/" : page.path} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
+        <a href={liveHref(page.path, savedAt)} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
           <ExternalLink className="h-3.5 w-3.5" /> View live page
         </a>
         <button type="button" className={btnGhost} disabled={!dirty} onClick={() => setValue(saved)} title="Drop everything since the last save">
