@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, ExternalLink, Eye, EyeOff, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,8 +18,10 @@ type PageValue = Record<string, Section>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const orderOf = (value: PageValue) => (value as unknown as { _order?: string[] })._order;
 
-function previewUrl(path: string | null) {
-  return path === null || path === "/" ? "/?preview=1" : path;
+function previewUrl(path: string | null, version: string) {
+  const base = path === null || path === "/" ? "/?preview=1" : path;
+  const join = base.includes("?") ? "&" : "?";
+  return `${base}${join}cmsPreview=${encodeURIComponent(version)}`;
 }
 
 export function SiteContentEditor<K extends SitePageKey>({
@@ -58,6 +60,7 @@ export function SiteContentEditor<K extends SitePageKey>({
   const [open, setOpen] = useState<Set<string>>(() => new Set([sections.find(([key]) => key !== "seo")?.[0] ?? sections[0][0]]));
   const [preview, setPreview] = useState(true);
   const [previewKey, setPreviewKey] = useState(0);
+  const frameRef = useRef<HTMLIFrameElement>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const defaultValue = defaults as unknown as PageValue;
 
@@ -119,13 +122,43 @@ export function SiteContentEditor<K extends SitePageKey>({
 
   useEditorGuards(dirty, () => void save());
 
+  const draftHeading = () => {
+    const heading = value.heading;
+    if (!heading || page.area !== "app") return null;
+    return {
+      eyebrow: typeof heading.eyebrow === "string" ? heading.eyebrow : "",
+      title: typeof heading.title === "string" ? heading.title : "",
+      description: typeof heading.description === "string" ? heading.description : "",
+      tip: typeof heading.tip === "string" ? heading.tip : "",
+    };
+  };
+
+  const postDraft = () => {
+    const frame = frameRef.current?.contentWindow;
+    if (!frame || page.area !== "app") return;
+    const heading = dirty || savedAt ? draftHeading() : null;
+    frame.postMessage({ type: "aq-cms-preview", heading }, window.location.origin);
+  };
+
+  useEffect(() => {
+    postDraft();
+    const onReady = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.data?.type !== "aq-cms-preview-ready") return;
+      postDraft();
+    };
+    window.addEventListener("message", onReady);
+    return () => window.removeEventListener("message", onReady);
+    // postDraft reads the latest draft from this render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty, savedAt, previewKey, page.area, value]);
+
   const sectionIssues = (section: string): ContentIssue[] => visibleIssues.filter((issue) => issue.section === section);
   const allOpen = open.size === sections.length;
 
   return (
     <div className="space-y-4">
       <SaveBar dirty={dirty} saving={saving} savedAt={savedAt} onSave={() => void save()}>
-        <a href={previewUrl(page.path)} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
+        <a href={page.path === null || page.path === "/" ? "/" : page.path} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
           <ExternalLink className="h-3.5 w-3.5" /> View live page
         </a>
         <button type="button" className={btnGhost} disabled={!dirty} onClick={() => setValue(saved)} title="Drop everything since the last save">
@@ -326,7 +359,7 @@ export function SiteContentEditor<K extends SitePageKey>({
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
                 <p className="text-[12.5px] font-semibold text-ink">Live page</p>
                 <div className="flex items-center gap-1">
-                  {dirty ? <span className="text-[11.5px] text-[#9a5b00]">Save to update</span> : null}
+                  {dirty ? <span className="text-[11.5px] text-[#9a5b00]">{page.area === "app" ? "Draft in the preview. Save to publish." : "Save to update"}</span> : null}
                   <button type="button" className={`${btnGhost} px-2`} onClick={() => setPreviewKey((key) => key + 1)} aria-label="Reload preview" title="Reload preview">
                     <RefreshCw className="h-3.5 w-3.5" />
                   </button>
@@ -334,9 +367,11 @@ export function SiteContentEditor<K extends SitePageKey>({
               </div>
               <div className="relative h-[calc(100vh-11rem)] overflow-hidden bg-s2">
                 <iframe
+                  ref={frameRef}
                   key={previewKey}
-                  src={previewUrl(page.path)}
+                  src={previewUrl(page.path, `${previewKey}-${savedAt ?? "launch"}`)}
                   title={`${page.label} preview`}
+                  onLoad={postDraft}
                   className="absolute left-0 top-0 h-[300%] w-[1280px] origin-top-left border-0 bg-white"
                   style={{ transform: "scale(0.328)" }}
                 />

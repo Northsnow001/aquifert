@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CmsField } from "@/components/cms-preview";
 import { HubPageHeader } from "@/components/hub/kit";
 import type { AppPageKey } from "@/lib/site-content/app-pages";
 import { pageHeading } from "@/lib/site-content/page-heading";
@@ -26,7 +27,7 @@ export async function AppHeading({
   if (variant === "intro") {
     return (
       <div className="aq-rise flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {intro ? <p className="max-w-2xl text-[15.5px] leading-relaxed text-mid">{intro}</p> : null}
+        {typeof intro === "string" ? <CmsField field="description" text={intro} as="p" className="max-w-2xl text-[15.5px] leading-relaxed text-mid" /> : intro ? <p className="max-w-2xl text-[15.5px] leading-relaxed text-mid">{intro}</p> : null}
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
     );
@@ -34,9 +35,9 @@ export async function AppHeading({
   if (variant === "plain") {
     return (
       <div>
-        {heading.eyebrow ? <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-dim">{heading.eyebrow}</p> : null}
-        <h2 className="text-[28px] font-semibold tracking-[-0.02em]">{name}</h2>
-        {intro ? <p className="max-w-2xl text-[14px] text-mid">{intro}</p> : null}
+        <CmsField field="eyebrow" text={heading.eyebrow} as="p" className="font-mono text-[11px] uppercase tracking-[0.12em] text-dim" />
+        <h2 className="text-[28px] font-semibold tracking-[-0.02em]">{typeof name === "string" ? <CmsField field="title" text={name} as="span" /> : name}</h2>
+        {typeof intro === "string" ? <CmsField field="description" text={intro} as="p" className="max-w-2xl text-[14px] text-mid" /> : intro ? <p className="max-w-2xl text-[14px] text-mid">{intro}</p> : null}
       </div>
     );
   }

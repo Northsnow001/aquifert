@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, CircleAlert, Eye, EyeOff } from "lucide-react";
 import { updatePassword, type PasswordState } from "@/app/(auth)/actions";
 import { btnPrimary, btnSecondary, fieldClass, hintClass, labelClass, noticeError, noticeOk } from "@/components/app/form";
+import { CmsField } from "@/components/cms-preview";
 
 export function PasswordForm({ title = "Update password", description = "Choose a strong password to keep your account secure." }: { title?: string; description?: string }) {
   const [state, action, pending] = useActionState(updatePassword, {} as PasswordState);
@@ -24,8 +25,8 @@ export function PasswordForm({ title = "Update password", description = "Choose 
         </p>
       ) : null}
       <section className="aq-card p-5 md:p-6">
-        <h2 className="text-[17px] font-semibold text-ink">{title}</h2>
-        {description ? <p className="mt-0.5 text-[15px] text-mid">{description}</p> : null}
+        <h2 className="text-[17px] font-semibold text-ink"><CmsField field="title" text={title} as="span" /></h2>
+        <CmsField field="description" text={description} as="p" className="mt-0.5 text-[15px] text-mid" />
         <div className="mt-5 flex flex-col gap-4">
           <label className="block">
             <span className={labelClass}>New password</span>

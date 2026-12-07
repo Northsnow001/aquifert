@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { AlertCircle, RefreshCw } from 'lucide-react'
+import { useCmsPreviewOverride } from '@/components/cms-preview'
+import { useActiveCmsHeading } from '@/analytics-workspace/cms-headings'
 
 interface QueryState {
   isLoading?: boolean
@@ -77,9 +79,20 @@ export function UnitNote({ children }: { children: ReactNode }) {
 }
 
 export function PageIntro({ title, description, actions }: { title: string; description: string; actions?: ReactNode }) {
+  const saved = useActiveCmsHeading()
+  const draft = useCmsPreviewOverride()
+  const eyebrow = draft?.eyebrow ?? saved?.eyebrow ?? ''
+  const heading = draft?.title || saved?.title || title
+  const intro = draft?.description ?? saved?.description ?? description
+  const tip = draft?.tip ?? saved?.tip ?? ''
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-      <div><h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--text)]">{title}</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--text2)]">{description}</p></div>
+      <div>
+        {eyebrow ? <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--accent)]">{eyebrow}</p> : null}
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--text)]">{heading}</h1>
+        {intro ? <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--text2)]">{intro}</p> : null}
+        {tip ? <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--text2)]">{tip}</p> : null}
+      </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   )

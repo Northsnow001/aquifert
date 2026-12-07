@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Download, FileText, Plus, Ship } from "lucide-react";
 import { toast } from "sonner";
 import { acceptQuoteAction, askDeskAction, buyerUploadAction, declineQuoteAction } from "@/app/hub/(one)/trade/buyer-actions";
+import { CmsField } from "@/components/cms-preview";
 import { DownloadAll } from "@/components/hub/trades/doc-actions";
 import type { MemberDoc, MemberTrade } from "@/lib/buyer-trades/member";
 import { TRACKER_STEPS } from "@/lib/trade-execution/tracker";
@@ -144,7 +145,7 @@ function TradeList({ trades, steps, initialTab, headings }: { trades: MemberTrad
   const shown = tab === "active" ? active : tab === "completed" ? completed : trades;
   return (
     <>
-      <PageHead title={headings.list} intro={headings.overviewIntro} actionHref="/hub/order-desk?tab=desk" />
+      <PageHead title={headings.list} intro={headings.overviewIntro} titleField="tip" actionHref="/hub/order-desk?tab=desk" />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {counts.map((item) => (
           <div key={item.key} className={`${card} flex items-center justify-between px-4 py-3`}>
@@ -214,8 +215,8 @@ function Documents({ trades, headings }: { trades: MemberTrade[]; headings: Trad
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-[640px]">
-          <h1 className="text-[26px] font-bold leading-8">{headings.documents}</h1>
-          <p className="mt-1.5 max-w-[640px] text-[13px] leading-[18px] text-[#4E5B53]">{headings.documentsIntro}</p>
+          <h1 className="text-[26px] font-bold leading-8"><CmsField field="title" text={headings.documents} as="span" /></h1>
+          <CmsField field="description" text={headings.documentsIntro} as="p" className="mt-1.5 max-w-[640px] text-[13px] leading-[18px] text-[#4E5B53]" />
         </div>
         <DownloadAll hrefs={filtered.map((row) => row.href)} className={ghost} />
       </div>
@@ -417,12 +418,12 @@ function Detail({ trade, step, offerOpen }: { trade: MemberTrade; step: number |
   );
 }
 
-function PageHead({ title, intro, actionHref }: { title: string; intro: string; actionHref: string }) {
+function PageHead({ title, intro, actionHref, titleField = "title" }: { title: string; intro: string; actionHref: string; titleField?: "title" | "tip" }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-[620px]">
-        <h1 className="text-[26px] font-bold leading-8">{title}</h1>
-        {intro ? <p className="mt-1.5 text-[13px] leading-[18px] text-[#4E5B53]">{intro}</p> : null}
+        <h1 className="text-[26px] font-bold leading-8"><CmsField field={titleField} text={title} as="span" /></h1>
+        <CmsField field="description" text={intro} as="p" className="mt-1.5 text-[13px] leading-[18px] text-[#4E5B53]" />
       </div>
       <Link href={actionHref} className={green}><Plus className="h-4 w-4" aria-hidden />Request Fertiliser</Link>
     </div>

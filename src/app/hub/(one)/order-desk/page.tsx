@@ -11,6 +11,7 @@ import { resolvePort } from "@/lib/ports";
 import { getSession } from "@/lib/session";
 import { findZeroRegistration } from "@/lib/zero-interest";
 import { zeroSummary } from "@/lib/zero-types";
+import { CmsField } from "@/components/cms-preview";
 import { pageHeading } from "@/lib/site-content/page-heading";
 
 export default async function OrderDeskPage({ searchParams }: { searchParams: Promise<{ tab?: string; product?: string; destination?: string }> }) {
@@ -27,10 +28,8 @@ export default async function OrderDeskPage({ searchParams }: { searchParams: Pr
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">{heading.title}</h1>
-        <p className="mt-1 text-[15.5px] text-mid">
-          {zero ? heading.tip : heading.description}
-        </p>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]"><CmsField field="title" text={heading.title} as="span" /></h1>
+        <CmsField field={zero ? "tip" : "description"} text={zero ? heading.tip : heading.description} as="p" className="mt-1 text-[15.5px] text-mid" />
       </div>
 
       <OrderSectionNav current={zero ? "zero" : "desk"} />

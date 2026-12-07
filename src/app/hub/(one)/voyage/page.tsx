@@ -1,3 +1,4 @@
+import { CmsField } from "@/components/cms-preview";
 import { pageHeading } from "@/lib/site-content/page-heading";
 
 export default async function VoyagePage() {
@@ -10,8 +11,8 @@ export default async function VoyagePage() {
   return (
     <section className="rounded-xl border border-border bg-surface">
       <div className="border-b border-border px-5 py-4">
-        <h1 className="text-lg font-black">{heading.title}</h1>
-        {heading.description ? <p className="text-sm text-mid">{heading.description}</p> : null}
+        <h1 className="text-lg font-black"><CmsField field="title" text={heading.title} as="span" /></h1>
+        <CmsField field="description" text={heading.description} as="p" className="text-sm text-mid" />
       </div>
       <table className="w-full text-[14.5px]">
         <thead>

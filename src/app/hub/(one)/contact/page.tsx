@@ -6,5 +6,5 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   const [user, { topic }] = await Promise.all([getSession(), searchParams]);
   const about = (Array.isArray(topic) ? topic[0] : (topic ?? "")).replace(/[^\p{L}\p{N} &'(),./-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60);
   const heading = await pageHeading("hubContact");
-  return <ContactBoard name={user?.name ?? ""} email={user?.email ?? ""} topic={about} title={heading.title} intro={heading.description} />;
+  return <ContactBoard name={user?.name ?? ""} email={user?.email ?? ""} topic={about} eyebrow={heading.eyebrow} title={heading.title} intro={heading.description} tip={heading.tip} />;
 }

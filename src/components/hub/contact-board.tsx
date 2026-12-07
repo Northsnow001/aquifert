@@ -6,13 +6,14 @@ import { CalendarClock, CheckCircle2, CircleAlert, FileText, MessageSquare, Phon
 import { sendContactMessage } from "@/app/hub/(one)/contact/actions";
 import { track } from "@/lib/analytics";
 import { areaClass, btnPrimary, fieldClass, labelClass, noticeError, noticeOk } from "@/components/app/form";
+import { CmsField, CmsTip } from "@/components/cms-preview";
 import { CalendlyFrame } from "@/components/hub/calendly-frame";
 
 const WHATSAPP = "https://wa.me/447401608015?text=" + encodeURIComponent("Hello Aquifert Trade Desk");
 
 type View = "cards" | "meeting" | "message";
 
-export function ContactBoard({ name, email, topic = "", title = "Trade Desk", intro = "Choose how you want to reach the Aquifert Trade Desk." }: { name: string; email: string; topic?: string; title?: string; intro?: string }) {
+export function ContactBoard({ name, email, topic = "", eyebrow = "", title = "Trade Desk", intro = "Choose how you want to reach the Aquifert Trade Desk.", tip = "" }: { name: string; email: string; topic?: string; eyebrow?: string; title?: string; intro?: string; tip?: string }) {
   const [view, setView] = useState<View>(topic ? "message" : "cards");
   const [about, setAbout] = useState(topic);
   const [sent, setSent] = useState<"remote" | "local" | null>(null);
@@ -32,8 +33,12 @@ export function ContactBoard({ name, email, topic = "", title = "Trade Desk", in
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">{title}</h1>
-        <p className="mt-1 text-[15.5px] text-mid">{intro}</p>
+        <CmsField field="eyebrow" text={eyebrow} as="p" className="mb-1 text-[12px] font-bold uppercase tracking-[0.14em] text-teal-700" />
+        <h1 className="flex items-center gap-1 text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">
+          <CmsField field="title" text={title} as="span" />
+          <CmsTip text={tip} label={title} />
+        </h1>
+        <CmsField field="description" text={intro} as="p" className="mt-1 text-[15.5px] text-mid" />
       </div>
 
       <div className="aq-stagger grid gap-3 sm:grid-cols-2">

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { updateProfile, type ProfileState } from "@/app/(auth)/actions";
 import { btnPrimary, fieldClass, labelClass, noticeError, noticeOk } from "@/components/app/form";
+import { CmsField } from "@/components/cms-preview";
 import { CountrySelect } from "@/components/app/country-select";
 import { WORLD_COUNTRIES } from "@/lib/countries";
 import type { SessionUser } from "@/lib/session-shared";
@@ -44,7 +45,7 @@ export function ProfileForm({ user, saved, title = "Profile details" }: { user: 
       ) : null}
 
       <section className="aq-card p-5 md:p-6">
-        <h2 className="text-[17px] font-semibold text-ink">{title}</h2>
+        <h2 className="text-[17px] font-semibold text-ink"><CmsField field="title" text={title} as="span" /></h2>
         <p className="mt-0.5 text-[15px] text-mid">How the desk addresses you and where replies go.</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <Field label="First name">

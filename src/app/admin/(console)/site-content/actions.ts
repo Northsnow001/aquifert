@@ -27,7 +27,7 @@ export async function saveSiteContent<K extends SitePageKey>(key: K, value: Site
   const { page, at } = await saveSitePage(key, value, by);
   const path = SITE_SCHEMA[key].path;
   if (path) revalidatePath(path);
-  else revalidatePath("/(site)", "layout");
+  revalidatePath("/", "layout");
   revalidatePath("/admin/site-content");
   return { ok: true, page, at, by };
 }

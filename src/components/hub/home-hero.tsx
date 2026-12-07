@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, ArrowUp, Calculator, Library } from "lucide-react";
 import { AquibotAvatar } from "@/components/app/aquibot-avatar";
+import { CmsField } from "@/components/cms-preview";
 
 const PROMPTS = [
   "Summarise this week's urea Telex",
@@ -42,12 +43,12 @@ export function HomeHero({ name, variant = "dashboard", line = "What do you want
     <section className={`aq-rise flex flex-col items-center px-1 text-center ${hub ? "py-4" : "pb-2 pt-2 sm:pt-4"}`}>
       {hub ? (
         <h1 className="max-w-[18ch] text-[22px] font-normal leading-tight tracking-tight text-ink sm:max-w-none sm:text-[32px] sm:leading-[40px]">
-          Hi, <span translate="no">{first}</span>! {line}
+          Hi, <span translate="no">{first}</span>! <CmsField field="title" text={line} as="span" />
         </h1>
       ) : (
         <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[32px]">
           Hi, <span translate="no">{first}</span>.
-          <span className="block text-mid sm:inline"> {line}</span>
+          <span className="block text-mid sm:inline"> <CmsField field="title" text={line} as="span" /></span>
         </h1>
       )}
       <form

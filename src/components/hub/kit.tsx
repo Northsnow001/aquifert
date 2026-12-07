@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, XCircle, type LucideIcon } from "lucide-react";
-import { InfoTip } from "@/components/app/info-tip";
+import { CmsField, CmsTip } from "@/components/cms-preview";
 import { productThumb, type TelexProduct, type Tone } from "@/lib/aq-modules/types";
 
 /** Page title row used across the hub: optional eyebrow, title with (i) tip, description and actions. */
@@ -24,12 +24,16 @@ export function HubPageHeader({
   return (
     <header className="aq-rise mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow ? <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.14em] text-teal-700">{eyebrow}</p> : null}
+        <CmsField field="eyebrow" text={eyebrow ?? ""} as="p" className="mb-1 text-[12px] font-bold uppercase tracking-[0.14em] text-teal-700" />
         <h1 className="flex items-center gap-1 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink md:text-[30px]">
-          <span className="min-w-0">{title}</span>
-          {tip ? <InfoTip label={typeof title === "string" ? title : "About this page"} text={tip} href={guide ? `/hub/guide#${guide}` : "/hub/guide"} /> : null}
+          {typeof title === "string" ? <CmsField field="title" text={title} as="span" className="min-w-0" /> : <span className="min-w-0">{title}</span>}
+          <CmsTip text={tip ?? ""} label={typeof title === "string" ? title : "About this page"} href={guide ? `/hub/guide#${guide}` : "/hub/guide"} />
         </h1>
-        {description ? <p className="mt-1.5 max-w-2xl text-[15.5px] leading-relaxed text-mid">{description}</p> : null}
+        {typeof description === "string" ? (
+          <CmsField field="description" text={description} as="p" className="mt-1.5 max-w-2xl text-[15.5px] leading-relaxed text-mid" />
+        ) : description ? (
+          <p className="mt-1.5 max-w-2xl text-[15.5px] leading-relaxed text-mid">{description}</p>
+        ) : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

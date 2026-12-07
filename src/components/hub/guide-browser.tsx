@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CirclePlay, Lightbulb, Search } from "lucide-react";
 import { AquibotAvatar } from "@/components/app/aquibot-avatar";
 import { btnPrimary, fieldClass } from "@/components/app/form";
+import { CmsField } from "@/components/cms-preview";
 import { startTour } from "@/components/app/tour";
 import { GUIDE_SECTIONS, type GuideSection } from "@/components/hub/guide-content";
 
@@ -101,9 +102,9 @@ export function GuideBrowser({ limits, plan, eyebrow = "Help", title = "User Gui
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          {eyebrow ? <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-blue">{eyebrow}</p> : null}
-          <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]">{title}</h1>
-          <p className="mt-1 max-w-xl text-[15.5px] leading-relaxed text-mid">{intro}</p>
+          <CmsField field="eyebrow" text={eyebrow} as="p" className="text-[13px] font-semibold uppercase tracking-[0.14em] text-blue" />
+          <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.02em] text-ink md:text-[30px]"><CmsField field="title" text={title} as="span" /></h1>
+          <CmsField field="description" text={intro} as="p" className="mt-1 max-w-xl text-[15.5px] leading-relaxed text-mid" />
         </div>
         <button type="button" onClick={startTour} className={`${btnPrimary} shrink-0 self-start sm:self-auto`}>
           <CirclePlay className="h-4 w-4" />
