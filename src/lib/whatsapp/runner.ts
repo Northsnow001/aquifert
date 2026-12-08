@@ -307,6 +307,7 @@ function deskUserPrompt(input: {
   if (input.phase === "rfq") {
     return [
       "Phase: rfq",
+      "HANDOFF: Chat History may already contain the availability conversation. Continue that conversation. Do not greet as if you just met them, and do not ask again for anything already said.",
       "This node only runs for RFQ intake. Do not greet as if you just met them.",
       "TRADE SEPARATION: Chat History and Known RFQ are THIS enquiry only. Do not reuse another trade's product, destination, incoterm, packing, payment, or Trade ID.",
       `Buyer (on file — do not say nice to meet you): ${name}`,
@@ -332,8 +333,12 @@ function deskUserPrompt(input: {
       "Reply briefly that we are working on the indication. route chat. rfq_extract must be null.",
     ].join("\n");
   }
+  const firmOffer = input.phase === "post_yes" || input.phase === "offer_review" || input.phase === "pi_sent";
   return [
     `Phase: ${input.phase}`,
+    firmOffer
+      ? "HANDOFF: You are the firm-offer agent. Chat History is the whole WhatsApp thread — the availability conversation, the RFQ, and the trader's indication and negotiation. Continue from the last message. Do not restart, do not re-ask a field already agreed, and do not open a new RFQ. Finish the firm-offer terms and the documents."
+      : "",
     `Buyer name: ${name}`,
     `Company: ${input.buyer.companyName}`,
     `Email: ${input.buyer.email}`,
@@ -341,7 +346,9 @@ function deskUserPrompt(input: {
     rfqContext(input.draft, input.phase),
     `Chat History:\n${historyBlock(input.messages)}`,
     `Last WhatsApp: ${input.text}`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function packedConfirm(reply: string) {

@@ -18,7 +18,7 @@ export function DeskDealBoard({ deal, template }: { deal: DeskDeal; template: st
   const suggested = agreedPriceFromThread(deal);
   const [agreed, setAgreed] = useState(suggested != null ? String(suggested) : "");
   const [pending, start] = useTransition();
-  const matt = Boolean(deal.mattThread && deal.status === "negotiating");
+  const matt = deal.status === "waiting_desk" || deal.status === "indication_sent" || deal.status === "negotiating";
 
   useEffect(() => {
     if (!matt) return;
@@ -97,7 +97,7 @@ export function DeskDealBoard({ deal, template }: { deal: DeskDeal; template: st
         </ul>
         {matt ? (
           <div className="border-t border-border px-4 py-3">
-            <p className="text-[12.5px] text-mid">You have this conversation. The buyer’s replies land here. The agent stays quiet.</p>
+            <p className="text-[12.5px] text-mid">The RFQ is in, so this WhatsApp thread is yours through the indication and any negotiation. The agent stays quiet until you hand it to the firm offer agent.</p>
             <label className={label} htmlFor="reply">
               Reply on WhatsApp
             </label>
@@ -123,16 +123,6 @@ export function DeskDealBoard({ deal, template }: { deal: DeskDeal; template: st
                 End conversation
               </button>
             </div>
-          </div>
-        ) : deal.status === "indication_sent" || deal.status === "negotiating" ? (
-          <div className="border-t border-border px-4 py-3">
-            <label className={label} htmlFor="reply">
-              Reply on WhatsApp
-            </label>
-            <textarea id="reply" value={reply} onChange={(e) => setReply(e.target.value)} className={`${textarea} mt-1`} rows={3} />
-            <button type="button" disabled={pending || !reply.trim()} onClick={send} className={`${btnSecondary} mt-2`}>
-              Queue reply
-            </button>
           </div>
         ) : null}
       </section>

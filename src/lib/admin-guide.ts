@@ -432,7 +432,7 @@ export const GUIDE: GuideSection[] = [
     icon: "desk",
     href: "/admin/desk",
     summary:
-      "When the RFQ closer finds matching supplier offers, the first three land here. Pick one, add your margin, and the buyer price goes out on WhatsApp. YES is firm interest; anything else stays in the thread so you can reply from your phone.",
+      "Once an RFQ is generated the buyer agent stops and this WhatsApp thread is yours, through the price indication and any negotiation. When the price is agreed, hand the thread to the firm offer agent. It reads the conversation so far and continues the documents.",
     tasks: [
       {
         title: "Send an indication",
@@ -445,8 +445,8 @@ export const GUIDE: GuideSection[] = [
       {
         title: "Negotiate or take firm interest",
         steps: [
-          "If they reply YES (or agree / confirm / accept), the deal becomes Firm interest on its own.",
-          "If they push back, the thread stays open. Type a reply in the app; n8n still delivers it on WhatsApp.",
+          "Reply in the thread through the indication and any negotiation. The agent does not answer while you have it.",
+          "When the price is agreed, enter it and hand the thread to the firm offer agent. That agent continues the documents from this conversation.",
         ],
       },
     ],

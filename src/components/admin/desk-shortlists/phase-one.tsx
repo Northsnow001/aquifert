@@ -512,7 +512,11 @@ function BuyerThread({ deal }: { deal: DeskDeal }) {
   return (
     <section className="ds-card" style={{ padding: 16 }}>
       <h2>Buyer thread</h2>
-      {deal.mattThread ? <p className="ds-note" style={{ marginTop: 10 }}>The desk is in control of this thread.</p> : null}
+      {deal.mattThread && deal.status !== "firm_interest" && deal.status !== "closed" ? (
+        <p className="ds-note" style={{ marginTop: 10 }}>
+          You have this WhatsApp thread. The agent stays quiet until you hand it to the firm offer agent.
+        </p>
+      ) : null}
       <label className="ds-field" style={{ marginTop: 12 }}>Reply<textarea value={text} onChange={(event) => setText(event.target.value)} /></label>
       <button type="button" className="ds-btn" style={{ marginTop: 8 }} disabled={pending || !text.trim()} onClick={() => start(async () => {
         const result = await sendDeskReplyAction({ id: deal.id, text });

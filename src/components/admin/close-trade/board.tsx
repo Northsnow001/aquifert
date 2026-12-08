@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { selectSupplierOfferAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
+import { handNegotiationToAgentAction, selectSupplierOfferAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
 import { PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
 import { buyerLabel, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
@@ -16,6 +16,7 @@ import { SupplierQuotesTable } from "@/components/trade-design/features/close-tr
 import { Breadcrumb } from "@/components/trade-design/features/shared/Breadcrumb";
 import { TradeTracker } from "@/components/trade-design/features/tracker/TradeTracker";
 import { Button } from "@/components/trade-design/ui/button";
+import { Input } from "@/components/trade-design/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/trade-design/ui/tabs";
 import type { Channel, DeskTrade, Incoterm, SupplierQuote, ThreadMessage, TrackerPosition } from "@/components/trade-design/types";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
@@ -27,6 +28,51 @@ type Audit = { id: string; at: string; stage: string | null; channel: string | n
 
 const INCOTERMS: Incoterm[] = ["FOB", "CFR", "CIF", "FCA", "DAP"];
 const CHANNEL: Record<OfferChannel, Channel> = { email: "Email", wechat: "WeChat", whatsapp: "WhatsApp" };
+
+function FirmOfferHandoff({ deal }: { deal: DeskDeal }) {
+  const router = useRouter();
+  const [price, setPrice] = useState(deal.buyerPrice != null ? String(deal.buyerPrice) : "");
+  const [pending, start] = useTransition();
+  if (deal.status === "firm_interest") {
+    return (
+      <p className="rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink-2">
+        The firm offer agent has this thread. It continues the documents from the conversation so far.
+      </p>
+    );
+  }
+  if (deal.status !== "waiting_desk" && deal.status !== "indication_sent" && deal.status !== "negotiating") return null;
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-white px-4 py-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const agreed = Number(price);
+        if (!(agreed > 0)) return;
+        start(async () => {
+          const result = await handNegotiationToAgentAction({ id: deal.id, price: agreed });
+          if (!result.ok) {
+            toast.error(result.message);
+            return;
+          }
+          toast.success("Handed to the firm offer agent.");
+          router.refresh();
+        });
+      }}
+    >
+      <div className="min-w-[12rem] flex-1">
+        <p className="text-sm font-semibold text-ink">Hand to the firm offer agent</p>
+        <p className="mt-0.5 text-[13px] text-ink-2">When the price is agreed, the agent reads this conversation and continues the documents.</p>
+      </div>
+      <label className="text-[12px] font-semibold text-ink-muted" htmlFor="agreed-price">
+        Agreed USD / MT
+        <Input id="agreed-price" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-1 w-32" />
+      </label>
+      <Button type="submit" disabled={pending || !(Number(price) > 0)}>
+        {pending ? "Handing over…" : "Hand over"}
+      </Button>
+    </form>
+  );
+}
 
 function position(step: number | null): TrackerPosition {
   return step != null && step >= 1 && step <= 10 ? step as TrackerPosition : 0;
@@ -132,13 +178,17 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
     link.click();
     URL.revokeObjectURL(url);
   };
+  const agentHasThread = deal.status === "firm_interest" || deal.status === "closed";
   const threadPanel = (
-    <BuyerThread buyerName={trade.buyer.name} messages={thread} onSend={(text) => start(async () => {
-      const result = await sendDeskReplyAction({ id: deal.id, text });
-      if (!result.ok) { toast.error(result.message); return; }
-      toast.success("Sent to the buyer.");
-      router.refresh();
-    })} />
+    <div className="flex flex-col gap-3">
+      <BuyerThread buyerName={trade.buyer.name} messages={thread} locked={agentHasThread} onSend={agentHasThread ? undefined : (text) => start(async () => {
+        const result = await sendDeskReplyAction({ id: deal.id, text });
+        if (!result.ok) { toast.error(result.message); return; }
+        toast.success("Sent to the buyer.");
+        router.refresh();
+      })} />
+      <FirmOfferHandoff deal={deal} />
+    </div>
   );
   return (
     <div className="aq-trade flex flex-col gap-5">

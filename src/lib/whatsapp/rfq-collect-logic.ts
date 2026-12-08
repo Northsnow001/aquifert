@@ -17,6 +17,12 @@ export function isCourtesyMessage(text: string) {
   return COURTESY_RE.test(t);
 }
 
+/** The desk owns WhatsApp from the moment a Trade ID exists until the firm-offer agent is handed the thread. */
+export function deskOwnsBuyerChat(status: string) {
+  const s = status.trim();
+  return WAITING_STATUSES.has(s) || s === "indication_sent" || s === "negotiating";
+}
+
 export function buyerPhaseFromStatus(status: string): BuyerDeskPhase {
   const s = status.trim();
   if (s === "pi_sent" || s === "won") return "pi_sent";

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isIndicationAsk } from "@/lib/desk-hitl/logic";
-import { bindInboundToTrade, isRfqRecapMessage, lastAgentText } from "@/lib/whatsapp/rfq-collect-logic";
+import { bindInboundToTrade, deskOwnsBuyerChat, isRfqRecapMessage, lastAgentText } from "@/lib/whatsapp/rfq-collect-logic";
 import { buyerHasLiveDeskThread, markWhatsAppSent, recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { isNewBuyerConversation } from "@/lib/trade/admin-alert-logic";
 import { notifyBuyerConversationStarted } from "@/lib/trade/admin-alerts";
@@ -99,7 +99,12 @@ async function continueKnown(input: {
       await outbound(input.phone, buyer.id, msg.text, { event: "desk", dealId: desk.id }, input.deliver);
       await markWhatsAppSent(desk.id, msg.id).catch(() => null);
     }
-    if (queued.length || (desk.status === "negotiating" && desk.mattThread) || desk.status === "firm_interest") {
+    const deskQuiet =
+      queued.length ||
+      desk.status === "firm_interest" ||
+      (Boolean(desk.mattThread) &&
+        (desk.status === "waiting_desk" || desk.status === "indication_sent" || desk.status === "negotiating"));
+    if (deskQuiet) {
       const lastDesk = [...desk.messages].reverse().find((row) => row.from === "desk");
       return { reply: queued.at(-1)?.text || lastDesk?.text || "", buyerId: buyer.id, desk: true };
     }
@@ -114,6 +119,9 @@ async function continueKnown(input: {
     return { reply: turn.reply, buyerId: buyer.id, desk: true };
   }
   if (desk && "event" in desk && desk.event !== "chat") return { reply: "", buyerId: buyer.id, desk: true };
+  if (!newRfqPhase && latest && deskOwnsBuyerChat(String(latest.status || ""))) {
+    return { reply: "", buyerId: buyer.id, desk: true };
+  }
 
   const gaps = identityFromBuyer(buyer);
   if (gaps.missing.length) {

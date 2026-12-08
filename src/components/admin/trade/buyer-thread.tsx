@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { MessageCircle, Pencil, X } from "lucide-react";
-import { getBuyerThreadAction } from "@/app/admin/(console)/trade/actions";
-import { btnGhost, btnSecondary } from "@/components/admin/ui";
+import { getBuyerThreadAction, sendBuyerWhatsAppAction } from "@/app/admin/(console)/trade/actions";
+import { btnGhost, btnPrimary, btnSecondary, textarea } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
 import type { BuyerAuditLine } from "@/lib/desk-hitl/audit";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -29,18 +29,28 @@ export function BuyerThread({
 }) {
   const [lines, setLines] = useState<BuyerAuditLine[] | null>(null);
   const [error, setError] = useState("");
+  const [chat, setChat] = useState({ open: false, handedOff: false, dealId: null as string | null, requestId: "" });
+  const [draft, setDraft] = useState("");
+  const [sendError, setSendError] = useState("");
+  const [pending, start] = useTransition();
 
   useEffect(() => {
     let live = true;
     setLines(null);
     setError("");
-    getBuyerThreadAction({ buyerId: buyer.id, phone: buyer.whatsappE164 ?? "", email: buyer.email }).then((result) => {
-      if (!live) return;
-      if (!result.ok) setError(result.error);
-      setLines(result.lines);
-    });
+    const pull = () => {
+      getBuyerThreadAction({ buyerId: buyer.id, phone: buyer.whatsappE164 ?? "", email: buyer.email }).then((result) => {
+        if (!live) return;
+        if (!result.ok) setError(result.error);
+        setLines(result.lines);
+        if (result.ok) setChat(result.chat);
+      });
+    };
+    pull();
+    const timer = window.setInterval(pull, 8000);
     return () => {
       live = false;
+      window.clearInterval(timer);
     };
   }, [buyer.id, buyer.whatsappE164, buyer.email]);
 
@@ -131,6 +141,69 @@ export function BuyerThread({
             </ol>
           )}
         </div>
+        <footer className="border-t border-border bg-white px-4 py-3">
+          {chat.handedOff ? (
+            <p className="text-[13px] leading-relaxed text-mid">
+              The firm offer agent has this thread
+              {chat.requestId ? ` (${displayRfqCode(chat.requestId)})` : ""} and continues the documents from the conversation so far.
+            </p>
+          ) : chat.open ? (
+            <form
+              className="space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const text = draft.trim();
+                if (!text) return;
+                setSendError("");
+                start(async () => {
+                  const result = await sendBuyerWhatsAppAction({ buyerId: buyer.id, text });
+                  if (!result.ok) {
+                    setSendError(result.error);
+                    return;
+                  }
+                  setDraft("");
+                  const fresh = await getBuyerThreadAction({ buyerId: buyer.id, phone: buyer.whatsappE164 ?? "", email: buyer.email });
+                  if (fresh.ok) {
+                    setLines(fresh.lines);
+                    setChat(fresh.chat);
+                  }
+                });
+              }}
+            >
+              <p className="text-[12.5px] leading-relaxed text-mid">
+                The RFQ is in. You have this WhatsApp thread through the indication and any negotiation. The agent stays quiet.
+              </p>
+              <label className="sr-only" htmlFor="buyer-wa-reply">
+                Reply on WhatsApp
+              </label>
+              <textarea
+                id="buyer-wa-reply"
+                className={textarea}
+                rows={3}
+                value={draft}
+                placeholder="Reply on WhatsApp"
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              {sendError ? <p className="text-[12.5px] text-danger">{sendError}</p> : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="submit" className={btnPrimary} disabled={pending || !draft.trim()}>
+                  {pending ? "Sending…" : "Send"}
+                </button>
+                {chat.dealId ? (
+                  <Link href={`/admin/desk/${chat.dealId}?conversation=buyer`} className={btnSecondary}>
+                    Hand to firm offer agent
+                  </Link>
+                ) : (
+                  <p className="text-[12px] text-dim">The hand-over is on the shortlist once supplier quotes are in.</p>
+                )}
+              </div>
+            </form>
+          ) : (
+            <p className="text-[13px] leading-relaxed text-mid">
+              This chat stays closed until an RFQ is generated. The agent is still collecting the enquiry.
+            </p>
+          )}
+        </footer>
       </aside>
     </div>
   );

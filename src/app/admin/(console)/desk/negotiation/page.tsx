@@ -12,14 +12,14 @@ export default async function NegotiationPage() {
     <div className="mx-auto max-w-3xl">
       <PageHeader
         title="Negotiation"
-        description="The buyer asked to change the indication. This thread is yours. Reply here, hand it to the firm offer agent when you agree, or end it."
+        description="Threads you are negotiating after an indication. Reply here, then hand the conversation to the firm offer agent when the price is agreed."
         crumbs={[{ href: "/admin/trade", label: "Trade book" }]}
       />
       <Card>
         {live.length === 0 ? (
           <EmptyState
             title="No live negotiations"
-            body="When a buyer replies to an indication with a change — not a yes, and not a flat no — the thread shows up here and the agent stays quiet."
+            body="After you send an indication, a buyer who wants a different price shows up here. The agent stays quiet until you hand the thread to the firm offer agent."
           />
         ) : (
           <ul>

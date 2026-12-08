@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   bindInboundToTrade,
   buyerPhaseFromStatus,
+  deskOwnsBuyerChat,
   coerceRfqPhaseTurn,
   hasNewTradeIntent,
   isolateExtractToTrade,
@@ -28,6 +29,12 @@ describe("buyerPhaseFromStatus", () => {
     assert.equal(buyerPhaseFromStatus("rfq_sent"), "waiting_indication");
     assert.equal(buyerPhaseFromStatus("awaiting_desk"), "waiting_indication");
     assert.equal(buyerPhaseFromStatus("firm_interest"), "post_yes");
+    assert.equal(deskOwnsBuyerChat("collecting"), false);
+    assert.equal(deskOwnsBuyerChat("open"), true);
+    assert.equal(deskOwnsBuyerChat("awaiting_desk"), true);
+    assert.equal(deskOwnsBuyerChat("indication_sent"), true);
+    assert.equal(deskOwnsBuyerChat("negotiating"), true);
+    assert.equal(deskOwnsBuyerChat("firm_interest"), false);
   });
 });
 

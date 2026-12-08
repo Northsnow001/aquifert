@@ -279,9 +279,16 @@ export async function upsertShortlist(body: unknown): Promise<DeskDeal | { error
     marginPct: existing?.marginPct ?? null,
     buyerPrice: existing?.buyerPrice ?? null,
     currency: parsed.currency,
+    mattThread: existing?.mattThread ?? true,
     messages: existing?.messages?.length
       ? existing.messages
-      : [message({ from: "system", channel: "app", text: `Shortlist of ${parsed.offers.length} offer(s) from WF8.` })],
+      : [
+          message({
+            from: "system",
+            channel: "app",
+            text: `Shortlist of ${parsed.offers.length} offer(s). The RFQ is in, so this WhatsApp thread is yours until you hand it to the firm offer agent.`,
+          }),
+        ],
     callbackUrl: parsed.callbackUrl ?? existing?.callbackUrl ?? null,
     firmInterestAt: existing?.firmInterestAt ?? null,
     execution:
@@ -557,6 +564,27 @@ export async function recordBuyerInbound(input: {
       ],
     }))!;
   }
+  const ownedDesk =
+    deals
+      .filter(
+        (row) =>
+          row.status !== "closed" &&
+          row.status !== "firm_interest" &&
+          (row.status === "waiting_desk" || row.status === "indication_sent" || row.status === "negotiating") &&
+          (phoneMatches(row, digits) ||
+            (input.requestId != null && rfqKey(input.requestId) !== "" && rfqKey(row.requestId) === rfqKey(input.requestId))),
+      )
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0] ?? null;
+  if (ownedDesk && !looksLikeNewRfq(text)) {
+    const nextStatus = ownedDesk.status === "indication_sent" ? "negotiating" : ownedDesk.status;
+    return (await save({
+      ...ownedDesk,
+      status: nextStatus,
+      mattThread: true,
+      messages: [...ownedDesk.messages, message({ from: "buyer", channel: "whatsapp", text })],
+    }))!;
+  }
+
   if (deal?.mattThread) {
     return (await save({
       ...deal,
@@ -731,6 +759,20 @@ async function deliverDeskLines(deal: DeskDeal, messageIds: string[], fallbackUr
       });
     }
     if (!ok) continue;
+    try {
+      const { getTradeBuyerByWhatsApp, logTradeMessage } = await import("@/lib/trade/store");
+      const buyer = await getTradeBuyerByWhatsApp(phone).catch(() => null);
+      await logTradeMessage({
+        direction: "out",
+        channel: "whatsapp",
+        buyerId: buyer?.id,
+        toAddress: phone,
+        body: msg.text,
+        payload: { source: "desk", dealId: current.id, requestId: current.requestId },
+      });
+    } catch {
+      /* the WhatsApp copy is already sent */
+    }
     current = (await save({
       ...current,
       messages: current.messages.map((row) => (row.id === msg.id ? { ...row, outboundStatus: "sent" as const } : row)),
@@ -885,14 +927,15 @@ export async function sendDeskReply(input: { id: string; text: string; actor: st
   if (!deal) return { error: "That shortlist was not found." };
   const text = input.text.trim().slice(0, 1500);
   if (!text) return { error: "Write a reply." };
-  if (deal.status === "waiting_desk") return { error: "Send the indication first." };
   if (deal.status === "closed") return { error: "This request is closed." };
-  if (deal.status === "firm_interest") return { error: "This deal is already firm interest." };
+  if (deal.status === "firm_interest") return { error: "The firm offer agent has this thread." };
+  const keepStatus = deal.status === "waiting_desk" || deal.status === "indication_sent";
 
   const outbound = message({ from: "desk", channel: "whatsapp", text, outboundStatus: "queued" });
   const saved = (await save({
     ...deal,
-    status: "negotiating",
+    status: keepStatus ? deal.status : "negotiating",
+    mattThread: true,
     messages: [...deal.messages, outbound],
   }))!;
   return deliverDeskLines(saved, [outbound.id]);
@@ -901,8 +944,10 @@ export async function sendDeskReply(input: { id: string; text: string; actor: st
 export async function handNegotiationToAgent(input: { id: string; actor: string; price: number }): Promise<DeskDeal | { error: string }> {
   const deal = await getRecord(DESK_DEALS, input.id);
   if (!deal) return { error: "That shortlist was not found." };
-  if (!deal.mattThread) return { error: "This thread is not in negotiation." };
+  const withDesk = deal.status === "waiting_desk" || deal.status === "indication_sent" || deal.status === "negotiating";
+  if (!deal.mattThread && !withDesk) return { error: "This thread is not with the desk yet." };
   if (deal.status === "closed") return { error: "This request is closed." };
+  if (deal.status === "firm_interest") return { error: "The firm offer agent already has this thread." };
   const price = Math.round(Number(input.price) * 100) / 100;
   if (!Number.isFinite(price) || price <= 0 || price > 10000) return { error: "Enter the agreed price per MT." };
   const actor = input.actor || "Desk";
@@ -926,6 +971,7 @@ export async function handNegotiationToAgent(input: { id: string; actor: string;
       outbound,
     ],
   }))!;
+  await syncRfqStatus(saved.requestId, "firm_interest");
   return deliverDeskLines(saved, [outbound.id]);
 }
 

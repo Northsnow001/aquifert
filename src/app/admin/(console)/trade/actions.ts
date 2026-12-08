@@ -13,16 +13,21 @@ import {
   getTradeRfqDesk,
   insertTradeBuyer,
   insertTradeSupplier,
+  getLatestBuyerRfq,
+  getTradeBuyer,
   listTradeRfqs,
   listTradeThread,
   listWechatThread,
+  logTradeMessage,
   updateTradeBuyer,
   updateTradeSupplier,
 } from "@/lib/trade/store";
 import { generateDevSupplierQuotes } from "@/lib/trade/dev-quotes";
 import { tradeDevToolsEnabled } from "@/lib/trade/trade-dev";
 import { dealsForBuyer, mergeBuyerAudit } from "@/lib/desk-hitl/audit";
-import { listDeskDeals } from "@/lib/desk-hitl/store";
+import { listDeskDeals, sendDeskReply } from "@/lib/desk-hitl/store";
+import { deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
+import { sendWhatsAppText } from "@/lib/whatsapp/send";
 import { fanOutBuyerRfq } from "@/lib/wechat/fanout";
 import type { TradeBuyerDraft, TradeSupplierDraft } from "@/lib/trade/types";
 import { resetTradeAgent, saveTradeAgent } from "@/lib/wechat/agent-store";
@@ -100,14 +105,80 @@ export async function getBuyerThreadAction(input: { buyerId?: string; phone?: st
   try {
     const messages = await listTradeThread({ channel: "whatsapp", buyerId: input.buyerId, address: input.phone });
     const deals = dealsForBuyer(await listDeskDeals(), input.phone || "", input.email || "");
-    return { ok: true as const, lines: mergeBuyerAudit(messages, deals), messages };
+    const latest = input.buyerId ? await getLatestBuyerRfq(input.buyerId).catch(() => null) : null;
+    const status = latest ? String(latest.status || "") : "";
+    const code = latest ? String(latest.code || "") : "";
+    const match = code
+      ? deals.find((deal) => deal.requestId.replace(/\s+/g, "").toLowerCase() === code.replace(/\s+/g, "").toLowerCase())
+      : null;
+    return {
+      ok: true as const,
+      lines: mergeBuyerAudit(messages, deals),
+      messages,
+      chat: {
+        open: deskOwnsBuyerChat(status),
+        handedOff: status === "firm_interest" || status === "firm_offer_sent" || status === "pi_sent",
+        dealId: match?.id ?? null,
+        requestId: code,
+      },
+    };
   } catch (error) {
     return {
       ok: false as const,
       error: error instanceof Error ? error.message : "Could not load the conversation.",
       lines: [],
       messages: [],
+      chat: { open: false, handedOff: false, dealId: null, requestId: "" },
     };
+  }
+}
+
+export async function sendBuyerWhatsAppAction(input: { buyerId: string; text: string }) {
+  const user = await requireAdmin();
+  const text = input.text.trim().slice(0, 1500);
+  if (!text) return { ok: false as const, error: "Write a reply." };
+  try {
+    const buyer = await getTradeBuyer(input.buyerId);
+    const phone = buyer?.whatsappE164?.trim() || "";
+    if (!buyer || !phone) return { ok: false as const, error: "This buyer has no WhatsApp number yet." };
+    const latest = await getLatestBuyerRfq(buyer.id).catch(() => null);
+    const status = latest ? String(latest.status || "") : "";
+    if (!deskOwnsBuyerChat(status)) {
+      return {
+        ok: false as const,
+        error: status === "firm_interest" || status === "firm_offer_sent" || status === "pi_sent"
+          ? "The firm offer agent has this thread."
+          : "The chat opens once an RFQ is generated.",
+      };
+    }
+    const code = latest ? String(latest.code || "") : "";
+    const deals = dealsForBuyer(await listDeskDeals(), phone, buyer.email || "");
+    const deal = deals.find(
+      (row) =>
+        row.status !== "closed" &&
+        row.status !== "firm_interest" &&
+        code &&
+        row.requestId.replace(/\s+/g, "").toLowerCase() === code.replace(/\s+/g, "").toLowerCase(),
+    );
+    if (deal) {
+      const sent = await sendDeskReply({ id: deal.id, text, actor: user.name || user.email });
+      if ("error" in sent) return { ok: false as const, error: sent.error };
+    } else {
+      const sent = await sendWhatsAppText(phone, text);
+      if (!sent.ok) return { ok: false as const, error: "WhatsApp did not accept the message." };
+      await logTradeMessage({
+        direction: "out",
+        channel: "whatsapp",
+        buyerId: buyer.id,
+        toAddress: phone,
+        body: text,
+        payload: { source: "desk", requestId: code },
+      });
+    }
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not send the message." };
   }
 }
 

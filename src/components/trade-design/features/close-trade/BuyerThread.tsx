@@ -1,5 +1,5 @@
 import { Send } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge } from '@/components/trade-design/ui/badge';
 import { Button } from '@/components/trade-design/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/trade-design/ui/card';
@@ -8,32 +8,52 @@ import { cn } from '@/components/trade-design/cn';
 import type { ThreadMessage } from '@/components/trade-design/types';
 
 /** Step 3 of Close trade: the WhatsApp conversation with the buyer. */
-export function BuyerThread({ buyerName, messages, onSend }: { buyerName: string; messages: ThreadMessage[]; onSend?: (text: string) => void }) {
+export function BuyerThread({
+  buyerName,
+  messages,
+  onSend,
+  locked = false,
+  note,
+}: {
+  buyerName: string;
+  messages: ThreadMessage[];
+  onSend?: (text: string) => void;
+  locked?: boolean;
+  note?: string;
+}) {
   const [thread, setThread] = useState(messages);
   const [draft, setDraft] = useState('');
+  useEffect(() => {
+    setThread(messages);
+  }, [messages]);
+  const description =
+    note ||
+    (locked
+      ? `${buyerName} on WhatsApp. The firm offer agent has this thread and continues the documents from the conversation so far.`
+      : `${buyerName} on WhatsApp. You have this thread through the indication and any negotiation. The agent stays quiet until you hand it over.`);
 
   return (
     <Card id="buyer-thread" className="overflow-hidden">
       <CardHeader>
         <div>
           <CardTitle className="text-eyebrow uppercase text-blue">Buyer thread</CardTitle>
-          <CardDescription>{buyerName} on WhatsApp. You have this conversation; the agent stays quiet.</CardDescription>
+          <CardDescription>{description}</CardDescription>
         </div>
-        <Badge tone="green">● WhatsApp · desk in control</Badge>
+        <Badge tone={locked ? 'slate' : 'green'}>{locked ? 'Firm offer agent' : '● WhatsApp · desk in control'}</Badge>
       </CardHeader>
       <form
         className="flex gap-2 border-b border-line-soft px-5 py-3.5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!draft.trim()) return;
+          if (locked || !draft.trim()) return;
           if (onSend) onSend(draft.trim());
           else setThread((all) => [...all, { id: `m-${all.length}`, kind: 'desk', text: draft.trim(), at: 'Now' }]);
           setDraft('');
         }}
       >
         <label htmlFor="wa-reply" className="sr-only">Reply on WhatsApp</label>
-        <Input id="wa-reply" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Reply on WhatsApp" />
-        <Button type="submit" variant="blue" disabled={!draft.trim()}>
+        <Input id="wa-reply" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={locked ? 'The firm offer agent is replying' : 'Reply on WhatsApp'} disabled={locked} />
+        <Button type="submit" variant="blue" disabled={locked || !draft.trim()}>
           <Send />
           Send
         </Button>
