@@ -27,6 +27,42 @@ export function buyerIsStartingFresh(text: string) {
   return FRESH_GREETING.test(t) || NEW_TRADE_PHRASE.test(t);
 }
 
+/** Price talk stays with the desk, even if a new enquiry was opened earlier. */
+export function looksLikeDeskNegotiation(text: string) {
+  return /\b(price|cheaper|discount|usd|per\s*mt|indication|too high|too expensive|can you do|lower|counter)\b|\$/i.test(
+    text.trim(),
+  );
+}
+
+/** A short fertiliser name or grade, including a brand plus number such as Lenny 56 or Dap3. */
+export function looksLikeProductGrade(text: string) {
+  const t = text.trim();
+  if (!t || t.length > 40) return false;
+  if (isCourtesyMessage(t) || buyerIsStartingFresh(t) || looksLikeDeskNegotiation(t)) return false;
+  if (looksLikeFertiliserSku(t)) return true;
+  if (!/^[A-Za-z][A-Za-z0-9]*(?:[ -][A-Za-z0-9]+){0,3}$/.test(t)) return false;
+  return /[A-Za-z]/.test(t) && /\d/.test(t);
+}
+
+const INTAKE_WINDOW_MS = 3 * 60 * 60 * 1000;
+
+/** True while the buyer is answering the RFQ agent and a new Trade ID has not been issued yet. */
+export function rfqIntakeIsOpen(extras: unknown, now = Date.now()) {
+  if (!extras || typeof extras !== "object" || Array.isArray(extras)) return false;
+  const at = Date.parse(String((extras as Record<string, unknown>).new_intake_at || ""));
+  return Number.isFinite(at) && now - at >= 0 && now - at < INTAKE_WINDOW_MS;
+}
+
+/**
+ * The RFQ agent should hear this turn: a greeting, a new order, a product grade,
+ * or any follow-up while that new enquiry is still being collected.
+ */
+export function buyerTurnBelongsToRfqAgent(text: string, extras?: unknown, now = Date.now()) {
+  if (looksLikeDeskNegotiation(text)) return false;
+  if (buyerIsStartingFresh(text) || looksLikeProductGrade(text)) return true;
+  return rfqIntakeIsOpen(extras, now);
+}
+
 /** The desk owns WhatsApp from the moment a Trade ID exists until the firm-offer agent is handed the thread. */
 export function deskOwnsBuyerChat(status: string) {
   const s = status.trim();

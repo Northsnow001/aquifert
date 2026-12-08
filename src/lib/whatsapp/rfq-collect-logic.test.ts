@@ -4,7 +4,10 @@ import {
   bindInboundToTrade,
   buyerPhaseFromStatus,
   buyerIsStartingFresh,
+  buyerTurnBelongsToRfqAgent,
   deskOwnsBuyerChat,
+  looksLikeProductGrade,
+  rfqIntakeIsOpen,
   coerceRfqPhaseTurn,
   hasNewTradeIntent,
   isolateExtractToTrade,
@@ -41,6 +44,19 @@ describe("buyerPhaseFromStatus", () => {
     assert.equal(buyerIsStartingFresh("new order"), true);
     assert.equal(buyerIsStartingFresh("thanks"), false);
     assert.equal(buyerIsStartingFresh("can you do 390"), false);
+    assert.equal(looksLikeProductGrade("Lenny 56"), true);
+    assert.equal(looksLikeProductGrade("Dap3"), true);
+    assert.equal(looksLikeProductGrade("urea"), true);
+    assert.equal(looksLikeProductGrade("400"), false);
+    assert.equal(looksLikeProductGrade("can you do 390"), false);
+    assert.equal(looksLikeProductGrade("thanks"), false);
+    const open = { new_intake_at: new Date().toISOString() };
+    assert.equal(rfqIntakeIsOpen(open), true);
+    assert.equal(buyerTurnBelongsToRfqAgent("Lenny 56", {}), true);
+    assert.equal(buyerTurnBelongsToRfqAgent("400", open), true);
+    assert.equal(buyerTurnBelongsToRfqAgent("400", {}), false);
+    assert.equal(buyerTurnBelongsToRfqAgent("can you do 390", open), false);
+    assert.equal(buyerTurnBelongsToRfqAgent("hi", { new_intake_at: "not-a-date" }), true);
   });
 });
 

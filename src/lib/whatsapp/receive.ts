@@ -1,7 +1,8 @@
 import "server-only";
 
 import { isIndicationAsk } from "@/lib/desk-hitl/logic";
-import { bindInboundToTrade, buyerIsStartingFresh, deskOwnsBuyerChat, isRfqRecapMessage, lastAgentText } from "@/lib/whatsapp/rfq-collect-logic";
+import { bindInboundToTrade, deskOwnsBuyerChat, isRfqRecapMessage, lastAgentText } from "@/lib/whatsapp/rfq-collect-logic";
+import { syncRfqIntake } from "@/lib/whatsapp/rfq-intake";
 import { buyerHasLiveDeskThread, markWhatsAppSent, recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { isNewBuyerConversation } from "@/lib/trade/admin-alert-logic";
 import { notifyBuyerConversationStarted } from "@/lib/trade/admin-alerts";
@@ -82,11 +83,13 @@ async function continueKnown(input: {
     }
     return { reply: turn.reply, buyerId: buyer.id };
   }
+  const wake = await syncRfqIntake(input.phone, input.text);
   const desk = await recordBuyerInbound({
     phone: input.phone,
     text: input.text,
     email: buyer.email,
-    requestId: startingNew ? undefined : latest?.code ? String(latest.code) : undefined,
+    collectingNew: wake,
+    requestId: startingNew || wake ? undefined : latest?.code ? String(latest.code) : undefined,
   }).catch(() => ({ event: "chat" as const }));
   const newRfqPhase = startingNew;
   if (desk && "messages" in desk && !newRfqPhase) {
@@ -119,8 +122,7 @@ async function continueKnown(input: {
     return { reply: turn.reply, buyerId: buyer.id, desk: true };
   }
   if (desk && "event" in desk && desk.event !== "chat") return { reply: "", buyerId: buyer.id, desk: true };
-  const fresh = buyerIsStartingFresh(input.text);
-  if (!newRfqPhase && !fresh && latest && deskOwnsBuyerChat(String(latest.status || ""))) {
+  if (!newRfqPhase && !wake && latest && deskOwnsBuyerChat(String(latest.status || ""))) {
     return { reply: "", buyerId: buyer.id, desk: true };
   }
 
@@ -146,7 +148,7 @@ async function continueKnown(input: {
     buyer,
     text: input.text,
     messages,
-    phase: startingNew || fresh ? "rfq" : bind.phase,
+    phase: startingNew || wake ? "rfq" : bind.phase,
   });
   await outbound(input.phone, buyer.id, turn.reply, { agent: turn.agent, rfqCode: turn.rfqCode }, input.deliver);
   if (turn.fanout && turn.rfqId) {

@@ -7,6 +7,7 @@ import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
 import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
 import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
+import { looksLikeProductGrade } from "@/lib/whatsapp/rfq-collect-logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
 import { intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
@@ -442,6 +443,8 @@ export async function recordBuyerInbound(input: {
   email?: string;
   /** n8n sends the WhatsApp reply itself. The in-app desk still delivers. */
   deliver?: boolean;
+  /** A new enquiry is being collected, so this line is not part of the desk's current trade. */
+  collectingNew?: boolean;
 }): Promise<DeskDeal | { error: string } | { event: "chat" | "negotiating" | "firm_interest"; phase?: DeskPhase; dealId?: string; requestId?: string }> {
   const text = input.text.trim().slice(0, 4000);
   if (!text) return { error: "Empty message." };
@@ -575,7 +578,8 @@ export async function recordBuyerInbound(input: {
             (input.requestId != null && rfqKey(input.requestId) !== "" && rfqKey(row.requestId) === rfqKey(input.requestId))),
       )
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0] ?? null;
-  if (ownedDesk && !looksLikeNewRfq(text)) {
+  const leaveWithDesk = !input.collectingNew && !looksLikeNewRfq(text) && !looksLikeProductGrade(text);
+  if (ownedDesk && leaveWithDesk) {
     const nextStatus = ownedDesk.status === "indication_sent" ? "negotiating" : ownedDesk.status;
     return (await save({
       ...ownedDesk,
@@ -585,7 +589,7 @@ export async function recordBuyerInbound(input: {
     }))!;
   }
 
-  if (deal?.mattThread) {
+  if (deal?.mattThread && leaveWithDesk) {
     return (await save({
       ...deal,
       status: "negotiating",

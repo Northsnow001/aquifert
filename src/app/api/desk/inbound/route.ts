@@ -4,7 +4,8 @@ import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { getLatestBuyerRfq, getTradeBuyerByWhatsApp } from "@/lib/trade/store";
-import { buyerIsStartingFresh, deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
+import { deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
+import { syncRfqIntake } from "@/lib/whatsapp/rfq-intake";
 
 export const runtime = "nodejs";
 
@@ -17,20 +18,21 @@ export async function POST(req: NextRequest) {
   const phone = typeof body?.phone === "string" ? body.phone : typeof body?.from === "string" ? body.from : "";
   const text = typeof body?.text === "string" ? body.text : typeof body?.body === "string" ? body.body : "";
   const email = typeof body?.email === "string" ? body.email : typeof body?.buyerEmail === "string" ? body.buyerEmail : "";
+  const wake = await syncRfqIntake(phone, text);
   const result = await recordBuyerInbound({
     phone,
     requestId: typeof body?.requestId === "string" ? body.requestId : undefined,
     text,
     email,
     deliver: false,
+    collectingNew: wake,
   });
   if ("error" in result) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
   const echo = { phone, text, body: text, email: email || "" };
   if (!("status" in result)) {
     let event: string = result.event;
     let requestId = result.requestId;
-    const fresh = buyerIsStartingFresh(text);
-    if (fresh) {
+    if (wake) {
       event = "chat";
     } else if (event === "chat" && phone) {
       const buyer = await getTradeBuyerByWhatsApp(phone).catch(() => null);
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       event,
-      phase: event === "desk" ? "waiting_indication" : fresh ? "rfq" : result.phase ?? deskPhase({ event }),
+      phase: event === "desk" ? "waiting_indication" : wake ? "rfq" : result.phase ?? deskPhase({ event }),
       dealId: result.dealId,
       requestId,
       ...echo,
@@ -60,12 +62,11 @@ export async function POST(req: NextRequest) {
       : null;
   const collectingTerms = result.status === "firm_interest" && !result.execution?.confirmedAt;
   const humanOwns = result.status === "waiting_desk" || result.status === "indication_sent" || result.status === "negotiating";
-  const fresh = buyerIsStartingFresh(text);
-  const event = fresh ? "chat" : collectingTerms ? "firm_interest" : humanOwns ? "desk" : "chat";
+  const event = wake ? "chat" : collectingTerms ? "firm_interest" : humanOwns ? "desk" : "chat";
   const phase =
     event === "desk"
       ? "waiting_indication"
-      : fresh
+      : wake
         ? "rfq"
         : deskPhase({
           event,
