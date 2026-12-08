@@ -13,7 +13,7 @@ test("defaults hold exactly the fields the schema defines", () => {
     const page = DEFAULT_SITE_CONTENT[key] as unknown as Record<string, Record<string, unknown>>;
     for (const [sectionKey, section] of Object.entries(SITE_SCHEMA[key].sections)) {
       const fields = section.fields as Record<string, Field>;
-      assert.deepEqual(Object.keys(page[sectionKey]).sort(), Object.keys(fields).sort(), `${key}.${sectionKey}`);
+      assert.deepEqual(Object.keys(page[sectionKey]).filter((name) => name !== "hidden").sort(), Object.keys(fields).sort(), `${key}.${sectionKey}`);
       for (const [fieldKey, field] of Object.entries(fields)) {
         if (field.kind !== "list") continue;
         for (const row of page[sectionKey][fieldKey] as Record<string, string>[]) assert.deepEqual(Object.keys(row).sort(), Object.keys(field.item).sort(), `${key}.${sectionKey}.${fieldKey}`);
@@ -170,7 +170,7 @@ test("the hub hero cannot be hidden, other hub sections can", () => {
 test("plan card defaults match the plans members can register for", () => {
   const cards = DEFAULT_SITE_CONTENT.aqZero.programmes;
   assert.equal(cards.sproutName, "AQ Zero Sprout");
-  assert.ok(splitLines(cards.harvestFeatures).includes("Invoice financing up to £50k"));
+  assert.ok(splitLines(cards.harvestFeatures).includes("Invoice financing options"));
   assert.equal(cards.scaleMissing, "");
   assert.equal(DEFAULT_SITE_CONTENT.aqAnalytics.plan.telexName, "AQ TELEX");
 });

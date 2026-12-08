@@ -65,7 +65,7 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
 
   const blocks: Record<string, React.ReactNode> = {
     notice: (
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-teal-200 bg-teal-50/70 px-5 py-4 text-[15px] leading-relaxed text-mid">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[#e6ebef] bg-white px-5 py-4 text-[15px] leading-relaxed text-mid shadow-[0_12px_32px_-26px_rgb(16_38_59/0.5)]">
         {notice.badge ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-teal-700 ring-1 ring-teal-200">
             <span className="relative flex h-2 w-2">
@@ -90,9 +90,9 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
             const frame = current || registered ? "ring-2 ring-[#2fa865]" : offer.popular ? "border-2 border-teal-500 shadow-[0_18px_40px_-22px_rgb(79_127_114/0.7)]" : "";
             const register = programmes.buttonLabel.replace(/\{name\}/g, card.name);
             return (
-              <section key={offer.id} aria-label={card.name} className={`aq-card relative flex flex-col p-7 transition-transform duration-200 hover:-translate-y-1 ${frame}`}>
+              <section key={offer.id} aria-label={card.name} className={`relative flex flex-col rounded-[22px] border border-[#e6ebef] bg-white p-7 shadow-[0_16px_40px_-28px_rgb(16_38_59/0.45)] transition-transform duration-200 hover:-translate-y-1 ${frame}`}>
                 {badge ? <PlanBadge tone={current || registered ? "green" : "teal"}>{badge}</PlanBadge> : null}
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-50 text-navy-700">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4ebf0] bg-[#f7fafb] text-[#5d7384]">
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
                 <h2 className="mt-4 text-[20px] font-bold text-ink">{card.name}</h2>
@@ -140,7 +140,7 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
     ),
     compare: <ComparePlans plan={user.plan} allowances={allowances} access={modules.access} title={compare.title} sub={compare.sub} />,
     steps: (
-      <section className="aq-card p-6 sm:p-9">
+      <section className="rounded-[22px] border border-[#e6ebef] bg-white p-6 shadow-[0_16px_40px_-28px_rgb(16_38_59/0.45)] sm:p-9">
         {steps.kicker ? <Eyebrow>{steps.kicker}</Eyebrow> : null}
         <h2 className="mt-2 text-[24px] font-bold tracking-[-0.01em] text-ink">{steps.title}</h2>
         <ol className={`mt-7 grid gap-5 ${steps.items.length % 3 === 0 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
@@ -167,7 +167,8 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 pb-2">
+    <div className="aq-plan -mx-3 flex w-[calc(100%+1.5rem)] flex-col gap-6 bg-[#eef1f4] px-3 py-2 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6 lg:-mx-8 lg:w-[calc(100%+4rem)] lg:px-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <BillingNotice code={billing} />
       <SalesHero src={hero.video} poster={hero.image} videoLabel={hero.label} eyebrow={hero.eyebrow} badge={hero.badge || undefined} title={<HeroTitle title={hero.title} highlight={hero.highlight} />} sub={hero.sub}>
         <PlanLink href={hrefFor(hero.primaryLink, hero.primaryLabel, "#aq-zero-tiers", member)} label={hero.primaryLabel} className={heroPrimary} arrow />
@@ -179,6 +180,7 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
         .map((key) => (
           <Fragment key={key}>{blocks[key]}</Fragment>
         ))}
+      </div>
     </div>
   );
 }

@@ -40,8 +40,8 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
   const blocks: Record<string, React.ReactNode> = {
     plan: (
       <section className="grid gap-6 lg:grid-cols-5" aria-label={`${plan.name} plan`}>
-        <div className="aq-card relative flex flex-col border-2 border-navy-400 p-7 lg:col-span-2">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-50 text-navy-700">
+        <div className="relative flex flex-col rounded-[22px] border border-[#d7e3ea] bg-white p-7 shadow-[0_16px_40px_-28px_rgb(16_38_59/0.45)] lg:col-span-2">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4ebf0] bg-[#f7fafb] text-[#5d7384]">
             <LineChart className="h-5 w-5" aria-hidden />
           </span>
           <h2 className="mt-4 text-[20px] font-bold text-ink">{plan.name}</h2>
@@ -69,8 +69,8 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
             const { icon: Icon, field } = MODULE_CARD[item.key];
             const pitch = plan[`${field}Pitch`];
             return (
-              <li key={item.key} className="aq-card aq-lift p-5">
-                <Icon className="h-5 w-5 text-teal-700" aria-hidden />
+              <li key={item.key} className="rounded-[18px] border border-[#e6ebef] bg-white p-5 shadow-[0_12px_32px_-26px_rgb(16_38_59/0.5)]">
+                <Icon className="h-5 w-5 text-[#7d8d9c]" aria-hidden />
                 <p className="mt-3 text-[16px] font-semibold text-ink">{plan[`${field}Name`]}</p>
                 {pitch ? <p className="mt-1.5 text-[14px] leading-relaxed text-mid">{pitch}</p> : null}
               </li>
@@ -89,7 +89,8 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 pb-2">
+    <div className="aq-plan -mx-3 flex w-[calc(100%+1.5rem)] flex-col gap-6 bg-[#eef1f4] px-3 py-2 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6 lg:-mx-8 lg:w-[calc(100%+4rem)] lg:px-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <BillingNotice code={billing} />
       {admin ? <MockSubscribe subscribed={prefs.mockPlan === "growth" && prefs.onboardingDone} /> : null}
       <SalesHero src={hero.video} poster={hero.image} videoLabel={hero.label} eyebrow={hero.eyebrow} badge={hero.badge || undefined} title={<HeroTitle title={hero.title} highlight={hero.highlight} />} sub={hero.sub}>
@@ -102,6 +103,7 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
         .map((key) => (
           <Fragment key={key}>{blocks[key]}</Fragment>
         ))}
+      </div>
     </div>
   );
 }
