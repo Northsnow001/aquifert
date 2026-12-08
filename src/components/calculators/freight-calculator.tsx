@@ -9,6 +9,8 @@ import { PortField } from "@/components/calculators/port-field";
 import { TIER_LABEL } from "@/lib/freight-desk/benchmark";
 import { DISCHARGE_RATES, LOAD_RATES, type Market } from "@/lib/freight/reference";
 import { findPort, type PortRecord } from "@/lib/ports";
+import { fill } from "@/lib/site-content/app-sections";
+import type { SiteContent } from "@/lib/site-content/schema";
 
 type Success = Extract<QuoteResponse, { ok: true }>;
 
@@ -67,6 +69,7 @@ export function FreightCalculator({
   iranLabel,
   usage: initialUsage,
   heading = { title: "Freight Calculator — Dry Bulk Voyage Estimate", description: "Freight Rate · Route & Voyage Days · Cost Breakdown · Benchmark Check" },
+  copy,
 }: {
   ports: PortRecord[];
   bunkers: { city: string; price: number }[];
@@ -76,6 +79,7 @@ export function FreightCalculator({
   iranLabel: string;
   usage: Usage;
   heading?: { title: string; description: string };
+  copy: SiteContent["hubFreightCalc"];
 }) {
   const params = useSearchParams();
   const router = useRouter();
@@ -120,7 +124,7 @@ export function FreightCalculator({
 
   function calculate() {
     if (!load || !discharge) {
-      setError("Choose a load port and a discharge port from the list.");
+      setError(copy.actions.ports);
       return;
     }
     const key = requestKey;
@@ -164,7 +168,7 @@ export function FreightCalculator({
         <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-ink sm:text-[28px]">{heading.title}</h1>
         {heading.description ? <p className="mt-1 text-sm text-mid">{heading.description}</p> : null}
         <p className="mt-2 max-w-3xl text-[13.5px] leading-relaxed text-dim">
-          Designed for handymax, supra and panamax vessels on mainstream bulk fertiliser routes. For coaster, short-sea, or non-standard voyages, outputs will be unreliable and should not be used for commercial decisions.
+          {copy.note.body}
         </p>
       </div>
 
@@ -174,7 +178,7 @@ export function FreightCalculator({
 
       {bunkers.length ? (
         <div className="flex items-center gap-2 overflow-x-auto rounded-xl border border-border bg-surface p-1.5 pl-3 sm:flex-wrap sm:pl-4" aria-label="VLSFO bunker prices">
-          <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">VLSFO bunker</span>
+          <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.bunker.label}</span>
           {bunkers.map((hub) => (
             <button
               key={hub.city}
@@ -196,16 +200,16 @@ export function FreightCalculator({
             calculate();
           }}
         >
-          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">— Voyage parameters</p>
-          <PortField countryLabel="Load country" label="Load port" value={load} onSelect={setLoad} ports={ports} />
+          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">{copy.voyage.title}</p>
+          <PortField countryLabel={copy.voyage.loadCountry} label={copy.voyage.loadPort} value={load} onSelect={setLoad} ports={ports} />
           <div className="flex justify-center py-2 text-dim">
             <ArrowDown className="h-4 w-4" />
           </div>
-          <PortField countryLabel="Discharge country" label="Discharge port" value={discharge} onSelect={setDischarge} ports={ports} />
+          <PortField countryLabel={copy.voyage.dischargeCountry} label={copy.voyage.dischargePort} value={discharge} onSelect={setDischarge} ports={ports} />
           <div className="my-4 h-px bg-border" />
-          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">— Cargo parameters</p>
+          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">{copy.cargo.title}</p>
           <label className="mb-3 block">
-            <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Cargo type</span>
+            <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.cargo.type}</span>
             <select value={cargoType} onChange={(event) => setCargoType(event.target.value)} className={FIELD}>
               {cargoTypes.map((label) => (
                 <option key={label} value={label}>
@@ -216,35 +220,35 @@ export function FreightCalculator({
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label>
-              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Cargo (MT)</span>
+              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.cargo.cargo}</span>
               <input type="number" value={cargoMt} min={1000} onChange={(event) => setCargoMt(Number(event.target.value))} className={FIELD} />
             </label>
             <label>
-              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Market</span>
+              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.cargo.market}</span>
               <select value={market} onChange={(event) => setMarket(event.target.value as Market)} className={FIELD}>
-                <option value="normal">Normal</option>
-                <option value="tight">Tight (+10%)</option>
-                <option value="oversupplied">Oversupplied (-10%)</option>
+                <option value="normal">{copy.cargo.normal}</option>
+                <option value="tight">{copy.cargo.tight}</option>
+                <option value="oversupplied">{copy.cargo.oversupplied}</option>
               </select>
             </label>
           </div>
           <div className="my-4 h-px bg-border" />
-          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">— Port costs (editable)</p>
+          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">{copy.costs.title}</p>
           <div className="grid grid-cols-2 gap-3">
             <label>
-              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Load port ($)</span>
+              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.costs.load}</span>
               <input type="number" value={loadPortCost} onChange={(event) => setLoadPortCost(Number(event.target.value))} className={FIELD} />
             </label>
             <label>
-              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Discharge port ($)</span>
+              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.costs.discharge}</span>
               <input type="number" value={dischargePortCost} onChange={(event) => setDischargePortCost(Number(event.target.value))} className={FIELD} />
             </label>
             <label>
-              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Agency ($)</span>
+              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.costs.agency}</span>
               <input type="number" value={agencyCost} onChange={(event) => setAgencyCost(Number(event.target.value))} className={FIELD} />
             </label>
             <label>
-              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Extra port days</span>
+              <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.costs.extra}</span>
               <input type="number" step="0.5" value={extraPortDays} onChange={(event) => setExtraPortDays(Number(event.target.value))} className={FIELD} />
             </label>
           </div>
@@ -255,17 +259,17 @@ export function FreightCalculator({
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Calculator className="h-4 w-4" />
-              {pending ? "Calculating…" : stale ? "Recalculate" : "Calculate"}
+              {pending ? copy.actions.calculating : stale ? copy.actions.recalculate : copy.actions.calculate}
             </button>
             {result ? (
               <button type="button" onClick={share} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-mid">
                 <Share2 className="h-4 w-4" />
-                Share
+                {copy.actions.share}
               </button>
             ) : null}
           </div>
           {error ? <p className="mt-2 rounded-lg bg-[#fdecec] px-3 py-2 text-xs text-[#b42318]">{error}</p> : null}
-          {copied ? <p className="mt-2 rounded-lg bg-[#e8f7ee] px-3 py-2 text-xs text-[#178a4c]">Share link copied to clipboard.</p> : null}
+          {copied ? <p className="mt-2 rounded-lg bg-[#e8f7ee] px-3 py-2 text-xs text-[#178a4c]">{copy.actions.copied}</p> : null}
         </form>
 
         {!result ? (
@@ -273,8 +277,8 @@ export function FreightCalculator({
             <Ship className="mb-3 h-8 w-8 text-dim" />
             <p className="max-w-sm text-sm leading-relaxed text-mid">
               {shared && load && discharge
-                ? `${load.name} to ${discharge.name} is loaded from a shared link. Press Calculate to see the voyage breakdown.`
-                : "Select load and discharge ports, set cargo parameters, and calculate to see the full voyage breakdown."}
+                ? fill(copy.result.shared, { load: load.name, discharge: discharge.name })
+                : copy.result.empty}
             </p>
           </div>
         ) : (
@@ -285,16 +289,16 @@ export function FreightCalculator({
                 onClick={calculate}
                 className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#f5dfb3] bg-[#fff6e5] px-4 py-2.5 text-left text-[13px] font-medium text-[#9a5b00]"
               >
-                The inputs changed since this estimate.
+                {copy.result.stale}
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Recalculate
+                  {copy.actions.recalculate}
                 </span>
               </button>
             ) : null}
 
             <div className="rounded-xl border border-border bg-surface px-4 py-4 sm:px-6 sm:py-5">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-mid">Estimated freight rate</p>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.result.rate}</p>
               <div className="mt-1 flex flex-wrap items-end gap-x-3">
                 <p className="font-mono text-4xl font-semibold tracking-tight text-blue sm:text-5xl">{usd2(result.quotedRate)}</p>
                 <p className="mb-1 text-sm font-semibold uppercase tracking-wide text-mid sm:mb-1.5">USD / MT</p>

@@ -12,12 +12,15 @@ import { getPrefs, listAlerts } from "@/lib/aq-modules/members";
 import { dataAsOf } from "@/lib/aq-modules/signal";
 import { SERIES_GROUPS } from "@/lib/aq-modules/types";
 import { formatDay } from "@/lib/content-types";
+import { fill } from "@/lib/site-content/app-sections";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "Alerts & Brief" };
 export const dynamic = "force-dynamic";
 
 export default async function AlertsPage() {
-  const { user, modules, can } = await getHubAccess();
+  const [{ user, modules, can }, site] = await Promise.all([getHubAccess(), getSiteContent()]);
+  const alertCopy = site.hubAlerts;
   if (!can("alerts")) return <LockedScreen module="alerts" required={modules.access.alerts} plan={user.plan} />;
 
   const [alerts, prefs] = await Promise.all([listAlerts(user).catch(() => []), getPrefs(user).catch(() => null)]);
@@ -52,11 +55,11 @@ export default async function AlertsPage() {
     <div className="flex flex-col gap-5 pb-2">
       <AppHeading page="hubAlerts" />
 
-      {asOf ? <AsOf>Latest desk prices {formatDay(asOf)}</AsOf> : null}
+      {asOf ? <AsOf>{fill(alertCopy.latest.label, { date: formatDay(asOf) })}</AsOf> : null}
 
       <AlertsManager series={series} alerts={rows} />
 
-      <Panel title="Brief preferences" sub="The weekly brief from the desk, tuned to you" icon={Newspaper} bodyClassName="grid gap-6 p-5 md:grid-cols-2 md:gap-8">
+      <Panel title={alertCopy.brief.title} sub={alertCopy.brief.sub} icon={Newspaper} bodyClassName="grid gap-6 p-5 md:grid-cols-2 md:gap-8">
         <BriefProducts options={SERIES_GROUPS} initial={(prefs?.briefProducts ?? []).filter((item) => (SERIES_GROUPS as readonly string[]).includes(item))} />
         <div className="md:border-l md:border-border md:pl-8">
           <BriefEmailToggle initial={prefs?.briefByEmail ?? false} email={user.email} />

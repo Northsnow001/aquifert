@@ -12,6 +12,8 @@ import { SalesHero } from "@/components/hub/sales-hero";
 import { WORLD_COUNTRIES, type CountryOption } from "@/lib/countries";
 import { answeredCount, briefProblem, EMPTY_ANSWERS, monthLabel, PACKING, PRODUCTS, SHIPMENT_TYPES, upcomingMonths, type NitrogenAnswers } from "@/lib/nitrogen/engine";
 import { sameCountry, type PortRecord } from "@/lib/ports";
+import { fill } from "@/lib/site-content/app-sections";
+import type { SiteContent } from "@/lib/site-content/schema";
 
 const ORIGIN_REGIONS = ["Middle East", "North Africa", "West Africa", "Black Sea", "Baltic", "Southeast Asia", "North America", "South America"];
 
@@ -106,7 +108,7 @@ function SectionCard({ icon: Icon, step, title, sub, children }: { icon: typeof 
   );
 }
 
-export function NitrogenBriefForm({ ports, onClose, onReset, blocked }: { ports: PortRecord[]; onClose: () => void; onReset: () => void; blocked: string | null }) {
+export function NitrogenBriefForm({ ports, onClose, onReset, blocked, copy }: { ports: PortRecord[]; onClose: () => void; onReset: () => void; blocked: string | null; copy: Pick<SiteContent["hubNitrogen"], "hero" | "destination" | "programme" | "shipment" | "actions"> }) {
   const router = useRouter();
   const alertRef = useRef<HTMLParagraphElement>(null);
   const [answers, setAnswers] = useState<NitrogenAnswers>(EMPTY_ANSWERS);
@@ -140,7 +142,7 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked }: { ports:
         toast.error(result.message);
         return;
       }
-      toast.success("Your nitrogen brief is ready.");
+      toast.success(copy.actions.ready);
       router.push(`/hub/nitrogen-report/${result.id}`);
     });
   }
@@ -158,13 +160,13 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked }: { ports:
         src="/media/greenhouse-tomatoes.mp4"
         poster="/media/greenhouse-tomatoes.jpg"
         videoLabel="Rows of crops growing inside a modern greenhouse fed by nitrogen fertiliser"
-        eyebrow="Aquifert ONE Hub · AQ View Special Edition"
+        eyebrow={copy.hero.eyebrow}
         title={
           <>
-            Your sourcing brief, written by the desk AI in the <span className="text-teal-300">AQ View</span> format
+            {copy.hero.title} <span className="text-teal-300">{copy.hero.accent}</span> format
           </>
         }
-        sub="Six questions. The engine structures your answers against desk reference data and returns a confidential, branded intelligence brief with a market pulse, a position, a shipment plan and recommendations."
+        sub={copy.hero.sub}
         compact
       >
         <div className="flex items-center gap-1.5" role="status" aria-live="polite">
@@ -172,30 +174,30 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked }: { ports:
             <span key={index} className={`h-1.5 w-7 rounded-full transition-colors duration-300 sm:w-8 ${index < count ? "bg-teal-300" : "bg-white/25"}`} aria-hidden />
           ))}
           <span className="ml-2 text-[12.5px] font-semibold text-white/85">
-            {count} of {QUESTIONS} answered
+            {fill(copy.hero.progress, { count, total: QUESTIONS })}
           </span>
         </div>
       </SalesHero>
 
-      <SectionCard icon={MapPin} step="Section 1" title="Destination & Products" sub="Where the product should land, and what you buy.">
+      <SectionCard icon={MapPin} step={copy.destination.step} title={copy.destination.title} sub={copy.destination.sub}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="n-country" label="Destination country" required>
+          <Field id="n-country" label={copy.destination.country} required>
             <CountrySelect
               id="n-country"
               value={answers.destinationCountry}
               onChange={(value) => setAnswers((current) => ({ ...current, destinationCountry: value, destinationPort: value === current.destinationCountry ? current.destinationPort : "" }))}
               options={WORLD_COUNTRIES}
-              placeholder="Select a country"
+              placeholder={copy.destination.countryPrompt}
             />
           </Field>
           <Field
             id="n-port"
-            label="Destination port"
+            label={copy.destination.port}
             hint={
               !answers.destinationCountry
-                ? "Choose the country first to see its ports."
+                ? copy.destination.portWait
                 : countryPorts.length
-                  ? "Keep “Not sure yet” if you have not decided."
+                  ? copy.destination.portHint
                   : `No ${answers.destinationCountry} ports are listed yet. The desk will suggest the best one.`
             }
           >
@@ -215,15 +217,15 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked }: { ports:
             </select>
           </Field>
           <div className="sm:col-span-2">
-            <Field id="n-origin" label="Preferred origin" hint="The desk quotes it alongside at least one alternative.">
+            <Field id="n-origin" label={copy.destination.origin} hint="The desk quotes it alongside at least one alternative.">
               <CountrySelect
                 id="n-origin"
                 value={answers.preferredOrigin}
                 onChange={(value) => set("preferredOrigin", value)}
                 options={ORIGIN_OPTIONS}
-                clearLabel="Open to any origin"
-                placeholder="Open to any origin"
-                searchPlaceholder="Search countries or regions…"
+                clearLabel={copy.destination.originPrompt}
+                placeholder={copy.destination.originPrompt}
+                searchPlaceholder={copy.destination.originSearch}
               />
             </Field>
           </div>
@@ -235,12 +237,12 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked }: { ports:
         </div>
       </SectionCard>
 
-      <SectionCard icon={CalendarDays} step="Section 2" title="Programme & Arrival" sub="How much you buy a year, and when it should arrive.">
+      <SectionCard icon={CalendarDays} step={copy.programme.step} title={copy.programme.title} sub={copy.programme.sub}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="n-tonnage" label="Annual tonnage (MT)" required>
+          <Field id="n-tonnage" label={copy.programme.tonnage} required>
             <input id="n-tonnage" inputMode="decimal" value={answers.annualTonnage} onChange={(event) => set("annualTonnage", event.target.value)} placeholder="e.g. 1,200" maxLength={20} className={fieldClass} />
           </Field>
-          <Field id="n-cargo" label="Preferred cargo size (MT)" hint="Optional. One figure or a range. Used to size parcels.">
+          <Field id="n-cargo" label={copy.programme.cargo} hint={copy.programme.cargoHint}>
             <input id="n-cargo" value={answers.cargoSize} onChange={(event) => set("cargoSize", event.target.value)} placeholder="e.g. 5,000 or 5,000-10,000" maxLength={40} className={fieldClass} />
           </Field>
           <fieldset className="sm:col-span-2">
@@ -258,7 +260,7 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked }: { ports:
         </div>
       </SectionCard>
 
-      <SectionCard icon={Ship} step="Section 3" title="Shipment & Packing" sub="How the cargo should be carried and presented.">
+      <SectionCard icon={Ship} step={copy.shipment.step} title={copy.shipment.title} sub={copy.shipment.sub}>
         <div className="grid gap-5">
           <fieldset>
             <Legend required>Shipment type</Legend>
@@ -292,13 +294,13 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked }: { ports:
           <button type="button" onClick={onClose} className={`${btnSecondary} flex-1 sm:flex-none`}>
             <ArrowLeft className="h-4 w-4" /> All reports
           </button>
-          <button type="button" onClick={onReset} className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[14.5px] font-semibold text-dim transition hover:text-ink" title="Clear every answer and start again">
+          <button type="button" onClick={onReset} className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[14.5px] font-semibold text-dim transition hover:text-ink" title={copy.actions.reset}>
             <RotateCcw className="h-4 w-4" /> Start over
           </button>
         </div>
         <button type="submit" disabled={pending || Boolean(blocked)} className={btnPrimary}>
           <AquibotAvatar size={24} active={pending} />
-          {pending ? "Writing your brief…" : "Generate AI report"}
+          {pending ? copy.actions.writing : copy.actions.generate}
         </button>
       </div>
     </form>

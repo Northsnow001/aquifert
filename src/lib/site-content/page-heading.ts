@@ -19,3 +19,17 @@ export async function tradeHeadings() {
     documentsIntro: documents.description,
   };
 }
+
+/** Empty-state and side-card wording for the trade pages. */
+export async function tradeLabels(view: "trades" | "documents" = "trades") {
+  const site = await getSiteContent();
+  return {
+    account: site.hubTrades.empty.account,
+    view: site.hubTrades.empty.view,
+    coming: site.hubTrades.side.coming,
+    updates: view === "documents" ? site.hubTradeDocuments.side.updates : site.hubTrades.side.updates,
+    filters: site.hubTradeDocuments.empty.filters,
+    trade: site.hubTradeDocuments.empty.trade,
+    payments: site.hubTradeDocuments.side.payments,
+  };
+}

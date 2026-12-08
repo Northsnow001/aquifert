@@ -9,6 +9,7 @@ import { TradeGlobe } from '@/analytics-workspace/components/globe/TradeGlobe'
 import type { GlobeCountryDatum } from '@/analytics-workspace/components/globe/types'
 import { CHART_COLORS } from '@/analytics-workspace/lib/colors'
 import { fmt, fmtCompact, fmtPct, pctChange } from '@/analytics-workspace/lib/format'
+import { useActiveSections } from '@/analytics-workspace/cms-headings'
 import { dateInRange, useAnalyticsFilters, usePageBriefSnapshot, yearInRange } from '@/analytics-workspace/lib/filters'
 
 const lineOptions: ChartOptions<'line'> = {
@@ -18,6 +19,7 @@ const lineOptions: ChartOptions<'line'> = {
 }
 
 export default function OverviewPage() {
+  const panels = useActiveSections().panels ?? {}
   const { filters } = useAnalyticsFilters()
   const officialYear = /^201[0-6]$/.test(filters.range) ? filters.range : '2016'
   const officialInScope = yearInRange(officialYear, filters)
@@ -108,17 +110,17 @@ export default function OverviewPage() {
   return (
     <>
       <PageIntro title="Global urea overview" description="World production, trade and regional supply position. Shared filters apply to compatible official and vessel-tracked views; volumes are in 000 tonnes of product unless stated otherwise." />
-      <DataPanel title={`World position · ${officialYear}`} query={summary} isEmpty={!officialInScope} emptyMessage="The selected date range does not include the displayed IFA reference year. Vessel-tracked panels remain independently scoped." className="mb-5">
+      <DataPanel title={`${panels.position || 'World position'} · ${officialYear}`} query={summary} isEmpty={!officialInScope} emptyMessage="The selected date range does not include the displayed IFA reference year. Vessel-tracked panels remain independently scoped." className="mb-5">
         {data && <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <KpiTile label="Production" value={fmt(data.production)} note="000 t product" />
-          <KpiTile label="World exports" value={fmt(data.exports)} note={`${fmtPct(exportChange, 1, true)} vs previous year`} tone="blue" />
-          <KpiTile label="World imports" value={fmt(data.imports)} note={`${fmtPct(importChange, 1, true)} vs previous year`} tone="green" />
-          <KpiTile label="Seaborne share" value={fmtPct(data.exports / data.seaborneBenchmark * 100)} note={`API benchmark ${fmt(data.seaborneBenchmark, 0)}`} />
-          <KpiTile label="Countries tracked" value={fmt(data.countriesTracked, 0)} note="Including reported aggregates" />
-          <KpiTile label="Trade balance" value={fmt(data.exports - data.imports)} note="Exports less imports · 000 t" />
+          <KpiTile label={panels.exports || 'World exports'} value={fmt(data.exports)} note={`${fmtPct(exportChange, 1, true)} vs previous year`} tone="blue" />
+          <KpiTile label={panels.imports || 'World imports'} value={fmt(data.imports)} note={`${fmtPct(importChange, 1, true)} vs previous year`} tone="green" />
+          <KpiTile label={panels.seaborne || 'Seaborne share'} value={fmtPct(data.exports / data.seaborneBenchmark * 100)} note={`API benchmark ${fmt(data.seaborneBenchmark, 0)}`} />
+          <KpiTile label={panels.tracked || 'Countries tracked'} value={fmt(data.countriesTracked, 0)} note="Including reported aggregates" />
+          <KpiTile label={panels.balance || 'Trade balance'} value={fmt(data.exports - data.imports)} note="Exports less imports · 000 t" />
         </div>}
       </DataPanel>
-      <DataPanel title="Seaborne urea now · vessel-tracked" description={currentVoyages.data ? `${mockSignal ? 'Mock contract preview' : 'Signal Ocean'} · as of ${new Date(currentVoyages.data.asOf).toLocaleString('en-GB')}` : 'Current voyages and completed discharge quantities remain separate from IFA official statistics.'} query={currentVoyages} className="mb-5">
+      <DataPanel title={panels.now || 'Seaborne urea now · vessel-tracked'} description={currentVoyages.data ? `${mockSignal ? 'Mock contract preview' : 'Signal Ocean'} · as of ${new Date(currentVoyages.data.asOf).toLocaleString('en-GB')}` : 'Current voyages and completed discharge quantities remain separate from IFA official statistics.'} query={currentVoyages} className="mb-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><KpiTile label="Seaborne urea · selected period" value={mockSignal ? '—' : `${fmt(recentTonnes, 0)} t`} note={mockSignal ? 'No voyage mock is supplied for this view' : 'Historic voyages by last discharge date'} tone="blue" /><KpiTile label="Vessels in transit now" value={mockSignal ? '—' : fmt(currentVoyages.data?.voyages.length ?? 0, 0)} note={mockSignal ? 'No current-voyage mock is supplied' : 'Current horizon only · predicted voyages excluded'} tone="green" /></div>
       </DataPanel>
       <DataPanel title="Argus Nitrogen · market intelligence" description={argusIssue ? `Issue ${argusIssue.issue} · published ${argusIssue.publicationDate} · executive summary, highlights and 30–60 day outlook. Licensed data, internal use only.` : 'Published Argus editorial appears here when the report date matches the shared date scope.'} query={argus} isEmpty={!argusArticles.length} emptyMessage="No published Argus editorial matches the selected date range." className="mb-5">
@@ -128,7 +130,7 @@ export default function OverviewPage() {
         </div>
         {argusHighlights.length > 0 && <div className="mt-5 grid gap-4 border-t border-[var(--border)] pt-4 lg:grid-cols-3">{argusHighlights.map((article) => <article key={article.key}><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text2)]">Market highlight</p><h3 className="mt-1 text-sm font-semibold">{article.title}</h3><p className="mt-2 text-xs leading-5 text-[var(--text2)]">{article.body}</p></article>)}</div>}
       </DataPanel>
-      <DataPanel title="World net trade globe" description={`${officialYear} IFA net-trade extrusion with a separate Signal Current voyage overlay. Estimated positions are interpolated, not live AIS fixes.`} query={globeQuery} isEmpty={!officialInScope || !netData.length} emptyMessage="No map observations match the selected date, region and countries." className="mb-5" contentClassName="relative">
+      <DataPanel title={panels.globe || 'World net trade globe'} description={`${officialYear} IFA net-trade extrusion with a separate Signal Current voyage overlay. Estimated positions are interpolated, not live AIS fixes.`} query={globeQuery} isEmpty={!officialInScope || !netData.length} emptyMessage="No map observations match the selected date, region and countries." className="mb-5" contentClassName="relative">
         <TradeGlobe data={netData} mode="net" height={470} selection={{ iso3: filters.countries[0], region: filters.region }} onCountrySelect={(iso3) => navigate(`/country/${iso3}`)} voyageFlows={currentVoyages.data?.voyages ?? []} vesselPositions={currentVoyages.data?.voyages ?? []} period={`${officialYear} IFA + Current SIG`} showHorizonControls />
       </DataPanel>
       <div className="grid gap-5 xl:grid-cols-[1.1fr_1fr]">
@@ -140,7 +142,7 @@ export default function OverviewPage() {
             { label: 'Imports · vessel-tracked', data: [...visibleWorldSeries.map(() => null), ...signalImportRows.filter((_, index) => yearInRange(['2024', '2025', '2026'][index], filters)).map(signalTotal)], borderColor: '#1a7f37', backgroundColor: '#1a7f37', borderDash: [6, 4], tension: 0.28, pointRadius: 3, spanGaps: false },
           ] }} options={lineOptions} />}
         </ChartPanel>
-        <div className="panel"><h2 className="section-title mb-4">Reading the market</h2>{summary.isLoading ? <PanelSkeleton /> : <div className="space-y-4 text-sm leading-6 text-[var(--text2)]"><p>Global trade volumes are shown on a product basis. Export and import totals differ because of reporting coverage, timing and balancing items in the supplied dataset.</p><p>The seaborne indicator divides world exports by the benchmark returned by <span className="numeric font-medium text-[var(--text)]">/world/summary</span>; it is not hard-coded in the interface.</p><p>Select a country on the globe to open its full supply, demand, seasonal and origin report.</p></div>}</div>
+        <div className="panel"><h2 className="section-title mb-4">{panels.reading || 'Reading the market'}</h2>{summary.isLoading ? <PanelSkeleton /> : <div className="space-y-4 text-sm leading-6 text-[var(--text2)]"><p>Global trade volumes are shown on a product basis. Export and import totals differ because of reporting coverage, timing and balancing items in the supplied dataset.</p><p>The seaborne indicator divides world exports by the benchmark returned by <span className="numeric font-medium text-[var(--text)]">/world/summary</span>; it is not hard-coded in the interface.</p><p>Select a country on the globe to open its full supply, demand, seasonal and origin report.</p></div>}</div>
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-2">{topChart('exp')}{topChart('imp')}</div>
       <ChartPanel title="Regional exports" description="Stacked annual exports by visible region and period · 000 t product" query={regions} isEmpty={!visibleRegions.length} className="mt-5" height={360}>

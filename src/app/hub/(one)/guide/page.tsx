@@ -5,7 +5,7 @@ import { getAqModules } from "@/lib/aq-modules/store";
 import { getHubContent } from "@/lib/hub-content";
 import { getNetbackDesk } from "@/lib/netback-desk/store";
 import { getSession } from "@/lib/session";
-import { pageHeading } from "@/lib/site-content/page-heading";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,6 @@ export default async function GuidePage() {
     { label: "Aquibot questions", ...tiers(content.aquibot.settings) },
     { label: "Nitrogen Reports", ...modules.limits.nitrogenReports },
   ];
-  const heading = await pageHeading("hubGuide");
-  return <GuideBrowser limits={limits} plan={user?.plan ?? null} eyebrow={heading.eyebrow} title={heading.title} intro={heading.description} />;
+  const heading = (await getSiteContent()).hubGuide;
+  return <GuideBrowser limits={limits} plan={user?.plan ?? null} eyebrow={heading.heading.eyebrow} title={heading.heading.title} intro={heading.heading.description} searchPlaceholder={heading.search.placeholder} contentsLabel={heading.search.label} />;
 }

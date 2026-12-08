@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { FlaskConical } from "lucide-react";
+import { fill } from "@/lib/site-content/app-sections";
+import type { SiteContent } from "@/lib/site-content/schema";
 
-export function NitrogenUsage({ used, limit, resets }: { used: number; limit: number; resets: string }) {
+export function NitrogenUsage({ used, limit, resets, copy }: { used: number; limit: number; resets: string; copy: SiteContent["hubNitrogen"]["allowance"] }) {
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const left = Math.max(0, limit - used);
   return (
@@ -12,10 +14,10 @@ export function NitrogenUsage({ used, limit, resets }: { used: number; limit: nu
         </span>
         <div>
           <p className="text-[15.5px] font-semibold text-ink">
-            {limit > 0 ? `${used} of ${limit} reports this month` : `${used} report${used === 1 ? "" : "s"} this month`}
+            {limit > 0 ? fill(copy.metered, { used, limit }) : fill(copy.open, { used })}
           </p>
           <p className="text-[13.5px] text-mid">
-            {limit > 0 ? (left > 0 ? `${left} left · resets ${resets}` : `All used · resets ${resets}`) : "Unlimited on your plan"}
+            {limit > 0 ? (left > 0 ? fill(copy.left, { left, date: resets }) : fill(copy.usedUp, { date: resets })) : copy.unlimited}
           </p>
         </div>
       </div>
@@ -32,12 +34,12 @@ export function NitrogenUsage({ used, limit, resets }: { used: number; limit: nu
             <div className={`h-full rounded-full transition-[width] duration-700 ${pct >= 100 ? "bg-danger" : pct >= 80 ? "bg-[#d9951f]" : "bg-teal-500"}`} style={{ width: `${Math.max(3, pct)}%` }} />
           </div>
           <Link href="/hub/account/usage" className="shrink-0 text-[13.5px] font-semibold text-blue no-underline hover:underline">
-            All allowances
+            {copy.link}
           </Link>
         </div>
       ) : (
         <Link href="/hub/account/usage" className="text-[13.5px] font-semibold text-blue no-underline hover:underline sm:ml-auto">
-          All allowances
+          {copy.link}
         </Link>
       )}
     </section>

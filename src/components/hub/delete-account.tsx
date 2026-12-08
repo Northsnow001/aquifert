@@ -4,20 +4,22 @@ import { useActionState } from "react";
 import { CircleAlert } from "lucide-react";
 import { deleteAccount, type DeleteState } from "@/app/hub/(one)/account/actions";
 import { noticeError } from "@/components/app/form";
+import { fill } from "@/lib/site-content/app-sections";
+import type { SiteContent } from "@/lib/site-content/schema";
 
 const btnDanger =
   "inline-flex h-11 items-center justify-center rounded-full border border-red-200 bg-white px-5 text-[15px] font-semibold text-danger transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-55";
 
-export function DeleteAccount({ email, admin }: { email: string; admin?: boolean }) {
+export function DeleteAccount({ email, admin, copy }: { email: string; admin?: boolean; copy: SiteContent["hubProfile"]["remove"] }) {
   const [state, action, pending] = useActionState(deleteAccount, {} as DeleteState);
 
   return (
     <section className="aq-card border-red-100 p-5 md:p-6" aria-labelledby="delete-account-title">
       <h2 id="delete-account-title" className="text-[17px] font-semibold text-ink">
-        Delete account
+        {copy.title}
       </h2>
       <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-mid">
-        This removes your login, profile, saved preferences and AQ Analytics or AQ Zero subscription. It cannot be undone. Trade records the desk must keep stay on file without your login.
+        {copy.body}
         {admin ? " This address is a desk admin. Deleting it removes this login." : ""}
       </p>
       <form action={action} className="mt-4 flex max-w-md flex-col gap-3">
@@ -28,7 +30,7 @@ export function DeleteAccount({ email, admin }: { email: string; admin?: boolean
         ) : null}
         <label className="block">
           <span className="mb-1.5 block text-[14.5px] font-medium text-mid">
-            Type <span className="font-semibold text-ink">{email}</span> to confirm
+            {fill(copy.confirm, { email })}
           </span>
           <input
             name="email"
@@ -55,7 +57,7 @@ export function DeleteAccount({ email, admin }: { email: string; admin?: boolean
           I understand this permanently deletes the account.
         </label>
         <button type="submit" disabled={pending} className={`${btnDanger} w-full sm:w-auto`}>
-          {pending ? "Deleting…" : "Delete my account"}
+          {pending ? "Deleting…" : copy.button}
         </button>
       </form>
     </section>

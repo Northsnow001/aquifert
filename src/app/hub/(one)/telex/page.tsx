@@ -15,6 +15,8 @@ import { formatStamp } from "@/lib/content-types";
 import { getHubContent } from "@/lib/hub-content";
 import { answerTerms, feedIsPersonal, matchesFeed } from "@/lib/onboarding/questions";
 import { getOnboardingQuestions } from "@/lib/onboarding/store";
+import { fill } from "@/lib/site-content/app-sections";
+import { getSiteContent } from "@/lib/site-content/store";
 import { readTelexIds } from "@/lib/telex-reads/store";
 
 export const metadata: Metadata = { title: "TELEX" };
@@ -37,7 +39,8 @@ const haystack = (item: TelexView) => [item.headline, item.tags.join(" "), item.
 export default async function TelexPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const { user, admin, can } = await getHubAccess();
-  const [content, prefs, readIds] = await Promise.all([getHubContent(), getPrefs(user), readTelexIds(user)]);
+  const [content, prefs, readIds, site] = await Promise.all([getHubContent(), getPrefs(user), readTelexIds(user), getSiteContent()]);
+  const copy = site.hubTelex;
 
   const personal = feedIsPersonal({ admin, mockPlan: prefs.mockPlan, onboardingDone: prefs.onboardingDone });
   const terms = personal ? answerTerms(await getOnboardingQuestions(), prefs.onboardingAnswers) : [];
@@ -68,27 +71,27 @@ export default async function TelexPage({ searchParams }: { searchParams: Promis
           <>
             <TelexGuideButton />
             <Link href="/hub/analytics/telex" className={btnSecondary}>
-              {can("aq-telex") ? <RadioTower className="h-4 w-4" /> : <Lock className="h-4 w-4" />} Full AQ TELEX wire
+              {can("aq-telex") ? <RadioTower className="h-4 w-4" /> : <Lock className="h-4 w-4" />} {copy.wire.label}
             </Link>
           </>
         }
       />
 
-      <TelexFilters selected={selected} query={query} saved={saved} counts={counts} matching={matches.length} total={telex.length} />
+      <TelexFilters selected={selected} query={query} saved={saved} counts={counts} matching={matches.length} total={telex.length} copy={copy.filters} />
 
       <section className="aq-card mt-4 overflow-hidden" aria-label="Telex flashes" data-telex-page="feed">
         <div className="flex items-start gap-2 border-b border-border bg-s2 px-5 py-2.5 text-[13px] leading-relaxed text-mid">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue" aria-hidden />
           <p>
-            Preliminary market intel, filed as the desk hears it.
-            {personal ? " Filtered to the countries, tags and categories from your onboarding." : null}
-            {telex[0] ? <> Last flash {formatStamp(telex[0].publishedAt)} desk time.</> : null}
+            {copy.banner.preliminary}
+            {personal ? ` ${copy.banner.personal}` : null}
+            {telex[0] ? ` ${fill(copy.banner.last, { date: formatStamp(telex[0].publishedAt) })}` : null}
             {locked ? (
               <>
                 {" "}
-                {locked} {locked === 1 ? "flash is" : "flashes are"} on a higher plan.{" "}
+                {fill(locked === 1 ? copy.banner.lockedOne : copy.banner.lockedMany, { count: locked })}{" "}
                 <Link href="/hub/account/membership" className="font-semibold text-blue no-underline hover:underline">
-                  Compare plans
+                  {copy.banner.compare}
                 </Link>
               </>
             ) : null}
@@ -100,25 +103,25 @@ export default async function TelexPage({ searchParams }: { searchParams: Promis
         ) : telex.length ? (
           <div className="p-5">
             <EmptyPanel
-              title="No flashes match this filter"
-              body={needle ? `Nothing mentions "${query}" in ${selected.length ? selected.join(", ") : "any product"}. Try a shorter word or widen the products.` : "The desk has not filed on these products recently. Widen the filter to see the rest of the feed."}
+              title={copy.empty.filterTitle}
+              body={needle ? fill(copy.empty.searchBody, { query, products: selected.length ? selected.join(", ") : "any product" }) : copy.empty.quietBody}
               action={
                 <Link href="/hub/telex?p=all" className={btnSecondary}>
-                  Show every flash
+                  {copy.empty.showAll}
                 </Link>
               }
             />
           </div>
         ) : (
           <div className="p-5">
-            <EmptyPanel title="The feed is quiet for now" body="The desk files flashes through the trading day. New ones appear here the moment they are published." />
+            <EmptyPanel title={copy.empty.noneTitle} body={copy.empty.noneBody} />
           </div>
         )}
 
         {matches.length > shown.length ? (
           <div className="border-t border-border px-5 py-3 text-center">
             <Link href={`/hub/telex?${moreParams.toString()}`} scroll={false} className="inline-flex items-center gap-1 text-[14.5px] font-semibold text-blue no-underline hover:underline">
-              Show older flashes ({matches.length - shown.length} more) <ArrowRight className="h-3.5 w-3.5" />
+              {fill(copy.empty.more, { count: matches.length - shown.length })} <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         ) : null}

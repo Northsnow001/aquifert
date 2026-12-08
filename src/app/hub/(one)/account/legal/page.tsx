@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { btnSecondary } from "@/components/app/form";
 import { AppHeading } from "@/components/hub/app-heading";
-import { pageHeading } from "@/lib/site-content/page-heading";
+import { getSiteContent } from "@/lib/site-content/store";
 import { LegalContents, LegalSections } from "@/components/legal/legal-document";
 import { LEGAL_CONTACT, LEGAL_DOCS, LEGAL_UPDATED, legalDoc } from "@/lib/legal/documents";
 
@@ -12,16 +12,17 @@ export const metadata: Metadata = { title: "Legal" };
 export default async function LegalPage({ searchParams }: PageProps<"/hub/account/legal">) {
   const { doc: requested } = await searchParams;
   const doc = legalDoc(typeof requested === "string" ? requested : undefined) ?? LEGAL_DOCS[0];
+  const legal = (await getSiteContent()).hubLegal;
 
   return (
     <div className="flex flex-col gap-6 pb-2">
       <AppHeading
         page="hubLegal"
         variant="intro"
-        description={`${(await pageHeading("hubLegal")).description} Effective ${LEGAL_UPDATED}.`}
+        description={`${legal.heading.description} Effective ${LEGAL_UPDATED}.`}
         actions={
           <a href={`/legal/${doc.slug}`} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
-            Public page <ExternalLink className="h-4 w-4" />
+            {legal.actions.public} <ExternalLink className="h-4 w-4" />
           </a>
         }
       />

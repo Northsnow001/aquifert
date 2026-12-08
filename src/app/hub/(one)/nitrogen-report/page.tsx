@@ -9,6 +9,8 @@ import { listNitrogenReports, nitrogenReportsThisMonth } from "@/lib/aq-modules/
 import { limitFor } from "@/lib/aq-modules/types";
 import { activePorts, getFreightDesk, nextReset } from "@/lib/freight-desk/store";
 import { reportTopic } from "@/lib/nitrogen/engine";
+import { fill } from "@/lib/site-content/app-sections";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "Nitrogen Report" };
 export const dynamic = "force-dynamic";
@@ -16,7 +18,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 export default async function NitrogenReportPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
-  const [{ user, admin, modules }, query] = await Promise.all([getHubAccess(), searchParams]);
+  const [{ user, admin, modules }, query, site] = await Promise.all([getHubAccess(), searchParams, getSiteContent()]);
+  const copy = site.hubNitrogen;
   const [reports, used, freight] = await Promise.all([listNitrogenReports(user), nitrogenReportsThisMonth(user), getFreightDesk()]);
   const limit = admin ? 0 : limitFor(modules.limits.nitrogenReports, user.plan);
   const keep = admin ? 0 : limitFor(modules.limits.savedReports, user.plan);
@@ -32,16 +35,18 @@ export default async function NitrogenReportPage({ searchParams }: { searchParam
   return (
     <div className="flex flex-col gap-5 pb-2">
       <AppHeading page="hubNitrogen" guide="nitrogen" />
-      <NitrogenUsage used={used} limit={limit} resets={resets} />
+      <NitrogenUsage used={used} limit={limit} resets={resets} copy={copy.allowance} />
       <NitrogenWorkspace
         reports={rows}
         ports={activePorts(freight)}
         limitReached={limit > 0 && used >= limit}
         startOpen={query.new === "1" && !(limit > 0 && used >= limit)}
-        limitNote={`You have used all ${limit} reports on your plan this month. Your allowance resets on ${resets}, or upgrade for more.`}
-        keepNote={keep > 0 ? `Your plan keeps your latest ${keep}. The oldest makes way when you go over.` : "Every report you generate is kept."}
+        limitNote={fill(copy.notes.limit, { limit, date: resets })}
+        keepNote={keep > 0 ? fill(copy.notes.keep, { keep }) : copy.notes.keepAll}
+        copy={copy.reports}
+        form={{ hero: copy.hero, destination: copy.destination, programme: copy.programme, shipment: copy.shipment, actions: copy.actions }}
       />
-      <Disclaimer>Briefs are indicative, built from your answers and desk reference data. Prices are not quotations, and nothing in a brief is an offer or a trading recommendation.</Disclaimer>
+      <Disclaimer>{copy.notes.disclaimer}</Disclaimer>
     </div>
   );
 }

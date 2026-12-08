@@ -9,10 +9,11 @@ import { btnPrimary, btnSecondary } from "@/components/app/form";
 import { EmptyPanel, Panel } from "@/components/hub/kit";
 import { NitrogenBriefForm } from "@/components/hub/nitrogen/brief-form";
 import type { PortRecord } from "@/lib/ports";
+import type { SiteContent } from "@/lib/site-content/schema";
 
 export type ReportRow = { id: string; refNo: string; topic: string; country: string; date: string };
 
-function ReportItem({ row }: { row: ReportRow }) {
+function ReportItem({ row, copy }: { row: ReportRow; copy: SiteContent["hubNitrogen"]["reports"] }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
   return (
@@ -45,7 +46,7 @@ function ReportItem({ row }: { row: ReportRow }) {
               }
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-danger px-3.5 text-[14.5px] font-semibold text-white transition hover:brightness-95 disabled:opacity-60"
             >
-              {pending ? "Deleting…" : "Delete"}
+              {pending ? copy.deleting : copy.delete}
             </button>
             <button type="button" onClick={() => setConfirming(false)} className="inline-flex h-9 items-center rounded-full px-3 text-[14.5px] font-semibold text-mid hover:text-ink">
               Keep
@@ -78,6 +79,8 @@ export function NitrogenWorkspace({
   limitNote,
   keepNote,
   startOpen = false,
+  copy,
+  form,
 }: {
   reports: ReportRow[];
   ports: PortRecord[];
@@ -85,6 +88,8 @@ export function NitrogenWorkspace({
   limitNote: string;
   keepNote: string;
   startOpen?: boolean;
+  copy: SiteContent["hubNitrogen"]["reports"];
+  form: Pick<SiteContent["hubNitrogen"], "hero" | "destination" | "programme" | "shipment" | "actions">;
 }) {
   const [view, setView] = useState<"list" | "form">(startOpen ? "form" : "list");
   const [draft, setDraft] = useState(0);
@@ -98,7 +103,7 @@ export function NitrogenWorkspace({
   return (
     <>
       <div hidden={view !== "form"}>
-        <NitrogenBriefForm key={draft} ports={ports} blocked={limitReached ? limitNote : null} onClose={() => setView("list")} onReset={() => setDraft((value) => value + 1)} />
+        <NitrogenBriefForm key={draft} ports={ports} blocked={limitReached ? limitNote : null} copy={form} onClose={() => setView("list")} onReset={() => setDraft((value) => value + 1)} />
       </div>
 
       <div hidden={view !== "list"} className="flex flex-col gap-4">
@@ -117,17 +122,17 @@ export function NitrogenWorkspace({
         </div>
         {limitReached ? <p className="text-[13.5px] text-[#9a5b00]">{limitNote}</p> : null}
 
-        <Panel title="Previous reports" sub={keepNote} icon={FileText} bodyClassName={reports.length ? "" : "p-4"}>
+        <Panel title={copy.title} sub={keepNote} icon={FileText} bodyClassName={reports.length ? "" : "p-4"}>
           {reports.length ? (
             <ul className="divide-y divide-border">
               {reports.map((row) => (
-                <ReportItem key={row.id} row={row} />
+                <ReportItem key={row.id} row={row} copy={copy} />
               ))}
             </ul>
           ) : (
             <EmptyPanel
-              title="No reports yet"
-              body="Your finished briefs appear here, ready to open, download as a PDF or send to the desk for a quote."
+              title={copy.emptyTitle}
+              body={copy.emptyBody}
               action={
                 limitReached ? null : (
                   <button type="button" onClick={() => setView("form")} className={btnPrimary}>

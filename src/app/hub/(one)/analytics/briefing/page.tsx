@@ -10,12 +10,14 @@ import { getHubAccess } from "@/lib/aq-modules/access";
 import { getPrefs } from "@/lib/aq-modules/members";
 import { publishedBriefings } from "@/lib/aq-modules/store";
 import { formatDay } from "@/lib/content-types";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "The Briefing" };
 export const dynamic = "force-dynamic";
 
 export default async function BriefingPage() {
-  const { user, modules, can } = await getHubAccess();
+  const [{ user, modules, can }, site] = await Promise.all([getHubAccess(), getSiteContent()]);
+  const briefCopy = site.hubBriefing;
   if (!can("briefing")) return <LockedScreen module="briefing" required={modules.access.briefing} plan={user.plan} />;
 
   const issues = publishedBriefings(modules);
@@ -27,7 +29,7 @@ export default async function BriefingPage() {
       <AppHeading page="hubBriefing" />
 
       {!latest ? (
-        <EmptyPanel title="The first issue is on its way" body="The desk publishes The Briefing weekly. Each issue appears here the moment it goes out, with the full back catalogue below." />
+        <EmptyPanel title={briefCopy.empty.title} body={briefCopy.empty.body} />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Link
@@ -59,7 +61,7 @@ export default async function BriefingPage() {
       )}
 
       {older.length ? (
-        <Panel title="Back catalogue" sub="Every earlier issue, newest first" icon={ScrollText}>
+        <Panel title={briefCopy.catalogue.title} sub={briefCopy.catalogue.sub} icon={ScrollText}>
           <ul className="divide-y divide-border">
             {older.map((issue) => (
               <li key={issue.id}>

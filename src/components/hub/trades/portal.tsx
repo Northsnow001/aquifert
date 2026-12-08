@@ -31,6 +31,16 @@ const BUCKETS: { key: Bucket; label: string }[] = [
 const JOURNEY = TRACKER_STEPS.map((step, index) => (index === 0 ? "Offer accepted" : step));
 
 export type TradeHeadings = { overview: string; overviewIntro: string; list: string; documents: string; documentsIntro: string };
+export type TradeLabels = { account: string; view: string; coming: string; updates: string; filters: string; trade: string; payments: string };
+const DEFAULT_LABELS: TradeLabels = {
+  account: "No trades on your account yet.",
+  view: "No trades in this view yet.",
+  coming: "Coming up",
+  updates: "Latest updates",
+  filters: "No documents match the current filters.",
+  trade: "The desk has not sent a document on this trade yet.",
+  payments: "Payments",
+};
 
 const DEFAULT_HEADINGS: TradeHeadings = {
   overview: "Your trades",
@@ -40,15 +50,15 @@ const DEFAULT_HEADINGS: TradeHeadings = {
   documentsIntro: "One folder per trade. The desk marks each file when it is sent, so you can see which copy is on the trade.",
 };
 
-export function BuyerPortal({ view, trades, steps, offerOpen = false, listTab = "active", headings = DEFAULT_HEADINGS }: { view: View; trades: MemberTrade[]; steps: Record<string, number | null>; offerOpen?: boolean; listTab?: "active" | "completed" | "all"; headings?: TradeHeadings }) {
+export function BuyerPortal({ view, trades, steps, offerOpen = false, listTab = "active", headings = DEFAULT_HEADINGS, labels = DEFAULT_LABELS }: { view: View; trades: MemberTrade[]; steps: Record<string, number | null>; offerOpen?: boolean; listTab?: "active" | "completed" | "all"; headings?: TradeHeadings; labels?: TradeLabels }) {
   return (
     <div className="aq-portal -mx-3 -mt-4 bg-[#F6F5F1] px-3 pb-10 pt-0 text-[#17221C] sm:-mx-6 sm:-mt-5 sm:px-6 lg:-mx-8 lg:-mt-7 lg:px-8">
       <SubNav current={view === "overview" ? "overview" : view === "documents" ? "documents" : "trades"} />
       <div className="mx-auto flex w-full max-w-[1184px] flex-col gap-6 py-6">
-        {view === "overview" ? <Overview trades={trades} steps={steps} headings={headings} /> : null}
-        {view === "list" ? <TradeList trades={trades} steps={steps} initialTab={listTab} headings={headings} /> : null}
-        {view === "documents" ? <Documents trades={trades} headings={headings} /> : null}
-        {view === "detail" && trades[0] ? <Detail trade={trades[0]} step={steps[trades[0].id] ?? null} offerOpen={offerOpen} /> : null}
+        {view === "overview" ? <Overview trades={trades} steps={steps} headings={headings} labels={labels} /> : null}
+        {view === "list" ? <TradeList trades={trades} steps={steps} initialTab={listTab} headings={headings} labels={labels} /> : null}
+        {view === "documents" ? <Documents trades={trades} headings={headings} labels={labels} /> : null}
+        {view === "detail" && trades[0] ? <Detail trade={trades[0]} step={steps[trades[0].id] ?? null} offerOpen={offerOpen} labels={labels} /> : null}
       </div>
     </div>
   );
@@ -73,7 +83,7 @@ function SubNav({ current }: { current: "overview" | "trades" | "documents" }) {
   );
 }
 
-function Overview({ trades, steps, headings }: { trades: MemberTrade[]; steps: Record<string, number | null>; headings: TradeHeadings }) {
+function Overview({ trades, steps, headings, labels }: { trades: MemberTrade[]; steps: Record<string, number | null>; headings: TradeHeadings; labels: TradeLabels }) {
   const active = trades.filter((trade) => bucketOf(trade, steps[trade.id] ?? null) !== "completed");
   const completed = trades.length - active.length;
   const volume = active.reduce((sum, trade) => sum + (trade.quantityMt ?? 0), 0);
@@ -96,11 +106,11 @@ function Overview({ trades, steps, headings }: { trades: MemberTrade[]; steps: R
             <span className="text-[12px] text-[#8B948D]">{active.length} active, {completed} completed</span>
           </div>
           <div className="flex flex-col gap-4">
-            {trades.length === 0 ? <Empty>No trades on your account yet.</Empty> : trades.map((trade) => <Folder key={trade.id} trade={trade} step={steps[trade.id] ?? null} />)}
+            {trades.length === 0 ? <Empty>{labels.account}</Empty> : trades.map((trade) => <Folder key={trade.id} trade={trade} step={steps[trade.id] ?? null} />)}
           </div>
         </section>
         <aside className="flex flex-col gap-4">
-          <SideCard title="Coming up">
+          <SideCard title={labels.coming}>
             {coming.length === 0 ? <p className="text-[13px] text-[#4E5B53]">Nothing is scheduled on your trades yet.</p> : (
               <ul className="flex flex-col gap-4">
                 {coming.map((item) => (
@@ -116,7 +126,7 @@ function Overview({ trades, steps, headings }: { trades: MemberTrade[]; steps: R
               </ul>
             )}
           </SideCard>
-          <SideCard title="Latest updates">
+          <SideCard title={labels.updates}>
             {updates.length === 0 ? <p className="text-[13px] text-[#4E5B53]">No updates yet.</p> : (
               <ul className="flex flex-col gap-4">
                 {updates.map((update) => (
@@ -137,7 +147,7 @@ function Overview({ trades, steps, headings }: { trades: MemberTrade[]; steps: R
   );
 }
 
-function TradeList({ trades, steps, initialTab, headings }: { trades: MemberTrade[]; steps: Record<string, number | null>; initialTab: "active" | "completed" | "all"; headings: TradeHeadings }) {
+function TradeList({ trades, steps, initialTab, headings, labels }: { trades: MemberTrade[]; steps: Record<string, number | null>; initialTab: "active" | "completed" | "all"; headings: TradeHeadings; labels: TradeLabels }) {
   const [tab, setTab] = useState(initialTab);
   const counts = BUCKETS.map((item) => ({ ...item, count: trades.filter((trade) => bucketOf(trade, steps[trade.id] ?? null) === item.key).length }));
   const active = trades.filter((trade) => bucketOf(trade, steps[trade.id] ?? null) !== "completed");
@@ -159,7 +169,7 @@ function TradeList({ trades, steps, initialTab, headings }: { trades: MemberTrad
           <button key={value} type="button" onClick={() => setTab(value)} className={`border-b-2 pb-2 text-[13px] font-semibold ${tab === value ? "border-[#0E5B45] text-[#0E5B45]" : "border-transparent text-[#4E5B53]"}`}>{text}</button>
         ))}
       </div>
-      {shown.length === 0 ? <Empty>No trades in this view yet.</Empty> : (
+      {shown.length === 0 ? <Empty>{labels.view}</Empty> : (
         <>
           <div className="hidden md:block">
             <div className={`${card} overflow-hidden`}>
@@ -189,7 +199,7 @@ function TradeList({ trades, steps, initialTab, headings }: { trades: MemberTrad
   );
 }
 
-function Documents({ trades, headings }: { trades: MemberTrade[]; headings: TradeHeadings }) {
+function Documents({ trades, headings, labels }: { trades: MemberTrade[]; headings: TradeHeadings; labels: TradeLabels }) {
   const rows = useMemo(() => trades.flatMap((trade) => rowsFor(trade)), [trades]);
   const [query, setQuery] = useState("");
   const [type, setType] = useState("All types");
@@ -234,7 +244,7 @@ function Documents({ trades, headings }: { trades: MemberTrade[]; headings: Trad
         <Filter label="Status" value={status} options={statuses} onChange={(value) => { setStatus(value); setPage(0); }} />
         <Filter label="Trade" value={tradeId} options={tradeOptions} onChange={(value) => { setTradeId(value); setPage(0); }} />
       </div>
-      {visible.length === 0 ? <Empty>No documents match the current filters.</Empty> : (
+      {visible.length === 0 ? <Empty>{labels.filters}</Empty> : (
         <>
           <div className={`${card} hidden overflow-hidden md:block`}>
             <table className="w-full table-fixed text-left text-[13px]">
@@ -268,7 +278,7 @@ function Documents({ trades, headings }: { trades: MemberTrade[]; headings: Trad
   );
 }
 
-function Detail({ trade, step, offerOpen }: { trade: MemberTrade; step: number | null; offerOpen: boolean }) {
+function Detail({ trade, step, offerOpen, labels }: { trade: MemberTrade; step: number | null; offerOpen: boolean; labels: TradeLabels }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [text, setText] = useState("");
@@ -370,7 +380,7 @@ function Detail({ trade, step, offerOpen }: { trade: MemberTrade; step: number |
               <h2 className="text-[14px] font-bold">Documents</h2>
               <DownloadAll hrefs={rows.map((row) => row.href)} className={ghost} />
             </div>
-            {rows.length === 0 ? <Empty>The desk has not sent a document on this trade yet.</Empty> : (
+            {rows.length === 0 ? <Empty>{labels.trade}</Empty> : (
               <div className="flex flex-col gap-3">
                 {rows.map((row) => <DocRow key={row.href} row={row} stacked />)}
               </div>
@@ -391,11 +401,11 @@ function Detail({ trade, step, offerOpen }: { trade: MemberTrade; step: number |
           ) : null}
         </div>
         <aside className="flex flex-col gap-4">
-          <SideCard title="Payments">
+          <SideCard title={labels.payments}>
             <p className="text-[13px] font-semibold">{trade.payment || "Not invoiced"}</p>
             {trade.paymentNote ? <p className="mt-1 text-[12px] text-[#4E5B53]">{trade.paymentNote}</p> : null}
           </SideCard>
-          <SideCard title="Latest updates">
+          <SideCard title={labels.updates}>
             {trade.updates.length === 0 ? <p className="text-[13px] text-[#4E5B53]">No updates yet.</p> : (
               <ul className="flex flex-col gap-4">
                 {trade.updates.map((update) => (

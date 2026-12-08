@@ -79,7 +79,7 @@ function heroStatus(margin: number) {
   return { label: "No viable origin at this price", className: "bg-[#fdecec] text-[#dc2626]" };
 }
 
-export function NetbackCalculator({ ports, config, usage: initialUsage, heading = { title: "Granular Urea — Netback & Landed Cost", description: "FOB Netback · On-Farm Landed Cost · Origin Ranking" } }: { ports: PortRecord[]; config: NetbackConfig; usage: NetbackUsage; heading?: { title: string; description: string } }) {
+export function NetbackCalculator({ ports, config, usage: initialUsage, heading = { title: "Granular Urea — Netback & Landed Cost", description: "FOB Netback · On-Farm Landed Cost · Origin Ranking" }, copy }: { ports: PortRecord[]; config: NetbackConfig; usage: NetbackUsage; heading?: { title: string; description: string }; copy: import("@/lib/site-content/schema").SiteContent["hubNetback"] }) {
   const params = useSearchParams();
   const router = useRouter();
   const initialCurrency = findCurrency(params.get("currency") ?? "USD");
@@ -215,7 +215,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
         <h1 className="text-[28px] font-semibold tracking-tight text-ink">{heading.title}</h1>
         <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface/70 px-8 py-10 text-center lg:min-h-[420px]">
           <PackageOpen className="mb-3 h-8 w-8 text-dim" />
-          <p className="text-base font-semibold text-ink">Awaiting pricing data</p>
+          <p className="text-base font-semibold text-ink">{copy.waiting.title}</p>
           <p className="mt-1 max-w-sm text-sm leading-relaxed text-mid">Netback is available again as soon as the team publishes this week&apos;s benchmark prices.</p>
         </div>
       </section>
@@ -258,13 +258,13 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
             calculate();
           }}
         >
-          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">— Import parameters</p>
-          <PortField countryLabel="Destination country" label="Destination port" value={destination} onSelect={selectDestination} ports={ports} />
+          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">{copy.import.title}</p>
+          <PortField countryLabel={copy.import.country} label={copy.import.port} value={destination} onSelect={selectDestination} ports={ports} />
           {destination ? <p className="mt-1.5 text-xs text-mid">{destination.region}</p> : null}
 
           {mode === "netback" ? (
             <div className="mt-4">
-              <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">On-farm / input price</p>
+              <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.import.price}</p>
               <div className="flex gap-2">
                 <select
                   value={currency.code}
@@ -317,7 +317,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
           ) : null}
 
           <div className="my-4 h-px bg-border" />
-          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">— Cost parameters</p>
+          <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-mid">{copy.costs.title}</p>
           <label className="mb-3 block">
             <span className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">
               Cargo size (MT) — min 5,000 / max 100,000
@@ -333,7 +333,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
             />
           </label>
 
-          <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Packaging</p>
+          <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.costs.packaging}</p>
           <div className="mb-3 flex gap-2">
             {([
               ["bagged", costs.bagged],
@@ -350,7 +350,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
             ))}
           </div>
 
-          <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Pricing basis</p>
+          <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.costs.basis}</p>
           <div className="mb-3 space-y-1.5">
             {basisRows(costs).map((row) => (
               <button
@@ -371,7 +371,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
           </button>
           {showInland ? (
             <div className="mt-2 rounded-lg border border-border bg-s2 p-3">
-              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-mid">Additional inland / known cost — optional</p>
+              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-mid">{copy.costs.inland}</p>
               <input
                 type="number"
                 min={0}
@@ -387,7 +387,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
           ) : null}
 
           <div className="mt-4">
-            <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Import duty</p>
+            <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.costs.duty}</p>
             <p className={`mb-2 whitespace-pre-line rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${DUTY_BANNER[duty?.tone ?? "dim"]}`}>
               {duty?.note || NO_DUTY_NOTE}
               {duty?.afrmm ? `\nAFRMM levy of ${pct(costs.afrmmRate)} of freight applies.` : ""}
@@ -409,7 +409,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
           </div>
 
           <div className="mt-4">
-            <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">Trade costs applied (USD/MT)</p>
+            <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-mid">{copy.costs.applied}</p>
             <div className="space-y-1 rounded-lg border border-border px-3 py-2 text-xs">
               <CostLine label="Discharge port" value={basisCost.includeDischarge ? usd(costs.discharge) : "excluded"} muted={!basisCost.includeDischarge} />
               <CostLine label="Merchant margin" value={basisCost.includeMargin ? usd(costs.margin) : "excluded"} muted={!basisCost.includeMargin} />
@@ -434,7 +434,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
             >
               <Calculator className="h-4 w-4" />
-              {running ? "Calculating…" : "Calculate"}
+              {running ? copy.actions.calculating : copy.actions.calculate}
             </button>
             {ran ? (
               <button type="button" onClick={share} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-mid">

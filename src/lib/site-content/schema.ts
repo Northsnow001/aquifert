@@ -3,6 +3,7 @@
  * and the shape the pages read. Every value is a string; lists hold rows of strings.
  */
 
+import { EXTRA_SCHEMAS } from "@/lib/site-content/app-sections";
 import { APP_PAGES, type AppPageKey } from "@/lib/site-content/app-pages";
 
 type Base = { label: string; hint?: string; required?: boolean };
@@ -874,7 +875,25 @@ export const SITE_SCHEMA = {
   hubLibrary: HUB_LIBRARY_SCHEMA,
   hubAquibot: HUB_AQUIBOT_SCHEMA,
   hubOrder: HUB_ORDER_SCHEMA,
+  ...extendAppPages(EXTRA_SCHEMAS),
 } satisfies Record<string, PageSchema>;
+
+type ExtraPages = typeof EXTRA_SCHEMAS;
+type ExtendedPage<K extends keyof ExtraPages> = Omit<(typeof APP_PAGE_SCHEMA)[K], "description" | "sections"> & {
+  description: ExtraPages[K]["description"];
+  sections: (typeof APP_PAGE_SCHEMA)[K]["sections"] & ExtraPages[K]["sections"];
+};
+
+/** Later keys replace the heading-only app pages, and the mapped return keeps each section on the page type. */
+function extendAppPages(extra: ExtraPages): { [K in keyof ExtraPages]: ExtendedPage<K> } {
+  return Object.fromEntries(
+    (Object.keys(extra) as (keyof ExtraPages)[]).map((key) => {
+      const base = APP_PAGE_SCHEMA[key];
+      const item = extra[key];
+      return [key, { ...base, description: item.description, sections: { ...base.sections, ...item.sections } }];
+    }),
+  ) as { [K in keyof ExtraPages]: ExtendedPage<K> };
+}
 
 export type SitePageKey = keyof typeof SITE_SCHEMA;
 export const SITE_PAGE_KEYS = Object.keys(SITE_SCHEMA) as SitePageKey[];

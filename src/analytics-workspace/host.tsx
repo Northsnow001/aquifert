@@ -10,10 +10,10 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 30_000 } },
 });
 
-export function AnalyticsHost({ headings = {} }: { headings?: Record<string, CmsHeading> }) {
+export function AnalyticsHost({ headings = {}, sections = {} }: { headings?: Record<string, CmsHeading>; sections?: Record<string, Record<string, Record<string, string>>> }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <CmsHeadingMapProvider value={headings}>
+      <CmsHeadingMapProvider value={headings} sections={sections}>
         <App />
       </CmsHeadingMapProvider>
     </QueryClientProvider>

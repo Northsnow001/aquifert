@@ -34,16 +34,32 @@ export default async function AnalyticsPage() {
     meta = {};
   }
   const headings: Record<string, CmsHeading> = {};
+  const sections: Record<string, Record<string, Record<string, string>>> = {};
+  const sectionOf = (key: AppPageKey) => {
+    const page = content[key] as Record<string, unknown>;
+    const next: Record<string, Record<string, string>> = {};
+    for (const [name, value] of Object.entries(page)) {
+      if (name === "heading" || name === "_order" || !value || typeof value !== "object") continue;
+      const fields: Record<string, string> = {};
+      for (const [field, text] of Object.entries(value)) {
+        if (typeof text === "string") fields[field] = text;
+      }
+      next[name] = fields;
+    }
+    return next;
+  };
   for (const item of ROUTES) {
     if (meta[item.page]) headings[item.route] = headingOf(content, item.page);
+    sections[item.route] = sectionOf(item.page);
   }
   const mapSaved = meta.hubMap?.at ?? "";
   const overviewSaved = meta.hubReports?.at ?? "";
   const home: AppPageKey | null = mapSaved || overviewSaved ? (mapSaved > overviewSaved ? "hubMap" : "hubReports") : null;
   if (home) headings["/"] = headingOf(content, home);
+  sections["/"] = sectionOf(home ?? "hubReports");
   return (
     <Suspense fallback={<p className="text-sm text-dim">Loading AQ Analytics…</p>}>
-      <AnalyticsHost headings={headings} />
+      <AnalyticsHost headings={headings} sections={sections} />
     </Suspense>
   );
 }

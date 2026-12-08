@@ -12,6 +12,9 @@ import { publishedTelex } from "@/lib/aq-modules/telex";
 import { PLAN_LABEL, SERIES_GROUPS, toneOf, type Tone } from "@/lib/aq-modules/types";
 import { formatDay, plainText } from "@/lib/content-types";
 import { getHubContent } from "@/lib/hub-content";
+import { fill } from "@/lib/site-content/app-sections";
+import { getSiteContent } from "@/lib/site-content/store";
+import type { SiteContent } from "@/lib/site-content/schema";
 
 export const metadata: Metadata = { title: "AQ Signal" };
 export const dynamic = "force-dynamic";
@@ -29,14 +32,14 @@ const MOVE_WORD: Record<Tone, string> = { up: "up", down: "down", flat: "flat" }
 
 type Driver = { id: string; kind: "Telex" | "Analysis"; title: string; at: string; tone: Tone; href: string };
 
-function SignalCard({ item, days }: { item: SignalItem; days: number }) {
+function SignalCard({ item, days, copy }: { item: SignalItem; days: number; copy: SiteContent["hubSignal"]["card"] }) {
   if (item.insufficient) {
     return (
       <article className="aq-card flex flex-col p-4">
         <p className="text-[15.5px] font-semibold text-ink">{item.label}</p>
         <p className="text-[13px] text-dim">{item.basis}</p>
         <p className="mt-3 rounded-xl border border-dashed border-border bg-s2/60 px-3 py-2.5 text-[13.5px] leading-relaxed text-mid">
-          Not enough prices in the last {days} days to measure a move. Try a longer window.
+          {fill(copy.insufficient, { days })}
         </p>
       </article>
     );
@@ -64,8 +67,8 @@ function SignalCard({ item, days }: { item: SignalItem; days: number }) {
 
       <div className="mt-3">
         <div className="flex justify-between text-[12px] text-dim tabular-nums">
-          <span>Low {fmt(item.low)}</span>
-          <span>High {fmt(item.high)}</span>
+          <span>{copy.low} {fmt(item.low)}</span>
+          <span>{copy.high} {fmt(item.high)}</span>
         </div>
         <div
           className="relative mt-1.5 h-1.5 rounded-full bg-gradient-to-r from-[#f6d9d5] via-s3 to-[#cfeedd]"
@@ -85,7 +88,8 @@ function SignalCard({ item, days }: { item: SignalItem; days: number }) {
 export default async function SignalPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const { user, admin, modules, can } = await getHubAccess();
-  const [prefs, content] = await Promise.all([getPrefs(user), getHubContent()]);
+  const [prefs, content, site] = await Promise.all([getPrefs(user), getHubContent(), getSiteContent()]);
+  const copy = site.hubSignal;
 
   const fallback = isWindow(prefs.signalWindow) ? prefs.signalWindow : 30;
   const asked = Number(first(params.w));
@@ -116,10 +120,10 @@ export default async function SignalPage({ searchParams }: { searchParams: Promi
       <AppHeading page="hubSignal" guide="signal" />
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SignalWindow windows={SIGNAL_WINDOWS} value={days} />
+        <SignalWindow windows={SIGNAL_WINDOWS} value={days} groupLabel={copy.window.label} dayLabel={copy.window.days} />
         {asOf ? (
           <p className="text-[13.5px] text-mid">
-            Data as of <strong className="font-semibold text-ink">{formatDay(asOf)}</strong>
+            {copy.window.asOf} <strong className="font-semibold text-ink">{formatDay(asOf)}</strong>
           </p>
         ) : null}
       </div>
@@ -128,22 +132,22 @@ export default async function SignalPage({ searchParams }: { searchParams: Promi
         <div className="mb-5 flex items-start gap-2 rounded-xl border border-[#f3dca9] bg-[#fff8ea] px-4 py-3 text-[14.5px] leading-relaxed text-[#8a5300]" role="status">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <p>
-            These prices are {age} days old, older than the desk&apos;s usual weekly refresh. Treat the moves as a guide and check the{" "}
+            {fill(copy.stale.body, { days: age }).split(copy.stale.telex)[0]}
             <Link href="/hub/telex" className="font-semibold text-[#8a5300] underline underline-offset-2">
-              Telex
-            </Link>{" "}
-            for anything since.
+              {copy.stale.telex}
+            </Link>
+            {fill(copy.stale.body, { days: age }).split(copy.stale.telex)[1] ?? ""}
           </p>
         </div>
       ) : null}
 
       {!asOf || !ordered.length ? (
         <EmptyPanel
-          title="No price series to measure yet"
-          body="The desk loads benchmark prices weekly. Once they are in, every window fills in here with the start, current, change and range."
+          title={copy.empty.title}
+          body={copy.empty.body}
           action={
             <Link href="/hub/telex" className="font-semibold text-blue no-underline hover:underline">
-              Read the latest Telex instead
+              {copy.empty.button}
             </Link>
           }
         />
@@ -157,7 +161,7 @@ export default async function SignalPage({ searchParams }: { searchParams: Promi
               </h2>
               <div className="aq-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((item) => (
-                  <SignalCard key={item.id} item={item} days={days} />
+                  <SignalCard key={item.id} item={item} days={days} copy={copy.card} />
                 ))}
               </div>
             </section>
@@ -167,7 +171,7 @@ export default async function SignalPage({ searchParams }: { searchParams: Promi
 
       {asOf ? (
         <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-5">
-          <Panel title="What drove it" sub={`Desk flashes and notes from the ${days} days to ${formatDay(asOf)}`} icon={Radio} tone="blue" className="lg:col-span-3">
+          <Panel title={copy.drivers.title} sub={fill(copy.drivers.sub, { days, date: formatDay(asOf) })} icon={Radio} tone="blue" className="lg:col-span-3">
             {drivers.length ? (
               <ul className="divide-y divide-border">
                 {drivers.map((item) => (

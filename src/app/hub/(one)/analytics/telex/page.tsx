@@ -15,11 +15,14 @@ import { TELEX_PRODUCTS } from "@/lib/aq-modules/types";
 import { formatDay, formatStamp } from "@/lib/content-types";
 import { getHubContent } from "@/lib/hub-content";
 import { readTelexIds } from "@/lib/telex-reads/store";
+import { fill } from "@/lib/site-content/app-sections";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "AQ TELEX" };
 export const dynamic = "force-dynamic";
 
 export default async function AqTelexPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const wire = (await getSiteContent()).hubAqTelex;
   const { user, modules, can } = await getHubAccess();
   if (!can("aq-telex")) return <LockedScreen module="aq-telex" required={modules.access["aq-telex"]} plan={user.plan} />;
 
@@ -100,45 +103,45 @@ export default async function AqTelexPage({ searchParams }: { searchParams: Prom
             </button>
             {filtered ? (
               <Link href="/hub/analytics/telex" className={`${btnSecondary} px-4`} aria-label="Clear all filters">
-                <X className="h-4 w-4" aria-hidden /> Clear
+                <X className="h-4 w-4" aria-hidden /> {wire.search.clear}
               </Link>
             ) : null}
           </div>
         </form>
-        <p className={hintClass}>{oldest ? `The archive runs back to ${formatDay(oldest)}.` : "The archive grows with every flash the desk files."}</p>
+        <p className={hintClass}>{oldest ? fill(wire.search.archive, { date: formatDay(oldest) }) : wire.search.archiveEmpty}</p>
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <p className="text-[14.5px] text-mid" aria-live="polite">
           {matches.length ? (
             <>
-              Showing <strong className="font-semibold text-ink">{shown.length}</strong> of <strong className="font-semibold text-ink">{matches.length}</strong> {matches.length === 1 ? "flash" : "flashes"}
-              {filtered ? " matching your filters" : ""}
+              {wire.search.showing} <strong className="font-semibold text-ink">{shown.length}</strong> {wire.search.of} <strong className="font-semibold text-ink">{matches.length}</strong> {matches.length === 1 ? wire.search.flash : wire.search.flashes}
+              {filtered ? ` ${wire.search.matching}` : ""}
             </>
           ) : (
-            "No flashes match these filters"
+            wire.search.none
           )}
         </p>
-        {all[0] ? <AsOf>Latest filed {formatStamp(all[0].publishedAt)}</AsOf> : null}
+        {all[0] ? <AsOf>{fill(wire.search.latest, { date: formatStamp(all[0].publishedAt) })}</AsOf> : null}
       </div>
 
       {!all.length ? (
-        <EmptyPanel title="The wire is quiet for now" body="The desk publishes flashes through the trading day. New ones appear here the moment they are filed." />
+        <EmptyPanel title={wire.empty.quietTitle} body={wire.empty.quietBody} />
       ) : matches.length ? (
-        <Panel title="Desk wire" sub="Newest first, grouped by day" icon={RadioTower} tone="blue">
+        <Panel title={wire.empty.wireTitle} sub={wire.empty.wireSub} icon={RadioTower} tone="blue">
           <TelexList items={shown} mode="preview" thumb={48} readIds={readIds} />
           {shown.length < matches.length ? (
             <div className="flex flex-col items-center gap-1.5 border-t border-border px-5 py-5">
               <Link href={telexQuery(filter, { n: count + TELEX_PAGE })} scroll={false} className={btnSecondary}>
-                Load {Math.min(TELEX_PAGE, matches.length - shown.length)} more
+                {fill(wire.empty.more, { count: Math.min(TELEX_PAGE, matches.length - shown.length) })}
               </Link>
-              <p className="text-[13px] text-dim">{matches.length - shown.length} older flashes in this view</p>
+              <p className="text-[13px] text-dim">{fill(wire.empty.older, { count: matches.length - shown.length })}</p>
             </div>
           ) : null}
         </Panel>
       ) : (
         <EmptyPanel
-          title="Nothing matches these filters"
+          title={wire.empty.filterTitle}
           body="Try fewer search words, a wider date range or another product. The CSV download follows whatever filter you set."
           action={
             <Link href="/hub/analytics/telex" className={btnSecondary}>

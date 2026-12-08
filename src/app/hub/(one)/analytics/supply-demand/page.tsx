@@ -10,6 +10,7 @@ import { Markdown } from "@/components/hub/markdown";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import type { BalanceRow, Trend } from "@/lib/aq-modules/types";
 import { formatDay } from "@/lib/content-types";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "Supply & Demand" };
 export const dynamic = "force-dynamic";
@@ -58,6 +59,7 @@ function stuTone(value: number | null) {
 }
 
 export default async function SupplyDemandPage() {
+  const supplyCopy = (await getSiteContent()).hubSupply;
   const { user, modules, can } = await getHubAccess();
   if (!can("supply-demand")) return <LockedScreen module="supply-demand" required={modules.access["supply-demand"]} plan={user.plan} />;
 
@@ -74,7 +76,7 @@ export default async function SupplyDemandPage() {
       {updated ? <AsOf>Balances updated {formatDay(updated)}</AsOf> : null}
 
       {!rows.length ? (
-        <EmptyPanel title="Balance sheets arrive soon" body="The desk is compiling season balances. Each product will show production, consumption, trade, stocks and the direction of travel." />
+        <EmptyPanel title={supplyCopy.empty.title} body={supplyCopy.empty.body} />
       ) : (
         <>
           <div className="aq-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 max-sm:[&>:last-child]:col-span-2">
@@ -89,7 +91,7 @@ export default async function SupplyDemandPage() {
             />
           </div>
 
-          <Panel title="Balances" sub="Production, trade and stocks by season" icon={Scale} tone="blue">
+          <Panel title={supplyCopy.table.title} sub={supplyCopy.table.sub} icon={Scale} tone="blue">
             <ul className="divide-y divide-border md:hidden">
               {rows.map(({ row, surplus, stocksToUse }) => (
                 <li key={row.id} className="px-4 py-4">
@@ -204,7 +206,7 @@ export default async function SupplyDemandPage() {
       )}
 
       {commentary.trim() ? (
-        <Panel title="Desk commentary" sub="What would change the balance" icon={MessageSquareText} bodyClassName="px-5 py-4">
+        <Panel title={supplyCopy.commentary.title} sub={supplyCopy.commentary.sub} icon={MessageSquareText} bodyClassName="px-5 py-4">
           <Markdown text={commentary} polish className="text-[15.5px] text-ink" />
         </Panel>
       ) : null}

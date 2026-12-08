@@ -12,12 +12,15 @@ import { LockedScreen } from "@/components/hub/locked-screen";
 import { getHubAccess } from "@/lib/aq-modules/access";
 import { formatDay, formatStamp, splitParagraphs } from "@/lib/content-types";
 import { getHubContent } from "@/lib/hub-content";
+import { fill } from "@/lib/site-content/app-sections";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "Freight Analytics" };
 export const dynamic = "force-dynamic";
 
 export default async function FreightAnalyticsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { user, modules, can } = await getHubAccess();
+  const [{ user, modules, can }, site] = await Promise.all([getHubAccess(), getSiteContent()]);
+  const freightCopy = site.hubFreight;
   if (!can("freight-analytics")) return <LockedScreen module="freight-analytics" required={modules.access["freight-analytics"]} plan={user.plan} />;
 
   const params = await searchParams;
@@ -88,16 +91,16 @@ export default async function FreightAnalyticsPage({ searchParams }: { searchPar
       ) : (
         <section className="aq-card flex items-start gap-3 p-5 text-[15px] text-mid">
           <Waves className="mt-0.5 h-4 w-4 shrink-0 text-blue" aria-hidden />
-          <p>Lane benchmarks appear here once the desk publishes a freight series. The fixtures and commentary below are live now.</p>
+          <p>{freightCopy.lanes.waiting}</p>
         </section>
       )}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <Panel title="Open freight enquiries" sub={fixtures.length ? `${fixtures.length} ${fixtures.length === 1 ? "cargo" : "cargoes"} on the board` : "Fixtures the desk is tracking"} icon={Ship} tone="blue" className="xl:col-span-3">
+        <Panel title={freightCopy.board.title} sub={fixtures.length ? fill(fixtures.length === 1 ? freightCopy.board.one : freightCopy.board.many, { count: fixtures.length }) : freightCopy.board.empty} icon={Ship} tone="blue" className="xl:col-span-3">
           <FreightTable fixtures={fixtures} />
         </Panel>
-        <Panel title="Desk commentary" sub="Freight and vessel supply" icon={MessageSquareText} className="xl:col-span-2" bodyClassName="px-5 py-4">
-          {hasCommentary ? <FreightCommentary text={freight.commentary} /> : <p className="py-6 text-center text-[14.5px] text-mid">The desk&apos;s next freight commentary lands here with the weekly update.</p>}
+        <Panel title={freightCopy.commentary.title} sub={freightCopy.commentary.sub} icon={MessageSquareText} className="xl:col-span-2" bodyClassName="px-5 py-4">
+          {hasCommentary ? <FreightCommentary text={freight.commentary} /> : <p className="py-6 text-center text-[14.5px] text-mid">{freightCopy.commentary.empty}</p>}
         </Panel>
       </div>
 
@@ -106,8 +109,8 @@ export default async function FreightAnalyticsPage({ searchParams }: { searchPar
           <Anchor className="h-[18px] w-[18px]" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-semibold text-ink">Price a specific voyage</p>
-          <p className="text-[14.5px] text-mid">The Freight Calculator works out a cargo&apos;s cost from the vessel, route and live bunker prices. Use it to check a quote against these benchmarks.</p>
+          <p className="text-[16px] font-semibold text-ink">{freightCopy.voyage.title}</p>
+          <p className="text-[14.5px] text-mid">{freightCopy.voyage.body}</p>
         </div>
         <ArrowRight className="h-4 w-4 shrink-0 text-blue" aria-hidden />
       </Link>

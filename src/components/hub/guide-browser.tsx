@@ -64,7 +64,7 @@ function LimitsTable({ limits, plan }: { limits: GuideLimits; plan: Plan | null 
   );
 }
 
-export function GuideBrowser({ limits, plan, eyebrow = "Help", title = "User Guide", intro = "Every part of Aquifert ONE explained, including what the numbers mean, not just where the buttons are." }: { limits: GuideLimits; plan: Plan | null; eyebrow?: string; title?: string; intro?: string }) {
+export function GuideBrowser({ limits, plan, eyebrow = "Help", title = "User Guide", intro = "Every part of Aquifert ONE explained, including what the numbers mean, not just where the buttons are.", searchPlaceholder = "Search, e.g. FOB, limits, Telex", contentsLabel = "Guide contents" }: { limits: GuideLimits; plan: Plan | null; eyebrow?: string; title?: string; intro?: string; searchPlaceholder?: string; contentsLabel?: string }) {
   const [query, setQuery] = useState("");
   const [current, setCurrent] = useState(GUIDE_SECTIONS[0].id);
 
@@ -121,11 +121,11 @@ export function GuideBrowser({ limits, plan, eyebrow = "Help", title = "User Gui
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search, e.g. FOB, limits, Telex"
+              placeholder={searchPlaceholder}
               className={`${fieldClass} pl-10`}
             />
           </label>
-          <nav aria-label="Guide contents" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
+          <nav aria-label={contentsLabel} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
             {sections.map((section) => {
               const active = current === section.id;
               return (

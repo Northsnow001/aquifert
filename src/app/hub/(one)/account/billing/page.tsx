@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Banknote, Building2, Clock, CreditCard, Download, ExternalLink, FileText, Mail, MessageSquare, Receipt, ShieldCheck } from "lucide-react";
 import { btnPrimary, btnSecondary, noticeOk } from "@/components/app/form";
 import { BillingNotice } from "@/components/hub/billing-notice";
+import { getSiteContent } from "@/lib/site-content/store";
 import { ManageBillingForm } from "@/components/hub/subscribe-form";
 import { AppHeading } from "@/components/hub/app-heading";
 import { EmptyPanel, Panel, Tag, type TagTone } from "@/components/hub/kit";
@@ -18,13 +19,6 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Billing" };
 export const dynamic = "force-dynamic";
-
-const HOW = [
-  { icon: Receipt, title: "Invoiced by Stripe", body: "AQ Analytics and AQ Zero are billed by Stripe. Each invoice is emailed, and the same invoice is listed here." },
-  { icon: Banknote, title: "Ways to pay", body: "Pay by card on the Stripe checkout page. The membership opens as soon as the payment succeeds." },
-  { icon: ShieldCheck, title: "Card details stay with Stripe", body: "Aquifert never sees or stores the card number. Update the card from the billing portal." },
-  { icon: Building2, title: "Company and VAT details", body: "Tell billing your registered company name, address and VAT number and they appear on every invoice." },
-];
 
 const btnDanger =
   "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-red-200 bg-white px-5 text-[15px] font-semibold text-danger no-underline transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-55";
@@ -58,11 +52,19 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const { billing, at, product, status } = await searchParams;
   const { user, admin } = await getHubAccess();
   const supabase = await createClient();
-  const [requests, view, profile] = await Promise.all([
+  const [requests, view, profile, site] = await Promise.all([
     myMembershipRequests(user),
     memberBilling(user.id),
     supabase ? supabase.from("profiles").select("membership_tier").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null }),
+    getSiteContent(),
   ]);
+  const bill = site.hubBilling;
+  const how = [
+    { icon: Receipt, title: bill.explain.invoiceTitle, body: bill.explain.invoiceBody },
+    { icon: Banknote, title: bill.explain.payTitle, body: bill.explain.payBody },
+    { icon: ShieldCheck, title: bill.explain.cardTitle, body: bill.explain.cardBody },
+    { icon: Building2, title: bill.explain.vatTitle, body: bill.explain.vatBody },
+  ];
   const open = [...requests].sort((a, b) => b.at.localeCompare(a.at)).find((item) => item.status !== "done");
   const address = [user.address1, user.address2, user.city, user.country].map((line) => line?.trim()).filter(Boolean);
   const tier = isTier(profile.data?.membership_tier) ? profile.data.membership_tier : null;
@@ -141,7 +143,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </ManageBillingForm>
             ) : (
               <Link href="/hub/account/membership" className={btnPrimary}>
-                {paid ? "Change plan" : "See paid plans"} <ArrowRight className="h-4 w-4" />
+                {paid ? bill.plan.change : bill.plan.see} <ArrowRight className="h-4 w-4" />
               </Link>
             )}
             <Link href="/hub/account/usage" className={btnSecondary}>
@@ -202,7 +204,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </section>
       </div>
 
-      <Panel title="Subscription invoice" sub={subscription ? planName : "AQ Analytics and AQ Zero"} icon={FileText} bodyClassName="p-4 sm:p-5">
+      <Panel title={bill.invoice.title} sub={subscription ? planName : bill.invoice.sub} icon={FileText} bodyClassName="p-4 sm:p-5">
         {subscription?.invoice ? (
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <dl className="grid flex-1 gap-3 sm:grid-cols-2">
@@ -231,7 +233,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </div>
         ) : (
           <EmptyPanel
-            title={view.configured ? (paid ? "No subscription invoice yet" : "No subscription invoice") : "Invoices are not connected"}
+            title={view.configured ? (paid ? bill.invoice.none : bill.invoice.free) : bill.invoice.disconnected}
             body={
               !view.configured
                 ? "The subscription invoice loads here once Stripe is connected on this server."
@@ -250,7 +252,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         )}
       </Panel>
 
-      <Panel title="Billing history" sub="Every invoice for AQ Analytics and AQ Zero" icon={Receipt} bodyClassName="p-0">
+      <Panel title={bill.history.title} sub={bill.history.sub} icon={Receipt} bodyClassName="p-0">
         <form className="flex flex-wrap gap-2 border-b border-border px-4 py-3" method="get">
           <label className="text-[13px] text-mid">
             Product
@@ -331,7 +333,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         ) : (
           <div className="p-4">
             <EmptyPanel
-              title="No payments yet"
+              title={bill.history.empty}
               body={
                 view.configured ? (
                   <>
@@ -395,7 +397,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           How billing works
         </h2>
         <div className="aq-stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {HOW.map((item) => (
+          {how.map((item) => (
             <div key={item.title} className="aq-card p-4">
               <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-teal-50 text-teal-700 ring-1 ring-teal-100">
                 <item.icon className="h-[18px] w-[18px]" />

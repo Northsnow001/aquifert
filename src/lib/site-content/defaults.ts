@@ -1,5 +1,6 @@
 import { MEMBERSHIP_OFFERS, type MembershipOffer } from "@/lib/aq-modules/membership";
 import { moduleInfo, type ModuleKey } from "@/lib/aq-modules/types";
+import { EXTRA_DEFAULTS } from "@/lib/site-content/app-sections";
 import { APP_PAGES, type AppPageKey } from "@/lib/site-content/app-pages";
 import type { SiteContent } from "@/lib/site-content/schema";
 import { SITE_SHARE_DESCRIPTION } from "@/lib/site-share";
@@ -794,6 +795,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       disclaimer: "Aquibot can make mistakes. Check important figures.",
     },
   },
+  ...Object.fromEntries(
+    (Object.keys(EXTRA_DEFAULTS) as (keyof typeof EXTRA_DEFAULTS)[]).map((key) => [key, { ...APP_PAGE_DEFAULTS[key], ...EXTRA_DEFAULTS[key] }]),
+  ),
   hubOrder: {
     ...APP_PAGE_DEFAULTS.hubOrder,
     tabs: { zero: "Aquifert Zero", soon: "Soon", desk: "Trading Desk" },

@@ -7,6 +7,7 @@ import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { tradeLabels } from "@/lib/site-content/page-heading";
 import { getSession } from "@/lib/session";
 import { tradeFlags } from "@/lib/trade-execution/flags";
 import { dealInExecution } from "@/lib/trade-execution/rules";
@@ -29,7 +30,7 @@ export default async function TradeDetailPage({ params }: { params: Promise<{ re
   const deal = preview ?? (tradeFlags().buyerTrades ? await getDeskDeal(trade.id) : null);
   const own = deal && deal.buyerEmail?.trim().toLowerCase() === user.email.trim().toLowerCase() ? deal : null;
   const recorded = deal ? await stepsFor(deal.id) : [];
-  return <BuyerPortal view="detail" trades={[trade]} steps={{ [trade.id]: effectiveStep(recorded, deal ? dealInExecution(deal) : false) }} offerOpen={own?.firmOffer?.status === "sent"} />;
+  return <BuyerPortal view="detail" trades={[trade]} steps={{ [trade.id]: effectiveStep(recorded, deal ? dealInExecution(deal) : false) }} offerOpen={own?.firmOffer?.status === "sent"} labels={await tradeLabels()} />;
 }
 
 function deskPreview(deal: DeskDeal): MemberTrade {

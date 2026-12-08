@@ -26,7 +26,7 @@ function Field({ label, children, className = "" }: { label: string; children: R
   );
 }
 
-export function ProfileForm({ user, saved, title = "Profile details" }: { user: SessionUser; saved: boolean; title?: string }) {
+export function ProfileForm({ user, saved, title = "Profile details", labels }: { user: SessionUser; saved: boolean; title?: string; labels: import("@/lib/site-content/schema").SiteContent["hubProfile"]["form"] }) {
   const [state, action, pending] = useActionState(updateProfile, {} as ProfileState);
   const [country, setCountry] = useState(user.country === "United Kingdom (UK)" ? "United Kingdom" : (user.country ?? ""));
   const name = splitName(user);
@@ -48,13 +48,13 @@ export function ProfileForm({ user, saved, title = "Profile details" }: { user: 
         <h2 className="text-[17px] font-semibold text-ink"><CmsField field="title" text={title} as="span" /></h2>
         <p className="mt-0.5 text-[15px] text-mid">How the desk addresses you and where replies go.</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <Field label="First name">
+          <Field label={labels.first}>
             <input name="firstName" required autoComplete="given-name" defaultValue={name.first} className={fieldClass} />
           </Field>
-          <Field label="Last name">
+          <Field label={labels.last}>
             <input name="lastName" required autoComplete="family-name" defaultValue={name.last} className={fieldClass} />
           </Field>
-          <Field label="Email" className="md:col-span-2">
+          <Field label={labels.email} className="md:col-span-2">
             <input name="email" type="email" required autoComplete="email" defaultValue={user.email} className={fieldClass} />
           </Field>
         </div>
@@ -64,13 +64,13 @@ export function ProfileForm({ user, saved, title = "Profile details" }: { user: 
         <h2 className="text-[17px] font-semibold text-ink">Billing address</h2>
         <p className="mt-0.5 text-[15px] text-mid">Used on quotes and invoices.</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <Field label="Address line 1">
+          <Field label={labels.line1}>
             <input name="address1" required autoComplete="address-line1" defaultValue={user.address1 ?? ""} className={fieldClass} />
           </Field>
-          <Field label="Address line 2 (optional)">
+          <Field label={labels.line2}>
             <input name="address2" autoComplete="address-line2" defaultValue={user.address2 ?? ""} className={fieldClass} />
           </Field>
-          <Field label="City">
+          <Field label={labels.city}>
             <input name="city" required autoComplete="address-level2" defaultValue={user.city ?? ""} className={fieldClass} />
           </Field>
           <div>
@@ -84,7 +84,7 @@ export function ProfileForm({ user, saved, title = "Profile details" }: { user: 
 
       <div className="flex justify-end">
         <button type="submit" disabled={pending} className={`${btnPrimary} w-full sm:w-auto`}>
-          {pending ? "Saving…" : "Save profile"}
+          {pending ? labels.saving : labels.save}
         </button>
       </div>
     </form>

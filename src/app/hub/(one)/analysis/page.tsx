@@ -9,7 +9,8 @@ import { getHubAccess } from "@/lib/aq-modules/access";
 import { publishedAnalysis } from "@/lib/aq-modules/store";
 import { productOf, THUMBS, TELEX_PRODUCTS, toneOf, type AnalysisNote, type TelexProduct } from "@/lib/aq-modules/types";
 import { excerpt, formatDay, plainText } from "@/lib/content-types";
-import { pageHeading } from "@/lib/site-content/page-heading";
+import { fill } from "@/lib/site-content/app-sections";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "AQ View" };
 export const dynamic = "force-dynamic";
@@ -45,11 +46,12 @@ function NoteTags({ item }: { item: NoteView }) {
   );
 }
 
-const byline = (note: AnalysisNote) => `${note.author || "Aquifert Desk"} · ${formatDay(note.publishedAt)}`;
+const byline = (note: AnalysisNote, author: string) => `${note.author || author} · ${formatDay(note.publishedAt)}`;
 
 export default async function AnalysisPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
-  const { modules } = await getHubAccess();
+  const [{ modules }, site] = await Promise.all([getHubAccess(), getSiteContent()]);
+  const copy = site.hubAnalysis;
   const notes = publishedAnalysis(modules).map(view);
   const present = TELEX_PRODUCTS.filter((product) => notes.some((item) => item.product === product));
   const raw = first(params.p);
@@ -79,32 +81,28 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
       <AppHeading
         page="hubAnalysis"
         guide="analysis"
-        description={`${(await pageHeading("hubAnalysis")).description}${notes[0] ? ` Latest note ${formatDay(notes[0].note.publishedAt)}.` : ""}`}
+        description={`${copy.heading.description}${notes[0] ? ` Latest note ${formatDay(notes[0].note.publishedAt)}.` : ""}`}
         actions={
           <Link href="/hub/telex" className={btnSecondary}>
-            <Radio className="h-4 w-4" /> TELEX
+            <Radio className="h-4 w-4" /> {copy.actions.telex}
           </Link>
         }
       />
 
       {present.length > 1 ? (
         <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Filter notes by product">
-          {chip("All notes", null)}
+          {chip(copy.filters.all, null)}
           {present.map((product) => chip(product, product))}
         </nav>
       ) : null}
 
       {!featured ? (
         <EmptyPanel
-          title={active ? `No ${active.toLowerCase()} notes yet` : "No analysis published yet"}
-          body={
-            active
-              ? "The desk has not written on this product recently. The rest of the feed is one click away."
-              : "The desk publishes analysis when a move needs explaining. Until then, the Telex carries the latest flashes."
-          }
+          title={active ? fill(copy.empty.filteredTitle, { product: active.toLowerCase() }) : copy.empty.noneTitle}
+          body={active ? copy.empty.filteredBody : copy.empty.noneBody}
           action={
             <Link href={active ? "/hub/analysis" : "/hub/telex"} className={btnSecondary}>
-              {active ? "Show all notes" : "Open the Telex"}
+              {active ? copy.empty.filteredButton : copy.empty.noneButton}
             </Link>
           }
         />
@@ -115,7 +113,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
               <Image src={THUMBS[featured.product]} alt="" fill sizes="(min-width: 768px) 420px, 100vw" className="object-cover" priority />
               <span className="absolute left-3 top-3">
                 <Tag tone="teal" className="shadow-sm">
-                  Latest note
+                  {copy.card.latest}
                 </Tag>
               </span>
             </div>
@@ -124,9 +122,9 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
               <h2 className="mt-2.5 text-[21px] font-semibold leading-snug tracking-[-0.015em] text-ink group-hover:text-blue md:text-[24px]">{featured.note.title}</h2>
               <p className="mt-2 text-[15.5px] leading-relaxed text-mid">{featured.summary}</p>
               <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-                <p className="text-[13.5px] text-dim">{byline(featured.note)}</p>
+                <p className="text-[13.5px] text-dim">{byline(featured.note, copy.card.author)}</p>
                 <span className="inline-flex items-center gap-1 text-[14.5px] font-semibold text-blue">
-                  Read the note <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  {copy.card.read} <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </div>
             </div>
@@ -141,7 +139,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
                     <NoteTags item={item} />
                     <h2 className="mt-2 text-[17px] font-semibold leading-snug text-ink group-hover:text-blue">{item.note.title}</h2>
                     <p className="mt-1 line-clamp-3 text-[14.5px] leading-relaxed text-mid">{item.summary}</p>
-                    <p className="mt-auto pt-3 text-[13px] text-dim">{byline(item.note)}</p>
+                    <p className="mt-auto pt-3 text-[13px] text-dim">{byline(item.note, copy.card.author)}</p>
                   </div>
                 </Link>
               ))}

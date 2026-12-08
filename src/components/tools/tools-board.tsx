@@ -8,6 +8,7 @@ import { ToolsHeading, ToolsTabs } from "@/components/hub/tools-tabs";
 import markers from "@/data/tools-markers.json";
 import { PLAN_LABEL } from "@/lib/aq-modules/types";
 import type { Plan } from "@/lib/session-shared";
+import type { SiteContent } from "@/lib/site-content/schema";
 import { GLOSSARY, HOW_IT_IS_MADE, PHOSPHATE_CURVE, ureaCurve } from "@/lib/tools/academy";
 import { ammoniaCost, productCosts } from "@/lib/tools/costs";
 import {
@@ -22,25 +23,20 @@ import {
 type Tab = "map" | "calc" | "how" | "glossary";
 type Layer = "nh3" | "urea" | "phos" | "mop";
 
-const LAYERS: Array<{ id: Layer; label: string; dot: string }> = [
-  { id: "nh3", label: "NH₃ Terminals", dot: "bg-[#2e6da4]" },
-  { id: "urea", label: "Urea Exporters", dot: "bg-[#6baa8e]" },
-  { id: "phos", label: "Phosphate Producers", dot: "bg-[#d97706]" },
-  { id: "mop", label: "MOP / Potash Mines", dot: "bg-[#dc2626]" },
-];
-
 export function ToolsBoard({
   commentaryHtml,
   mapLocked = false,
   plan,
   view = "map",
   title,
+  copy,
 }: {
   commentaryHtml: string;
   mapLocked?: boolean;
   plan: Plan;
   view?: string;
   title?: string;
+  copy: SiteContent["hubTools"];
 }) {
   const tab: Tab = view === "calc" || view === "how" || view === "glossary" ? view : "map";
   const [layers, setLayers] = useState<Record<Layer, boolean>>({
@@ -66,7 +62,7 @@ export function ToolsBoard({
     <div className="flex min-w-0 max-w-full flex-col gap-5">
       <ToolsHeading title={title} />
       <Suspense fallback={<div className="h-10 border-b border-border" />}>
-        <ToolsTabs />
+        <ToolsTabs labels={copy.tabs} />
       </Suspense>
 
       {tab === "map" && mapLocked ? <LockedMap plan={plan} urea={urea} /> : null}
@@ -80,6 +76,7 @@ export function ToolsBoard({
           onToggle={(id) => setLayers((current) => ({ ...current, [id]: !current[id] }))}
           onPhosphate={setPhosphate}
           onFact={setFactName}
+          labels={copy.layers}
         />
       ) : null}
 
@@ -258,6 +255,7 @@ function MapTab({
   onToggle,
   onPhosphate,
   onFact,
+  labels,
 }: {
   layers: Record<Layer, boolean>;
   urea: ReturnType<typeof ureaCurve>;
@@ -266,6 +264,7 @@ function MapTab({
   onToggle: (id: Layer) => void;
   onPhosphate: (row: (typeof PHOSPHATE_CURVE)[number] | null) => void;
   onFact: (name: string) => void;
+  labels: SiteContent["hubTools"]["layers"];
 }) {
   const width = 900;
   const height = 340;
@@ -279,7 +278,14 @@ function MapTab({
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap gap-1.5">
-        {LAYERS.map((layer) => (
+        {(
+          [
+            { id: "nh3" as const, label: labels.ammonia, dot: "bg-[#2e6da4]" },
+            { id: "urea" as const, label: labels.urea, dot: "bg-[#6baa8e]" },
+            { id: "phos" as const, label: labels.phosphate, dot: "bg-[#d97706]" },
+            { id: "mop" as const, label: labels.potash, dot: "bg-[#dc2626]" },
+          ]
+        ).map((layer) => (
           <button
             key={layer.id}
             type="button"

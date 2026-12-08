@@ -15,6 +15,7 @@ import { publishedTelex } from "@/lib/aq-modules/telex";
 import { productOf, type Tone } from "@/lib/aq-modules/types";
 import { formatDay } from "@/lib/content-types";
 import { getHubContent } from "@/lib/hub-content";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "AQ Signal" };
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ const WINDOWS = PRO_WINDOWS as readonly number[];
 type Driver = { id: string; date: string; headline: string; source: "Telex" | "Analysis"; href: string; tone?: Tone };
 
 export default async function SignalProPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const signalCopy = (await getSiteContent()).hubAnalyticsSignal;
   const { user, admin, modules, can } = await getHubAccess();
   if (!can("aq-signal-pro")) return <LockedScreen module="aq-signal-pro" required={modules.access["aq-signal-pro"]} plan={user.plan} />;
 
@@ -37,7 +39,7 @@ export default async function SignalProPage({ searchParams }: { searchParams: Pr
     return (
       <div className="flex flex-col gap-5 pb-2">
         <AppHeading page="hubAnalyticsSignal" />
-        <EmptyPanel title="Signals start with the first prices" body="Once the desk publishes benchmark prices, every series gets 7 to 180-day windows with momentum and the drivers behind each move." />
+        <EmptyPanel title={signalCopy.empty.title} body={signalCopy.empty.body} />
       </div>
     );
   }
@@ -86,7 +88,7 @@ export default async function SignalProPage({ searchParams }: { searchParams: Pr
         />
       </div>
 
-      <Panel title="Every series, side by side" sub="Select a column heading to sort" icon={Activity} tone="blue">
+      <Panel title={signalCopy.table.title} sub={signalCopy.table.sub} icon={Activity} tone="blue">
         <SignalTable rows={items} days={days} />
       </Panel>
 

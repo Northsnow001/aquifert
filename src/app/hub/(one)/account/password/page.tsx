@@ -1,7 +1,7 @@
 import { PasswordForm } from "@/components/hub/password-form";
-import { pageHeading } from "@/lib/site-content/page-heading";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export default async function PasswordPage() {
-  const heading = await pageHeading("hubPassword");
-  return <PasswordForm title={heading.title} description={heading.description} />;
+  const heading = (await getSiteContent()).hubPassword;
+  return <PasswordForm title={heading.heading.title} description={heading.heading.description} labels={heading.form} />;
 }

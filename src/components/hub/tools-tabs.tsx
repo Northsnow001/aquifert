@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import type { SiteContent } from "@/lib/site-content/schema";
 
 const TOOLS: { href: string; label: string; id: string }[] = [
   { href: "/hub/tools", label: "World Map", id: "world" },
@@ -54,11 +55,19 @@ function TabRow({ items, current }: { items: { href: string; label: string; id: 
   );
 }
 
-export function ToolsTabs() {
+export function ToolsTabs({ labels }: { labels?: SiteContent["hubTools"]["tabs"] }) {
   const pathname = usePathname();
   const view = useSearchParams().get("view");
   const current = view === "calc" || view === "how" || view === "glossary" ? view : "world";
-  return <TabRow items={TOOLS} current={pathname.startsWith("/hub/tools/analytics") ? "" : current} />;
+  const items = labels
+    ? [
+        { href: "/hub/tools", label: labels.map, id: "world" },
+        { href: "/hub/tools?view=calc", label: labels.calc, id: "calc" },
+        { href: "/hub/tools?view=how", label: labels.how, id: "how" },
+        { href: "/hub/tools?view=glossary", label: labels.glossary, id: "glossary" },
+      ]
+    : TOOLS;
+  return <TabRow items={items} current={pathname.startsWith("/hub/tools/analytics") ? "" : current} />;
 }
 
 /** Secondary destinations inside AQ Analytics. The workspace sidebar is the one shown on those pages. */

@@ -4,7 +4,8 @@ import { Activity, Archive, ArrowLeftRight, ArrowRight, Bot, Calculator, Calenda
 import { btnPrimary, btnSecondary } from "@/components/app/form";
 import { AppHeading } from "@/components/hub/app-heading";
 import { Panel, Tag } from "@/components/hub/kit";
-import { pageHeading } from "@/lib/site-content/page-heading";
+import { fill } from "@/lib/site-content/app-sections";
+import { getSiteContent } from "@/lib/site-content/store";
 import { AllowanceRow, IncludedRow } from "@/components/hub/plans/allowance-row";
 import { planAllowances } from "@/components/hub/plans/load";
 import { longDay, shortDay } from "@/components/hub/plans/shared";
@@ -20,7 +21,7 @@ export const metadata: Metadata = { title: "Plan & Usage" };
 export const dynamic = "force-dynamic";
 
 export default async function PlanUsagePage() {
-  const { user, admin, modules, can } = await getHubAccess();
+  const [{ user, admin, modules, can }, usageCopy] = await Promise.all([getHubAccess(), getSiteContent().then((site) => site.hubUsage)]);
   const [allowances, content, nitrogenUsed, saved, freightUsed, netbackUsed] = await Promise.all([
     planAllowances(modules),
     getHubContent(),
@@ -40,7 +41,7 @@ export default async function PlanUsagePage() {
 
   return (
     <div className="flex flex-col gap-6 pb-2">
-      <AppHeading page="hubUsage" variant="intro" description={`Metered allowances reset on ${longDay(resetDate)}. ${(await pageHeading("hubUsage")).description}`} />
+      <AppHeading page="hubUsage" variant="intro" description={`Metered allowances reset on ${longDay(resetDate)}. ${usageCopy.heading.description}`} />
 
       <section className="aq-card aq-rise relative overflow-hidden p-5 md:p-6">
         <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-teal-100/60 blur-2xl" aria-hidden />
@@ -64,7 +65,7 @@ export default async function PlanUsagePage() {
               Billing
             </Link>
             <Link href="/hub/account/membership" className={btnPrimary}>
-              {user.plan === "enterprise" ? "View membership" : "Compare plans"} <ArrowRight className="h-4 w-4" />
+              {user.plan === "enterprise" ? usageCopy.plan.membership : usageCopy.plan.compare} <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
@@ -72,23 +73,23 @@ export default async function PlanUsagePage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-5">
-        <Panel title="Monthly allowances" sub={`Used, limit and reset date. Next reset ${resets}.`} icon={Calculator} className="lg:col-span-3">
+        <Panel title={usageCopy.allowances.title} sub={fill(usageCopy.allowances.sub, { date: resets })} icon={Calculator} className="lg:col-span-3">
           <ul className="divide-y divide-border">
-            <AllowanceRow label="Nitrogen reports this month" icon={FlaskConical} used={nitrogenUsed} limit={limit(mine.nitrogen)} resets={resets} href="/hub/nitrogen-report" />
-            <AllowanceRow label="Saved reports retained" icon={FileStack} used={saved.length} limit={limit(mine.saved)} resets={resets} href="/hub/nitrogen-report" kept />
-            <AllowanceRow label="Freight calculator runs" icon={Calculator} tone="amber" used={freightUsed} limit={limit(mine.freight)} resets={resets} href="/hub/freight-calculator" />
-            <AllowanceRow label="Netback calculations" icon={ArrowLeftRight} tone="amber" used={netbackUsed} limit={limit(mine.netback)} resets={resets} href="/hub/netback" />
-            <AllowanceRow label="Aquibot questions" icon={Bot} tone="blue" used={aquibotUsed} limit={limit(mine.aquibot)} resets={resets} href="/hub/aquibot" />
+            <AllowanceRow label={usageCopy.allowances.nitrogen} icon={FlaskConical} used={nitrogenUsed} limit={limit(mine.nitrogen)} resets={resets} href="/hub/nitrogen-report" />
+            <AllowanceRow label={usageCopy.allowances.saved} icon={FileStack} used={saved.length} limit={limit(mine.saved)} resets={resets} href="/hub/nitrogen-report" kept />
+            <AllowanceRow label={usageCopy.allowances.freight} icon={Calculator} tone="amber" used={freightUsed} limit={limit(mine.freight)} resets={resets} href="/hub/freight-calculator" />
+            <AllowanceRow label={usageCopy.allowances.netback} icon={ArrowLeftRight} tone="amber" used={netbackUsed} limit={limit(mine.netback)} resets={resets} href="/hub/netback" />
+            <AllowanceRow label={usageCopy.allowances.aquibot} icon={Bot} tone="blue" used={aquibotUsed} limit={limit(mine.aquibot)} resets={resets} href="/hub/aquibot" />
           </ul>
         </Panel>
 
-        <Panel title="Always included" sub="No meter, on every plan" icon={Unlock} className="lg:col-span-2">
+        <Panel title={usageCopy.included.title} sub={usageCopy.included.sub} icon={Unlock} className="lg:col-span-2">
           <ul className="divide-y divide-border">
-            <IncludedRow label="TELEX" detail="Desk flashes for your plan tier" href="/hub/telex" icon={Radio} />
-            <IncludedRow label="AQ View" detail="What a move means for buyers" href="/hub/analysis" icon={Newspaper} />
-            <IncludedRow label="AQ Signal" detail="7 to 90-day price windows" href="/hub/signal" icon={Activity} />
-            <IncludedRow label="Library free reports" detail="Weekly reports and research notes" href="/hub/library" icon={Archive} />
-            <IncludedRow label="Weekly Market Call" detail="A free 45-minute call with the desk" href="/hub/community-call" icon={PhoneCall} />
+            <IncludedRow label={usageCopy.included.telex} detail={usageCopy.included.telexDetail} href="/hub/telex" icon={Radio} />
+            <IncludedRow label={usageCopy.included.view} detail={usageCopy.included.viewDetail} href="/hub/analysis" icon={Newspaper} />
+            <IncludedRow label={usageCopy.included.signal} detail={usageCopy.included.signalDetail} href="/hub/signal" icon={Activity} />
+            <IncludedRow label={usageCopy.included.library} detail={usageCopy.included.libraryDetail} href="/hub/library" icon={Archive} />
+            <IncludedRow label={usageCopy.included.call} detail={usageCopy.included.callDetail} href="/hub/community-call" icon={PhoneCall} />
           </ul>
         </Panel>
       </div>

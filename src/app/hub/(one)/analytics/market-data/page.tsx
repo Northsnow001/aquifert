@@ -11,6 +11,7 @@ import { getHubAccess } from "@/lib/aq-modules/access";
 import { dataAsOf } from "@/lib/aq-modules/signal";
 import { SERIES_GROUPS } from "@/lib/aq-modules/types";
 import { formatDay } from "@/lib/content-types";
+import { getSiteContent } from "@/lib/site-content/store";
 
 export const metadata: Metadata = { title: "Market Data" };
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function MarketDataPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { user, modules, can } = await getHubAccess();
   if (!can("market-data")) return <LockedScreen module="market-data" required={modules.access["market-data"]} plan={user.plan} />;
+  const empty = (await getSiteContent()).hubMarketData.empty;
 
   const params = await searchParams;
   const series = modules.series;
@@ -34,7 +36,7 @@ export default async function MarketDataPage({ searchParams }: { searchParams: P
       />
 
       {!series.length ? (
-        <EmptyPanel title="Price series arrive soon" body="The desk is loading benchmark prices. Once published, each series appears here with its chart and a CSV download." />
+        <EmptyPanel title={empty.title} body={empty.body} />
       ) : (
         <>
           <AsOf>
