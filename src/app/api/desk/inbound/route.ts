@@ -4,7 +4,7 @@ import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { getLatestBuyerRfq, getTradeBuyerByWhatsApp } from "@/lib/trade/store";
-import { deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
+import { buyerIsStartingFresh, deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const runtime = "nodejs";
 
@@ -29,7 +29,10 @@ export async function POST(req: NextRequest) {
   if (!("status" in result)) {
     let event: string = result.event;
     let requestId = result.requestId;
-    if (event === "chat" && phone) {
+    const fresh = buyerIsStartingFresh(text);
+    if (fresh) {
+      event = "chat";
+    } else if (event === "chat" && phone) {
       const buyer = await getTradeBuyerByWhatsApp(phone).catch(() => null);
       const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
       const status = latest ? String(latest.status || "") : "";
@@ -41,7 +44,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       event,
-      phase: event === "desk" ? "waiting_indication" : result.phase ?? deskPhase({ event }),
+      phase: event === "desk" ? "waiting_indication" : fresh ? "rfq" : result.phase ?? deskPhase({ event }),
       dealId: result.dealId,
       requestId,
       ...echo,
@@ -57,11 +60,14 @@ export async function POST(req: NextRequest) {
       : null;
   const collectingTerms = result.status === "firm_interest" && !result.execution?.confirmedAt;
   const humanOwns = result.status === "waiting_desk" || result.status === "indication_sent" || result.status === "negotiating";
-  const event = collectingTerms ? "firm_interest" : humanOwns ? "desk" : "chat";
+  const fresh = buyerIsStartingFresh(text);
+  const event = fresh ? "chat" : collectingTerms ? "firm_interest" : humanOwns ? "desk" : "chat";
   const phase =
     event === "desk"
       ? "waiting_indication"
-      : deskPhase({
+      : fresh
+        ? "rfq"
+        : deskPhase({
           event,
           collectingTerms,
           status: result.status,

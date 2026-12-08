@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   bindInboundToTrade,
   buyerPhaseFromStatus,
+  buyerIsStartingFresh,
   deskOwnsBuyerChat,
   coerceRfqPhaseTurn,
   hasNewTradeIntent,
@@ -35,6 +36,11 @@ describe("buyerPhaseFromStatus", () => {
     assert.equal(deskOwnsBuyerChat("indication_sent"), true);
     assert.equal(deskOwnsBuyerChat("negotiating"), true);
     assert.equal(deskOwnsBuyerChat("firm_interest"), false);
+    assert.equal(buyerIsStartingFresh("hi"), true);
+    assert.equal(buyerIsStartingFresh("hello"), true);
+    assert.equal(buyerIsStartingFresh("new order"), true);
+    assert.equal(buyerIsStartingFresh("thanks"), false);
+    assert.equal(buyerIsStartingFresh("can you do 390"), false);
   });
 });
 

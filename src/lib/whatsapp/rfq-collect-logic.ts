@@ -6,6 +6,9 @@ const NEW_TRADE_PHRASE =
 const COURTESY_RE =
   /^(hi+|hello|hey|yo|gm|good\s+(morning|afternoon|evening)|start|thanks|thank you|thx|ok|okay|okey|noted|cheers|great|perfect|cool|alright|all good)(([\s!,.]+(thanks|thank you|thx))*)?([\s!.]*)$/i;
 
+const FRESH_GREETING =
+  /^(hi+|hello|hey|hiya|yo|gm|good\s+(morning|afternoon|evening)|start)[\s!.]*$/i;
+
 const WAITING_STATUSES = new Set(["open", "rfq_sent", "awaiting_desk"]);
 
 export type BuyerDeskPhase = "rfq" | "waiting_indication" | "post_yes" | "offer_review" | "pi_sent";
@@ -15,6 +18,13 @@ export function isCourtesyMessage(text: string) {
   const t = text.trim();
   if (!t || t.length > 80) return false;
   return COURTESY_RE.test(t);
+}
+
+/** A greeting or an explicit new order. The RFQ agent should answer, even if another Trade ID is already with the desk. */
+export function buyerIsStartingFresh(text: string) {
+  const t = text.trim();
+  if (!t || t.length > 120) return false;
+  return FRESH_GREETING.test(t) || NEW_TRADE_PHRASE.test(t);
 }
 
 /** The desk owns WhatsApp from the moment a Trade ID exists until the firm-offer agent is handed the thread. */

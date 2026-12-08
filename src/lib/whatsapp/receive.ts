@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isIndicationAsk } from "@/lib/desk-hitl/logic";
-import { bindInboundToTrade, deskOwnsBuyerChat, isRfqRecapMessage, lastAgentText } from "@/lib/whatsapp/rfq-collect-logic";
+import { bindInboundToTrade, buyerIsStartingFresh, deskOwnsBuyerChat, isRfqRecapMessage, lastAgentText } from "@/lib/whatsapp/rfq-collect-logic";
 import { buyerHasLiveDeskThread, markWhatsAppSent, recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { isNewBuyerConversation } from "@/lib/trade/admin-alert-logic";
 import { notifyBuyerConversationStarted } from "@/lib/trade/admin-alerts";
@@ -119,7 +119,8 @@ async function continueKnown(input: {
     return { reply: turn.reply, buyerId: buyer.id, desk: true };
   }
   if (desk && "event" in desk && desk.event !== "chat") return { reply: "", buyerId: buyer.id, desk: true };
-  if (!newRfqPhase && latest && deskOwnsBuyerChat(String(latest.status || ""))) {
+  const fresh = buyerIsStartingFresh(input.text);
+  if (!newRfqPhase && !fresh && latest && deskOwnsBuyerChat(String(latest.status || ""))) {
     return { reply: "", buyerId: buyer.id, desk: true };
   }
 
@@ -145,7 +146,7 @@ async function continueKnown(input: {
     buyer,
     text: input.text,
     messages,
-    phase: startingNew ? "rfq" : bind.phase,
+    phase: startingNew || fresh ? "rfq" : bind.phase,
   });
   await outbound(input.phone, buyer.id, turn.reply, { agent: turn.agent, rfqCode: turn.rfqCode }, input.deliver);
   if (turn.fanout && turn.rfqId) {
