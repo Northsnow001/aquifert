@@ -507,7 +507,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       scaleFeatures: ["Everything in AQ Zero Harvest", "Dedicated account manager", "Financing Options", "Custom analytics & reports", "Quarterly strategy reviews"].join("\n"),
       scaleMissing: "",
       popularLabel: "Most popular",
-      buttonLabel: "Register NOW",
+      buttonLabel: "Join the waitlist",
       footnote: "12 pilot slots per quarter. Fast-start: commit within 7 days of being offered space.",
     },
     compare: {

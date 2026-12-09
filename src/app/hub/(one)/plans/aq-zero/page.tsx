@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Fragment } from "react";
 import { ArrowRight, Check, Rocket, Search, Sprout, Wheat, X } from "lucide-react";
 import { SalesHero } from "@/components/hub/sales-hero";
 import { ComparePlans } from "@/components/hub/plans/compare-plans";
 import { planAllowances } from "@/components/hub/plans/load";
+import { PlanWaitlistButton } from "@/components/hub/plans/plan-waitlist-button";
 import { ClosingCta, CrossSell, Eyebrow, HeroTitle, PlanLink, heroGhost, heroPrimary, PlanBadge } from "@/components/hub/plans/sales";
 import { BillingNotice } from "@/components/hub/billing-notice";
-import { ManageBillingForm, SubscribeForm } from "@/components/hub/subscribe-form";
+import { ManageBillingForm } from "@/components/hub/subscribe-form";
 import { isAdminUser } from "@/lib/admin-access";
 import { createClient } from "@/lib/supabase/server";
 import { getHubAccess } from "@/lib/aq-modules/access";
@@ -16,7 +16,9 @@ import { myMembershipRequests } from "@/lib/aq-modules/members";
 import { splitLines } from "@/lib/site-content/normalize";
 import { isShown, sectionOrder, type SitePage } from "@/lib/site-content/schema";
 import { getSiteContent } from "@/lib/site-content/store";
+import { getDeskSettings } from "@/lib/desk-settings/store";
 import { findZeroRegistration } from "@/lib/zero-interest";
+import { zeroSummary, type ZeroProgrammeId } from "@/lib/zero-types";
 import { SiteIcon } from "@/marketing/lib/site-icons";
 
 export const metadata: Metadata = { title: "AQ Zero" };
@@ -34,7 +36,6 @@ function hrefFor(href: string, label: string, fallback: string, member: boolean)
 }
 
 const TIER_ICON: Record<MembershipTier, typeof Sprout> = { sprout: Sprout, harvest: Wheat, scale: Rocket };
-const registerClass = "mt-7 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-navy-700 px-4 text-[15px] font-semibold text-white no-underline transition hover:bg-navy-600 active:scale-[0.98]";
 
 const tierCopy = (copy: SitePage<"aqZero">["programmes"], tier: MembershipTier) => ({
   name: copy[`${tier}Name`],
@@ -51,11 +52,12 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
   const supabase = await createClient();
   const profile = supabase ? await supabase.from("profiles").select("membership_tier").eq("id", user.id).maybeSingle() : { data: null };
   const paidTier = user.plan === "enterprise" && (profile.data?.membership_tier === "sprout" || profile.data?.membership_tier === "harvest" || profile.data?.membership_tier === "scale") ? profile.data.membership_tier : null;
-  const [registration, requests, allowances, content] = await Promise.all([
+  const [registration, requests, allowances, content, settings] = await Promise.all([
     findZeroRegistration(user).catch(() => null),
     myMembershipRequests(user).catch(() => []),
     planAllowances(modules),
     getSiteContent(),
+    getDeskSettings(),
   ]);
   const copy = content.aqZero;
   const currentTier =
@@ -88,7 +90,6 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
             const registered = !current && registration?.programme === offer.tier;
             const badge = current ? "Current plan" : registered ? "Registered" : offer.popular ? programmes.popularLabel : null;
             const frame = current || registered ? "ring-2 ring-[#2fa865]" : offer.popular ? "border-2 border-teal-500 shadow-[0_18px_40px_-22px_rgb(79_127_114/0.7)]" : "";
-            const register = programmes.buttonLabel.replace(/\{name\}/g, card.name);
             return (
               <section key={offer.id} aria-label={card.name} className={`relative flex flex-col rounded-[22px] border border-[#e6ebef] bg-white p-7 shadow-[0_16px_40px_-28px_rgb(16_38_59/0.45)] transition-transform duration-200 hover:-translate-y-1 ${frame}`}>
                 {badge ? <PlanBadge tone={current || registered ? "green" : "teal"}>{badge}</PlanBadge> : null}
@@ -117,14 +118,15 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
                   <ManageBillingForm className="mt-7 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[#2fa865] bg-[#f1faf4] px-4 text-[15px] font-semibold text-[#1f7a45] transition hover:bg-[#e3f5ea]">
                     Manage billing <ArrowRight className="h-4 w-4" aria-hidden />
                   </ManageBillingForm>
-                ) : member ? (
-                  <Link href={CONTACT} className={registerClass}>
-                    {register} <ArrowRight className="h-4 w-4" aria-hidden />
-                  </Link>
                 ) : (
-                  <SubscribeForm offer={offer.tier} className={registerClass}>
-                    {register} <ArrowRight className="h-4 w-4" aria-hidden />
-                  </SubscribeForm>
+                  <PlanWaitlistButton
+                    programme={offer.id as ZeroProgrammeId}
+                    name={user.name}
+                    email={user.email}
+                    success={settings.zero.success}
+                    registered={registration ? zeroSummary(registration) : null}
+                    copy={content.hubOrder.waitlist}
+                  />
                 )}
               </section>
             );

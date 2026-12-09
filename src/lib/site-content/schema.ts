@@ -807,12 +807,12 @@ export const SITE_SCHEMA = {
         badge: text("Badge", { max: 30, hint: "Leave empty to hide it." }),
         text: long("Text", { max: 300, rows: 2, required: true }),
       }),
-      programmes: section("Programme cards", "The three AQ Zero tiers. Members register from these cards.", {
+      programmes: section("Programme cards", "The three AQ Zero tiers. Each card opens the waitlist form.", {
         ...tierCard("sprout", "Sprout"),
         ...tierCard("harvest", "Harvest"),
         ...tierCard("scale", "Scale"),
         popularLabel: text("Badge on the most popular card", { max: 30, required: true }),
-        buttonLabel: text("Register button text", { max: 60, required: true, hint: "{name} becomes the programme name." }),
+        buttonLabel: text("Waitlist button text", { max: 60, required: true, hint: "The cards open the waitlist form. {name} becomes the programme name." }),
         footnote: text("Note under the cards", { max: 200, hint: "Leave empty to hide it." }),
       }),
       compare: section("Compare plans", "The table of plans. Its rows come from Access & allowances.", {
