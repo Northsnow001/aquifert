@@ -50,15 +50,6 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
           </div>
         }
       />
-      <div className="mb-4">
-        <InquiryChat
-          buyerId={desk.buyerId}
-          phone={desk.buyerPhone}
-          email={desk.buyerEmail}
-          name={desk.buyerContact}
-          company={desk.buyerCompany}
-        />
-      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Captured request" meta="Fields taken from the buyer conversation and saved on the trade." />
@@ -112,6 +103,15 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
             )}
           </Card>
         </div>
+      </div>
+      <div className="mt-4">
+        <InquiryChat
+          buyerId={desk.buyerId}
+          phone={desk.buyerPhone}
+          email={desk.buyerEmail}
+          name={desk.buyerContact}
+          company={desk.buyerCompany}
+        />
       </div>
     </div>
   );

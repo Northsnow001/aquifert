@@ -544,6 +544,55 @@ export async function insertWechatQuote(input: {
   await maybePromoteRfqToDesk(rfqId, Boolean(input.isNoOffer));
 }
 
+/** Saves one WhatsApp line on the buyer. A repeat of the same line, or the same provider id, is ignored. */
+export async function recordWhatsAppLine(input: {
+  phone: string;
+  direction: "in" | "out";
+  body: string;
+  sid?: string;
+  at?: string;
+}) {
+  const db = dataClient();
+  if (!db) return { ok: false as const, error: DATA_OFFLINE };
+  const body = input.body.trim().slice(0, 4000);
+  const phone = e164(input.phone);
+  if (!body || !phone) return { ok: false as const, error: "Need a phone and a message." };
+  const buyer = await getTradeBuyerByWhatsApp(phone);
+  const sid = input.sid?.trim() || "";
+  const at = input.at && Number.isFinite(Date.parse(input.at)) ? new Date(input.at).toISOString() : new Date().toISOString();
+  const filters = [buyer ? `buyer_id.eq.${buyer.id}` : "", `from_address.eq.${phone}`, `to_address.eq.${phone}`].filter(Boolean);
+  const { data: recent } = await db
+    .from("trade_messages")
+    .select("body, direction, payload, created_at")
+    .eq("channel", "whatsapp")
+    .or(filters.join(","))
+    .order("created_at", { ascending: false })
+    .limit(120);
+  const duplicate = ((recent ?? []) as Record<string, unknown>[]).some((row) => {
+    const payload = row.payload && typeof row.payload === "object" ? (row.payload as Record<string, unknown>) : {};
+    if (sid && text(payload.sid) === sid) return true;
+    if (text(row.direction) !== input.direction || text(row.body).trim() !== body) return false;
+    const stamp = Date.parse(text(row.created_at));
+    return Number.isFinite(stamp) && Math.abs(stamp - Date.parse(at)) < 2 * 60 * 1000;
+  });
+  if (duplicate) return { ok: true as const, skipped: true };
+  const { error } = await db.from("trade_messages").insert({
+    direction: input.direction,
+    channel: "whatsapp",
+    buyer_id: buyer?.id ?? null,
+    from_address: input.direction === "in" ? phone : null,
+    to_address: input.direction === "out" ? phone : null,
+    body,
+    payload: { source: "whatsapp", ...(sid ? { sid } : {}) },
+    created_at: at,
+  });
+  if (error) {
+    console.error("[trade] whatsapp line", error);
+    return { ok: false as const, error: "Could not save the WhatsApp line." };
+  }
+  return { ok: true as const, skipped: false };
+}
+
 export async function logTradeMessage(input: {
   direction: "in" | "out";
   channel: "email" | "whatsapp" | "wechat" | "phone" | "other";

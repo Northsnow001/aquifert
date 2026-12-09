@@ -14,17 +14,8 @@ async function logBuyerLine(phone: string, text: string) {
   const body = text.trim();
   if (!phone.trim() || !body) return;
   try {
-    const { getTradeBuyerByWhatsApp, logTradeMessage } = await import("@/lib/trade/store");
-    const buyer = await getTradeBuyerByWhatsApp(phone).catch(() => null);
-    if (!buyer) return;
-    await logTradeMessage({
-      direction: "in",
-      channel: "whatsapp",
-      buyerId: buyer.id,
-      fromAddress: buyer.whatsappE164 || phone,
-      body: body.slice(0, 4000),
-      payload: { source: "whatsapp" },
-    });
+    const { recordWhatsAppLine } = await import("@/lib/trade/store");
+    await recordWhatsAppLine({ phone, direction: "in", body });
   } catch (error) {
     console.error("[desk] buyer line", error);
   }

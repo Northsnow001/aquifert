@@ -103,6 +103,8 @@ export async function inviteSupplierAction(id: string) {
 export async function getBuyerThreadAction(input: { buyerId?: string; phone?: string; email?: string }) {
   await requireAdmin();
   try {
+    const { restoreCollectedWhatsApp } = await import("@/lib/whatsapp/collected-thread");
+    await restoreCollectedWhatsApp(input.phone || "").catch((error) => console.error("[whatsapp] restore", error));
     const messages = await listTradeThread({ channel: "whatsapp", buyerId: input.buyerId, address: input.phone });
     const deals = dealsForBuyer(await listDeskDeals(), input.phone || "", input.email || "");
     const latest = input.buyerId ? await getLatestBuyerRfq(input.buyerId).catch(() => null) : null;
