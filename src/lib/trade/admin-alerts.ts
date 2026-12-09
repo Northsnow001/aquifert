@@ -1,6 +1,5 @@
 import "server-only";
 
-import { after } from "next/server";
 import { allowlistedAdminEmails } from "@/lib/admin-access";
 import { DEFAULT_DESK_SETTINGS } from "@/lib/desk-settings/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
@@ -42,22 +41,24 @@ async function deliverAdmins(input: { kind: MailKind; subject: string; heading: 
   ];
   if (!to.length) {
     console.error("[trade-admin-alert] no recipients", input.kind, input.subject);
-    return;
+    return false;
   }
   const results = await Promise.all(to.map((addr) => sendEmail({ kind: input.kind, to: addr, ...email }, delivery)));
+  let sent = false;
   for (const row of results) {
-    if (row.status !== "sent") {
-      console.error("[trade-admin-alert]", row.status, row.to, row.subject, row.error || "not delivered");
-    }
+    if (row.status === "sent") sent = true;
+    else console.error("[trade-admin-alert]", row.status, row.to, row.subject, row.error || "not delivered");
   }
+  return sent;
 }
 
+/** Sends before the caller returns. A background send was being dropped before the provider accepted it. */
 async function mailAdmins(input: { kind: MailKind; subject: string; heading: string; preheader: string; rows: Array<[string, string]> }) {
-  const run = () => deliverAdmins(input).catch((error) => console.error("[trade-admin-alert]", error));
   try {
-    after(run);
-  } catch {
-    await run();
+    return await deliverAdmins(input);
+  } catch (error) {
+    console.error("[trade-admin-alert]", error);
+    return false;
   }
 }
 
@@ -368,23 +369,27 @@ export async function notifySupplierPackIssued(input: {
 
 export async function notifyRfqSubmitted(input: {
   requestId: string;
+  rfqId?: string;
   product: string;
   buyer: string;
   quantityMt: string;
   destination: string;
 }) {
-  await mailAdmins({
+  const chat = input.rfqId
+    ? `${origin()}/admin/desk/inquiries/ai/${input.rfqId}`
+    : `${origin()}/admin/desk/inquiries`;
+  return mailAdmins({
     kind: "rfq-submitted-admin",
     subject: `RFQ submitted ${displayRfqCode(input.requestId)} — ${input.product}`,
     heading: "Buyer confirmed the enquiry",
-    preheader: `${input.buyer} confirmed ${displayRfqCode(input.requestId)}. Fan-out to suppliers follows.`,
+    preheader: `${input.buyer} confirmed ${displayRfqCode(input.requestId)}. The WhatsApp thread is yours.`,
     rows: [
       ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
       ["Quantity", input.quantityMt],
       ["Destination", input.destination],
-      ["Open RFQ", `${origin()}/admin/trade/rfqs`],
+      ["Open the chat", chat],
     ],
   });
 }

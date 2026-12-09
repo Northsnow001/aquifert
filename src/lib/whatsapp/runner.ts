@@ -583,10 +583,11 @@ export async function runKnownBuyerTurn(input: {
         rfqCode = saved.code;
         rfqId = saved.id;
         fanout = true;
-        reply = `Thank you for confirming — we have what we need. Your Trade ID is "${displayRfqCode(saved.code)}", and we’ll come back to you shortly with an indication.`;
+        reply = `Thank you for confirming — we have what we need. Your Trade ID is ${displayRfqCode(saved.code)}, and we’ll come back to you shortly with an indication.`;
         await alertOpened(saved.code);
         await notifyRfqSubmitted({
           requestId: saved.code,
+          rfqId: saved.id,
           product: fields.productLabel,
           buyer: input.buyer.contactName || input.buyer.companyName,
           quantityMt: fields.quantityMt ? `${fields.quantityMt} MT` : "",

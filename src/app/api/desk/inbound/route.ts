@@ -9,6 +9,27 @@ import { syncRfqIntake } from "@/lib/whatsapp/rfq-intake";
 
 export const runtime = "nodejs";
 
+/** Keeps the enquiry chat in step with WhatsApp, including before a shortlist exists. */
+async function logBuyerLine(phone: string, text: string) {
+  const body = text.trim();
+  if (!phone.trim() || !body) return;
+  try {
+    const { getTradeBuyerByWhatsApp, logTradeMessage } = await import("@/lib/trade/store");
+    const buyer = await getTradeBuyerByWhatsApp(phone).catch(() => null);
+    if (!buyer) return;
+    await logTradeMessage({
+      direction: "in",
+      channel: "whatsapp",
+      buyerId: buyer.id,
+      fromAddress: buyer.whatsappE164 || phone,
+      body: body.slice(0, 4000),
+      payload: { source: "whatsapp" },
+    });
+  } catch (error) {
+    console.error("[desk] buyer line", error);
+  }
+}
+
 /** n8n WhatsApp inbound: POST { phone, text, requestId? }. */
 export async function POST(req: NextRequest) {
   if (!deskHitlAuthorized(req)) {
@@ -28,6 +49,7 @@ export async function POST(req: NextRequest) {
     collectingNew: wake,
   });
   if ("error" in result) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+  await logBuyerLine(phone, text);
   const echo = { phone, text, body: text, email: email || "" };
   if (!("status" in result)) {
     let event: string = result.event;

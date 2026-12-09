@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { InquiryChat } from "@/components/admin/desk-inquiries/inquiry-chat";
 import { btnPrimary, Card, CardHeader, PageHeader, Pill } from "@/components/admin/ui";
 import { listDeskDeals } from "@/lib/desk-hitl/store";
-import { DEAL_STATUS_LABEL } from "@/lib/desk-hitl/types";
 import { RFQ_ASK_LABEL } from "@/lib/trade/types";
 import { getTradeRfqDesk } from "@/lib/trade/store";
 import { rfqStatusLabel } from "@/lib/desk-inquiries/model";
@@ -37,7 +37,7 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
       <PageHeader
         crumbs={[{ href: "/admin/desk/inquiries", label: "Enquiries" }]}
         title={displayRfqCode(desk.code) || "AI enquiry"}
-        description="Captured by the WhatsApp desk. Supplier choice, margin and the buyer indication continue on the existing shortlist."
+        description="Reply to the buyer on WhatsApp from this page. Supplier choice and margin stay on the shortlist once quotes are in."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone="teal">AI Agent · WhatsApp</Pill>
@@ -50,6 +50,15 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
           </div>
         }
       />
+      <div className="mb-4">
+        <InquiryChat
+          buyerId={desk.buyerId}
+          phone={desk.buyerPhone}
+          email={desk.buyerEmail}
+          name={desk.buyerContact}
+          company={desk.buyerCompany}
+        />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Captured request" meta="Fields taken from the buyer conversation and saved on the trade." />
@@ -101,28 +110,6 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
                 ))}
               </ul>
             )}
-          </Card>
-          <Card>
-            <CardHeader title="Buyer conversation" meta={deal ? DEAL_STATUS_LABEL[deal.status] : "No shortlist yet"} />
-            {deal?.messages.length ? (
-              <ul className="max-h-[420px] space-y-2 overflow-y-auto px-5 py-4">
-                {deal.messages.map((message) => (
-                  <li key={message.id} className={`rounded-2xl px-3 py-2 text-[13px] ${message.from === "buyer" ? "bg-s2 text-ink" : message.from === "desk" ? "bg-blue-light text-ink" : "text-dim"}`}>
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-dim">
-                      {message.from} · {message.channel}
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap">{message.text}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="px-5 py-6 text-[13.5px] text-mid">
-                {deal
-                  ? "The shortlist has no messages yet."
-                  : "The shortlist, including the thread and the margin, is created when quotes are in. Nothing is sent to the buyer from this page."}
-              </p>
-            )}
-            {deal?.marginPct != null ? <p className="border-t border-border px-5 py-3 text-[13px] text-mid">Approved margin on the shortlist: {deal.marginPct}%</p> : null}
           </Card>
         </div>
       </div>

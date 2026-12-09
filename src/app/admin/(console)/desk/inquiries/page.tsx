@@ -1,30 +1,11 @@
 import Link from "next/link";
-import { Card, EmptyState, PageHeader, Pill } from "@/components/admin/ui";
-import { CopyText } from "@/components/admin/copy-text";
-import { filterInquiries, inquiryView, listInquiries, rowsInView, type InquiryRow } from "@/lib/desk-inquiries/model";
+import { InquiryLine } from "@/components/admin/desk-inquiries/inquiry-line";
+import { Card, EmptyState, PageHeader } from "@/components/admin/ui";
+import { filterInquiries, inquiryView, listInquiries, rowsInView } from "@/lib/desk-inquiries/model";
 
 export const dynamic = "force-dynamic";
 
 const PAGE = 25;
-
-function when(at: string) {
-  const time = Date.parse(at);
-  if (!Number.isFinite(time)) return "—";
-  const mins = Math.max(0, Math.round((Date.now() - time) / 60000));
-  const rel = mins < 60 ? `${mins}m ago` : mins < 60 * 24 ? `${Math.round(mins / 60)}h ago` : `${Math.round(mins / 1440)}d ago`;
-  const local = new Date(time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-  return { local, rel };
-}
-
-function cell(value: string) {
-  return value || "—";
-}
-
-function sourceLabel(row: InquiryRow) {
-  if (row.source === "ai_agent") return `AI · ${row.channel}`;
-  if (row.source === "contact") return "Contact";
-  return "Trade Desk App";
-}
 
 export default async function InquiriesPage({
   searchParams,
@@ -177,47 +158,5 @@ export default async function InquiriesPage({
         ) : null}
       </Card>
     </div>
-  );
-}
-
-function InquiryLine({ row }: { row: InquiryRow }) {
-  const stamp = when(row.at);
-  return (
-    <tr className="border-t border-border hover:bg-s2/60">
-      <td className="px-3 py-2.5">
-        <Link href={row.href} className="font-semibold text-blue no-underline">
-          {row.ref}
-        </Link>
-      </td>
-      <td className="whitespace-nowrap px-3 py-2.5" title={typeof stamp === "object" ? stamp.rel : ""}>
-        {typeof stamp === "object" ? stamp.local : stamp}
-      </td>
-      <td className="px-3 py-2.5">
-        <Pill tone={row.source === "ai_agent" ? "teal" : row.source === "contact" ? "amber" : "blue"}>{sourceLabel(row)}</Pill>
-      </td>
-      <td className="px-3 py-2.5">{cell(row.buyerName)}</td>
-      <td className="px-3 py-2.5">{cell(row.company)}</td>
-      <td className="px-3 py-2.5">
-        <CopyText value={row.contact} />
-      </td>
-      <td className="px-3 py-2.5">
-        {cell(row.product)}
-        {row.grade ? <span className="block text-[11px] text-dim">{row.grade}</span> : null}
-      </td>
-      <td className="whitespace-nowrap px-3 py-2.5">{cell(row.quantity)}</td>
-      <td className="px-3 py-2.5">{cell(row.packaging)}</td>
-      <td className="px-3 py-2.5">{cell(row.incoterm)}</td>
-      <td className="px-3 py-2.5">{cell(row.destination)}</td>
-      <td className="px-3 py-2.5">{cell(row.window)}</td>
-      <td className="whitespace-nowrap px-3 py-2.5">{cell(row.targetPrice)}</td>
-      <td className="px-3 py-2.5">{row.quotes}</td>
-      <td className="px-3 py-2.5">{row.completeness || "—"}</td>
-      <td className="whitespace-nowrap px-3 py-2.5">{row.status}</td>
-      <td className="px-3 py-2.5">
-        <Link href={row.href} className="font-semibold text-blue no-underline">
-          View
-        </Link>
-      </td>
-    </tr>
   );
 }

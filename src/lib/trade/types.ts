@@ -219,6 +219,7 @@ export type TradeRfqDesk = {
   destinationCountry: string;
   shipmentWindow: string;
   rawMessage: string;
+  buyerId: string;
   buyerCompany: string;
   buyerContact: string;
   buyerEmail: string;

@@ -306,8 +306,35 @@ export async function upsertShortlist(body: unknown): Promise<DeskDeal | { error
     salesContract: existing?.salesContract ?? null,
     supplierPackSentAt: existing?.supplierPackSentAt ?? null,
   };
-  if (existing?.status === "firm_interest") {
+  if (existing?.status !== "firm_interest") {
     await putRecords(DESK_DEALS, [deal]);
+    if (deal.offers.length > (existing?.offers.length ?? 0)) {
+      await import("@/lib/trade/admin-alerts")
+        .then(({ notifyDeskShortlist }) =>
+          notifyDeskShortlist({
+            requestId: deal.requestId,
+            dealId: deal.id,
+            product: deal.product,
+            buyer: deal.buyerName || deal.buyerCompany || deal.buyerPhone,
+            quantityMt: deal.quantityMt != null ? `${deal.quantityMt} MT` : "",
+            destination: deal.destination,
+            reason: deal.offers.length >= 3 ? "three_quotes" : "wait_elapsed",
+            offers: deal.offers.map((offer) => ({
+              supplierId: offer.id,
+              supplierName: offer.supplierName,
+              unitPrice: offer.unitPrice,
+              currency: offer.currency,
+              incoterm: offer.incoterm,
+              quantityMt: offer.quantityMt,
+              loadPort: offer.loadPort,
+              destination: offer.destination,
+              receivedAt: offer.receivedAt,
+              wechatOpenid: offer.wechatOpenId || "",
+            })),
+          }),
+        )
+        .catch((error) => console.error("[desk] shortlist email", error));
+    }
     return deal;
   }
   await putRecords(DESK_DEALS, [deal]);

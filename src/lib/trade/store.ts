@@ -809,6 +809,7 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
     destinationCountry: text(rfq.destination_country),
     shipmentWindow: text(rfq.shipment_window),
     rawMessage: text(rfq.raw_message),
+    buyerId,
     buyerCompany: text(b.company_name),
     buyerContact: text(b.contact_name),
     buyerEmail: text(b.email),
@@ -870,6 +871,12 @@ export async function recordWorkflowRfqAsk(input: {
     status,
     error: text(input.error),
   });
+  const alreadyPriced = Boolean(existing && ASK_PROGRESS.has(text(existing.status)));
+  if (!alreadyPriced && (status === "quoted" || status === "no_offer")) {
+    await emailSupplierQuote(rfqId, supplierId, status === "no_offer").catch((error) => {
+      console.error("[trade] supplier quote email", error);
+    });
+  }
   if (input.log !== false) {
     const note =
       status === "sent"
@@ -891,6 +898,34 @@ export async function recordWorkflowRfqAsk(input: {
     });
   }
   return { ok: true, rfqId, supplierId, status };
+}
+
+async function emailSupplierQuote(rfqId: string, supplierId: string, noOffer: boolean) {
+  const db = dataClient();
+  if (!db) return;
+  const [rfq, supplier, quoteResult] = await Promise.all([
+    getTradeRfqRecord(rfqId),
+    getTradeSupplier(supplierId),
+    db
+      .from("trade_quotes")
+      .select("unit_price, currency, incoterm")
+      .eq("rfq_id", rfqId)
+      .eq("supplier_id", supplierId)
+      .order("received_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const quote = (quoteResult.data ?? {}) as Record<string, unknown>;
+  const price = num(quote.unit_price);
+  const { notifySupplierQuote } = await import("@/lib/trade/admin-alerts");
+  await notifySupplierQuote({
+    requestId: text(rfq?.code) || rfqId,
+    supplier: supplier?.companyName || "Supplier",
+    product: text(rfq?.product_label),
+    unitPrice: price ? `${text(quote.currency) || "USD"} ${price} / MT` : "",
+    incoterm: text(quote.incoterm),
+    noOffer,
+  });
 }
 
 const CLOSED_RFQ = new Set(["won", "lost", "expired", "closed"]);
