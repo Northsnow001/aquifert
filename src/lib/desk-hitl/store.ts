@@ -893,7 +893,7 @@ async function continueFirmInterest(deal: DeskDeal, text: string, inboundEmail: 
   const row = inboundEmail.includes("@") ? applyBuyerEmail(deal, inboundEmail) : deal;
   const inbound = message({ from: "buyer", channel: "whatsapp", text });
   const exec = await seededExecution(row);
-  const recapPending = /please confirm so we can prepare the firm offer/i.test(lastDeskText(row));
+  const recapPending = /please confirm (these details|so we can prepare the firm offer)/i.test(lastDeskText(row));
   if (recapPending && classifyBuyerReply(text) === "agree") {
     const confirmed = { ...exec, confirmedAt: now() };
     const parked = parkFirmOffer({

@@ -132,6 +132,7 @@ export async function getBuyerThreadAction(input: { buyerId?: string; phone?: st
         handedOff: status === "firm_interest" || status === "firm_offer_sent" || status === "pi_sent",
         dealId: match?.id ?? null,
         requestId: code,
+        buyerPrice: match?.buyerPrice ?? null,
       },
     };
   } catch (error) {
@@ -140,7 +141,7 @@ export async function getBuyerThreadAction(input: { buyerId?: string; phone?: st
       error: error instanceof Error ? error.message : "Could not load the conversation.",
       lines: [],
       messages: [],
-      chat: { open: false, handedOff: false, dealId: null, requestId: "" },
+      chat: { open: false, handedOff: false, dealId: null, requestId: "", buyerPrice: null },
     };
   }
 }

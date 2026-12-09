@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { MessageCircle, Pencil, X } from "lucide-react";
 import { getBuyerThreadAction, sendBuyerWhatsAppAction } from "@/app/admin/(console)/trade/actions";
+import { HandToFirmOffer } from "@/components/admin/desk-inquiries/hand-to-firm-offer";
 import { btnGhost, btnPrimary, btnSecondary, textarea } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
 import type { BuyerAuditLine } from "@/lib/desk-hitl/audit";
@@ -29,7 +30,7 @@ export function BuyerThread({
 }) {
   const [lines, setLines] = useState<BuyerAuditLine[] | null>(null);
   const [error, setError] = useState("");
-  const [chat, setChat] = useState({ open: false, handedOff: false, dealId: null as string | null, requestId: "" });
+  const [chat, setChat] = useState({ open: false, handedOff: false, dealId: null as string | null, requestId: "", buyerPrice: null as number | null });
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState("");
   const [pending, start] = useTransition();
@@ -148,6 +149,7 @@ export function BuyerThread({
               {chat.requestId ? ` (${displayRfqCode(chat.requestId)})` : ""} and continues the documents from the conversation so far.
             </p>
           ) : chat.open ? (
+            <div className="space-y-3">
             <form
               className="space-y-2"
               onSubmit={(event) => {
@@ -189,15 +191,24 @@ export function BuyerThread({
                 <button type="submit" className={btnPrimary} disabled={pending || !draft.trim()}>
                   {pending ? "Sending…" : "Send"}
                 </button>
-                {chat.dealId ? (
-                  <Link href={`/admin/desk/${chat.dealId}?conversation=buyer`} className={btnSecondary}>
-                    Hand to firm offer agent
-                  </Link>
-                ) : (
-                  <p className="text-[12px] text-dim">The hand-over is on the shortlist once supplier quotes are in.</p>
-                )}
               </div>
             </form>
+            {chat.dealId ? (
+              <HandToFirmOffer
+                dealId={chat.dealId}
+                buyerPrice={chat.buyerPrice}
+                onDone={async () => {
+                  const fresh = await getBuyerThreadAction({ buyerId: buyer.id, phone: buyer.whatsappE164 ?? "", email: buyer.email });
+                  if (fresh.ok) {
+                    setLines(fresh.lines);
+                    setChat(fresh.chat);
+                  }
+                }}
+              />
+            ) : (
+              <p className="text-[12px] text-dim">The hand-over is on the shortlist once supplier quotes are in.</p>
+            )}
+            </div>
           ) : (
             <p className="text-[13px] leading-relaxed text-mid">
               This chat stays closed until an RFQ is generated. The agent is still collecting the enquiry.

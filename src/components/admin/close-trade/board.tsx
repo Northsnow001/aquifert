@@ -61,7 +61,7 @@ function FirmOfferHandoff({ deal }: { deal: DeskDeal }) {
     >
       <div className="min-w-[12rem] flex-1">
         <p className="text-sm font-semibold text-ink">Hand to the firm offer agent</p>
-        <p className="mt-0.5 text-[13px] text-ink-2">When the price is agreed, the agent reads this conversation and continues the documents.</p>
+        <p className="mt-0.5 text-[13px] text-ink-2">The buyer is asked the terms the firm offer still needs, then the documents are prepared.</p>
       </div>
       <label className="text-[12px] font-semibold text-ink-muted" htmlFor="agreed-price">
         Agreed USD / MT

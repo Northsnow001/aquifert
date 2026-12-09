@@ -594,17 +594,40 @@ export function seedFirmExecution(exec: DeskExecution, ...known: Array<Partial<D
   return emptyExecution(next);
 }
 
+const FIRM_TERM_FIELDS = [
+  "packing",
+  "origin",
+  "destinationPort",
+  "incoterm",
+  "shipmentWindow",
+  "paymentTerms",
+  "inspection",
+  "documentation",
+] as const satisfies readonly (keyof DeskExecution)[];
+
+const FIRM_TERM_QUESTIONS: Record<(typeof FIRM_TERM_FIELDS)[number], string> = {
+  packing: "How would you like it packed — 25kg bags, jumbo bags, or bulk?",
+  origin: "Any origin you can accept, or origins you cannot take?",
+  destinationPort: "Which discharge port should we use?",
+  incoterm: "Is this FOB, CFR, or CIF?",
+  shipmentWindow: "What shipment window do you need?",
+  paymentTerms: "How would you like to pay — LC at sight, CAD, or BL plus 30, 60, or 90 days?",
+  inspection: "Do you want inspection — SGS, Bureau Veritas, or none?",
+  documentation: "Which documents do you need — COA, certificate of origin, phytosanitary, or an import permit?",
+};
+
+function nextFirmGap(exec: DeskExecution) {
+  return FIRM_TERM_FIELDS.find((key) => !String(exec[key] || "").trim()) ?? null;
+}
+
 /** Fill the next blank commercial field from the buyer's WhatsApp answer. */
 export function applyBuyerTermAnswer(exec: DeskExecution, text: string): DeskExecution {
   const value = text.trim().slice(0, 500);
   if (!value || isBareConfirm(value)) return exec;
-  if (looksLikePaymentAnswer(value) && !exec.paymentTerms) return { ...exec, paymentTerms: value };
   if (looksLikePackingAnswer(value)) return { ...exec, packing: value };
-  if (!exec.packing) return { ...exec, packing: value };
-  if (!exec.paymentTerms) return { ...exec, paymentTerms: value };
-  if (!exec.origin) return { ...exec, origin: value };
-  if (!exec.inspection) return { ...exec, inspection: value };
-  return { ...exec, notes: [exec.notes, value].filter(Boolean).join(" · ") };
+  const gap = nextFirmGap(exec);
+  if (!gap) return { ...exec, notes: [exec.notes, value].filter(Boolean).join(" · ") };
+  return { ...exec, [gap]: value };
 }
 
 export type ConfirmationFields = {
@@ -668,17 +691,12 @@ export function firmTermsRecap(exec: DeskExecution, enquiry?: Omit<ConfirmationF
 }
 
 export function nextFirmAsk(exec: DeskExecution): { kind: "question" | "recap"; text: string } {
-  if (!exec.packing) {
-    return { kind: "question", text: "How would you like it packed — 25kg bags, jumbo bags, or bulk?" };
-  }
-  if (!exec.paymentTerms) {
-    return { kind: "question", text: "How would you like to pay — LC at sight, SBLC, CAD, or TT?" };
-  }
-  if (!exec.origin) {
-    return { kind: "question", text: "Any origin preference, or origins you cannot take?" };
-  }
-  return { kind: "recap", text: firmTermsRecap(exec) };
+  const gap = nextFirmGap(exec);
+  if (!gap) return { kind: "recap", text: firmTermsRecap(exec) };
+  return { kind: "question", text: FIRM_TERM_QUESTIONS[gap] };
 }
+
+const FIRM_ASK_ALREADY = /how would you like it packed|how would you like the .+ packed|origin you can accept|discharge port|fob, cfr, or cif|shipment window do you need|how would you like to pay|want inspection|which documents do you need/i;
 
 export function firmOfferNextAsk(
   exec: DeskExecution,
@@ -697,13 +715,12 @@ export function firmOfferNextAsk(
     };
   }
   const next = nextFirmAsk(exec);
-  if (next.kind === "question" && !exec.paymentTerms && !/how would you like to pay|packing stays/i.test(lastDesk)) {
-    return {
-      kind: "question",
-      text: `Noted — packing stays ${exec.packing}, as on the enquiry. How would you like to pay — LC at sight, SBLC, CAD, or TT?`,
-    };
-  }
-  return next;
+  if (next.kind === "recap" || FIRM_ASK_ALREADY.test(lastDesk)) return next;
+  const price =
+    deal?.buyerPrice != null
+      ? `Good — we can proceed at ${deal.currency || "USD"} ${Number(deal.buyerPrice).toLocaleString("en-GB")} / MT. `
+      : "Good — we can proceed. ";
+  return { kind: "question", text: `${price}${next.text}` };
 }
 
 const num = (value: unknown) => {

@@ -361,7 +361,7 @@ describe("firm terms after YES", () => {
     assert.match(firmOfferPackingAsk({ product: "Cursor IV", quantityMt: 800, currency: "USD", buyerPrice: 648 }), /648/);
   });
 
-  it("keeps bulk from the RFQ recap and asks payment, not packing again", () => {
+  it("keeps bulk from the RFQ recap and asks origin, not packing again", () => {
     const recap = [
       "Please confirm if the following details are correct:",
       "· Product: Cursor IV (high grade)",
@@ -376,27 +376,36 @@ describe("firm terms after YES", () => {
     assert.match(String(known.destinationPort), /Delhi/i);
     const exec = seedFirmExecution(emptyExecution(), known);
     const ask = firmOfferNextAsk(exec, { product: "Cursor IV", quantityMt: 800, currency: "USD", buyerPrice: 648 });
-    assert.match(ask.text, /packing stays bulk/i);
-    assert.match(ask.text, /pay/i);
+    assert.match(ask.text, /648/);
+    assert.match(ask.text, /origin you can accept/i);
     assert.doesNotMatch(ask.text, /how would you like the .* packed/i);
+    assert.doesNotMatch(ask.text, /pay/i);
     const jumbo = applyBuyerTermAnswer(exec, "jumbo bags");
     assert.equal(jumbo.packing, "jumbo bags");
   });
 
-  it("asks packing, then payment, then a recap", () => {
+  it("asks the firm-offer terms in order, then a recap", () => {
     let exec = emptyExecution();
-    assert.equal(nextFirmAsk(exec).kind, "question");
+    assert.match(nextFirmAsk(exec).text, /packed/i);
     exec = applyBuyerTermAnswer(exec, "jumbo bags");
     assert.equal(exec.packing, "jumbo bags");
-    const payAsk = nextFirmAsk(exec);
-    assert.equal(payAsk.kind, "question");
-    assert.match(payAsk.text, /pay/i);
+    assert.match(nextFirmAsk(exec).text, /origin you can accept/i);
+    assert.doesNotMatch(nextFirmAsk(exec).text, /load port/i);
+    exec = applyBuyerTermAnswer(exec, "China ok");
+    assert.equal(exec.origin, "China ok");
+    assert.match(nextFirmAsk(exec).text, /discharge port/i);
+    exec = applyBuyerTermAnswer(exec, "Apapa");
+    assert.match(nextFirmAsk(exec).text, /FOB, CFR, or CIF/i);
+    exec = applyBuyerTermAnswer(exec, "FOB");
+    assert.match(nextFirmAsk(exec).text, /shipment window/i);
+    exec = applyBuyerTermAnswer(exec, "4 weeks");
+    assert.match(nextFirmAsk(exec).text, /pay/i);
     exec = applyBuyerTermAnswer(exec, "LC at sight");
     assert.equal(exec.paymentTerms, "LC at sight");
-    const originAsk = nextFirmAsk(exec);
-    assert.match(originAsk.text, /origin preference/i);
-    assert.doesNotMatch(originAsk.text, /load port/i);
-    exec = applyBuyerTermAnswer(exec, "China ok");
+    assert.match(nextFirmAsk(exec).text, /inspection/i);
+    exec = applyBuyerTermAnswer(exec, "SGS");
+    assert.match(nextFirmAsk(exec).text, /documents/i);
+    exec = applyBuyerTermAnswer(exec, "COA and COO");
     assert.equal(nextFirmAsk(exec).kind, "recap");
     const text = finalConfirmationText({
       reference: "RFQ#111",
