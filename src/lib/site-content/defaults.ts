@@ -800,6 +800,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   ),
   hubOrder: {
     ...APP_PAGE_DEFAULTS.hubOrder,
+    compare: { title: "Compare plans", sub: "Modules and allowances come straight from the desk’s current settings." },
     tabs: { zero: "Aquifert Zero", soon: "Soon", desk: "Trading Desk" },
     waitlist: {
       badge: "Coming soon",
@@ -812,6 +813,22 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       callBadge: "Early discount",
       join: "Join the waitlist",
       joined: "You're on the waitlist",
+    },
+  },
+  accountMembership: {
+    compare: { title: "Compare plans", sub: "Modules and allowances come straight from the desk’s current settings." },
+    faq: {
+      kicker: "",
+      title: "Questions",
+      sub: "",
+      items: [
+        { q: "How do I change my plan?", a: "Select a plan above and send the request. The desk confirms the details by email and moves your account, usually the same working day." },
+        { q: "Which membership tier fits me?", a: "Tiers follow the tonnage you buy through the desk each month: AQ Zero Sprout covers up to 200 tonnes, AQ Zero Harvest 201 to 600 tonnes, and AQ Zero Scale has no limit. If you outgrow your tier, the desk suggests the next one." },
+        { q: "What is the difference between AQ Analytics and AQ ZERO?", a: "AQ Analytics is for analysis and licensed market data, with no physical trading. AQ Zero Sprout, AQ Zero Harvest and AQ Zero Scale are AQ ZERO memberships: one flat fee replaces the margin on every quote, and every AQ Analytics module is included." },
+        { q: "When does a new plan take effect?", a: "As soon as Stripe confirms the payment. New modules unlock the next time you open a page." },
+        { q: "When do allowances reset?", a: "Monthly allowances such as nitrogen reports, calculator runs and Aquibot questions reset on the 1st of each month. Reading the Telex, analysis and free library reports is never metered." },
+        { q: "How am I billed?", a: "You pay by card on Stripe. The plan opens as soon as the payment succeeds. Billing shows the subscription invoice, the payment history and cancellation. The card itself is updated in Stripe's portal." },
+      ],
     },
   },
 };

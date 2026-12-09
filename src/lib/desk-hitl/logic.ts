@@ -114,6 +114,35 @@ export function selectedOffer(deal: DeskDeal): DeskOffer | null {
   return deal.offers.find((offer) => offer.id === deal.selectedOfferId) ?? null;
 }
 
+/** The quote the indication was built from. An edited price does not drop it. */
+export function indicationOffer(deal: DeskDeal, offerId: string): DeskOffer | null {
+  const id = offerId.trim();
+  const direct = id ? deal.offers.find((offer) => offer.id === id) ?? null : null;
+  if (direct) return direct;
+  return selectedOffer(deal) ?? recommendedOffer(deal.offers);
+}
+
+/** A price typed into the indication. Keeps the supplier quote linked underneath. */
+export function editedIndicationPrice(text: string): number | null {
+  const match = text.match(/(?:USD|US\$|\$)\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
+  if (!match) return null;
+  const value = Number(match[1].replace(/,/g, ""));
+  if (!Number.isFinite(value) || value <= 0 || value > 100000) return null;
+  return Math.round(value * 100) / 100;
+}
+
+/** When a refreshed quote gets a new id, the chosen supplier stays chosen. */
+export function remapSelectedOffer(previousId: string | null, previous: DeskOffer[] | undefined, incoming: DeskOffer[]): string | null {
+  if (!previousId) return null;
+  if (incoming.some((item) => item.id === previousId)) return previousId;
+  const old = previous?.find((item) => item.id === previousId);
+  if (!old) return previousId;
+  const match =
+    incoming.find((item) => item.supplierName === old.supplierName && item.unitPrice === old.unitPrice) ??
+    incoming.find((item) => item.supplierName === old.supplierName);
+  return match?.id ?? previousId;
+}
+
 /** Lowest shortlisted quote. A recommendation for the desk, never an automatic choice. */
 export function recommendedOffer(offers: DeskOffer[]): DeskOffer | null {
   let best: DeskOffer | null = null;
@@ -742,6 +771,7 @@ export function parseShortlistBody(body: unknown): {
   buyerEmail: string;
   packing: string;
   shipmentWindow: string;
+  specification: string;
   offers: DeskOffer[];
   callbackUrl: string | null;
   currency: string;
@@ -794,6 +824,7 @@ export function parseShortlistBody(body: unknown): {
     buyerEmail: text(buyer.email ?? raw.buyerEmail ?? raw.email, 160),
     packing: text(raw.packing, 80),
     shipmentWindow: text(raw.shipmentWindow ?? raw.shipment_window ?? raw.shipping, 120),
+    specification: text(raw.specification, 160),
     offers,
     callbackUrl: text(raw.callbackUrl ?? raw.resumeUrl ?? raw.waitUrl, 2000) || null,
     currency: text(raw.currency, 8) || offers[0].currency || "USD",

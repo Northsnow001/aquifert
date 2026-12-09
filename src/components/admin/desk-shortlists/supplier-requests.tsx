@@ -3,7 +3,7 @@
 import { useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { emailSupplierRequestAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
+import { emailSupplierRequestAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
 import { answerFor, DOCX_MIME, fieldValue, fileHref, firmOfferGaps, formPath, missingLabels, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import type { DeskDeal, DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -160,7 +160,7 @@ export function SupplierReplyBoard({ deal, offer, onlyExecution = false }: { dea
 function DocumentView({ href, answer }: { href: string; answer: SupplierAnswer }) {
   const name = answer.filename.toLowerCase();
   const pdf = answer.contentType === "application/pdf" || name.endsWith(".pdf");
-  const image = answer.contentType.startsWith("image/");
+  const image = answer.contentType.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(name);
   const docx = answer.contentType === DOCX_MIME || name.endsWith(".docx");
   if (pdf) {
     return <iframe title={answer.filename} src={href} style={{ width: "100%", height: 480, border: "1px solid #e4e2d9", borderRadius: 12, background: "#fff" }} />;
@@ -183,17 +183,10 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
   const href = fileHref(deal.id, offer.id, slot);
   const where = answer.destination === "trade_execution" ? `On Trade execution · ${displayRfqCode(deal.requestId)}` : "On this Trade Negotiation record";
   if (slot === "photos") {
-    return (
-      <section>
-        <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{SLOT_LABEL[slot]}</h3>
-        <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>
-          {where}
-          {answer.destination === "trade_execution" ? <a href={`/admin/desk/execution/${deal.id}`} style={{ marginLeft: 8 }}>Open Trade execution</a> : null}
-        </p>
-        <DocumentView href={href} answer={answer} />
-      </section>
-    );
+    const photos = offer.documents?.photos?.length ? offer.documents.photos : [{ filename: answer.filename, href, receivedAt: answer.at }];
+    return <PhotoStrip title={SLOT_LABEL[slot]} note={where} photos={photos} />;
   }
+  const branded = slot === "coa" || slot === "tds" ? `${href}?brand=aquifert` : "";
   const gaps = slot === "firm_offer" ? firmOfferGaps(deal, answer) : missingLabels(slot, answer);
   const template = SLOT_TEMPLATE[slot];
   return (
@@ -203,7 +196,19 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
         {where}
         {answer.destination === "trade_execution" ? <a href={`/admin/desk/execution/${deal.id}`} style={{ marginLeft: 8 }}>Open Trade execution</a> : null}
       </p>
-      <DocumentView href={href} answer={answer} />
+      {branded ? (
+        <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
+          <div>
+            <p style={eyebrow}>Supplier original</p>
+            <DocumentView href={href} answer={answer} />
+          </div>
+          <div>
+            <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
+            <iframe title="Aquifert copy" src={branded} style={{ width: "100%", height: 480, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
+            {slot === "coa" || slot === "tds" ? <CertificateEdit dealId={deal.id} slot={slot} answer={answer} /> : null}
+          </div>
+        </div>
+      ) : <DocumentView href={href} answer={answer} />}
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: 12 }}>
         <article style={paper}>
           <p style={eyebrow}>Supplier response</p>
@@ -244,6 +249,59 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
         </article>
       </div>
     </section>
+  );
+}
+
+function PhotoStrip({ title, note, photos }: { title: string; note: string; photos: { filename: string; href: string; receivedAt?: string }[] }) {
+  const [index, setIndex] = useState(0);
+  const photo = photos[Math.min(index, photos.length - 1)];
+  return (
+    <section>
+      <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{title}</h3>
+      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{note}</p>
+      {photo ? <DocumentView href={photo.href} answer={{ filename: photo.filename, contentType: "", at: photo.receivedAt || "", round: 1, destination: "close_trade", fields: [], note: "" }} /> : null}
+      {photos.length > 1 ? (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
+          <button type="button" style={btn} onClick={() => setIndex((value) => (value - 1 + photos.length) % photos.length)}>Previous</button>
+          <span style={{ fontSize: 13 }}>{index + 1} of {photos.length}</span>
+          <button type="button" style={btn} onClick={() => setIndex((value) => (value + 1) % photos.length)}>Next</button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function CertificateEdit({ dealId, slot, answer }: { dealId: string; slot: "coa" | "tds"; answer: SupplierAnswer }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [fields, setFields] = useState(answer.fields);
+  if (!open) return <button type="button" style={{ ...btn, marginTop: 8 }} onClick={() => setOpen(true)}>Edit Aquifert copy</button>;
+  return (
+    <form
+      style={{ display: "grid", gap: 8, marginTop: 8 }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        start(async () => {
+          const result = await reviseCertificateAction({ id: dealId, slot, fields });
+          if (!result.ok) {
+            toast.error(result.message);
+            return;
+          }
+          toast.success("Aquifert copy updated.");
+          setOpen(false);
+          router.refresh();
+        });
+      }}
+    >
+      {fields.map((field, index) => (
+        <label key={field.label} style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 700 }}>
+          {field.label}
+          <input value={field.value} onChange={(event) => setFields((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, value: event.target.value } : item))} style={{ minHeight: 34, border: "1px solid #d7dde3", borderRadius: 8, padding: "0 8px" }} />
+        </label>
+      ))}
+      <button type="submit" style={btn} disabled={pending}>{pending ? "Saving…" : "Save Aquifert copy"}</button>
+    </form>
   );
 }
 

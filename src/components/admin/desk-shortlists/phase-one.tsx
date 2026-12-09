@@ -54,6 +54,7 @@ export function PhaseOne({
   template,
   showQuotes = true,
   showThread = true,
+  showFirmOffer = true,
   offerId: offerIdProp,
   onOfferId,
 }: {
@@ -61,6 +62,7 @@ export function PhaseOne({
   template: string;
   showQuotes?: boolean;
   showThread?: boolean;
+  showFirmOffer?: boolean;
   offerId?: string;
   onOfferId?: (offerId: string) => void;
 }) {
@@ -136,13 +138,12 @@ export function PhaseOne({
   };
   const lowest = bestPrice(deal.offers);
   const recommendation = recommendedOffer(deal.offers);
+  const linkedOfferId = offerId || deal.selectedOfferId || recommendation?.id || "";
   const choiceOpen = deal.status !== "closed" && deal.firmOffer?.status !== "sent";
   const who = chosenBy(deal, offer);
 
-  const firmFirst = deal.status !== "waiting_desk";
   return (
     <div className="ds-stack">
-      {firmFirst ? <FirmOffer deal={deal} /> : null}
       <section className="ds-card" style={{ padding: 16 }}>
         <div className="ds-head">
           <div>
@@ -217,14 +218,14 @@ export function PhaseOne({
                 </div>
                 {priced && "error" in priced ? <p style={{ color: "var(--ds-muted)", margin: 0 }}>{priced.error}</p> : null}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button type="button" className="ds-btn" disabled={pending || !draft.trim() || !offer || offer.shortlisted === false} onClick={() => start(async () => {
-                    const result = await confirmIndicationAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
+                  <button type="button" className="ds-btn" disabled={pending || !draft.trim() || !linkedOfferId} onClick={() => start(async () => {
+                    const result = await confirmIndicationAction({ id: deal.id, offerId: linkedOfferId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
                     if (!result.ok) { toast.error(result.message); return; }
                     toast.success("Indication sent.");
                     router.refresh();
                   })}>Send indication</button>
                   <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || !draft.trim()} onClick={() => start(async () => {
-                    const result = await saveIndicationDraftAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
+                    const result = await saveIndicationDraftAction({ id: deal.id, offerId: linkedOfferId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
                     if (!result.ok) { toast.error(result.message); return; }
                     toast.success("Draft saved.");
                     router.refresh();
@@ -246,7 +247,7 @@ export function PhaseOne({
           <table>
             <thead>
               <tr>
-                <th>SUPPLIER</th><th>PRICE / MT</th><th>VS BEST</th><th>QUANTITY</th><th>CHANNEL</th><th>RECEIVED</th><th>DOCUMENTS</th><th>SHORTLIST</th>
+                <th>SUPPLIER</th><th>PRODUCT</th><th>PRODUCT TYPE</th><th>PRICE / MT</th><th>VS BEST</th><th>QUANTITY</th><th>CHANNEL</th><th>RECEIVED</th><th>DOCUMENTS</th><th>SHORTLIST</th>
               </tr>
             </thead>
             <tbody>
@@ -256,6 +257,8 @@ export function PhaseOne({
                 return (
                   <tr key={item.id} className={openId === item.id ? "ds-open" : undefined} onClick={() => setOpenId(openId === item.id ? null : item.id)} style={{ cursor: "pointer" }}>
                     <td><strong>{item.supplierName}</strong>{item.id === offerId ? <div style={{ fontSize: 12, color: "var(--ds-blue)" }}>Selected</div> : null}</td>
+                    <td>{item.product || deal.product || "—"}</td>
+                    <td>{deal.specification || "—"}</td>
                     <td className="ds-mono">{money(item.unitPrice, item.currency)}</td>
                     <td>{gap}</td>
                     <td>{item.quantityMt ?? deal.quantityMt ?? "—"} MT</td>
@@ -289,7 +292,7 @@ export function PhaseOne({
         })()}
       </section> : null}
 
-      {firmFirst ? null : <FirmOffer deal={deal} />}
+      {showFirmOffer ? <FirmOffer deal={deal} /> : null}
       {showThread ? <BuyerThread deal={deal} /> : null}
     </div>
   );
@@ -354,6 +357,10 @@ function letterFrom(order: NonNullable<ReturnType<typeof firmOfferDraftFromDeal>
   return firmOfferLetterMarkdown({ order: next, note });
 }
 
+export function NegotiationFirmOffer({ deal }: { deal: DeskDeal }) {
+  return <FirmOffer deal={deal} />;
+}
+
 function FirmOffer({ deal }: { deal: DeskDeal }) {
   const order = firmOfferDraftFromDeal(deal);
   const router = useRouter();
@@ -409,7 +416,11 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
       <h2>Firm offer</h2>
       <p style={{ color: "var(--ds-muted)", marginTop: 4 }}>Send this to the buyer. Supplier name and cost stay off it.</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-        <button type="button" className="ds-btn" disabled={pending || closed} onClick={() => run(() => sendFirmOfferToBuyerAction({ id: deal.id, values, subject, note, body }), "Firm offer sent.")}>Send firm offer</button>
+        <button type="button" className="ds-btn" disabled={pending || closed} onClick={() => {
+          const who = values.buyerEmail.trim() || values.buyerName.trim() || deal.buyerName || "the buyer";
+          if (!window.confirm(`Send the firm offer to ${who}? This is a firm offer. It is not sent until you confirm.`)) return;
+          run(() => sendFirmOfferToBuyerAction({ id: deal.id, values, subject, note, body }), "Firm offer sent.");
+        }}>Send firm offer</button>
         <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => saveFirmOfferDraftAction({ id: deal.id, values }), "Firm offer saved.")}>Save offer</button>
         <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => saveFirmEmailAction({ id: deal.id, subject, note, body }), "Email draft saved.")}>Save email draft</button>
         <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => sendFirmOfferDraftToMeAction({ id: deal.id, values, subject, note, body }), "Draft emailed to you.")}>Send to my email</button>

@@ -17,7 +17,7 @@ import { btnPrimary, btnSecondary, input, label, textarea } from "@/components/a
 import { SupplierRequests } from "@/components/admin/desk-shortlists/supplier-requests";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { indicationDraftText } from "@/lib/desk-hitl/gates";
-import { applyMargin } from "@/lib/desk-hitl/logic";
+import { applyMargin, recommendedOffer } from "@/lib/desk-hitl/logic";
 import type { BuyerPlan, DeskDeal, DeskOffer, OfferChannel } from "@/lib/desk-hitl/types";
 
 const money = (n: number, currency: string) => `${currency} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -53,6 +53,7 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
   const [plan, setPlan] = useState<BuyerPlan>(deal.buyerPlan ?? "aq_one");
   const [pending, start] = useTransition();
   const offer = deal.offers.find((item) => item.id === offerId) ?? null;
+  const linkedOfferId = offerId || deal.selectedOfferId || recommendedOffer(deal.offers)?.id || "";
   const priced = offer && !zero ? applyMargin(offer.unitPrice, margin.trim() === "" ? null : Number(margin), perMt.trim() === "" ? null : Number(perMt)) : null;
   const preview = priced && !("error" in priced) ? priced.buyerPrice : zero && offer ? offer.unitPrice : null;
   const priceText = preview != null && offer ? money(preview, offer.currency) : "";
@@ -115,7 +116,7 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
             <h2 className="text-[14px] font-semibold text-ink">Supplier quotes</h2>
-            <p className="text-[12.5px] text-mid">{`${deal.offers.length} ${deal.offers.length === 1 ? "quote" : "quotes"} on ${displayRfqCode(deal.requestId)}. The first three start on the shortlist. You can add or remove any of them.`}</p>
+            <p className="text-[12.5px] text-mid">{`${deal.offers.length} ${deal.offers.length === 1 ? "quote" : "quotes"} on ${displayRfqCode(deal.requestId)}. Every quote is listed. The first three start on the shortlist, and you can add or remove any of them.`}</p>
           </div>
           <label className="text-[12px] font-semibold text-mid">
             Buyer plan
@@ -150,6 +151,7 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
               <tr>
                 <th className="px-3 py-2 font-semibold">Supplier</th>
                 <th className="px-3 py-2 font-semibold">Product</th>
+                <th className="px-3 py-2 font-semibold">Product type</th>
                 <th className="px-3 py-2 font-semibold">Quantity</th>
                 <th className="px-3 py-2 font-semibold">Price</th>
                 <th className="px-3 py-2 font-semibold">Enquiry ID</th>
@@ -259,7 +261,7 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
                   disabled={pending || !draft.trim()}
                   onClick={() => {
                     start(async () => {
-                      const result = await saveIndicationDraftAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
+                      const result = await saveIndicationDraftAction({ id: deal.id, offerId: linkedOfferId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
                       if (!result.ok) {
                         toast.error(result.message);
                         return;
@@ -274,10 +276,10 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
                 <button
                   type="button"
                   className={btnPrimary}
-                  disabled={pending || !draft.trim() || !offer || offer.shortlisted === false}
+                  disabled={pending || !draft.trim() || !linkedOfferId}
                   onClick={() => {
                     start(async () => {
-                      const result = await confirmIndicationAction({ id: deal.id, offerId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
+                      const result = await confirmIndicationAction({ id: deal.id, offerId: linkedOfferId, marginPct: margin.trim() === "" ? null : Number(margin), marginPerMt: perMt.trim() === "" ? null : Number(perMt), text: draft });
                       if (!result.ok) {
                         toast.error(result.message);
                         return;
@@ -345,6 +347,7 @@ function QuoteRows({
           </button>
         </td>
         <td className="px-3 py-2 text-mid">{item.product || deal.product}</td>
+        <td className="px-3 py-2 text-mid">{deal.specification || "—"}</td>
         <td className="px-3 py-2 text-mid">{item.quantityMt ?? deal.quantityMt ?? "—"}</td>
         <td className="px-3 py-2 font-mono text-ink">{money(item.unitPrice, item.currency)}</td>
         <td className="px-3 py-2 font-mono text-[12px] text-mid">{displayRfqCode(deal.requestId)}</td>

@@ -10,7 +10,7 @@ type Slot = QualitySlot | "firm_offer";
 const HINT: Record<Slot, string> = {
   coa: "The laboratory certificate for this cargo.",
   tds: "The technical specification for the product.",
-  photos: "A clear photo of the product, the packing and the label.",
+  photos: "Photos of the product, the packing and the label. You can choose more than one.",
   firm_offer: "Your firm price and terms, with the offer file attached.",
 };
 
@@ -24,7 +24,7 @@ const ACCEPT: Record<Slot, string> = {
 const FILE_HINT: Record<Slot, string> = {
   coa: "PDF or Word (.docx), up to 4 MB",
   tds: "PDF or Word (.docx), up to 4 MB",
-  photos: "Image or PDF, up to 4 MB",
+  photos: "Images or PDFs, up to 4 MB each",
   firm_offer: "PDF or image, up to 4 MB",
 };
 
@@ -86,6 +86,7 @@ export function SupplierForm({
   const [note, setNote] = useState("");
   const [done, setDone] = useState<string[] | null>(null);
   const [picked, setPicked] = useState<Partial<Record<Slot, { file: File; url: string | null }>>>({});
+  const [photos, setPhotos] = useState<{ file: File; url: string | null }[]>([]);
   const previewUrls = useRef<string[]>([]);
   const slots: Slot[] = kind === "quality" ? ["coa", "tds", "photos"] : ["firm_offer"];
 
@@ -160,20 +161,34 @@ export function SupplierForm({
             </div>
           </div>
           <label className="mt-4 flex cursor-pointer flex-col items-center rounded-xl border border-dashed border-line-strong bg-white px-4 py-5 text-center">
-            <span className="text-sm font-bold text-navy-800">{chosen ? "Replace the file" : "Choose a file"}</span>
-            <span className="mt-1 text-xs text-ink-subtle">{chosen?.file.name || FILE_HINT[slot]}</span>
+            <span className="text-sm font-bold text-navy-800">{slot === "photos" ? (photos.length ? "Choose different photos" : "Choose photos") : chosen ? "Replace the file" : "Choose a file"}</span>
+            <span className="mt-1 text-xs text-ink-subtle">{slot === "photos" ? (photos.length ? `${photos.length} selected` : FILE_HINT[slot]) : chosen?.file.name || FILE_HINT[slot]}</span>
             <input
               name={slot}
               type="file"
+              multiple={slot === "photos"}
               accept={ACCEPT[slot]}
               className="mt-3 max-w-full text-xs text-ink-2 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-navy-800"
-              onChange={(event) => chooseFile(slot, event.target.files?.[0] ?? null)}
+              onChange={(event) => {
+                if (slot !== "photos") {
+                  chooseFile(slot, event.target.files?.[0] ?? null);
+                  return;
+                }
+                const next = [...(event.target.files ?? [])].map((file) => {
+                  const url = isDocx(file) ? null : URL.createObjectURL(file);
+                  if (url) previewUrls.current.push(url);
+                  return { file, url };
+                });
+                setPhotos(next);
+              }}
             />
           </label>
           {slot === "photos" ? (
-            chosen ? (
-              <div className="mt-4">
-                <DocumentPreview file={chosen.file} url={chosen.url} />
+            photos.length ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {photos.map((item) => (
+                  <DocumentPreview key={item.file.name + item.file.size} file={item.file} url={item.url} />
+                ))}
               </div>
             ) : null
           ) : (

@@ -193,9 +193,13 @@ export type TradeRfqAsk = {
   error: string;
   sentAt: string | null;
   unitPrice: number | null;
+  quantityMt?: number | null;
   incoterm: string;
   loadPort: string;
   quoteAt: string | null;
+  product?: string;
+  productType?: string;
+  channel?: string;
 };
 
 export type TradeRfqActivity = {

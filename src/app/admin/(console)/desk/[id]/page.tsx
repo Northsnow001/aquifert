@@ -27,8 +27,7 @@ export default async function DeskDealPage({ params, searchParams }: { params: P
     deal = (await getDeskDeal(id)) || deal;
   }
   const messagingBuyer = conversation === "buyer";
-  const legacyNegotiation = Boolean(deal.mattThread && deal.status === "negotiating") && !messagingBuyer;
-  if ((tradeFlags().closeTrade && !legacyNegotiation) || messagingBuyer) {
+  if (tradeFlags().closeTrade || messagingBuyer) {
     const [steps, audits, ids] = await Promise.all([stepsFor(deal.id), auditFor(deal.id), executionIds()]);
     return (
       <DeskShortlistsShell>

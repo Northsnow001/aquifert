@@ -6,7 +6,7 @@ import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/rec
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
 import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
-import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
+import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, editedIndicationPrice, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { looksLikeProductGrade } from "@/lib/whatsapp/rfq-collect-logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
@@ -255,6 +255,7 @@ export async function upsertShortlist(body: unknown): Promise<DeskDeal | { error
   const id = dealIdFor(parsed.requestId);
   const existing = await getRecord(DESK_DEALS, id);
   const at = existing?.at ?? now();
+  const offers = mergeOffers(parsed.offers, existing?.offers);
   const deal: DeskDeal = {
     id,
     at,
@@ -272,11 +273,12 @@ export async function upsertShortlist(body: unknown): Promise<DeskDeal | { error
     buyerPlan: existing?.buyerPlan ?? "aq_one",
     packing: existing?.packing || parsed.packing,
     shipmentWindow: existing?.shipmentWindow || parsed.shipmentWindow,
-    offers: mergeOffers(parsed.offers, existing?.offers),
+    specification: existing?.specification || parsed.specification,
+    offers,
     indicationDraft: existing?.indicationDraft ?? null,
     firmEmail: existing?.firmEmail ?? null,
     sends: existing?.sends ?? [],
-    selectedOfferId: existing?.selectedOfferId ?? null,
+    selectedOfferId: remapSelectedOffer(existing?.selectedOfferId ?? null, existing?.offers, offers),
     marginPct: existing?.marginPct ?? null,
     buyerPrice: existing?.buyerPrice ?? null,
     currency: parsed.currency,
@@ -354,14 +356,17 @@ export async function confirmIndication(input: {
   if (!deal) return { error: "That shortlist was not found." };
   if (deal.status === "closed") return { error: "This request is closed." };
   if (deal.status === "firm_interest") return { error: "This deal is already firm interest." };
-  const offer = deal.offers.find((item) => item.id === input.offerId);
+  const offer = indicationOffer(deal, input.offerId);
   if (!offer) return { error: "Choose a supplier quote." };
   if (offer.shortlisted === false) return { error: "Add this supplier to the shortlist before sending an indication." };
   if (deal.buyerPlan === "aq_zero") return { error: "AQ Zero skips the indication. Continue to the firm offer instead." };
   const priced = applyMargin(offer.unitPrice, input.marginPct, input.marginPerMt ?? null);
-  if ("error" in priced) return { error: priced.error };
+  const edited = editedIndicationPrice(input.text ?? "");
+  if ("error" in priced && edited == null) return { error: priced.error };
 
-  const buyerPrice = priced.buyerPrice;
+  const buyerPrice = edited ?? ("error" in priced ? offer.unitPrice : priced.buyerPrice);
+  const marginPct = "error" in priced ? deal.marginPct : priced.marginPct;
+  const marginPerMt = "error" in priced ? deal.marginPerMt ?? null : priced.marginPerMt;
   const terms = deal.packing && deal.shipmentWindow ? {} : await termsFromRfq(deal.requestId);
   const packing = deal.packing || terms.packing || deal.execution?.packing || "";
   const shipmentWindow = deal.shipmentWindow || terms.shipmentWindow || deal.execution?.shipmentWindow || "";
@@ -369,8 +374,8 @@ export async function confirmIndication(input: {
     ...deal,
     status: "indication_sent",
     selectedOfferId: offer.id,
-    marginPct: priced.marginPct,
-    marginPerMt: priced.marginPerMt,
+    marginPct,
+    marginPerMt,
     buyerPrice,
     currency: offer.currency || deal.currency,
     firmOffer: withSelectedBuyerPrice(deal.firmOffer, buyerPrice),
@@ -383,7 +388,7 @@ export async function confirmIndication(input: {
       message({
         from: "system",
         channel: "app",
-        text: `${input.actor || "Desk"} chose ${offer.supplierName} at ${offer.currency} ${offer.unitPrice}/MT ${priced.marginPerMt != null ? `+ ${offer.currency} ${priced.marginPerMt}/MT` : `+ ${priced.marginPct}%`} → buyer ${offer.currency} ${buyerPrice}/MT.`,
+        text: `${input.actor || "Desk"} chose ${offer.supplierName} at ${offer.currency} ${offer.unitPrice}/MT ${marginPerMt != null ? `+ ${offer.currency} ${marginPerMt}/MT` : marginPct != null ? `+ ${marginPct}%` : ""} → buyer ${offer.currency} ${buyerPrice}/MT.`,
       }),
     ],
   };
@@ -399,8 +404,8 @@ export async function confirmIndication(input: {
     selected_supplier: offer.supplierName,
     supplier_unit_price: offer.unitPrice,
     buyer_unit_price: buyerPrice,
-    margin_pct: priced.marginPct,
-    margin_per_mt: priced.marginPerMt,
+    margin_pct: marginPct,
+    margin_per_mt: marginPerMt,
   });
   await notifyIndication(saved.callbackUrl, {
     event: "indication_ready",
@@ -668,16 +673,7 @@ export async function recordBuyerInbound(input: {
       await save({ ...row, newEnquiry: null });
     }
     const exec = await seededExecution(deal);
-    const ask = firmOfferNextAsk(exec, deal, lastDeskText(deal));
-    const outbound = deliver
-      ? message({
-          from: "desk",
-          channel: "whatsapp",
-          text: ask.text,
-          outboundStatus: "queued",
-        })
-      : null;
-    const saved = (await save({
+    const agreed = (await save({
       ...deal,
       status: "firm_interest",
       firmInterestAt: now(),
@@ -689,13 +685,11 @@ export async function recordBuyerInbound(input: {
         message({
           from: "system",
           channel: "app",
-          text: exec.packing
-            ? `Buyer agreed. Packing already on file (${exec.packing}). The firm-offer agent collects the remaining terms.`
-            : "Buyer agreed. The firm-offer agent collects the remaining terms.",
+          text: "Buyer accepted the price. The firm offer is sent now. Other terms can be agreed afterwards.",
         }),
-        ...(outbound ? [outbound] : []),
       ]),
     }))!;
+    const saved = await sendAcceptedFirmOffer(agreed);
     await syncRfqStatus(saved.requestId, "firm_interest", {
       buyer_unit_price: saved.buyerPrice,
       selected_supplier: selectedOffer(saved)?.supplierName || "",
@@ -714,8 +708,7 @@ export async function recordBuyerInbound(input: {
         }),
       )
       .catch(() => undefined);
-    if (!deliver || !outbound) return saved;
-    return deliverDeskLines(saved, [outbound.id], undefined, phone || saved.buyerPhone);
+    return saved;
   }
 
   const next: DeskDeal = {
@@ -724,6 +717,51 @@ export async function recordBuyerInbound(input: {
     messages: [...deal.messages, inbound],
   };
   return (await save(next))!;
+}
+
+async function sendAcceptedFirmOffer(deal: DeskDeal): Promise<DeskDeal> {
+  const { firmOfferDraftFromDeal } = await import("@/lib/firm-order/from-deal");
+  const base = firmOfferDraftFromDeal(deal);
+  if (!base || deal.buyerPrice == null) return deal;
+  const { valuesFromPi } = await import("@/lib/desk-hitl/pi");
+  const drafted = await saveFirmOfferDraft(deal.id, valuesFromPi(base), "Desk");
+  if ("error" in drafted || !drafted.firmOffer?.order) return "error" in drafted ? deal : drafted;
+  const to = drafted.buyerEmail?.trim() || drafted.firmOffer.order.buyer.email?.trim() || "";
+  if (!to.includes("@")) {
+    return (
+      (await save({
+        ...drafted,
+        messages: [
+          ...drafted.messages,
+          message({ from: "system", channel: "app", text: "The firm offer is ready. Add the buyer email on the trade, then send it." }),
+        ],
+      })) ?? drafted
+    );
+  }
+  const { firmOfferEmailDocument } = await import("@/lib/firm-order/offer-email");
+  const { firmOfferSubject } = await import("@/lib/desk-hitl/gates");
+  const { sendEmail } = await import("@/lib/mailer");
+  const { getDeskSettings } = await import("@/lib/desk-settings/store");
+  const letter = firmOfferEmailDocument({ order: drafted.firmOffer.order, note: "" });
+  const subject = firmOfferSubject(drafted);
+  const settings = await getDeskSettings();
+  const mailed = await sendEmail(
+    { kind: "firm-offer-buyer", to, subject, text: letter.text, html: letter.html },
+    settings.delivery,
+  );
+  if (mailed.status !== "sent") {
+    return (
+      (await save({
+        ...drafted,
+        messages: [
+          ...drafted.messages,
+          message({ from: "system", channel: "app", text: `Buyer accepted the price. The firm offer email was ${mailed.status}.` }),
+        ],
+      })) ?? drafted
+    );
+  }
+  const sent = await markFirmOfferSent(drafted.id, to, "Desk");
+  return "error" in sent ? drafted : sent;
 }
 
 async function supplierEmailFor(name: string) {
@@ -1863,22 +1901,26 @@ export async function saveIndicationDraft(input: { id: string; offerId: string; 
   const deal = await loadDeal(input.id);
   if (!deal) return { error: "That shortlist was not found." };
   if (deal.status !== "waiting_desk") return { error: "The indication has already been sent." };
-  const offer = deal.offers.find((item) => item.id === input.offerId);
+  const offer = indicationOffer(deal, input.offerId);
   if (!offer) return { error: "Choose a supplier quote." };
   const text = input.text.trim();
   if (!text) return { error: "Write the indication before saving it." };
   const priced = applyMargin(offer.unitPrice, input.marginPct, input.marginPerMt ?? null);
-  if ("error" in priced) return { error: priced.error };
+  const edited = editedIndicationPrice(text);
+  if ("error" in priced && edited == null) return { error: priced.error };
+  const buyerPrice = edited ?? ("error" in priced ? offer.unitPrice : priced.buyerPrice);
+  const marginPct = "error" in priced ? deal.marginPct : priced.marginPct;
+  const marginPerMt = "error" in priced ? deal.marginPerMt ?? null : priced.marginPerMt;
   const saved = await save({
     ...deal,
     selectedOfferId: offer.id,
-    marginPct: priced.marginPct,
-    marginPerMt: priced.marginPerMt,
-    buyerPrice: priced.buyerPrice,
+    marginPct,
+    marginPerMt,
+    buyerPrice,
     currency: offer.currency || deal.currency,
-    firmOffer: withSelectedBuyerPrice(deal.firmOffer, priced.buyerPrice),
-    pi: withSelectedBuyerPrice(deal.pi, priced.buyerPrice),
-    salesContract: withSelectedBuyerPrice(deal.salesContract, priced.buyerPrice),
+    firmOffer: withSelectedBuyerPrice(deal.firmOffer, buyerPrice),
+    pi: withSelectedBuyerPrice(deal.pi, buyerPrice),
+    salesContract: withSelectedBuyerPrice(deal.salesContract, buyerPrice),
     indicationDraft: { text, savedAt: now(), savedBy: input.actor || "Desk" },
   });
   return saved ?? { error: "Could not save the draft." };

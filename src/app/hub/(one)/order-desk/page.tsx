@@ -42,7 +42,7 @@ export default async function OrderDeskPage({ searchParams }: { searchParams: Pr
           admin={isAdminUser(user)}
           success={settings.zero.success}
           registered={registration ? zeroSummary(registration) : null}
-          compare={modules && allowances ? <ComparePlans plan={user?.plan ?? null} allowances={allowances} access={modules.access} /> : null}
+          compare={modules && allowances ? <ComparePlans plan={user?.plan ?? null} allowances={allowances} access={modules.access} title={heading.compare.title} sub={heading.compare.sub} /> : null}
           copy={heading.waitlist}
         />
       ) : (

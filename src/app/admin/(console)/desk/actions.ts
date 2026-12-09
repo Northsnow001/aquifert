@@ -174,6 +174,24 @@ export async function emailSupplierRequestAction(input: { id: string; offerId: s
 
 const BUYER_QUALITY = ["coa", "tds", "photos"] as const;
 
+export async function reviseCertificateAction(input: {
+  id: string;
+  slot: "coa" | "tds";
+  fields: { label: string; value: string }[];
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  const user = await requireAdmin();
+  const { reviseCertificate } = await import("@/lib/desk-hitl/supplier-intake-store");
+  const result = await reviseCertificate({
+    id: String(input.id ?? "").trim(),
+    slot: input.slot,
+    fields: Array.isArray(input.fields) ? input.fields : [],
+    actor: user.name || user.email || "Desk",
+  });
+  if ("error" in result) return { ok: false, message: result.error };
+  refreshDeal(String(input.id ?? "").trim());
+  return { ok: true };
+}
+
 export async function sendQualityToBuyerAction(input: {
   id: string;
   offerId: string;
@@ -199,13 +217,26 @@ export async function sendQualityToBuyerAction(input: {
       missing.push(label);
       continue;
     }
-    const bytes = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename });
-    if (!bytes) {
-      missing.push(label);
+    if (slot === "photos") {
+      const photos = offer.documents?.photos ?? [];
+      if (photos.length === 0) {
+        missing.push(label);
+        continue;
+      }
+      for (const photo of photos) {
+        const bytes = await readLibraryFile({ id: photo.fileId || intakeFileId(offer.id, slot), storedName: photo.filename });
+        if (!bytes) continue;
+        attachments.push({ filename: photo.filename, content: bytes, contentType: photo.filename.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg" });
+      }
+      if (!attachments.some((file) => photos.some((photo) => photo.filename === file.filename))) missing.push(label);
       continue;
     }
-    const ext = (answer.filename.split(".").pop() || "pdf").replace(/[^\w]/g, "").slice(0, 8) || "pdf";
-    attachments.push({ filename: `${label}.${ext}`, content: bytes, contentType: answer.contentType || "application/octet-stream" });
+    const bytes = await readLibraryFile({ id: `cert-copy-${deal.id}-${slot === "coa" ? "COA" : "TDS"}`, storedName: `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf` });
+    if (!bytes) {
+      missing.push(`${label} Aquifert copy`);
+      continue;
+    }
+    attachments.push({ filename: `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`, content: bytes, contentType: "application/pdf" });
   }
   if (missing.length) return { ok: false, message: `${missing.join(", ")} ${missing.length === 1 ? "has" : "have"} not come back on the form yet.` };
   const labels = slots.map((slot) => SLOT_LABEL[slot]);

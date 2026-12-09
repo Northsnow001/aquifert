@@ -45,6 +45,8 @@ describe("pickDeskShortlist", () => {
       picked.offers.map((row) => row.supplierId),
       ["a", "b", "c"],
     );
+    assert.equal(picked.allOffers.length, 5);
+    assert.deepEqual(picked.allOffers.map((row) => row.supplierId), ["a", "a", "b", "c", "d"]);
   });
 
   test("after 24 hours sends whatever unique quotes we have", () => {

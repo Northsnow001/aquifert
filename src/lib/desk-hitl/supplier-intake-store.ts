@@ -7,7 +7,7 @@ import { putLibraryFile, readLibraryFile } from "@/lib/data/files";
 import type { DeskDeal, DeskMessage, DeskOffer, SupplierAnswer, SupplierRequestLink } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { brandedHtml, brandedText, type EmailBlock } from "@/lib/email/brand";
-import { FORM_SLOT_LABEL, formPath, SLOT_LABEL, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadTypeError, type IntakeKind, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { answerFor, FORM_SLOT_LABEL, formPath, SLOT_LABEL, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadTypeError, type IntakeKind, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 
 const now = () => new Date().toISOString();
 const idOf = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -241,7 +241,8 @@ export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok:
   if (!request) return { error: "This link is no longer active." };
   const destination = request.round === 2 ? "trade_execution" : "close_trade";
   const filename = input.filename.replace(/[^\w.\- ()&]+/g, "_").slice(0, 80) || `document.${FILE_TYPES[contentType]}`;
-  await putLibraryFile(intakeFileId(offer.id, input.slot), filename, input.bytes, contentType);
+  const photoId = input.slot === "photos" ? `supply-${offer.id}-photos-${Date.now().toString(36)}` : intakeFileId(offer.id, input.slot);
+  await putLibraryFile(photoId, filename, input.bytes, contentType);
   const answer: SupplierAnswer = {
     at: now(),
     round: request.round,
@@ -251,14 +252,16 @@ export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok:
     fields: cleanFields(input.fields),
     note: input.note.trim().slice(0, 800),
   };
-  const href = `/admin/desk/${deal.id}/supply-file/${offer.id}/${input.slot === "firm_offer" ? "firm-offer" : input.slot}`;
-  const doc = { filename, href, receivedAt: answer.at };
+  const href = input.slot === "photos"
+    ? `/admin/desk/${deal.id}/supply-file/${offer.id}/photos?file=${encodeURIComponent(photoId)}`
+    : `/admin/desk/${deal.id}/supply-file/${offer.id}/${input.slot === "firm_offer" ? "firm-offer" : input.slot}`;
+  const doc = { filename, href, receivedAt: answer.at, fileId: photoId };
   const offers = patchOffer(deal, offer.id, (item) => {
     if (input.slot === "firm_offer") {
       return { ...item, firmOfferAnswer: answer, documents: { ...(item.documents ?? {}), firmOffer: doc } };
     }
     const documents = { ...(item.documents ?? {}) };
-    if (input.slot === "photos") documents.photos = [...(documents.photos ?? []).filter((file) => file.href !== href), doc];
+    if (input.slot === "photos") documents.photos = [...(documents.photos ?? []), doc];
     else documents[input.slot] = doc;
     return {
       ...item,
@@ -277,11 +280,31 @@ export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok:
     ],
   });
   if (!saved) return { error: "The file was stored, but the trade could not be updated." };
-  if (destination === "trade_execution") {
-    if (input.slot === "coa" || input.slot === "tds") await mirrorToExecution(saved, answer, input.bytes, input.slot === "coa" ? "COA" : "TDS");
-    await settleSupplierTrade(saved);
-  }
+  if (input.slot === "coa" || input.slot === "tds") await mirrorToExecution(saved, answer, input.bytes, input.slot === "coa" ? "COA" : "TDS");
+  await rememberOnSupplier(saved, offer, input.slot, photoId, filename);
+  if (destination === "trade_execution") await settleSupplierTrade(saved);
   return { ok: true };
+}
+
+export async function reviseCertificate(input: { id: string; slot: "coa" | "tds"; fields: { label: string; value: string }[]; actor: string }): Promise<{ ok: true } | { error: string }> {
+  const deal = await getRecord(DESK_DEALS, input.id);
+  if (!deal) return { error: "That trade was not found." };
+  const offer = deal.offers.find((item) => answerFor(item, input.slot));
+  const current = offer ? answerFor(offer, input.slot) : null;
+  if (!offer || !current) return { error: "Upload the supplier file before editing the Aquifert copy." };
+  const answer = { ...current, fields: cleanFields(input.fields) };
+  const offers = patchOffer(deal, offer.id, (item) => ({
+    ...item,
+    qualityAnswers: { ...(item.qualityAnswers ?? {}), [input.slot]: answer },
+  }));
+  const saved = await save({
+    ...deal,
+    offers,
+    messages: [...deal.messages, message(`${input.actor} edited the Aquifert ${SLOT_LABEL[input.slot]} copy. The supplier original was left as uploaded.`)],
+  });
+  if (!saved) return { error: "The copy could not be saved." };
+  await mirrorToExecution(saved, answer, new Uint8Array(), input.slot === "coa" ? "COA" : "TDS");
+  return { ok: true as const };
 }
 
 function qualityUploaded(offer: DeskOffer) {
@@ -345,6 +368,30 @@ export async function settleSupplierTrades(deals: DeskDeal[]) {
   return next;
 }
 
+async function rememberOnSupplier(deal: DeskDeal, offer: DeskOffer, slot: QualitySlot | "firm_offer", fileId: string, filename: string) {
+  try {
+    const { listTradeSuppliers } = await import("@/lib/trade/store");
+    const { dataClient, databaseError } = await import("@/lib/data/db");
+    const email = offer.supplierEmail?.trim().toLowerCase() || "";
+    const name = offer.supplierName.trim().toLowerCase();
+    const rows = await listTradeSuppliers();
+    const row = rows.find((item) => email && item.email.trim().toLowerCase() === email) ?? rows.find((item) => name && item.companyName.trim().toLowerCase() === name);
+    if (!row?.id) return;
+    const db = dataClient();
+    if (!db) return;
+    const { data, error } = await db.from("trade_suppliers").select("extras").eq("id", row.id).maybeSingle();
+    if (error) throw databaseError("read supplier documents", error);
+    const extras = { ...((data?.extras as Record<string, unknown> | null) ?? {}) };
+    const current = Array.isArray(extras.library) ? extras.library : [];
+    const entry = { kind: slot, fileId, filename, requestId: deal.requestId, at: now() };
+    extras.library = [...current.filter((item) => !item || typeof item !== "object" || (item as { fileId?: string }).fileId !== fileId), entry];
+    const saved = await db.from("trade_suppliers").update({ extras }).eq("id", row.id);
+    if (saved.error) throw databaseError("save supplier documents", saved.error);
+  } catch (error) {
+    console.error("[desk] supplier library", error);
+  }
+}
+
 async function mirrorToExecution(deal: DeskDeal, answer: SupplierAnswer, bytes: Uint8Array, type: "COA" | "TDS") {
   try {
     const { buildCertificatePdf } = await import("@/lib/trade-execution/certificate-pdf");
@@ -359,7 +406,7 @@ async function mirrorToExecution(deal: DeskDeal, answer: SupplierAnswer, bytes: 
     };
     const rules = normaliseRules([]);
     const copy = await buildCertificatePdf({ type, reference: deal.requestId, rules, extracted });
-    await putLibraryFile(`cert-original-${deal.id}-${type}`, answer.filename, bytes, answer.contentType);
+    if (bytes.length) await putLibraryFile(`cert-original-${deal.id}-${type}`, answer.filename, bytes, answer.contentType);
     await putLibraryFile(`cert-copy-${deal.id}-${type}`, `aquifert-${type}.pdf`, copy, "application/pdf");
     await saveCertificate({
       deal_id: deal.id,

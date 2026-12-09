@@ -13,6 +13,7 @@ import { isTier, TIER_LABEL, type MembershipOffer } from "@/lib/aq-modules/membe
 import { myMembershipRequests } from "@/lib/aq-modules/members";
 import { MODULES, PLAN_LABEL } from "@/lib/aq-modules/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
+import { getSiteContent } from "@/lib/site-content/store";
 import { findZeroRegistration } from "@/lib/zero-interest";
 import { zeroSummary } from "@/lib/zero-types";
 
@@ -25,35 +26,10 @@ const STATUS_COPY = {
   done: { label: "Done", body: "This request is complete." },
 };
 
-const FAQ = [
-  {
-    q: "How do I change my plan?",
-    a: "Select a plan above and send the request. The desk confirms the details by email and moves your account, usually the same working day.",
-  },
-  {
-    q: "Which membership tier fits me?",
-    a: "Tiers follow the tonnage you buy through the desk each month: AQ Zero Sprout covers up to 200 tonnes, AQ Zero Harvest 201 to 600 tonnes, and AQ Zero Scale has no limit. If you outgrow your tier, the desk suggests the next one.",
-  },
-  {
-    q: "What is the difference between AQ Analytics and AQ ZERO?",
-    a: "AQ Analytics is for analysis and licensed market data, with no physical trading. AQ Zero Sprout, AQ Zero Harvest and AQ Zero Scale are AQ ZERO memberships: one flat fee replaces the margin on every quote, and every AQ Analytics module is included.",
-  },
-  {
-    q: "When does a new plan take effect?",
-    a: "As soon as Stripe confirms the payment. New modules unlock the next time you open a page.",
-  },
-  {
-    q: "When do allowances reset?",
-    a: "Monthly allowances such as nitrogen reports, calculator runs and Aquibot questions reset on the 1st of each month. Reading the Telex, analysis and free library reports is never metered.",
-  },
-  {
-    q: "How am I billed?",
-    a: "You pay by card on Stripe. The plan opens as soon as the payment succeeds. Billing shows the subscription invoice, the payment history and cancellation. The card itself is updated in Stripe's portal.",
-  },
-];
-
 export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ plan?: string; tier?: string; from?: string; billing?: string }> }) {
-  const [{ plan: planParam, tier: tierParam, from, billing }, { user, admin, modules, can }] = await Promise.all([searchParams, getHubAccess()]);
+  const [{ plan: planParam, tier: tierParam, from, billing }, { user, admin, modules, can }, site] = await Promise.all([searchParams, getHubAccess(), getSiteContent()]);
+  const copy = site.accountMembership;
+  const FAQ = copy.faq.items;
   const [allowances, requests, settings, registration] = await Promise.all([
     planAllowances(modules),
     myMembershipRequests(user),
@@ -130,11 +106,11 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-5">
-        <ComparePlans plan={user.plan} allowances={allowances} access={modules.access} className="lg:col-span-3" />
+        <ComparePlans plan={user.plan} allowances={allowances} access={modules.access} className="lg:col-span-3" title={copy.compare.title} sub={copy.compare.sub} />
 
         <section className="lg:col-span-2" aria-labelledby="faq-title">
           <h2 id="faq-title" className="mb-3 text-[17px] font-semibold text-ink">
-            Questions
+            {copy.faq.title || "Questions"}
           </h2>
           <div className="flex flex-col gap-2">
             {FAQ.map((item) => (

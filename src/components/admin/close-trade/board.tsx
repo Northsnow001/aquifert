@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { handNegotiationToAgentAction, selectSupplierOfferAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
-import { PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
+import { NegotiationFirmOffer, PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
 import { buyerLabel, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { BuyerThread } from "@/components/trade-design/features/close-trade/BuyerThread";
 import { CloseTradeHistory } from "@/components/trade-design/features/close-trade/CloseTradeHistory";
@@ -201,12 +201,13 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
           <TabsTrigger value="history">History and audit</TabsTrigger>
         </TabsList>
         <TabsContent value="details" className="flex flex-col gap-5">
-          <PhaseOne deal={deal} template={template} showQuotes={false} showThread={false} offerId={offerId} onOfferId={chooseSupplier} />
+          <SupplierQuotesTable deal={deal} quotes={quotes} activeId={offerId} onUse={chooseSupplier} />
+          <PhaseOne deal={deal} template={template} showQuotes={false} showThread={false} showFirmOffer={false} offerId={offerId} onOfferId={chooseSupplier} />
           <TradeTracker current={position(step)} title="Where this trade is" description="Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts." place={position(step) === 0 ? view.label : undefined} placeDetail={position(step) === 0 ? view.next : undefined} />
           <StageStepper current={1} />
-          <SupplierQuotesTable deal={deal} quotes={quotes} activeId={offerId} onUse={chooseSupplier} />
           {focusThread ? null : threadPanel}
           <HandOffCard tradeId={deal.id} reference={trade.reference} buyerName={trade.buyer.name} />
+          <NegotiationFirmOffer deal={deal} />
           <Button disabled={pending} onClick={() => start(async () => {
             const result = await acceptExecutionAction(deal.id);
             if (!result.ok) { toast.error(result.message); return; }

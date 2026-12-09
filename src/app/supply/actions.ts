@@ -10,8 +10,9 @@ export async function submitSupplierForm(formData: FormData): Promise<{ ok: true
   const slots = found.kind === "quality" ? (["coa", "tds", "photos"] as const) : (["firm_offer"] as const);
   const received: string[] = [];
   for (const slot of slots) {
-    const file = formData.get(slot);
-    if (!(file instanceof File) || file.size === 0) continue;
+    const files = formData.getAll(slot).filter((item): item is File => item instanceof File && item.size > 0);
+    if (files.length === 0) continue;
+    for (const file of files) {
     const fields = SLOT_TEMPLATE[slot].map((label) => ({ label, value: String(formData.get(`${slot}:${label}`) || "") }));
     const result = await acceptSupplierUpload({
       token,
@@ -23,6 +24,7 @@ export async function submitSupplierForm(formData: FormData): Promise<{ ok: true
       note: String(formData.get(`${slot}:note`) || ""),
     });
     if ("error" in result) return { ok: false, message: result.error };
+    }
     received.push(FORM_SLOT_LABEL[slot]);
   }
   if (received.length === 0) return { ok: false, message: "Add at least one file. You can come back to this same link for the others." };

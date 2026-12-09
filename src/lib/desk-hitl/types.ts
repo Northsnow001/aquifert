@@ -53,7 +53,7 @@ export type BuyerPlan = "aq_one" | "aq_zero" | "aq_analytics";
 
 export type OfferChannel = "email" | "wechat" | "whatsapp";
 
-export type SupplierDoc = { filename: string; href: string; receivedAt: string };
+export type SupplierDoc = { filename: string; href: string; receivedAt: string; fileId?: string };
 
 /** A stable supplier form. `round` 2 means the next upload also appears on Trade execution. */
 export type SupplierRequestLink = {
@@ -199,6 +199,8 @@ export type DeskDeal = {
   status: DealStatus;
   requestId: string;
   product: string;
+  /** Product type captured on the buyer's request. */
+  specification?: string;
   quantityMt: number | null;
   destination: string;
   incoterm: string;

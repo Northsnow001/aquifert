@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { agreedPriceFromThread, applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, indicationWhatsApp, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, recommendedOffer, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, shouldTakeLocked } from "@/lib/desk-hitl/logic";
+import type { DeskOffer } from "@/lib/desk-hitl/types";
+import { agreedPriceFromThread, applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, editedIndicationPrice, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, recommendedOffer, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, shouldTakeLocked } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 
 describe("buyerUnitPrice", () => {
@@ -196,6 +197,33 @@ describe("parseShortlistBody", () => {
 
   it("rejects a shortlist with no unit prices", () => {
     assert.equal(parseShortlistBody({ requestId: "x", product: "Urea", offers: [{ supplier: "A" }] }), null);
+  });
+});
+
+describe("edited indication", () => {
+  const offers = [
+    { id: "old-a", supplierName: "Whorl", unitPrice: 500, shortlisted: true },
+    { id: "old-b", supplierName: "Campbell", unitPrice: 509, shortlisted: true },
+  ] as DeskOffer[];
+
+  it("reads a price typed into the indication", () => {
+    assert.equal(editedIndicationPrice("We can offer USD 600 / MT."), 600);
+    assert.equal(editedIndicationPrice("No price here"), null);
+  });
+
+  it("keeps the chosen quote when a refresh gives it a new id", () => {
+    const next = [
+      { id: "new-a", supplierName: "Whorl", unitPrice: 500 },
+      { id: "new-b", supplierName: "Campbell", unitPrice: 509 },
+    ] as DeskOffer[];
+    assert.equal(remapSelectedOffer("old-a", offers, next), "new-a");
+    assert.equal(remapSelectedOffer("new-b", offers, next), "new-b");
+  });
+
+  it("falls back to the selected quote when the posted id is stale", () => {
+    const deal = { offers, selectedOfferId: "old-a" } as DeskDeal;
+    assert.equal(indicationOffer(deal, "missing")?.supplierName, "Whorl");
+    assert.equal(indicationOffer(deal, "old-b")?.supplierName, "Campbell");
   });
 });
 

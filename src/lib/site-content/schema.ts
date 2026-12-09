@@ -444,6 +444,10 @@ const HUB_ORDER_SCHEMA = {
       soon: text("Soon badge", { max: 20 }),
       desk: text("Trading desk tab", { max: 40, required: true }),
     }, { hideable: false }),
+    compare: section("Compare plans", "The comparison on the Aquifert Zero tab.", {
+      title: text("Heading", { max: 80, required: true }),
+      sub: long("Line under the heading", { max: 240, rows: 2 }),
+    }, { hideable: false }),
     waitlist: section("Join the waitlist", "The Aquifert Zero tab. The programmes and the calendar stay fixed.", {
       badge: text("Badge", { max: 30, required: true }),
       intro: text("Line beside the badge", { max: 240, required: true }),
@@ -875,6 +879,19 @@ export const SITE_SCHEMA = {
   hubLibrary: HUB_LIBRARY_SCHEMA,
   hubAquibot: HUB_AQUIBOT_SCHEMA,
   hubOrder: HUB_ORDER_SCHEMA,
+  accountMembership: {
+    label: "Account membership",
+    path: "/hub/account/membership",
+    description: "The membership page under a signed-in account. Plan prices and which modules are included stay in Access & allowances.",
+    area: "hub",
+    sections: {
+      compare: section("Compare plans", "The comparison beside the questions.", {
+        title: text("Heading", { max: 80, required: true }),
+        sub: long("Line under the heading", { max: 240, rows: 2 }),
+      }, { hideable: false }),
+      faq: faq("The questions beside the comparison."),
+    },
+  },
   ...extendAppPages(EXTRA_SCHEMAS),
 } satisfies Record<string, PageSchema>;
 

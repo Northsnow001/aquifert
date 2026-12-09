@@ -825,7 +825,7 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
   const [{ data: buyer }, { data: asks, error: askError }, { data: quotes }, { data: messages }] = await Promise.all([
     buyerId ? db.from("trade_buyers").select("company_name, contact_name, email, whatsapp_e164").eq("id", buyerId).maybeSingle() : Promise.resolve({ data: null }),
     db.from("trade_rfq_asks").select("*").eq("rfq_id", id),
-    db.from("trade_quotes").select("supplier_id, unit_price, incoterm, load_port, is_no_offer, received_at, status").eq("rfq_id", id).eq("kind", "rfq"),
+    db.from("trade_quotes").select("code, supplier_id, unit_price, quantity_mt, incoterm, load_port, source_channel, is_no_offer, received_at, status").eq("rfq_id", id).eq("kind", "rfq"),
     db.from("trade_messages").select("id, direction, channel, body, created_at").eq("rfq_id", id).order("created_at", { ascending: false }).limit(20),
   ]);
   if (askError && !isMissingTable(askError)) throw databaseError("list RFQ asks", askError);
@@ -842,50 +842,67 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
     ? await db.from("trade_suppliers").select("id, company_name, contact_name, wechat_openid").in("id", supplierIds)
     : { data: [] };
   const millMap = Object.fromEntries((suppliers ?? []).map((row) => [text(row.id), row as Record<string, unknown>]));
-  const quoteMap = Object.fromEntries(
-    (quotes ?? []).map((row) => [text((row as { supplier_id: string }).supplier_id), row as Record<string, unknown>]),
-  );
-  const deskAsks: TradeRfqAsk[] = (asks ?? []).map((row) => {
+  const quoteRowsBySupplier = new Map<string, Record<string, unknown>[]>();
+  for (const row of quoteRows) {
+    const supplierId = text(row.supplier_id);
+    if (!supplierId) continue;
+    const list = quoteRowsBySupplier.get(supplierId) ?? [];
+    list.push(row);
+    quoteRowsBySupplier.set(supplierId, list);
+  }
+  const product = text(rfq.product_label);
+  const productType = text(rfq.specification);
+  const deskAsks: TradeRfqAsk[] = [];
+  const quotedSuppliers = new Set<string>();
+  for (const [supplierId, rows] of quoteRowsBySupplier) {
+    const mill = millMap[supplierId] ?? {};
+    rows.forEach((row, index) => {
+      const noOffer = row.is_no_offer === true || text(row.status) === "no_offer";
+      quotedSuppliers.add(supplierId);
+      deskAsks.push({
+        id: text(row.code) || `quote-${supplierId}-${index}`,
+        rfqId: id,
+        supplierId,
+        companyName: text(mill.company_name) || "Supplier",
+        contactName: text(mill.contact_name),
+        wechatOpenid: text(mill.wechat_openid) || null,
+        status: noOffer ? "no_offer" : "quoted",
+        error: "",
+        sentAt: null,
+        unitPrice: noOffer ? null : num(row.unit_price),
+        quantityMt: num(row.quantity_mt),
+        incoterm: text(row.incoterm),
+        loadPort: text(row.load_port),
+        quoteAt: text(row.received_at) || null,
+        product,
+        productType,
+        channel: text(row.source_channel) || "WeChat",
+      });
+    });
+  }
+  for (const row of asks ?? []) {
     const r = row as Record<string, unknown>;
-    const mill = millMap[text(r.supplier_id)] ?? {};
-    const quote = quoteMap[text(r.supplier_id)];
-    return {
+    const supplierId = text(r.supplier_id);
+    if (quotedSuppliers.has(supplierId)) continue;
+    const mill = millMap[supplierId] ?? {};
+    deskAsks.push({
       id: text(r.id),
       rfqId: id,
-      supplierId: text(r.supplier_id),
+      supplierId,
       companyName: text(mill.company_name) || "Supplier",
       contactName: text(mill.contact_name),
       wechatOpenid: text(mill.wechat_openid) || null,
       status: askStatus(r.status),
       error: text(r.error),
       sentAt: text(r.sent_at) || null,
-      unitPrice: quote ? num(quote.unit_price) : null,
-      incoterm: quote ? text(quote.incoterm) : "",
-      loadPort: quote ? text(quote.load_port) : "",
-      quoteAt: quote ? text(quote.received_at) : null,
-    };
-  });
-  const seenSuppliers = new Set(deskAsks.map((ask) => ask.supplierId));
-  for (const row of quoteRows) {
-    const supplierId = text(row.supplier_id);
-    if (!supplierId || seenSuppliers.has(supplierId)) continue;
-    seenSuppliers.add(supplierId);
-    const mill = millMap[supplierId] ?? {};
-    const noOffer = row.is_no_offer === true || text(row.status) === "no_offer";
-    deskAsks.push({
-      id: `quote-${supplierId}`,
-      rfqId: id,
-      supplierId,
-      companyName: text(mill.company_name) || "Supplier",
-      contactName: text(mill.contact_name),
-      wechatOpenid: text(mill.wechat_openid) || null,
-      status: noOffer ? "no_offer" : "quoted",
-      error: "",
-      sentAt: null,
-      unitPrice: noOffer ? null : num(row.unit_price),
-      incoterm: text(row.incoterm),
-      loadPort: text(row.load_port),
-      quoteAt: text(row.received_at) || null,
+      unitPrice: null,
+      quantityMt: null,
+      incoterm: "",
+      loadPort: "",
+      quoteAt: null,
+      product,
+      productType,
+      channel: "WeChat",
     });
   }
   deskAsks.sort((a, b) => a.companyName.localeCompare(b.companyName));

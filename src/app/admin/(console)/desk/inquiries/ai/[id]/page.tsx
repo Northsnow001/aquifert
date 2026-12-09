@@ -77,8 +77,16 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
                     </div>
                     <p className="mt-1 text-[13px] text-mid">
                       {ask.unitPrice ? `${ask.unitPrice} USD/MT` : "No price yet"}
+                      {ask.quantityMt ? ` · ${ask.quantityMt} MT` : desk.quantityMt ? ` · ${desk.quantityMt} MT` : ""}
+                      {ask.channel ? ` · ${ask.channel}` : ""}
+                      {ask.quoteAt ? ` · ${ask.quoteAt.slice(0, 16).replace("T", " ")}` : ""}
                       {ask.incoterm ? ` · ${ask.incoterm}` : ""}
                       {ask.loadPort ? ` · ${ask.loadPort}` : ""}
+                    </p>
+                    <p className="mt-1 text-[12.5px] text-dim">
+                      {ask.product || desk.productLabel || "Product not stored"}
+                      {" · "}
+                      {ask.productType || desk.specification || "Product type not stored"}
                     </p>
                   </li>
                 ))}

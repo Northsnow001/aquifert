@@ -56,7 +56,8 @@ export async function considerRfqForDesk(rfqId: string) {
     incoterm: String(rfq.incoterm || ""),
     packing: String(rfq.packing || ""),
     shipmentWindow: String(rfq.shipment_window || ""),
-    currency: picked.offers[0]?.currency || "USD",
+    specification: String(rfq.specification || ""),
+    currency: picked.offers[0]?.currency || picked.allOffers?.[0]?.currency || "USD",
     buyer: {
       name: desk?.buyerContact || "",
       phone: desk?.buyerPhone || "",
@@ -64,7 +65,7 @@ export async function considerRfqForDesk(rfqId: string) {
       email: desk?.buyerEmail || "",
     },
     offers: (picked.allOffers ?? picked.offers).map((offer, index) => ({
-      id: offer.offerCode || offer.supplierId || `off-${index + 1}`,
+      id: offer.offerCode || `${offer.supplierId}-${offer.receivedAt || index}` || `off-${index + 1}`,
       supplierName: offer.supplierName,
       unitPrice: offer.unitPrice,
       currency: offer.currency,
