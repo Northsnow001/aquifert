@@ -104,7 +104,7 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
           </Card>
         </div>
       </div>
-      <div className="mt-4">
+      <div id="buyer-chat" className="mt-4">
         <InquiryChat
           buyerId={desk.buyerId}
           phone={desk.buyerPhone}

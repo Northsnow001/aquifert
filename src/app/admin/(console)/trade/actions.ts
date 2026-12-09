@@ -15,6 +15,7 @@ import {
   insertTradeSupplier,
   getLatestBuyerRfq,
   getTradeBuyer,
+  listRecentBuyerWhatsApp,
   listTradeRfqs,
   listTradeThread,
   listWechatThread,
@@ -97,6 +98,15 @@ export async function inviteSupplierAction(id: string) {
       reusedToken: false,
       error: error instanceof Error ? error.message : "Invite failed.",
     };
+  }
+}
+
+export async function latestBuyerWhatsAppAction() {
+  await requireAdmin();
+  try {
+    return { ok: true as const, lines: await listRecentBuyerWhatsApp() };
+  } catch {
+    return { ok: false as const, lines: [] as Awaited<ReturnType<typeof listRecentBuyerWhatsApp>> };
   }
 }
 

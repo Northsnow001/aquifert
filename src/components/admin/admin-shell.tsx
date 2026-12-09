@@ -1,4 +1,5 @@
 import { AdminFrame } from "@/components/admin/admin-frame";
+import { DeskMessageAlerts } from "@/components/admin/desk-message-alerts";
 import { marketFreshness } from "@/components/admin/aq-data/freshness";
 import type { NavGroup } from "@/components/admin/admin-nav";
 import { listRegistrations, membershipRequestCounts } from "@/lib/aq-modules/members";
@@ -184,6 +185,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
   return (
     <AdminFrame user={user} groups={canPreviewAqZero(user.email) ? groups : groups.filter((group) => group.title !== "AQ Zero")} theme={theme}>
       {children}
+      <DeskMessageAlerts />
     </AdminFrame>
   );
 }

@@ -323,6 +323,51 @@ export async function listOrphanWhatsAppThread(phone: string): Promise<TradeMess
   });
 }
 
+export async function listRecentBuyerWhatsApp(limit = 8) {
+  const db = dataClient();
+  if (!db) return [];
+  const { data, error } = await db
+    .from("trade_messages")
+    .select("id, body, created_at, buyer_id")
+    .eq("channel", "whatsapp")
+    .eq("direction", "in")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) return [];
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const buyerIds = [...new Set(rows.map((row) => text(row.buyer_id)).filter(Boolean))];
+  const [buyers, rfqs] = await Promise.all([
+    buyerIds.length
+      ? db.from("trade_buyers").select("id, contact_name, company_name").in("id", buyerIds)
+      : Promise.resolve({ data: [] }),
+    buyerIds.length
+      ? db.from("trade_rfqs").select("id, buyer_id, updated_at").in("buyer_id", buyerIds).order("updated_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
+  ]);
+  const nameById = new Map(
+    ((buyers.data ?? []) as Record<string, unknown>[]).map((row) => [
+      text(row.id),
+      text(row.contact_name) || text(row.company_name) || "Buyer",
+    ]),
+  );
+  const enquiryByBuyer = new Map<string, string>();
+  for (const row of (rfqs.data ?? []) as Record<string, unknown>[]) {
+    const buyerId = text(row.buyer_id);
+    if (buyerId && !enquiryByBuyer.has(buyerId)) enquiryByBuyer.set(buyerId, text(row.id));
+  }
+  return rows.map((row) => {
+    const buyerId = text(row.buyer_id);
+    const enquiryId = enquiryByBuyer.get(buyerId);
+    return {
+      id: text(row.id),
+      at: text(row.created_at),
+      body: text(row.body),
+      buyerName: nameById.get(buyerId) || "Buyer",
+      href: enquiryId ? `/admin/desk/inquiries/ai/${enquiryId}#buyer-chat` : "/admin/trade/buyers",
+    };
+  });
+}
+
 export async function listTradeThread(input: {
   channel: "wechat" | "whatsapp";
   supplierId?: string | null;
