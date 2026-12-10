@@ -2,7 +2,7 @@ import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { dealsForBuyer } from "@/lib/desk-hitl/audit";
 
-export type LibraryEntry = { kind?: string; fileId?: string; filename?: string; requestId?: string; at?: string };
+export type LibraryEntry = { kind?: string; fileId?: string; filename?: string; requestId?: string; at?: string; displayName?: string };
 
 export type HistoryDocument = {
   id: string;
@@ -12,6 +12,8 @@ export type HistoryDocument = {
   product: string;
   at: string;
   href: string;
+  /** Storage id. Renaming changes the display name only. */
+  fileId?: string;
   /** Set when this file was sent to the buyer and can be sent again. */
   resend?: { dealId: string; filename: string; storageId: string; storedName: string; contentType: string };
 };
@@ -36,6 +38,11 @@ function offerMatches(name: string, email: string, supplierName: string, supplie
 export function supplierDocuments(deals: DeskDeal[], supplier: { companyName: string; email: string }, library: LibraryEntry[]): HistoryDocument[] {
   const rows: HistoryDocument[] = [];
   const seen = new Set<string>();
+  const names = new Map<string, string>();
+  for (const deal of deals) {
+    for (const [id, name] of Object.entries(deal.documentNames ?? {})) if (name.trim()) names.set(id, name.trim());
+  }
+  for (const entry of library) if (entry.fileId && entry.displayName?.trim()) names.set(entry.fileId, entry.displayName.trim());
   const add = (row: HistoryDocument) => {
     if (!row.name || seen.has(row.id)) return;
     seen.add(row.id);
@@ -57,7 +64,8 @@ export function supplierDocuments(deals: DeskDeal[], supplier: { companyName: st
           : item.doc.href;
         add({
           id: item.doc.fileId || `${deal.id}-${offer.id}-${item.slot}-${item.doc.filename}`,
-          name: item.doc.filename,
+          fileId: item.doc.fileId,
+          name: (item.doc.fileId && names.get(item.doc.fileId)) || item.doc.filename,
           type: typeLabel[item.slot] || item.slot,
           trade: displayRfqCode(deal.requestId),
           product: deal.product,
@@ -73,7 +81,8 @@ export function supplierDocuments(deals: DeskDeal[], supplier: { companyName: st
     if (!filename || !fileId) continue;
     add({
       id: fileId,
-      name: filename,
+      fileId,
+      name: names.get(fileId) || filename,
       type: typeLabel[entry.kind || ""] || entry.kind || "Document",
       trade: entry.requestId ? displayRfqCode(entry.requestId) : "",
       product: "",
@@ -93,7 +102,8 @@ export function buyerDocuments(deals: DeskDeal[], buyer: { email: string; phone:
       for (const file of deal.foPack?.attachments ?? []) {
         rows.push({
           id: `${deal.id}-${file.id}`,
-          name: file.filename,
+          fileId: file.id,
+          name: deal.documentNames?.[file.id] || file.displayName || file.filename,
           type: typeLabel[file.kind] || file.kind,
           trade: displayRfqCode(deal.requestId),
           product: deal.product,
@@ -110,9 +120,11 @@ export function buyerDocuments(deals: DeskDeal[], buyer: { email: string; phone:
     for (const slot of ["coa", "tds"] as const) {
       if (!offer.qualityAnswers?.[slot]) continue;
       const filename = `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`;
+      const storageId = `cert-copy-${deal.id}-${slot === "coa" ? "COA" : "TDS"}`;
       rows.push({
         id: `${deal.id}-${slot}`,
-        name: filename,
+        fileId: storageId,
+        name: deal.documentNames?.[storageId] || filename,
         type: typeLabel[slot],
         trade: displayRfqCode(deal.requestId),
         product: deal.product,

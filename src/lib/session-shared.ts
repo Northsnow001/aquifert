@@ -15,6 +15,8 @@ export type SessionUser = {
   admin?: boolean;
   /** When the account was created, ISO 8601. */
   createdAt?: string;
+  /** Email code after the password. Off unless the member switches it on. */
+  emailTwoFactor?: boolean;
 };
 
 export function initials(name: string): string {

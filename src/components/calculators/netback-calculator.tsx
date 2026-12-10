@@ -24,11 +24,13 @@ const basisRows = (costs: NetbackCosts): Array<{ id: Basis; label: string; haula
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function usageLine(usage: NetbackUsage) {
+function usageLine(usage: NetbackUsage, limited: string, open: string) {
   const [year, month] = usage.resetsOn.split("-");
   const resets = `${MONTHS[Number(month) - 1] ?? ""} ${year ?? ""}`.toUpperCase();
-  const remaining = usage.limit > 0 ? `${Math.max(0, usage.limit - usage.used).toLocaleString()} remaining` : "unlimited";
-  return `${usage.used.toLocaleString()}${usage.limit > 0 ? ` of ${usage.limit.toLocaleString()}` : ""} calculated · ${remaining} · resets ${resets}`;
+  const left = Math.max(0, usage.limit - usage.used).toLocaleString();
+  const tokens = { used: usage.used.toLocaleString(), limit: usage.limit.toLocaleString(), left, date: resets };
+  const template = usage.limit > 0 ? limited : open;
+  return template.replace(/\{(used|limit|left|date)\}/g, (_, key: keyof typeof tokens) => tokens[key]);
 }
 
 const DUTY_BANNER: Record<DutyTone, string> = {
@@ -229,7 +231,7 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
         <p className="text-sm text-mid">{heading.description}{config.week ? ` · ${config.week}` : ""}</p>
       </div>
 
-      <div className="rounded-xl border border-border bg-surface px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-mid">{usageLine(usage)}</div>
+      <div className="rounded-xl border border-border bg-surface px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-mid">{usageLine(usage, copy.allowance.limited, copy.allowance.open)}</div>
 
       <div className="flex items-center gap-2 rounded-xl border border-border bg-surface p-1.5">
         {([

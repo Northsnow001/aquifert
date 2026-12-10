@@ -54,6 +54,14 @@ export type FirmOrderDraft = {
   laycan_from: string;
   laycan_to: string;
   payment_terms: string;
+  /** Survey named on the trade. Blank when the buyer has not named one. */
+  inspection: string;
+  /** Free days captured for this trade. Blank until the desk has a value. */
+  free_days: string;
+  /** Governing law captured for this trade. Blank until the desk has a value. */
+  law: string;
+  /** Validity captured for this trade. Blank until the desk has a value. */
+  validity: string;
   additional_information: string;
   documents: string;
   flags: string[];
@@ -197,7 +205,7 @@ export function parseFirmOrder(body: unknown): FirmOrderDraft | null {
       phone: str(buyerRaw.phone, 40) || null,
     },
     product,
-    form_grade: str(raw.form_grade, 120),
+    form_grade: str(raw.form_grade, 2000),
     packing: str(raw.packing, 200),
     quantity_mt: num(raw.quantity_mt) ?? 0,
     tolerance_pct: num(raw.tolerance_pct) ?? 5,
@@ -214,6 +222,10 @@ export function parseFirmOrder(body: unknown): FirmOrderDraft | null {
     laycan_from: str(raw.laycan_from, 32),
     laycan_to: str(raw.laycan_to, 32),
     payment_terms: str(raw.payment_terms, 500),
+    inspection: str(raw.inspection, 300),
+    free_days: str(raw.free_days, 400),
+    law: str(raw.law, 200),
+    validity: str(raw.validity, 200),
     additional_information: str(raw.additional_information, 800) || DEFAULT_PO_ADDITIONAL,
     documents: str(raw.documents, 500),
     flags: list(raw.flags),

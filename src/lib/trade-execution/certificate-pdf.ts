@@ -7,6 +7,7 @@ import { displayRfqCode } from "@/lib/trade/rfq-code";
 import type { RedactionRule } from "@/lib/trade-execution/rules";
 import { linesFromItems, reportIsUseful, tidyReport } from "@/lib/trade-execution/certificate-text";
 import { applyRebrand, rebrandSwaps } from "@/lib/trade-execution/rebrand";
+import { renderCertificatePdf, type CertificateModel } from "@/lib/trade-execution/certificate-template";
 
 const LETTERHEAD = "Aquifert Limited · Company No. 14506592 · 71-75 Shelton Street, London WC2H 9JQ";
 const PAGE_W = 595.28;
@@ -63,6 +64,17 @@ const reportBody = (details: { label: string; value: string }[] | undefined, bod
   const long = (details ?? []).find((field) => field.value.includes("\n") || field.value.length > 80);
   return long && reportIsUseful(long.value) ? tidyReport(long.value).slice(0, 6000) : "";
 };
+
+/** Typesets the Aquifert COA or TDS from the template fields. The supplier page is not embedded. */
+export async function buildStructuredCertificate(model: CertificateModel) {
+  let logo: Uint8Array | undefined;
+  try {
+    logo = new Uint8Array(await readFile(path.join(process.cwd(), "public", "brand", "logo-v2.png")));
+  } catch (error) {
+    console.error("[certificate] logo", error);
+  }
+  return renderCertificatePdf(model, logo);
+}
 
 /** Aquifert copy. The supplier pages stay in the frame. Edited fields are the record that follows them. */
 export async function buildCertificatePdf(input: {

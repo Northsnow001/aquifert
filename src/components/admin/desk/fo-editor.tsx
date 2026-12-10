@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   addPackPhotoAction,
+  setPackCertificateAction,
   closeDealAction,
   rejectFirmOfferAction,
   removeFoAttachmentAction,
@@ -255,7 +256,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
           </fieldset>
           <fieldset className="space-y-3" disabled={closed}>
             <legend className="text-[12px] font-semibold uppercase tracking-wide text-dim">Pack files (buyer only)</legend>
-            <p className="text-[12.5px] text-mid">The COA and TDS here are the saved Aquifert copies. Tick the product photos that should go with the firm offer. Remove a file if it should not be sent. Extra files are PDF or image, 4 MB each. Do not upload supplier cost sheets.</p>
+            <p className="text-[12.5px] text-mid">Tick the Aquifert COA, the Aquifert TDS and the product photos that should go with the firm offer. A certificate is attached only while its tick is on. Extra files are PDF or image, 4 MB each. Do not upload supplier cost sheets.</p>
             <PackPhotos deal={deal} pending={pending} closed={closed} />
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[8rem]">
@@ -456,10 +457,33 @@ function PackPhotos({ deal, pending, closed }: { deal: DeskDeal; pending: boolea
   const [busy, start] = useTransition();
   const offer = deal.offers.find((item) => item.id === deal.selectedOfferId);
   const photos = offer?.documents?.photos ?? [];
-  if (!photos.length) return null;
   const selected = new Set((deal.foPack?.attachments ?? []).map((file) => file.id));
+  if (!offer) return null;
   return (
     <div className="grid gap-1.5">
+      {(["coa", "tds"] as const).map((kind) => {
+        const attachmentId = `preload-${offer.id}-${kind}`;
+        const on = selected.has(attachmentId);
+        const ready = Boolean(offer.qualityAnswers?.[kind] || offer.documents?.[kind]);
+        return (
+          <label key={kind} className="flex items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              checked={on}
+              disabled={pending || busy || closed || !ready}
+              onChange={() => {
+                start(async () => {
+                  const result = await setPackCertificateAction({ id: deal.id, kind, attached: !on });
+                  if (!result.ok) { toast.error(result.message); return; }
+                  toast.success(on ? "Removed from the pack." : "Certificate added to the pack.");
+                  router.refresh();
+                });
+              }}
+            />
+            Aquifert {kind === "coa" ? "COA" : "TDS"}
+          </label>
+        );
+      })}
       {photos.map((photo) => {
         const attachmentId = photo.fileId ? `photo-${photo.fileId}` : "";
         const on = attachmentId ? selected.has(attachmentId) : false;

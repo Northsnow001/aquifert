@@ -88,6 +88,17 @@ export async function updatePassword(_prev: PasswordState, formData: FormData): 
   return { saved: true, preview: true };
 }
 
+/** Switches the email code on or off for this account. Off unless the member turns it on. */
+export async function setEmailTwoFactor(enabled: boolean): Promise<{ ok: true } | { error: string }> {
+  if (!isSupabaseConfigured()) return { error: "Sign-in is not connected, so this switch cannot be saved yet." };
+  const supabase = await createClient();
+  const { data } = await supabase!.auth.getUser();
+  if (!data.user) return { error: "Sign in again before changing this." };
+  const { error } = await supabase!.auth.updateUser({ data: { two_factor_email: enabled } });
+  if (error) return { error: error.message };
+  return { ok: true };
+}
+
 /** `detail` is kept in the admin inbox only, for fields the Supabase table has no column for. */
 export async function saveEnquiry(table: "contact_messages" | "order_enquiries", payload: Record<string, string>, detail: Record<string, string> = {}) {
   await recordInbox(table, { ...payload, ...detail });

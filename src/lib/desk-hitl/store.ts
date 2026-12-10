@@ -53,9 +53,8 @@ export async function preloadFirmOfferQuality(deal: DeskDeal): Promise<DeskDeal>
   let attachments = pack.attachments.filter((file) => !plan.dropIds.includes(file.id));
   for (const id of plan.dropIds) await deleteFoAttachmentFile(id);
   const seen = { ...(pack.seenQuality ?? {}) };
-  const added: string[] = [];
   for (const action of plan.actions) {
-    if (action.mode === "add" && attachments.length >= FO_MAX_FILES) continue;
+    if (action.mode === "add") continue;
     const copy = await ensureAquifertCertificate(deal, offer, action.source.kind);
     if (!copy) continue;
     const filename = `aquifert-${action.source.kind === "coa" ? "COA" : "TDS"}.pdf`;
@@ -67,9 +66,8 @@ export async function preloadFirmOfferQuality(deal: DeskDeal): Promise<DeskDeal>
       contentType: "application/pdf",
       uploadedAt: action.source.at,
     };
-    attachments = action.mode === "replace" ? attachments.map((item) => (item.id === action.id ? file : item)) : [...attachments, file];
+    attachments = attachments.map((item) => (item.id === action.id ? file : item));
     seen[action.source.kind] = action.source.at;
-    if (action.mode === "add") added.push(`Aquifert ${action.source.kind === "coa" ? "COA" : "TDS"}`);
   }
   const sameFiles = attachments.length === pack.attachments.length && attachments.every((file, index) => file.id === pack.attachments[index]?.id && file.uploadedAt === pack.attachments[index]?.uploadedAt);
   const sameSeen = JSON.stringify(seen) === JSON.stringify(pack.seenQuality ?? {});
@@ -77,9 +75,6 @@ export async function preloadFirmOfferQuality(deal: DeskDeal): Promise<DeskDeal>
   const next: DeskDeal = {
     ...deal,
     foPack: { ...pack, attachments, seenQuality: seen },
-    messages: added.length
-      ? [...deal.messages, message({ from: "system", channel: "app", text: `${added.join(" and ")} ${added.length === 1 ? "is" : "are"} on the firm offer and will be sent with it.` })]
-      : deal.messages,
   };
   return (await save(next)) ?? deal;
 }
@@ -179,6 +174,24 @@ function firmOfferWhatsApp(deal: DeskDeal, email: string) {
 
 export async function listDeskDeals() {
   return listRecords(DESK_DEALS);
+}
+
+function dealHasFile(deal: DeskDeal, fileId: string) {
+  if (deal.foPack?.attachments.some((file) => file.id === fileId)) return true;
+  if (fileId === `cert-copy-${deal.id}-COA` || fileId === `cert-copy-${deal.id}-TDS`) return true;
+  return deal.offers.some((offer) => {
+    const docs = offer.documents;
+    return [docs?.coa, docs?.tds, docs?.firmOffer, ...(docs?.photos ?? [])].some((doc) => doc?.fileId === fileId);
+  });
+}
+
+/** Changes the name shown in the repository. The stored file stays where it is. */
+export async function renameRepositoryFile(fileId: string, displayName: string) {
+  const deals = await listDeskDeals();
+  for (const deal of deals) {
+    if (!dealHasFile(deal, fileId) && !deal.documentNames?.[fileId]) continue;
+    await save({ ...deal, documentNames: { ...(deal.documentNames ?? {}), [fileId]: displayName } });
+  }
 }
 
 /** Badge counts for the admin nav. Uses the status column instead of every deal's JSON. */

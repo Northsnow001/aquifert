@@ -7,8 +7,9 @@ import { Logo } from "@/marketing/components/shared/Logo";
 import { Button } from "@/marketing/components/ui/button";
 import { isAdminUser } from "@/lib/admin-access";
 import { friendlyAuthError } from "@/marketing/lib/auth-errors";
+import { confirmEmailCode, signInWithPasswordThenOtp } from "@/marketing/lib/password-sign-in";
 import { safeRedirectPath } from "@/marketing/lib/redirect";
-import { getSupabaseBrowser, isSupabaseBrowserConfigured } from "@/marketing/lib/supabase";
+import { isSupabaseBrowserConfigured } from "@/marketing/lib/supabase";
 import { track } from "@/lib/analytics";
 
 const inputCls =
@@ -26,6 +27,8 @@ export default function Login() {
   const accountDeleted = params.get("account") === "deleted";
   const [email, setEmail] = useState(() => params.get("email")?.trim() ?? "");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
   const [honey, setHoney] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -43,19 +46,30 @@ export default function Login() {
     setError(null);
     setPending(true);
     try {
-      const supabase = getSupabaseBrowser();
-      const { data, error: signError } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      });
-      if (signError) throw signError;
-      if (!data.session) throw new Error("No session returned. Confirm your email if required, then try again.");
+      const address = email.trim().toLowerCase();
+      if (needsCode) {
+        const data = await confirmEmailCode(address, code);
+        track("login", { method: "email" });
+        const admin = isAdminUser({
+          email: data.user.email ?? address,
+          admin: data.user.app_metadata?.role === "admin",
+        });
+        const home = admin ? "/admin" : "/hub";
+        window.location.assign(redirectTo === "/" ? home : redirectTo);
+        return;
+      }
+      const signed = await signInWithPasswordThenOtp(address, password);
+      if (signed.needsCode) {
+        setNeedsCode(true);
+        setPending(false);
+        return;
+      }
       track("login", { method: "email" });
 
       // Full navigation so the server sees the new session cookie on the first hub render.
       const admin = isAdminUser({
-        email: data.user.email ?? email,
-        admin: data.user.app_metadata?.role === "admin",
+        email: signed.user.email ?? address,
+        admin: signed.user.app_metadata?.role === "admin",
       });
       const home = admin ? "/admin" : "/hub";
       window.location.assign(redirectTo === "/" ? home : redirectTo);
@@ -100,23 +114,43 @@ export default function Login() {
               placeholder="name@company.com"
               required
             />
-            <div className="mt-4 flex items-center justify-between">
-              <label htmlFor="login-password" className="text-[13px] font-semibold text-navy-900">
-                Password
-              </label>
-              <Link to="/forgot-password" className="text-[12.5px] font-medium text-navy-700 underline-offset-2 hover:underline">
-                Forgot your password?
-              </Link>
-            </div>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={`${inputCls} mt-1`}
-              required
-            />
+            {needsCode ? (
+              <div className="mt-4">
+                <label htmlFor="login-code" className="text-[13px] font-semibold text-navy-900">
+                  Email code
+                </label>
+                <p className="mt-1 text-[13px] text-slate-600">We sent a code to {email.trim().toLowerCase()}. It works once.</p>
+                <input
+                  id="login-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className={`${inputCls} mt-1`}
+                  required
+                />
+              </div>
+            ) : (
+              <>
+                <div className="mt-4 flex items-center justify-between">
+                  <label htmlFor="login-password" className="text-[13px] font-semibold text-navy-900">
+                    Password
+                  </label>
+                  <Link to="/forgot-password" className="text-[12.5px] font-medium text-navy-700 underline-offset-2 hover:underline">
+                    Forgot your password?
+                  </Link>
+                </div>
+                <input
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputCls} mt-1`}
+                  required
+                />
+              </>
+            )}
             {passwordSaved && !error && (
               <p className="mt-3 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-[13px] text-teal-900" role="status">
                 Password saved. Sign in with your email and new password to continue.

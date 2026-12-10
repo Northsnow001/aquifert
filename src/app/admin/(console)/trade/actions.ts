@@ -27,7 +27,7 @@ import {
 import { generateDevSupplierQuotes } from "@/lib/trade/dev-quotes";
 import { tradeDevToolsEnabled } from "@/lib/trade/trade-dev";
 import { dealsForBuyer, mergeBuyerAudit } from "@/lib/desk-hitl/audit";
-import { listDeskDeals, recordDealSend, sendDeskReply } from "@/lib/desk-hitl/store";
+import { listDeskDeals, recordDealSend, renameRepositoryFile, sendDeskReply } from "@/lib/desk-hitl/store";
 import { readLibraryFile } from "@/lib/data/files";
 import { dataClient } from "@/lib/data/db";
 import { buyerDocuments, supplierDocuments, type LibraryEntry } from "@/lib/trade/document-history";
@@ -273,6 +273,39 @@ async function supplierLibrary(id: string): Promise<LibraryEntry[]> {
   const { data } = await db.from("trade_suppliers").select("extras").eq("id", id).maybeSingle();
   const library = (data?.extras as { library?: unknown } | null)?.library;
   return Array.isArray(library) ? library.filter((item): item is LibraryEntry => Boolean(item) && typeof item === "object") : [];
+}
+
+export async function renameRepositoryDocumentAction(input: { fileId: string; name: string }) {
+  await requireAdmin();
+  const fileId = String(input.fileId ?? "").trim();
+  const name = String(input.name ?? "").trim().slice(0, 120);
+  if (!fileId || !name) return { ok: false as const, error: "Enter a display name." };
+  try {
+    await renameRepositoryFile(fileId, name);
+    const db = dataClient();
+    if (db) {
+      const { listTradeSuppliers } = await import("@/lib/trade/store");
+      const rows = await listTradeSuppliers();
+      for (const row of rows) {
+        if (!row.id) continue;
+        const { data } = await db.from("trade_suppliers").select("extras").eq("id", row.id).maybeSingle();
+        const extras = { ...((data?.extras as Record<string, unknown> | null) ?? {}) };
+        const library = Array.isArray(extras.library) ? extras.library : [];
+        let changed = false;
+        const next = library.map((item) => {
+          if (!item || typeof item !== "object" || (item as { fileId?: string }).fileId !== fileId) return item;
+          changed = true;
+          return { ...(item as Record<string, unknown>), displayName: name };
+        });
+        if (!changed) continue;
+        await db.from("trade_suppliers").update({ extras: { ...extras, library: next } }).eq("id", row.id);
+      }
+    }
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not rename the document." };
+  }
 }
 
 export async function getSupplierThreadAction(input: { supplierId?: string; openid?: string }) {

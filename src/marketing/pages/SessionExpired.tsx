@@ -5,7 +5,9 @@ import { Link, useSearchParams } from "@/marketing/router";
 import { Clock, Loader2 } from "lucide-react";
 import { Logo } from "@/marketing/components/shared/Logo";
 import { Button } from "@/marketing/components/ui/button";
-import { getSupabaseBrowser, isSupabaseBrowserConfigured } from "@/marketing/lib/supabase";
+import { friendlyAuthError } from "@/marketing/lib/auth-errors";
+import { confirmEmailCode, signInWithPasswordThenOtp } from "@/marketing/lib/password-sign-in";
+import { isSupabaseBrowserConfigured } from "@/marketing/lib/supabase";
 import { track } from "@/lib/analytics";
 import { REAUTH_EMAIL_KEY, safeReturnPath } from "@/lib/idle-timeout";
 
@@ -21,15 +23,14 @@ const readSavedEmail = () => {
   }
 };
 
-const friendly = (message: string) =>
-  /invalid login credentials/i.test(message) ? "That password is not right. Try again, or reset it below." : message;
-
 export default function SessionExpired() {
   const [params] = useSearchParams();
   const destination = safeReturnPath(params.get("redirect_to")) ?? "/hub";
   const savedEmail = useSyncExternalStore(noSubscription, readSavedEmail, () => null);
   const [typedEmail, setTypedEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const email = (savedEmail || typedEmail).trim().toLowerCase();
@@ -44,10 +45,18 @@ export default function SessionExpired() {
     setError(null);
     setPending(true);
     try {
-      const { data, error: signError } = await getSupabaseBrowser().auth.signInWithPassword({ email, password });
-      if (signError) throw signError;
-      if (!data.session) throw new Error("No session returned. Try again.");
-      track("login", { method: "email" });
+      if (needsCode) {
+        await confirmEmailCode(email, code);
+        track("login", { method: "email" });
+      } else {
+        const signed = await signInWithPasswordThenOtp(email, password);
+        if (signed.needsCode) {
+          setNeedsCode(true);
+          setPending(false);
+          return;
+        }
+        track("login", { method: "email" });
+      }
       try {
         sessionStorage.removeItem(REAUTH_EMAIL_KEY);
       } catch {
@@ -55,7 +64,7 @@ export default function SessionExpired() {
       }
       window.location.assign(destination);
     } catch (err) {
-      setError(friendly(err instanceof Error ? err.message : "Sign-in failed."));
+      setError(friendlyAuthError(err instanceof Error ? err.message : "Sign-in failed.", "login"));
       setPending(false);
     }
   };
@@ -99,24 +108,45 @@ export default function SessionExpired() {
                 />
               </>
             )}
-            <div className="mt-4 flex items-center justify-between">
-              <label htmlFor="reauth-password" className="text-[13px] font-semibold text-navy-900">
-                Password
-              </label>
-              <Link to="/forgot-password" className="text-[12.5px] font-medium text-navy-700 underline-offset-2 hover:underline">
-                Forgot your password?
-              </Link>
-            </div>
-            <input
-              id="reauth-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={`${inputCls} mt-1`}
-              autoFocus
-              required
-            />
+            {needsCode ? (
+              <div className="mt-4">
+                <label htmlFor="reauth-code" className="text-[13px] font-semibold text-navy-900">
+                  Email code
+                </label>
+                <p className="mt-1 text-[13px] text-slate-600">We sent a code to {email}. It works once.</p>
+                <input
+                  id="reauth-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className={`${inputCls} mt-1`}
+                  autoFocus
+                  required
+                />
+              </div>
+            ) : (
+              <>
+                <div className="mt-4 flex items-center justify-between">
+                  <label htmlFor="reauth-password" className="text-[13px] font-semibold text-navy-900">
+                    Password
+                  </label>
+                  <Link to="/forgot-password" className="text-[12.5px] font-medium text-navy-700 underline-offset-2 hover:underline">
+                    Forgot your password?
+                  </Link>
+                </div>
+                <input
+                  id="reauth-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputCls} mt-1`}
+                  autoFocus
+                  required
+                />
+              </>
+            )}
             {error ? (
               <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700" role="alert">
                 {error}

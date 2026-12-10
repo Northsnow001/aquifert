@@ -59,13 +59,18 @@ function MultiPick({ name, options, values, onChange, label = (item) => item, cl
   );
 }
 
-function SinglePick({ name, options, value, onChange }: { name: string; options: string[]; value: string; onChange: (value: string) => void }) {
+function optionLabels(stored: string, values: readonly string[]) {
+  const lines = stored.split(/\n/).map((line) => line.trim()).filter(Boolean);
+  return values.map((value, index) => (lines.length === values.length ? lines[index] : value));
+}
+
+function SinglePick({ name, options, labels, value, onChange }: { name: string; options: readonly string[]; labels?: string[]; value: string; onChange: (value: string) => void }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {options.map((item) => (
+      {options.map((item, index) => (
         <label key={item} className={`${choice(value === item, "navy")} px-4`}>
           <input type="radio" name={name} value={item} checked={value === item} onChange={() => onChange(item)} className="sr-only" />
-          {item}
+          {labels?.[index] || item}
         </label>
       ))}
     </div>
@@ -217,7 +222,7 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked, copy }: { 
             </select>
           </Field>
           <div className="sm:col-span-2">
-            <Field id="n-origin" label={copy.destination.origin} hint="The desk quotes it alongside at least one alternative.">
+            <Field id="n-origin" label={copy.destination.origin} hint={copy.destination.originHint}>
               <CountrySelect
                 id="n-origin"
                 value={answers.preferredOrigin}
@@ -240,13 +245,13 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked, copy }: { 
       <SectionCard icon={CalendarDays} step={copy.programme.step} title={copy.programme.title} sub={copy.programme.sub}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="n-tonnage" label={copy.programme.tonnage} required>
-            <input id="n-tonnage" inputMode="decimal" value={answers.annualTonnage} onChange={(event) => set("annualTonnage", event.target.value)} placeholder="e.g. 1,200" maxLength={20} className={fieldClass} />
+            <input id="n-tonnage" inputMode="decimal" value={answers.annualTonnage} onChange={(event) => set("annualTonnage", event.target.value)} placeholder={copy.programme.tonnageExample} maxLength={20} className={fieldClass} />
           </Field>
           <Field id="n-cargo" label={copy.programme.cargo} hint={copy.programme.cargoHint}>
             <input id="n-cargo" value={answers.cargoSize} onChange={(event) => set("cargoSize", event.target.value)} placeholder="e.g. 5,000 or 5,000-10,000" maxLength={40} className={fieldClass} />
           </Field>
           <fieldset className="sm:col-span-2">
-            <Legend required>Preferred arrival months</Legend>
+            <Legend required>{copy.programme.months}</Legend>
             <MultiPick
               name="n-months"
               options={months}
@@ -255,7 +260,7 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked, copy }: { 
               label={(month) => monthLabel(month)}
               className="grid grid-cols-3 gap-2 sm:grid-cols-4 [&>label]:rounded-xl [&>label]:px-2"
             />
-            <p className={hintClass}>Select every month that works for arrival. More months give the desk more room on price.</p>
+            <p className={hintClass}>{copy.programme.monthsHint}</p>
           </fieldset>
         </div>
       </SectionCard>
@@ -263,12 +268,12 @@ export function NitrogenBriefForm({ ports, onClose, onReset, blocked, copy }: { 
       <SectionCard icon={Ship} step={copy.shipment.step} title={copy.shipment.title} sub={copy.shipment.sub}>
         <div className="grid gap-5">
           <fieldset>
-            <Legend required>Shipment type</Legend>
-            <SinglePick name="n-shipment" options={SHIPMENT_TYPES} value={answers.shipmentType} onChange={(value) => set("shipmentType", value)} />
+            <Legend required>{copy.shipment.type}</Legend>
+            <SinglePick name="n-shipment" options={SHIPMENT_TYPES} labels={optionLabels(copy.shipment.types, SHIPMENT_TYPES)} value={answers.shipmentType} onChange={(value) => set("shipmentType", value)} />
           </fieldset>
           <fieldset>
-            <Legend required>Packing</Legend>
-            <SinglePick name="n-packing" options={PACKING} value={answers.packing} onChange={(value) => set("packing", value)} />
+            <Legend required>{copy.shipment.packing}</Legend>
+            <SinglePick name="n-packing" options={PACKING} labels={optionLabels(copy.shipment.packingOptions, PACKING)} value={answers.packing} onChange={(value) => set("packing", value)} />
           </fieldset>
         </div>
       </SectionCard>

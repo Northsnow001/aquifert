@@ -42,7 +42,7 @@ import { answerFor, SLOT_LABEL } from "@/lib/desk-hitl/supplier-intake";
 import { FO_ATTACHMENT_LABEL } from "@/lib/desk-hitl/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { buyerQualityDocsEmail } from "@/lib/email/templates";
-import { firmOfferEmailDocument, firmOfferEmailFromMarkdown } from "@/lib/firm-order/offer-email";
+import { firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
 import { emailSupplierRequest, intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
@@ -325,8 +325,18 @@ async function firmOfferMail(id: string, values: PiEditorValues, subject: string
   await saveFirmEmail({ id, subject, note, body, actor });
   const order = withFiles.firmOffer?.order;
   if (!order) return { error: "No firm offer on this deal yet." };
+  const missing = firmOfferMissing(order, body);
+  if (missing.length) return { error: `These firm-offer fields have no value yet: ${missing.join(", ")}.` };
   const settings = await getDeskSettings();
   const letter = body.trim() ? firmOfferEmailFromMarkdown(body) : firmOfferEmailDocument({ order, note });
+  const { selectedOffer } = await import("@/lib/desk-hitl/logic");
+  const { supplierIdentityLeft } = await import("@/lib/trade-execution/certificate-template");
+  const chosen = selectedOffer(withFiles);
+  for (const file of withFiles.foPack?.attachments ?? []) {
+    if (file.kind !== "coa" && file.kind !== "tds") continue;
+    const blocked = supplierIdentityLeft((chosen?.qualityAnswers?.[file.kind]?.fields ?? []).map((field) => field.value).join("\n"));
+    if (blocked.length) return { error: `The Aquifert ${file.kind.toUpperCase()} still contains supplier identity (${blocked.join(", ")}). Clean it and save before sending.` };
+  }
   const attachments = [];
   for (const file of withFiles.foPack?.attachments ?? []) {
     const content = await readFoAttachmentFile(file);
@@ -461,6 +471,43 @@ export async function addPackPhotoAction(input: { id: string; offerId: string; f
   if (!bytes) return { ok: false, message: "That photo is missing from storage." };
   const contentType = photo.filename.toLowerCase().endsWith(".png") ? "image/png" : photo.filename.toLowerCase().endsWith(".webp") ? "image/webp" : photo.filename.toLowerCase().endsWith(".gif") ? "image/gif" : "image/jpeg";
   const saved = await addFoAttachment(id, { id: attachmentId, kind: "photo", filename: photo.filename, contentType, uploadedAt: photo.receivedAt }, new Uint8Array(bytes), user.name || user.email);
+  if ("error" in saved) return { ok: false, message: saved.error };
+  revalidatePath("/admin/desk");
+  revalidatePath(`/admin/desk/${id}`);
+  return { ok: true };
+}
+
+export async function setPackCertificateAction(input: { id: string; kind: "coa" | "tds"; attached: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
+  const user = await requireAdmin();
+  const id = String(input.id ?? "").trim();
+  const kind = input.kind === "tds" ? "tds" : "coa";
+  const deal = await getDeskDeal(id);
+  if (!deal) return { ok: false, message: "That trade was not found." };
+  const { selectedOffer } = await import("@/lib/desk-hitl/logic");
+  const { preloadAttachmentId } = await import("@/lib/desk-hitl/fo-preload");
+  const { ensureAquifertCertificate } = await import("@/lib/desk-hitl/supplier-intake-store");
+  const { supplierIdentityLeft } = await import("@/lib/trade-execution/certificate-template");
+  const offer = selectedOffer(deal);
+  if (!offer) return { ok: false, message: "Choose the supplier before attaching a certificate." };
+  const attachmentId = preloadAttachmentId(offer.id, kind);
+  if (!input.attached) {
+    if (!deal.foPack?.attachments.some((file) => file.id === attachmentId)) return { ok: true };
+    const removed = await removeFoAttachment(id, attachmentId, user.name || user.email);
+    if ("error" in removed) return { ok: false, message: removed.error };
+    revalidatePath("/admin/desk");
+    revalidatePath(`/admin/desk/${id}`);
+    return { ok: true };
+  }
+  const copy = await ensureAquifertCertificate(deal, offer, kind);
+  const fresh = await getDeskDeal(id);
+  const answer = fresh?.offers.find((item) => item.id === offer.id)?.qualityAnswers?.[kind];
+  if (!answer?.review?.saved) return { ok: false, message: "Save the Aquifert copy before attaching it." };
+  const blocked = supplierIdentityLeft(answer.fields.map((field) => field.value).join("\n"));
+  if (blocked.length) return { ok: false, message: `The Aquifert ${kind.toUpperCase()} still contains supplier identity (${blocked.join(", ")}). Clean it and save before attaching.` };
+  if (!copy) return { ok: false, message: "The Aquifert copy could not be prepared." };
+  if (fresh?.foPack?.attachments.some((file) => file.id === attachmentId)) return { ok: true };
+  const filename = `aquifert-${kind === "coa" ? "COA" : "TDS"}.pdf`;
+  const saved = await addFoAttachment(id, { id: attachmentId, kind, filename, contentType: "application/pdf", uploadedAt: answer.at }, copy, user.name || user.email);
   if ("error" in saved) return { ok: false, message: saved.error };
   revalidatePath("/admin/desk");
   revalidatePath(`/admin/desk/${id}`);

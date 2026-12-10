@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   addPackPhotoAction,
+  setPackCertificateAction,
   closeDealAction,
   confirmIndicationAction,
   continueWithoutIndicationAction,
@@ -478,8 +479,8 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           <label className="ds-field">Personal note<textarea value={note} onChange={(event) => setNote(event.target.value)} /></label>
           <div>
             <p style={{ fontWeight: 700, marginBottom: 8 }}>Pack files for the buyer</p>
-            <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>The COA and TDS here are the saved Aquifert copies. Tick the product photos that should go with the firm offer. Remove a file if it should not be sent.</p>
-            <PackPhotos deal={deal} pending={pending} closed={closed} onAdd={(offerId, fileId) => run(() => addPackPhotoAction({ id: deal.id, offerId, fileId }), "Photo added to the pack.")} onRemove={(attachmentId) => run(() => removeFoAttachmentAction({ id: deal.id, attachmentId }), "Removed from the pack.")} />
+            <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>Tick the Aquifert COA, the Aquifert TDS and the product photos that should go with the firm offer. A certificate is attached only while its tick is on. Remove a file if it should not be sent.</p>
+            <PackPhotos deal={deal} pending={pending} closed={closed} onAdd={(offerId, fileId) => run(() => addPackPhotoAction({ id: deal.id, offerId, fileId }), "Photo added to the pack.")} onRemove={(attachmentId) => run(() => removeFoAttachmentAction({ id: deal.id, attachmentId }), "Removed from the pack.")} onCertificate={(kind, attached) => run(() => setPackCertificateAction({ id: deal.id, kind, attached }), attached ? "Certificate added to the pack." : "Certificate removed from the pack.")} />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
               <label className="ds-field">Type<select value={kind} onChange={(event) => setKind(event.target.value as FoAttachmentKind)}>{FO_ATTACHMENT_KINDS.map((item) => <option key={item} value={item}>{FO_ATTACHMENT_LABEL[item]}</option>)}</select></label>
               <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" disabled={pending || closed} onChange={(event) => {
@@ -508,13 +509,29 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
   );
 }
 
-function PackPhotos({ deal, pending, closed, onAdd, onRemove }: { deal: DeskDeal; pending: boolean; closed: boolean; onAdd: (offerId: string, fileId: string) => void; onRemove: (attachmentId: string) => void }) {
+function PackPhotos({ deal, pending, closed, onAdd, onRemove, onCertificate }: { deal: DeskDeal; pending: boolean; closed: boolean; onAdd: (offerId: string, fileId: string) => void; onRemove: (attachmentId: string) => void; onCertificate: (kind: "coa" | "tds", attached: boolean) => void }) {
   const offer = deal.offers.find((item) => item.id === deal.selectedOfferId);
   const photos = offer?.documents?.photos ?? [];
-  if (!photos.length) return null;
   const selected = new Set((deal.foPack?.attachments ?? []).map((file) => file.id));
+  if (!offer) return null;
   return (
     <div style={{ display: "grid", gap: 6, marginBottom: 8 }}>
+      {(["coa", "tds"] as const).map((kind) => {
+        const attachmentId = `preload-${offer.id}-${kind}`;
+        const on = selected.has(attachmentId);
+        const ready = Boolean(offer.qualityAnswers?.[kind] || offer.documents?.[kind]);
+        return (
+          <label key={kind} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={on}
+              disabled={pending || closed || !ready}
+              onChange={() => onCertificate(kind, !on)}
+            />
+            Aquifert {kind === "coa" ? "COA" : "TDS"}
+          </label>
+        );
+      })}
       {photos.map((photo) => {
         const attachmentId = photo.fileId ? `photo-${photo.fileId}` : "";
         const on = attachmentId ? selected.has(attachmentId) : false;

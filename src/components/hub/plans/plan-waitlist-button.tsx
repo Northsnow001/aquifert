@@ -17,6 +17,8 @@ export function PlanWaitlistButton({
   success,
   registered,
   copy,
+  label = "Join the waitlist",
+  className = buttonClass,
 }: {
   programme: ZeroProgrammeId;
   name: string;
@@ -24,13 +26,15 @@ export function PlanWaitlistButton({
   success: string;
   registered: ZeroSummary | null;
   copy: SiteContent["hubOrder"]["waitlist"];
+  label?: string;
+  className?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={buttonClass} onClick={() => setOpen(true)}>
-        Join the waitlist <ArrowRight className="h-4 w-4" aria-hidden />
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        {label} <ArrowRight className="h-4 w-4" aria-hidden />
       </button>
       {open ? (
         <ZeroRegisterDialog
@@ -40,6 +44,7 @@ export function PlanWaitlistButton({
           last={registered}
           success={success}
           copy={copy}
+          contactOnly
           onSaved={() => router.refresh()}
           onClose={() => setOpen(false)}
         />

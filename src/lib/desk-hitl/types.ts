@@ -21,6 +21,8 @@ export type DeskFoAttachment = {
   filename: string;
   contentType: string;
   uploadedAt: string;
+  /** Name shown in the repository. The stored file keeps its original name. */
+  displayName?: string;
 };
 
 export type DeskFoPack = {
@@ -53,7 +55,7 @@ export type BuyerPlan = "aq_one" | "aq_zero" | "aq_analytics";
 
 export type OfferChannel = "email" | "wechat" | "whatsapp";
 
-export type SupplierDoc = { filename: string; href: string; receivedAt: string; fileId?: string };
+export type SupplierDoc = { filename: string; href: string; receivedAt: string; fileId?: string; displayName?: string };
 
 /** A stable supplier form. `round` 2 means the next upload also appears on Trade execution. */
 export type SupplierRequestLink = {
@@ -73,6 +75,8 @@ export type SupplierAnswer = {
   contentType: string;
   fields: { label: string; value: string }[];
   note: string;
+  /** What the supplier page contained that the Aquifert copy does not. */
+  review?: { removed: { removed: string; replacement: string }[]; parsed?: boolean; saved?: boolean };
 };
 
 export type SupplierMessage = {
@@ -240,6 +244,8 @@ export type DeskDeal = {
   /** Parked when terms are confirmed. Buyer does not see this until Matt sends. */
   firmOffer?: DeskPi | null;
   foPack?: DeskFoPack | null;
+  /** Display names for repository files. The stored file is not moved or renamed. */
+  documentNames?: Record<string, string>;
   pi?: DeskPi | null;
   salesContract?: DeskPi | null;
   supplierPackSentAt?: string | null;

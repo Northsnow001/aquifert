@@ -41,9 +41,13 @@ export function indicationDraftText(deal: DeskDeal, template: string, price: str
   return fillTemplate(template.trim() || DEFAULT_INDICATION_TEMPLATE, indicationValues(deal, price)).trim();
 }
 
-export function firmOfferSubject(deal: Pick<DeskDeal, "requestId" | "product" | "quantityMt" | "destination">) {
+export function firmOfferSubject(deal: Pick<DeskDeal, "product" | "quantityMt" | "destination" | "buyerCompany">) {
+  const company = deal.buyerCompany.trim();
+  const product = deal.product.trim() || "Product";
   const qty = deal.quantityMt ? `${deal.quantityMt} MT` : "Quantity to confirm";
-  return `${displayRfqCode(deal.requestId)} | Firm Offer | ${deal.product || "Product"} | ${qty} | ${deal.destination || "Destination to confirm"}`;
+  const destination = deal.destination.trim() || "Destination to confirm";
+  const head = company ? `Firm Offer: ${company} - ${product}` : `Firm Offer: ${product}`;
+  return `${head} - ${qty} - ${destination}`;
 }
 
 export function isShortlisted(offer: DeskOffer) {

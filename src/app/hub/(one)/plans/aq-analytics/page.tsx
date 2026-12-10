@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { Activity, Bell, BookOpen, Check, LineChart, Newspaper, Scale, Ship, X } from "lucide-react";
 import { SalesHero } from "@/components/hub/sales-hero";
 import { ClosingCta, CrossSell, HeroTitle, PlanLink, heroGhost, heroPrimary } from "@/components/hub/plans/sales";
+import { PlanWaitlistButton } from "@/components/hub/plans/plan-waitlist-button";
 import { BillingNotice } from "@/components/hub/billing-notice";
 import { MockSubscribe } from "@/components/hub/mock-subscribe";
 import { getHubAccess } from "@/lib/aq-modules/access";
@@ -61,7 +62,11 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
               </li>
             ))}
           </ul>
-          <PlanLink href={subscribed ? "/hub/analytics" : REGISTER} label={subscribed ? plan.openLabel : plan.registerLabel} className={`${heroPrimary} mt-6 justify-center`} />
+          {subscribed ? (
+            <PlanLink href="/hub/analytics" label={plan.openLabel} className={`${heroPrimary} mt-6 justify-center`} />
+          ) : (
+            <PlanWaitlistButton programme="analytics" name={access.user.name} email={access.user.email} success="You are on the waitlist. We will email you when it opens." registered={null} copy={content.hubOrder.waitlist} label={plan.registerLabel || "Join the waitlist"} className={`${heroPrimary} mt-6 justify-center`} />
+          )}
         </div>
 
         <ul className="grid content-start gap-4 sm:grid-cols-2 lg:col-span-3">
@@ -83,7 +88,9 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
     closing: (
       <ClosingCta title={closing.title} body={closing.body} gradient="linear-gradient(115deg, #16304D 0%, #254F76 55%, #2F6FB3 100%)" glow="-right-20 -top-24 bg-[#3AB0FF]/20">
         <PlanLink href={closing.primaryLink} label={closing.primaryLabel} className={heroPrimary} arrow />
-        {!subscribed && closing.registerLabel ? <PlanLink href={REGISTER} label={closing.registerLabel} className={heroGhost} /> : null}
+        {!subscribed && closing.registerLabel ? (
+          <PlanWaitlistButton programme="analytics" name={access.user.name} email={access.user.email} success="You are on the waitlist. We will email you when it opens." registered={null} copy={content.hubOrder.waitlist} label={closing.registerLabel} className={heroGhost} />
+        ) : null}
       </ClosingCta>
     ),
   };
@@ -94,8 +101,16 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
       <BillingNotice code={billing} />
       {admin ? <MockSubscribe subscribed={prefs.mockPlan === "growth" && prefs.onboardingDone} /> : null}
       <SalesHero src={hero.video} poster={hero.image} videoLabel={hero.label} eyebrow={hero.eyebrow} badge={hero.badge || undefined} title={<HeroTitle title={hero.title} highlight={hero.highlight} />} sub={hero.sub}>
-        <PlanLink href={subscribed ? "/hub/analytics" : REGISTER} label={subscribed ? hero.openLabel : hero.registerLabel} className={heroPrimary} arrow />
-        <PlanLink href={hero.secondaryLink || REGISTER} label={hero.secondaryLabel} className={heroGhost} />
+        {subscribed ? (
+          <PlanLink href="/hub/analytics" label={hero.openLabel} className={heroPrimary} arrow />
+        ) : (
+          <PlanWaitlistButton programme="analytics" name={access.user.name} email={access.user.email} success="You are on the waitlist. We will email you when it opens." registered={null} copy={content.hubOrder.waitlist} label={hero.registerLabel || "Join the waitlist"} className={heroPrimary} />
+        )}
+        {!subscribed && /waitlist/i.test(hero.secondaryLabel) ? (
+          <PlanWaitlistButton programme="analytics" name={access.user.name} email={access.user.email} success="You are on the waitlist. We will email you when it opens." registered={null} copy={content.hubOrder.waitlist} label={hero.secondaryLabel} className={heroGhost} />
+        ) : (
+          <PlanLink href={hero.secondaryLink || REGISTER} label={hero.secondaryLabel} className={heroGhost} />
+        )}
       </SalesHero>
 
       {sectionOrder("aqAnalytics", copy._order)

@@ -27,8 +27,10 @@ const deal = {
 } as unknown as DeskDeal;
 
 test("a supplier history lists files they returned", () => {
-  const rows = supplierDocuments([deal], { companyName: "Whorl Fert", email: "mill@example.com" }, []);
-  assert.equal(rows[0]?.name, "coa.pdf");
+  const named = { ...deal, documentNames: { "file-1": "Mill COA" } } as unknown as DeskDeal;
+  const rows = supplierDocuments([named], { companyName: "Whorl Fert", email: "mill@example.com" }, []);
+  assert.equal(rows[0]?.name, "Mill COA");
+  assert.equal(rows[0]?.fileId, "file-1");
   assert.equal(rows[0]?.trade, "RFQ#115");
   assert.equal(rows[0]?.resend, undefined);
 });

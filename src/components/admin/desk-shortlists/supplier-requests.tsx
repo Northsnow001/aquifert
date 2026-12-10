@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { emailSupplierRequestAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
 import { answerFor, DOCX_MIME, fieldValue, fileHref, firmOfferGaps, formPath, missingLabels, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, templateCoverage } from "@/lib/trade-execution/certificate-template";
 import { rebrandSwaps } from "@/lib/trade-execution/rebrand";
 import type { DeskDeal, DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -206,10 +207,11 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
             </div>
             <div>
               <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
-              <iframe title="Aquifert copy" src={`${branded}&v=4`} style={{ width: "100%", height: 640, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
+              <iframe title="Aquifert copy" src={`${branded}&v=5`} style={{ width: "100%", height: 640, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
             </div>
           </div>
-          <ReplacementList report={fieldValue(answer, slot === "coa" ? "Results" : "Composition")} supplierName={offer.supplierName} supplierEmail={offer.supplierEmail} />
+          <TemplateMatch slot={slot} answer={answer} />
+          <ReplacementList answer={answer} supplierName={offer.supplierName} supplierEmail={offer.supplierEmail} />
           <CertificateEdit key={`${answer.at}:${answer.fields.map((field) => field.value).join("\n")}`} deal={deal} slot={slot} answer={answer} />
         </div>
       ) : <DocumentView href={href} answer={answer} />}
@@ -286,24 +288,50 @@ function PhotoStrip({ title, note, photos }: { title: string; note: string; phot
 }
 
 function savedFields(deal: DeskDeal, slot: "coa" | "tds", answer: SupplierAnswer) {
-  const labels = [...SLOT_TEMPLATE[slot]];
+  const templated = answer.fields.some((field) => field.label === "Commodity");
+  const labels: string[] = templated ? [...(slot === "coa" ? COA_TEMPLATE_FIELDS : TDS_TEMPLATE_FIELDS)] : [...SLOT_TEMPLATE[slot]];
   for (const field of answer.fields) if (!labels.includes(field.label)) labels.push(field.label);
   return labels.map((label) => ({
     label,
-    value: fieldValue(answer, label) || (label === "Product" ? deal.product : ""),
+    value: fieldValue(answer, label) || (!templated && label === "Product" ? deal.product : ""),
   }));
 }
 
-function ReplacementList({ report, supplierName, supplierEmail }: { report: string; supplierName: string; supplierEmail?: string }) {
+function TemplateMatch({ slot, answer }: { slot: "coa" | "tds"; answer: SupplierAnswer }) {
+  const rows = templateCoverage(slot, answer.fields);
+  const missing = rows.filter((row) => row.state === "missing");
+  const provided = rows.filter((row) => row.state === "provided");
+  return (
+    <div style={{ ...paper, minHeight: 0 }}>
+      <p style={eyebrow}>Template</p>
+      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{provided.length} provided by the supplier · {missing.length} missing</p>
+      <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
+        {rows.map((row) => (
+          <li key={row.label} style={{ display: "grid", gridTemplateColumns: "minmax(140px, 220px) 1fr", gap: 8, alignItems: "start", borderRadius: 8, padding: "6px 8px", background: row.state === "missing" ? "#F8EFE6" : "#F4F8F5", fontSize: 13 }}>
+            <span style={{ fontWeight: 800 }}>{row.label}</span>
+            <span style={{ whiteSpace: "pre-wrap" }}>{row.state === "missing" ? "Missing" : row.state === "template" ? "Provided by the Aquifert template" : row.value}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ReplacementList({ answer, supplierName, supplierEmail }: { answer: SupplierAnswer; supplierName: string; supplierEmail?: string }) {
+  const report = answer.fields.map((field) => field.value).join("\n");
   const swaps = rebrandSwaps(report, { name: supplierName, email: supplierEmail });
+  const removed = [
+    ...(answer.review?.removed ?? []).map((line) => ({ removed: line.removed, replacement: line.replacement })),
+    ...swaps.map((swap) => ({ removed: swap.removed, replacement: swap.replacement })),
+  ].filter((line, index, all) => all.findIndex((item) => item.removed === line.removed) === index);
   return (
     <div style={{ ...paper, minHeight: 0 }}>
       <p style={eyebrow}>Removed and replaced</p>
-      {swaps.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: "#5c6b73" }}>No supplier name, phone, email or address was read from this file.</p> : (
+      {removed.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: "#5c6b73" }}>No supplier name, phone, email, address or other identifying text was read from this file.</p> : (
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
-          {swaps.map((swap) => (
-            <li key={`${swap.kind}-${swap.removed}`}>
-              {swap.removed} — {swap.replacement ? `replaced with ${swap.replacement}` : "removed, with no Aquifert replacement"}
+          {removed.map((line) => (
+            <li key={line.removed}>
+              {line.removed} — {line.replacement ? `replaced with ${line.replacement}` : "removed, with no Aquifert replacement"}
             </li>
           ))}
         </ul>
@@ -354,7 +382,7 @@ function CertificateEdit({ deal, slot, answer }: { deal: DeskDeal; slot: "coa" |
       <p style={{ margin: 0, fontSize: 13, color: "#5c6b73" }}>These fields are what the buyer receives. The supplier file on the left stays as uploaded.</p>
       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
         {fields.map((field, index) => {
-          const long = field.label === "Results" || field.label === "Composition" || field.value.length > 80;
+          const long = /results|composition|specification|properties|application/i.test(field.label) || field.value.length > 80;
           return (
             <label key={field.label} style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 700, gridColumn: long ? "1 / -1" : undefined }}>
               {field.label}
