@@ -11,6 +11,7 @@ import {
   deleteTradeSuppliers,
   findRfqIdByCode,
   getTradeRfqDesk,
+  getTradeSupplier,
   insertTradeBuyer,
   insertTradeSupplier,
   getLatestBuyerRfq,
@@ -26,7 +27,12 @@ import {
 import { generateDevSupplierQuotes } from "@/lib/trade/dev-quotes";
 import { tradeDevToolsEnabled } from "@/lib/trade/trade-dev";
 import { dealsForBuyer, mergeBuyerAudit } from "@/lib/desk-hitl/audit";
-import { listDeskDeals, sendDeskReply } from "@/lib/desk-hitl/store";
+import { listDeskDeals, recordDealSend, sendDeskReply } from "@/lib/desk-hitl/store";
+import { readLibraryFile } from "@/lib/data/files";
+import { dataClient } from "@/lib/data/db";
+import { buyerDocuments, supplierDocuments, type LibraryEntry } from "@/lib/trade/document-history";
+import { getDeskSettings } from "@/lib/desk-settings/store";
+import { sendEmail } from "@/lib/mailer";
 import { deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
 import { sendWhatsAppText } from "@/lib/whatsapp/send";
 import { fanOutBuyerRfq } from "@/lib/wechat/fanout";
@@ -126,6 +132,7 @@ export async function getBuyerThreadAction(input: { buyerId?: string; phone?: st
     return {
       ok: true as const,
       lines: mergeBuyerAudit(messages, deals),
+      documents: buyerDocuments(deals, { email: input.email || "", phone: input.phone || "" }),
       messages,
       chat: {
         open: deskOwnsBuyerChat(status),
@@ -140,6 +147,7 @@ export async function getBuyerThreadAction(input: { buyerId?: string; phone?: st
       ok: false as const,
       error: error instanceof Error ? error.message : "Could not load the conversation.",
       lines: [],
+      documents: [],
       messages: [],
       chat: { open: false, handedOff: false, dealId: null, requestId: "", buyerPrice: null },
     };
@@ -258,14 +266,50 @@ export async function inviteAllBuyersAction() {
   }
 }
 
+async function supplierLibrary(id: string): Promise<LibraryEntry[]> {
+  if (!id) return [];
+  const db = dataClient();
+  if (!db) return [];
+  const { data } = await db.from("trade_suppliers").select("extras").eq("id", id).maybeSingle();
+  const library = (data?.extras as { library?: unknown } | null)?.library;
+  return Array.isArray(library) ? library.filter((item): item is LibraryEntry => Boolean(item) && typeof item === "object") : [];
+}
+
 export async function getSupplierThreadAction(input: { supplierId?: string; openid?: string }) {
   await requireAdmin();
   try {
     const messages = await listWechatThread({ supplierId: input.supplierId, openid: input.openid });
-    return { ok: true as const, messages };
+    const supplier = input.supplierId ? await getTradeSupplier(input.supplierId) : null;
+    const documents = supplier
+      ? supplierDocuments(await listDeskDeals(), supplier, await supplierLibrary(supplier.id))
+      : [];
+    return { ok: true as const, messages, documents };
   } catch (error) {
-    return { ok: false as const, error: error instanceof Error ? error.message : "Could not load the conversation.", messages: [] };
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not load the conversation.", messages: [], documents: [] };
   }
+}
+
+export async function resendBuyerDocumentAction(input: { to: string; filename: string; storageId: string; storedName: string; contentType: string; dealId: string }) {
+  const user = await requireAdmin();
+  const to = input.to.trim();
+  if (!to.includes("@")) return { ok: false as const, error: "This buyer has no email address." };
+  const bytes = await readLibraryFile({ id: input.storageId, storedName: input.storedName });
+  if (!bytes) return { ok: false as const, error: "That document is missing from storage." };
+  const settings = await getDeskSettings();
+  const mailed = await sendEmail(
+    {
+      kind: "buyer-quality-docs",
+      to,
+      subject: input.filename,
+      text: `Please find ${input.filename} attached.`,
+      html: `<p>Please find ${input.filename} attached.</p>`,
+      attachments: [{ filename: input.filename, content: bytes, contentType: input.contentType || "application/octet-stream" }],
+    },
+    settings.delivery,
+  );
+  if (mailed.status !== "sent") return { ok: false as const, error: mailed.error || "The email was not sent." };
+  await recordDealSend({ id: input.dealId, actor: user.name || user.email, channel: "email", to, subject: input.filename, body: `Resent ${input.filename}.` });
+  return { ok: true as const };
 }
 
 export async function saveTradeAgentAction(input: { key: string; name: string; description: string; systemPrompt: string }) {

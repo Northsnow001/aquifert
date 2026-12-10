@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  addPackPhotoAction,
   closeDealAction,
   confirmIndicationAction,
   continueWithoutIndicationAction,
@@ -477,7 +478,8 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           <label className="ds-field">Personal note<textarea value={note} onChange={(event) => setNote(event.target.value)} /></label>
           <div>
             <p style={{ fontWeight: 700, marginBottom: 8 }}>Pack files for the buyer</p>
-            <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>COA and TDS from the selected supplier are attached here and go out with the firm offer. Remove one if it should not be sent.</p>
+            <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>The COA and TDS here are the saved Aquifert copies. Tick the product photos that should go with the firm offer. Remove a file if it should not be sent.</p>
+            <PackPhotos deal={deal} pending={pending} closed={closed} onAdd={(offerId, fileId) => run(() => addPackPhotoAction({ id: deal.id, offerId, fileId }), "Photo added to the pack.")} onRemove={(attachmentId) => run(() => removeFoAttachmentAction({ id: deal.id, attachmentId }), "Removed from the pack.")} />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
               <label className="ds-field">Type<select value={kind} onChange={(event) => setKind(event.target.value as FoAttachmentKind)}>{FO_ATTACHMENT_KINDS.map((item) => <option key={item} value={item}>{FO_ATTACHMENT_LABEL[item]}</option>)}</select></label>
               <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" disabled={pending || closed} onChange={(event) => {
@@ -503,6 +505,36 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function PackPhotos({ deal, pending, closed, onAdd, onRemove }: { deal: DeskDeal; pending: boolean; closed: boolean; onAdd: (offerId: string, fileId: string) => void; onRemove: (attachmentId: string) => void }) {
+  const offer = deal.offers.find((item) => item.id === deal.selectedOfferId);
+  const photos = offer?.documents?.photos ?? [];
+  if (!photos.length) return null;
+  const selected = new Set((deal.foPack?.attachments ?? []).map((file) => file.id));
+  return (
+    <div style={{ display: "grid", gap: 6, marginBottom: 8 }}>
+      {photos.map((photo) => {
+        const attachmentId = photo.fileId ? `photo-${photo.fileId}` : "";
+        const on = attachmentId ? selected.has(attachmentId) : false;
+        return (
+          <label key={photo.href} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={on}
+              disabled={pending || closed || !photo.fileId}
+              onChange={() => {
+                if (!offer || !photo.fileId) return;
+                if (on) onRemove(attachmentId);
+                else onAdd(offer.id, photo.fileId);
+              }}
+            />
+            {photo.filename}
+          </label>
+        );
+      })}
+    </div>
   );
 }
 

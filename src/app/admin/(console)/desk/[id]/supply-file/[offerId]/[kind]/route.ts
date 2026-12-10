@@ -33,14 +33,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const query = new URL(_req.url).searchParams;
   const brand = query.get("brand") === "aquifert" && (slot === "coa" || slot === "tds");
   if (brand && (slot === "coa" || slot === "tds")) {
-    const copy = await ensureAquifertCertificate(deal, offer, slot).catch(() => null);
-    if (!copy) return NextResponse.json({ error: "File missing from storage." }, { status: 404 });
+    const copy = await ensureAquifertCertificate(deal, offer, slot);
+    if (!copy) return NextResponse.json({ error: "File missing from storage." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
     const name = `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`;
     return new NextResponse(new Uint8Array(copy), {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${name}"`,
+        "Content-Disposition": `${query.get("download") === "1" ? "attachment" : "inline"}; filename="${name}"`,
         "Cache-Control": "private, no-store",
       },
     });
@@ -55,7 +55,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     status: 200,
     headers: {
       "Content-Type": mediaType(filename, answer.contentType),
-      "Content-Disposition": `inline; filename="${filename.replace(/"/g, "")}"`,
+      "Content-Disposition": `${query.get("download") === "1" ? "attachment" : "inline"}; filename="${filename.replace(/"/g, "")}"`,
       "Cache-Control": "private, max-age=60",
     },
   });

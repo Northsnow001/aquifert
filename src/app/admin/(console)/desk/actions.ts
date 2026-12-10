@@ -445,6 +445,28 @@ export async function uploadFoAttachmentAction(formData: FormData): Promise<{ ok
   return { ok: true };
 }
 
+export async function addPackPhotoAction(input: { id: string; offerId: string; fileId: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+  const user = await requireAdmin();
+  const id = String(input.id ?? "").trim();
+  const offerId = String(input.offerId ?? "").trim();
+  const fileId = String(input.fileId ?? "").trim();
+  const deal = await getDeskDeal(id);
+  if (!deal) return { ok: false, message: "That trade was not found." };
+  const offer = deal.offers.find((item) => item.id === offerId);
+  const photo = offer?.documents?.photos?.find((item) => item.fileId === fileId);
+  if (!photo?.fileId) return { ok: false, message: "That photo is not on this trade." };
+  const attachmentId = `photo-${photo.fileId}`;
+  if (deal.foPack?.attachments.some((file) => file.id === attachmentId)) return { ok: true };
+  const bytes = await readLibraryFile({ id: photo.fileId, storedName: photo.filename });
+  if (!bytes) return { ok: false, message: "That photo is missing from storage." };
+  const contentType = photo.filename.toLowerCase().endsWith(".png") ? "image/png" : photo.filename.toLowerCase().endsWith(".webp") ? "image/webp" : photo.filename.toLowerCase().endsWith(".gif") ? "image/gif" : "image/jpeg";
+  const saved = await addFoAttachment(id, { id: attachmentId, kind: "photo", filename: photo.filename, contentType, uploadedAt: photo.receivedAt }, new Uint8Array(bytes), user.name || user.email);
+  if ("error" in saved) return { ok: false, message: saved.error };
+  revalidatePath("/admin/desk");
+  revalidatePath(`/admin/desk/${id}`);
+  return { ok: true };
+}
+
 export async function removeFoAttachmentAction(input: {
   id: string;
   attachmentId: string;

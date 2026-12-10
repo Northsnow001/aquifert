@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { emailSupplierRequestAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
 import { answerFor, DOCX_MIME, fieldValue, fileHref, firmOfferGaps, formPath, missingLabels, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { rebrandSwaps } from "@/lib/trade-execution/rebrand";
 import type { DeskDeal, DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
@@ -205,10 +206,11 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
             </div>
             <div>
               <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
-              <iframe title="Aquifert copy" src={branded} style={{ width: "100%", height: 420, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
+              <iframe title="Aquifert copy" src={`${branded}&v=4`} style={{ width: "100%", height: 640, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
             </div>
           </div>
-          <CertificateEdit deal={deal} slot={slot} answer={answer} />
+          <ReplacementList report={fieldValue(answer, slot === "coa" ? "Results" : "Composition")} supplierName={offer.supplierName} supplierEmail={offer.supplierEmail} />
+          <CertificateEdit key={`${answer.at}:${answer.fields.map((field) => field.value).join("\n")}`} deal={deal} slot={slot} answer={answer} />
         </div>
       ) : <DocumentView href={href} answer={answer} />}
       {branded ? null : <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: 12 }}>
@@ -272,21 +274,65 @@ function PhotoStrip({ title, note, photos }: { title: string; note: string; phot
         <figure style={{ margin: "12px 0 0" }}>
           <img src={photo.href} alt={photo.filename} style={{ display: "block", width: "min(100%, 480px)", maxHeight: 420, objectFit: "contain", borderRadius: 12, border: "1px solid #e4e2d9", background: "#f7f6f2" }} />
           <figcaption style={{ marginTop: 6, fontSize: 13, color: "#5c6b73" }}>{photo.filename}</figcaption>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
+            <button type="button" style={btn} disabled={index === 0} onClick={() => setIndex((current) => Math.max(0, current - 1))}>Previous</button>
+            <span style={{ fontSize: 13, color: "#5c6b73" }}>Page {index + 1} of {photos.length}</span>
+            <button type="button" style={btn} disabled={index >= photos.length - 1} onClick={() => setIndex((current) => Math.min(photos.length - 1, current + 1))}>Next</button>
+          </div>
         </figure>
       ) : null}
     </section>
   );
 }
 
+function savedFields(deal: DeskDeal, slot: "coa" | "tds", answer: SupplierAnswer) {
+  const labels = [...SLOT_TEMPLATE[slot]];
+  for (const field of answer.fields) if (!labels.includes(field.label)) labels.push(field.label);
+  return labels.map((label) => ({
+    label,
+    value: fieldValue(answer, label) || (label === "Product" ? deal.product : ""),
+  }));
+}
+
+function ReplacementList({ report, supplierName, supplierEmail }: { report: string; supplierName: string; supplierEmail?: string }) {
+  const swaps = rebrandSwaps(report, { name: supplierName, email: supplierEmail });
+  return (
+    <div style={{ ...paper, minHeight: 0 }}>
+      <p style={eyebrow}>Removed and replaced</p>
+      {swaps.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: "#5c6b73" }}>No supplier name, phone, email or address was read from this file.</p> : (
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
+          {swaps.map((swap) => (
+            <li key={`${swap.kind}-${swap.removed}`}>
+              {swap.removed} — {swap.replacement ? `replaced with ${swap.replacement}` : "removed, with no Aquifert replacement"}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function CertificateEdit({ deal, slot, answer }: { deal: DeskDeal; slot: "coa" | "tds"; answer: SupplierAnswer }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const labels = [...SLOT_TEMPLATE[slot]];
-  for (const field of answer.fields) if (!labels.includes(field.label)) labels.push(field.label);
-  const [fields, setFields] = useState(labels.map((label) => ({
-    label,
-    value: fieldValue(answer, label) || (label === "Product" ? deal.product : ""),
-  })));
+  const [editing, setEditing] = useState(false);
+  const [fields, setFields] = useState(() => savedFields(deal, slot, answer));
+  if (!editing) {
+    return (
+      <div style={{ ...paper, minHeight: 0 }}>
+        <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
+        <dl style={{ margin: "0 0 12px" }}>
+          {fields.filter((field) => field.value.trim()).map((field) => (
+            <div key={field.label} style={row}>
+              <dt style={dt}>{field.label}</dt>
+              <dd style={{ margin: 0, whiteSpace: "pre-wrap" }}>{field.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <button type="button" style={btn} onClick={() => { setFields(savedFields(deal, slot, answer)); setEditing(true); }}>Edit Aquifert copy</button>
+      </div>
+    );
+  }
   return (
     <form
       style={{ display: "grid", gap: 10, padding: 14, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }}
@@ -299,6 +345,7 @@ function CertificateEdit({ deal, slot, answer }: { deal: DeskDeal; slot: "coa" |
             return;
           }
           toast.success("Aquifert copy updated.");
+          setEditing(false);
           router.refresh();
         });
       }}
@@ -320,7 +367,10 @@ function CertificateEdit({ deal, slot, answer }: { deal: DeskDeal; slot: "coa" |
           );
         })}
       </div>
-      <button type="submit" style={{ ...btn, justifySelf: "start" }} disabled={pending}>{pending ? "Saving…" : "Save Aquifert copy"}</button>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="submit" style={btn} disabled={pending}>{pending ? "Saving…" : "Save Aquifert copy"}</button>
+        <button type="button" style={btn} disabled={pending} onClick={() => { setFields(savedFields(deal, slot, answer)); setEditing(false); }}>Cancel</button>
+      </div>
     </form>
   );
 }

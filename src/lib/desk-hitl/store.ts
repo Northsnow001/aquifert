@@ -10,7 +10,7 @@ import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, 
 import { looksLikeProductGrade } from "@/lib/whatsapp/rfq-collect-logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
-import { intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
+import { ensureAquifertCertificate } from "@/lib/desk-hitl/supplier-intake-store";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, DeskPi, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
@@ -56,19 +56,20 @@ export async function preloadFirmOfferQuality(deal: DeskDeal): Promise<DeskDeal>
   const added: string[] = [];
   for (const action of plan.actions) {
     if (action.mode === "add" && attachments.length >= FO_MAX_FILES) continue;
-    const bytes = await readLibraryFile({ id: intakeFileId(offer.id, action.source.kind), storedName: action.source.filename });
-    if (!bytes) continue;
-    await storeFoAttachmentFile(action.id, action.source.filename, new Uint8Array(bytes), action.source.contentType);
+    const copy = await ensureAquifertCertificate(deal, offer, action.source.kind);
+    if (!copy) continue;
+    const filename = `aquifert-${action.source.kind === "coa" ? "COA" : "TDS"}.pdf`;
+    await storeFoAttachmentFile(action.id, filename, copy, "application/pdf");
     const file = {
       id: action.id,
       kind: action.source.kind,
-      filename: action.source.filename,
-      contentType: action.source.contentType,
+      filename,
+      contentType: "application/pdf",
       uploadedAt: action.source.at,
     };
     attachments = action.mode === "replace" ? attachments.map((item) => (item.id === action.id ? file : item)) : [...attachments, file];
     seen[action.source.kind] = action.source.at;
-    added.push(`${action.source.kind === "coa" ? "COA" : "TDS"} (${action.source.filename})`);
+    if (action.mode === "add") added.push(`Aquifert ${action.source.kind === "coa" ? "COA" : "TDS"}`);
   }
   const sameFiles = attachments.length === pack.attachments.length && attachments.every((file, index) => file.id === pack.attachments[index]?.id && file.uploadedAt === pack.attachments[index]?.uploadedAt);
   const sameSeen = JSON.stringify(seen) === JSON.stringify(pack.seenQuality ?? {});
@@ -77,7 +78,7 @@ export async function preloadFirmOfferQuality(deal: DeskDeal): Promise<DeskDeal>
     ...deal,
     foPack: { ...pack, attachments, seenQuality: seen },
     messages: added.length
-      ? [...deal.messages, message({ from: "system", channel: "app", text: `${added.join(" and ")} from ${offer.supplierName} ${added.length === 1 ? "is" : "are"} on the firm offer and will be sent with it.` })]
+      ? [...deal.messages, message({ from: "system", channel: "app", text: `${added.join(" and ")} ${added.length === 1 ? "is" : "are"} on the firm offer and will be sent with it.` })]
       : deal.messages,
   };
   return (await save(next)) ?? deal;

@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { MessageCircle, Pencil, X } from "lucide-react";
 import { getSupplierThreadAction } from "@/app/admin/(console)/trade/actions";
 import { btnGhost, btnSecondary } from "@/components/admin/ui";
+import { DocumentHistory } from "@/components/admin/trade/document-history";
 import { formatStamp } from "@/lib/content-types";
+import type { HistoryDocument } from "@/lib/trade/document-history";
 import type { TradeMessage, TradeSupplier } from "@/lib/trade/types";
 
 function agentLabel(payload: Record<string, unknown>) {
@@ -24,6 +26,7 @@ export function SupplierThread({
   onEdit?: () => void;
 }) {
   const [messages, setMessages] = useState<TradeMessage[] | null>(null);
+  const [documents, setDocuments] = useState<HistoryDocument[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -34,6 +37,7 @@ export function SupplierThread({
       if (!live) return;
       if (!result.ok) setError(result.error);
       setMessages(result.messages);
+      setDocuments(result.documents ?? []);
     });
     return () => {
       live = false;
@@ -70,6 +74,7 @@ export function SupplierThread({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-[#f4f7fa] px-4 py-5">
+          <DocumentHistory title="Documents received" rows={documents} />
           {messages === null ? (
             <p className="px-2 text-[13.5px] text-mid">Loading conversation…</p>
           ) : error ? (

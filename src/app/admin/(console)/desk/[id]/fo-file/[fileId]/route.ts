@@ -17,11 +17,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!file) return NextResponse.json({ error: "File not found." }, { status: 404 });
   const bytes = await readFoAttachmentFile(file);
   if (!bytes) return NextResponse.json({ error: "File missing from storage." }, { status: 404 });
+  const download = new URL(_req.url).searchParams.get("download") === "1";
   return new NextResponse(new Uint8Array(bytes), {
     status: 200,
     headers: {
       "Content-Type": file.contentType,
-      "Content-Disposition": `inline; filename="${file.filename.replace(/"/g, "")}"`,
+      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${file.filename.replace(/"/g, "")}"`,
       "Cache-Control": "private, max-age=60",
     },
   });

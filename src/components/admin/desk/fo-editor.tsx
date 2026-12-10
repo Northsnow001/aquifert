@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  addPackPhotoAction,
   closeDealAction,
   rejectFirmOfferAction,
   removeFoAttachmentAction,
@@ -254,7 +255,8 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
           </fieldset>
           <fieldset className="space-y-3" disabled={closed}>
             <legend className="text-[12px] font-semibold uppercase tracking-wide text-dim">Pack files (buyer only)</legend>
-            <p className="text-[12.5px] text-mid">COA and TDS from the selected supplier are attached here and go out with the firm offer. Remove one if it should not be sent. Extra files are PDF or image, 4 MB each. Do not upload supplier cost sheets.</p>
+            <p className="text-[12.5px] text-mid">The COA and TDS here are the saved Aquifert copies. Tick the product photos that should go with the firm offer. Remove a file if it should not be sent. Extra files are PDF or image, 4 MB each. Do not upload supplier cost sheets.</p>
+            <PackPhotos deal={deal} pending={pending} closed={closed} />
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[8rem]">
                 <label className={label} htmlFor="fo-kind">
@@ -446,5 +448,43 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function PackPhotos({ deal, pending, closed }: { deal: DeskDeal; pending: boolean; closed: boolean }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const offer = deal.offers.find((item) => item.id === deal.selectedOfferId);
+  const photos = offer?.documents?.photos ?? [];
+  if (!photos.length) return null;
+  const selected = new Set((deal.foPack?.attachments ?? []).map((file) => file.id));
+  return (
+    <div className="grid gap-1.5">
+      {photos.map((photo) => {
+        const attachmentId = photo.fileId ? `photo-${photo.fileId}` : "";
+        const on = attachmentId ? selected.has(attachmentId) : false;
+        return (
+          <label key={photo.href} className="flex items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              checked={on}
+              disabled={pending || busy || closed || !photo.fileId}
+              onChange={() => {
+                if (!offer || !photo.fileId) return;
+                start(async () => {
+                  const result = on
+                    ? await removeFoAttachmentAction({ id: deal.id, attachmentId })
+                    : await addPackPhotoAction({ id: deal.id, offerId: offer.id, fileId: photo.fileId! });
+                  if (!result.ok) { toast.error(result.message); return; }
+                  toast.success(on ? "Removed from the pack." : "Photo added to the pack.");
+                  router.refresh();
+                });
+              }}
+            />
+            {photo.filename}
+          </label>
+        );
+      })}
+    </div>
   );
 }

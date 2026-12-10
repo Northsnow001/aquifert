@@ -303,7 +303,8 @@ export async function reviseCertificate(input: { id: string; slot: "coa" | "tds"
     messages: [...deal.messages, message(`${input.actor} edited the Aquifert ${SLOT_LABEL[input.slot]} copy. The supplier original was left as uploaded.`)],
   });
   if (!saved) return { error: "The copy could not be saved." };
-  await mirrorToExecution(saved, answer, new Uint8Array(), input.slot === "coa" ? "COA" : "TDS");
+  const original = await readLibraryFile({ id: intakeFileId(offer.id, input.slot), storedName: current.filename }).catch(() => null);
+  await mirrorToExecution(saved, answer, original ? new Uint8Array(original) : new Uint8Array(), input.slot === "coa" ? "COA" : "TDS");
   return { ok: true as const };
 }
 
@@ -401,7 +402,7 @@ export function certificateFields(deal: DeskDeal, slot: "coa" | "tds", answer: S
   }));
 }
 
-/** Builds the Aquifert letterhead when it is missing, and keeps the supplier report text editable. */
+/** Builds the Aquifert letterhead around the supplier pages, and keeps the report text editable. */
 export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer, slot: "coa" | "tds"): Promise<Uint8Array | null> {
   const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
   const liveOffer = latest.offers.find((item) => item.id === offer.id) ?? offer;
@@ -411,39 +412,69 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
   const storageId = `cert-copy-${deal.id}-${type}`;
   const filename = `aquifert-${type}.pdf`;
   const reportLabel = slot === "coa" ? "Results" : "Composition";
-  let current = answer;
-  if (!fieldValue(current, reportLabel)) {
+  try {
     const original = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename }).catch(() => null);
+    const source = original ? new Uint8Array(original) : undefined;
     const { extractPdfText } = await import("@/lib/trade-execution/certificate-pdf");
-    const text = original ? extractPdfText(new Uint8Array(original)) : "";
-    if (text) {
-      current = { ...current, fields: [...current.fields.filter((field) => field.label !== reportLabel), { label: reportLabel, value: text }] };
-      const offers = patchOffer(latest, liveOffer.id, (item) => ({
-        ...item,
-        qualityAnswers: { ...(item.qualityAnswers ?? {}), [slot]: current },
-      }));
-      await save({ ...latest, offers });
+    const { applyReportFields, reportIsUseful } = await import("@/lib/trade-execution/certificate-text");
+    let current = answer;
+    if (source && !reportIsUseful(fieldValue(current, reportLabel))) {
+      const text = await extractPdfText(source.slice());
+      if (reportIsUseful(text)) {
+        const labels = [...SLOT_TEMPLATE[slot]];
+        for (const field of current.fields) if (!labels.includes(field.label)) labels.push(field.label);
+        current = { ...current, fields: applyReportFields(labels, text, current.fields, reportLabel) };
+        const offers = patchOffer(latest, liveOffer.id, (item) => ({
+          ...item,
+          qualityAnswers: { ...(item.qualityAnswers ?? {}), [slot]: current },
+        }));
+        await save({ ...latest, offers });
+      } else if (/adobe\s*ucs/i.test(fieldValue(current, reportLabel))) {
+        current = { ...current, fields: current.fields.filter((field) => field.label !== reportLabel || !/adobe\s*ucs/i.test(field.value)) };
+        const offers = patchOffer(latest, liveOffer.id, (item) => ({
+          ...item,
+          qualityAnswers: { ...(item.qualityAnswers ?? {}), [slot]: current },
+        }));
+        await save({ ...latest, offers });
+      }
+    }
+    const { buildCertificatePdf } = await import("@/lib/trade-execution/certificate-pdf");
+    const { normaliseRules } = await import("@/lib/trade-execution/rules");
+    const details = certificateFields(latest, slot, current);
+    const copy = await buildCertificatePdf({
+      type,
+      reference: latest.requestId,
+      rules: normaliseRules([]),
+      extracted: {
+        product: fieldValue(current, "Product") || latest.product,
+        origin: fieldValue(current, "Origin"),
+        lab: fieldValue(current, "Laboratory"),
+        results: fieldValue(current, reportLabel),
+      },
+      details,
+      body: fieldValue(current, reportLabel),
+      source,
+      supplierName: liveOffer.supplierName,
+    });
+    await putLibraryFile(storageId, filename, copy, "application/pdf");
+    return copy;
+  } catch (error) {
+    console.error("[certificate]", error);
+    try {
+      const { buildCertificatePdf } = await import("@/lib/trade-execution/certificate-pdf");
+      const { normaliseRules } = await import("@/lib/trade-execution/rules");
+      return await buildCertificatePdf({
+        type,
+        reference: latest.requestId,
+        rules: normaliseRules([]),
+        extracted: { product: fieldValue(answer, "Product") || latest.product, origin: "", lab: "", results: "" },
+        details: certificateFields(latest, slot, answer),
+      });
+    } catch (fallback) {
+      console.error("[certificate] fallback", fallback);
+      return null;
     }
   }
-  const existing = await readLibraryFile({ id: storageId, storedName: filename }).catch(() => null);
-  if (existing && current === answer) return new Uint8Array(existing);
-  const { buildCertificatePdf } = await import("@/lib/trade-execution/certificate-pdf");
-  const { normaliseRules } = await import("@/lib/trade-execution/rules");
-  const details = certificateFields(latest, slot, current);
-  const copy = await buildCertificatePdf({
-    type,
-    reference: latest.requestId,
-    rules: normaliseRules([]),
-    extracted: {
-      product: fieldValue(current, "Product") || deal.product,
-      origin: fieldValue(current, "Origin"),
-      lab: fieldValue(current, "Laboratory"),
-      results: fieldValue(current, reportLabel),
-    },
-    details,
-  });
-  await putLibraryFile(storageId, filename, copy, "application/pdf");
-  return copy;
 }
 
 export async function acceptSupplierPhotos(input: {
@@ -510,7 +541,16 @@ async function mirrorToExecution(deal: DeskDeal, answer: SupplierAnswer, bytes: 
       results: value("Results") || value("Composition"),
     };
     const rules = normaliseRules([]);
-    const copy = await buildCertificatePdf({ type, reference: deal.requestId, rules, extracted, details: certificateFields(deal, type === "COA" ? "coa" : "tds", answer) });
+    const copy = await buildCertificatePdf({
+      type,
+      reference: deal.requestId,
+      rules,
+      extracted,
+      details: certificateFields(deal, type === "COA" ? "coa" : "tds", answer),
+      body: value("Results") || value("Composition"),
+      source: bytes.length ? bytes : undefined,
+      supplierName: deal.offers.find((item) => answerFor(item, type === "COA" ? "coa" : "tds")?.filename === answer.filename)?.supplierName,
+    });
     if (bytes.length) await putLibraryFile(`cert-original-${deal.id}-${type}`, answer.filename, bytes, answer.contentType);
     await putLibraryFile(`cert-copy-${deal.id}-${type}`, `aquifert-${type}.pdf`, copy, "application/pdf");
     await saveCertificate({

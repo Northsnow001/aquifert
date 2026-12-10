@@ -6,7 +6,9 @@ import { MessageCircle, Pencil, X } from "lucide-react";
 import { getBuyerThreadAction, sendBuyerWhatsAppAction } from "@/app/admin/(console)/trade/actions";
 import { HandToFirmOffer } from "@/components/admin/desk-inquiries/hand-to-firm-offer";
 import { btnGhost, btnPrimary, btnSecondary, textarea } from "@/components/admin/ui";
+import { DocumentHistory } from "@/components/admin/trade/document-history";
 import { formatStamp } from "@/lib/content-types";
+import type { HistoryDocument } from "@/lib/trade/document-history";
 import type { BuyerAuditLine } from "@/lib/desk-hitl/audit";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import type { TradeBuyer } from "@/lib/trade/types";
@@ -29,6 +31,7 @@ export function BuyerThread({
   onEdit: () => void;
 }) {
   const [lines, setLines] = useState<BuyerAuditLine[] | null>(null);
+  const [documents, setDocuments] = useState<HistoryDocument[]>([]);
   const [error, setError] = useState("");
   const [chat, setChat] = useState({ open: false, handedOff: false, dealId: null as string | null, requestId: "", buyerPrice: null as number | null });
   const [draft, setDraft] = useState("");
@@ -44,6 +47,7 @@ export function BuyerThread({
         if (!live) return;
         if (!result.ok) setError(result.error);
         setLines(result.lines);
+        setDocuments(result.documents ?? []);
         if (result.ok) setChat(result.chat);
       });
     };
@@ -79,6 +83,7 @@ export function BuyerThread({
           </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto bg-[#f4f7fa] px-4 py-5">
+          <DocumentHistory title="Documents sent" rows={documents} resendTo={buyer.email} />
           {lines === null ? (
             <p className="px-2 text-[13.5px] text-mid">Loading conversation…</p>
           ) : error ? (
