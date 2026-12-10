@@ -13,6 +13,7 @@ import { isTier, TIER_LABEL, type MembershipOffer } from "@/lib/aq-modules/membe
 import { myMembershipRequests } from "@/lib/aq-modules/members";
 import { MODULES, PLAN_LABEL } from "@/lib/aq-modules/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
+import { isShown } from "@/lib/site-content/schema";
 import { getSiteContent } from "@/lib/site-content/store";
 import { findZeroRegistration } from "@/lib/zero-interest";
 import { zeroSummary } from "@/lib/zero-types";
@@ -20,15 +21,17 @@ import { zeroSummary } from "@/lib/zero-types";
 export const metadata: Metadata = { title: "Membership" };
 export const dynamic = "force-dynamic";
 
-const STATUS_COPY = {
-  new: { label: "Received", body: "The desk has your request and will be in touch shortly." },
-  contacted: { label: "In progress", body: "The desk has been in touch. Reply to their email to finish the change." },
-  done: { label: "Done", body: "This request is complete." },
-};
+const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 export default async function MembershipPage({ searchParams }: { searchParams: Promise<{ plan?: string; tier?: string; from?: string; billing?: string }> }) {
   const [{ plan: planParam, tier: tierParam, from, billing }, { user, admin, modules, can }, site] = await Promise.all([searchParams, getHubAccess(), getSiteContent()]);
   const copy = site.accountMembership;
+  const note = copy.messages;
+  const statusCopy = {
+    new: { label: note.receivedLabel, body: note.receivedBody },
+    contacted: { label: note.progressLabel, body: note.progressBody },
+    done: { label: note.doneLabel, body: note.doneBody },
+  };
   const FAQ = copy.faq.items;
   const [allowances, requests, settings, registration] = await Promise.all([
     planAllowances(modules),
@@ -57,7 +60,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
     <div className="flex flex-col gap-6 pb-2">
       <BillingNotice code={billing} />
       <div className="flex flex-col gap-4">
-        <MembershipBoard plan={user.plan} admin={admin} zero={zero} currentTier={currentTier} initialOffer={initialOffer} source={from ?? ""} />
+        <MembershipBoard plan={user.plan} admin={admin} zero={zero} currentTier={currentTier} initialOffer={initialOffer} source={from ?? ""} copy={{ intro: copy.intro, sprout: copy.sprout, harvest: copy.harvest, scale: copy.scale, analytics: copy.analytics, badges: copy.badges }} />
       </div>
 
       {fromModule ? (
@@ -67,12 +70,14 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           </span>
           <div className="text-[15px] leading-relaxed text-mid">
             <p className="font-semibold text-ink">
-              You opened {fromModule.label}. {can(fromModule.key) ? "It is included in your plan." : `It is included from ${PLAN_LABEL[modules.access[fromModule.key]]}.`}
+              {can(fromModule.key)
+                ? fill(note.openedIncluded, { module: fromModule.label })
+                : fill(note.openedFrom, { module: fromModule.label, plan: PLAN_LABEL[modules.access[fromModule.key]] })}
             </p>
             <p>{fromModule.pitch}</p>
             {can(fromModule.key) ? (
               <Link href={fromModule.href} className="mt-1 inline-flex items-center gap-1 font-semibold text-blue no-underline hover:underline">
-                Open {fromModule.label} <ArrowRight className="h-3.5 w-3.5" />
+                {fill(note.openModule, { module: fromModule.label })} <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             ) : null}
           </div>
@@ -86,13 +91,13 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
           </span>
           <div className="min-w-0 flex-1 text-[15px]">
             <p className="font-semibold text-ink">
-              Your request for {open.tier ? `${TIER_LABEL[open.tier]} (${PLAN_LABEL.enterprise})` : PLAN_LABEL[open.requestedPlan]}{" "}
+              {note.request} {open.tier ? `${TIER_LABEL[open.tier]} (${PLAN_LABEL.enterprise})` : PLAN_LABEL[open.requestedPlan]}{" "}
               <Tag tone={open.status === "new" ? "amber" : "blue"} className="ml-1 align-middle">
-                {STATUS_COPY[open.status].label}
+                {statusCopy[open.status].label}
               </Tag>
             </p>
             <p className="text-mid">
-              Sent {longDay(open.at)}. {STATUS_COPY[open.status].body}
+              {note.sent} {longDay(open.at)}. {statusCopy[open.status].body}
             </p>
           </div>
         </div>
@@ -101,14 +106,14 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       {admin ? (
         <p className="flex items-start gap-2 rounded-xl bg-blue-light px-4 py-3 text-[14.5px] text-blue">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          You are an admin, so everything is unlocked for you. Member plan changes are made in Supabase or the admin console; requests sent here arrive in the admin queue.
+          {note.admin}
         </p>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-5">
-        <ComparePlans plan={user.plan} allowances={allowances} access={modules.access} className="lg:col-span-3" title={copy.compare.title} sub={copy.compare.sub} />
+        <ComparePlans plan={user.plan} allowances={allowances} access={modules.access} className={isShown(copy.faq) ? "lg:col-span-3" : "lg:col-span-5"} title={copy.compare.title} sub={copy.compare.sub} rows={copy.compare} />
 
-        <section className="lg:col-span-2" aria-labelledby="faq-title">
+        {isShown(copy.faq) ? <section className="lg:col-span-2" aria-labelledby="faq-title">
           <h2 id="faq-title" className="mb-3 text-[17px] font-semibold text-ink">
             {copy.faq.title || "Questions"}
           </h2>
@@ -126,9 +131,9 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             ))}
           </div>
           <Link href="/hub/contact?topic=Membership" className={`${btnPrimary} mt-4 w-full`}>
-            Talk to the desk <ArrowRight className="h-4 w-4" />
+            {copy.intro.talk} <ArrowRight className="h-4 w-4" />
           </Link>
-        </section>
+        </section> : null}
       </div>
     </div>
   );

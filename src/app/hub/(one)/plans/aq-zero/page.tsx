@@ -140,7 +140,7 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
         ) : null}
       </section>
     ),
-    compare: <ComparePlans plan={user.plan} allowances={allowances} access={modules.access} title={compare.title} sub={compare.sub} />,
+    compare: <ComparePlans plan={user.plan} allowances={allowances} access={modules.access} title={compare.title} sub={compare.sub} rows={compare} />,
     steps: (
       <section className="rounded-[22px] border border-[#e6ebef] bg-white p-6 shadow-[0_16px_40px_-28px_rgb(16_38_59/0.45)] sm:p-9">
         {steps.kicker ? <Eyebrow>{steps.kicker}</Eyebrow> : null}

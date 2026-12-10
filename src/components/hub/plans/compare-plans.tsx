@@ -1,9 +1,37 @@
 import { Check, Lock } from "lucide-react";
-import { ALLOWANCE_LABEL, amount, PLAN_ORDER, type Allowances } from "@/components/hub/plans/shared";
+import { ALLOWANCE_LABEL, PLAN_ORDER, type Allowances } from "@/components/hub/plans/shared";
 import { MODULES, PLAN_LABEL, PLAN_RANK, type AccessRules, type ModuleKey } from "@/lib/aq-modules/types";
 import type { Plan } from "@/lib/session-shared";
 
 const ALLOWANCE_KEYS = Object.keys(ALLOWANCE_LABEL) as (keyof Allowances)[];
+
+export type CompareRows = {
+  feature: string;
+  yourPlan: string;
+  hubRow: string;
+  costRow: string;
+  modules: string;
+  nitrogen: string;
+  saved: string;
+  freight: string;
+  netback: string;
+  aquibot: string;
+  unlimited: string;
+};
+
+const DEFAULT_ROWS: CompareRows = {
+  feature: "Feature",
+  yourPlan: "Your plan",
+  hubRow: "AQ ONE hub, Telex, analysis and library",
+  costRow: "Cost-to-cost quotes (no margin)",
+  modules: "AQ Analytics modules",
+  nitrogen: ALLOWANCE_LABEL.nitrogen,
+  saved: ALLOWANCE_LABEL.saved,
+  freight: ALLOWANCE_LABEL.freight,
+  netback: ALLOWANCE_LABEL.netback,
+  aquibot: ALLOWANCE_LABEL.aquibot,
+  unlimited: "Unlimited",
+};
 
 const Included = () => <Check className="mx-auto h-4 w-4 text-teal-600" aria-label="Included" />;
 const Excluded = () => <Lock className="mx-auto h-4 w-4 text-[#b8c3ce]" aria-label="Not included" />;
@@ -19,6 +47,7 @@ export function ComparePlans({
   className = "",
   title = "Compare plans",
   sub = "Modules and allowances come straight from the desk’s current settings.",
+  rows = DEFAULT_ROWS,
 }: {
   plan: Plan | null;
   allowances: Record<Plan, Allowances>;
@@ -26,8 +55,17 @@ export function ComparePlans({
   className?: string;
   title?: string;
   sub?: string;
+  rows?: CompareRows;
 }) {
   const includedIn = (tier: Plan, key: ModuleKey) => PLAN_RANK[tier] >= PLAN_RANK[access[key]];
+  const allowanceName: Record<keyof Allowances, string> = {
+    nitrogen: rows.nitrogen,
+    saved: rows.saved,
+    freight: rows.freight,
+    netback: rows.netback,
+    aquibot: rows.aquibot,
+  };
+  const shown = (limit: number) => (limit > 0 ? limit.toLocaleString("en-GB") : rows.unlimited);
 
   return (
     <section className={`aq-card overflow-hidden ${className}`} aria-labelledby="compare-title">
@@ -42,12 +80,12 @@ export function ComparePlans({
           <thead>
             <tr className="border-b border-border bg-s2/70">
               <th scope="col" className={`${rowHead} bg-s2 py-3 font-semibold text-ink`}>
-                Feature
+                {rows.feature}
               </th>
               {PLAN_ORDER.map((tier) => (
                 <th key={tier} scope="col" className={`${cell} py-3 text-center font-semibold ${tier === plan ? "text-teal-700" : "text-ink"}`}>
                   {PLAN_LABEL[tier]}
-                  {tier === plan ? <span className="block text-[11.5px] font-bold uppercase tracking-[0.08em]">Your plan</span> : null}
+                  {tier === plan ? <span className="block text-[11.5px] font-bold uppercase tracking-[0.08em]">{rows.yourPlan}</span> : null}
                 </th>
               ))}
             </tr>
@@ -55,7 +93,7 @@ export function ComparePlans({
           <tbody className="divide-y divide-border">
             <tr>
               <th scope="row" className={`${rowHead} bg-white py-2.5 font-medium text-ink`}>
-                AQ ONE hub, Telex, analysis and library
+                {rows.hubRow}
               </th>
               {PLAN_ORDER.map((tier) => (
                 <td key={tier} className={`${cell} py-2.5 text-center`}>
@@ -65,7 +103,7 @@ export function ComparePlans({
             </tr>
             <tr>
               <th scope="row" className={`${rowHead} bg-white py-2.5 font-medium text-ink`}>
-                Cost-to-cost quotes (no margin)
+                {rows.costRow}
               </th>
               {PLAN_ORDER.map((tier) => (
                 <td key={tier} className={`${cell} py-2.5 text-center`}>
@@ -76,18 +114,18 @@ export function ComparePlans({
             {ALLOWANCE_KEYS.map((key) => (
               <tr key={key}>
                 <th scope="row" className={`${rowHead} bg-white py-2.5 font-medium text-ink`}>
-                  {ALLOWANCE_LABEL[key]}
+                  {allowanceName[key]}
                 </th>
                 {PLAN_ORDER.map((tier) => (
                   <td key={tier} className={`${cell} py-2.5 text-center tabular-nums ${allowances[tier][key] === 0 ? "font-semibold text-teal-700" : "text-ink"}`}>
-                    {amount(allowances[tier][key])}
+                    {shown(allowances[tier][key])}
                   </td>
                 ))}
               </tr>
             ))}
             <tr className="bg-s2/50">
               <th scope="row" colSpan={4} className="px-3 py-2 text-[12px] font-bold uppercase sm:px-5 tracking-[0.12em] text-teal-700">
-                AQ Analytics modules
+                {rows.modules}
               </th>
             </tr>
             {MODULES.map((item) => (

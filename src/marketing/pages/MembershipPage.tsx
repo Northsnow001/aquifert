@@ -9,7 +9,7 @@ import { CtaBand, MarketingLayout } from "@/marketing/components/MarketingLayout
 import { MediaCard } from "@/marketing/components/shared/MediaCard";
 import { SiteLink } from "@/marketing/components/shared/SiteLink";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChartLine, Check, Rocket, Sprout, Wheat } from "lucide-react";
+import { ArrowRight, ChartLine, Check, Rocket, Sprout, Wheat, X } from "lucide-react";
 import { MEMBERSHIP_OFFERS, offerState, type MembershipOffer } from "@/lib/aq-modules/membership";
 import { isShown, type SiteContent } from "@/lib/site-content/schema";
 import { splitLines } from "@/lib/site-content/normalize";
@@ -52,7 +52,12 @@ const MEMBERSHIP_BREADCRUMB = breadcrumbJsonLd([
 function display(content: Membership, offer: MembershipOffer) {
   const card = content[offer.id];
   const features = splitLines(card.features);
-  return { name: card.name || offer.name, tagline: card.tagline, features: features.length ? features : offer.features };
+  return {
+    name: card.name || offer.name,
+    tagline: card.tagline,
+    features: features.length ? features : offer.features,
+    missing: splitLines(card.missing),
+  };
 }
 
 export function MembershipPage({ content }: { content: Membership }) {
@@ -140,6 +145,7 @@ export function MembershipPage({ content }: { content: Membership }) {
                   key={plan.id}
                   plan={plan}
                   card={display(content, plan)}
+                  badges={content.badges}
                   state={viewer.plan ? offerState(plan, { plan: viewer.plan, admin: viewer.admin }) : "open"}
                   signedIn={signedIn}
                   delay={i * 80}
@@ -197,12 +203,14 @@ const PLAN_GRID = ["", "md:mx-auto md:max-w-md md:grid-cols-1", "lg:grid-cols-2"
 function PlanCard({
   plan,
   card,
+  badges,
   state,
   signedIn,
   delay,
 }: {
   plan: MembershipOffer;
   card: ReturnType<typeof display>;
+  badges: Membership["badges"];
   state: ReturnType<typeof offerState>;
   signedIn: boolean;
   delay: number;
@@ -223,11 +231,11 @@ function PlanCard({
         {owned ? (
           <span className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-[#2fa865] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
             <Check className="h-3 w-3" aria-hidden="true" />
-            {state === "current" ? "Current plan" : "Included in your plan"}
+            {state === "current" ? badges.current : badges.included}
           </span>
         ) : plan.popular ? (
           <span className="absolute right-4 top-4 rounded-full bg-teal-600 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-            Most popular
+            {badges.popular}
           </span>
         ) : null}
         <PlanIcon className="h-5 w-5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
@@ -242,6 +250,14 @@ function PlanCard({
               {f}
             </li>
           ))}
+          {card.missing.map((f, j) => (
+            <li key={`missing-${j}`} className="flex items-start gap-2.5 text-slate-400">
+              <X className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {f} <span className="sr-only">(not included)</span>
+              </span>
+            </li>
+          ))}
         </ul>
         {owned ? (
           <Link
@@ -250,17 +266,17 @@ function PlanCard({
             className="mt-6 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-[#2fa865] bg-[#f1faf4] text-sm font-semibold text-[#1f7a45] transition-colors hover:bg-[#e3f5ea]"
           >
             <Check className="h-4 w-4" aria-hidden="true" />
-            {state === "current" ? "Current plan" : "Included in your plan"}
+            {state === "current" ? badges.current : badges.included}
           </Link>
         ) : (
           <Link
             to={signedIn ? startHref(plan) : "/login"}
-            aria-label={`Start with the ${card.name} membership`}
+            aria-label={badges.start.replace("{name}", card.name)}
             className={`mt-6 inline-flex h-11 w-full items-center justify-center rounded-lg text-sm font-semibold text-white transition-colors aqf-btn-press ${
               plan.popular ? "bg-teal-600 hover:bg-teal-500" : "bg-navy-600 hover:bg-navy-500"
             }`}
           >
-            Start with {card.name} <ArrowRight className="ml-1.5 h-4 w-4" />
+            {badges.start.replace("{name}", card.name)} <ArrowRight className="ml-1.5 h-4 w-4" />
           </Link>
         )}
       </div>

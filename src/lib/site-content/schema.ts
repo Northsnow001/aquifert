@@ -76,6 +76,27 @@ const backdrop = () => ({
   label: text("Video description", { max: 200, hint: "Read out by screen readers." }),
 });
 
+const planCard = () => ({
+  name: text("Name", { max: 60, required: true }),
+  tagline: text("Tagline", { max: 160 }),
+  features: lines("Included", { max: 1500, hint: "One per line, shown with a tick." }),
+  missing: lines("Not included", { max: 800, hint: "One per line, shown greyed out. Leave empty for none." }),
+});
+
+const compareRows = {
+  feature: text("First column heading", { max: 40, required: true }),
+  yourPlan: text("Label under the member's plan", { max: 40, required: true }),
+  hubRow: text("Hub, Telex, analysis and library row", { max: 120, required: true }),
+  costRow: text("Cost-to-cost quotes row", { max: 120, required: true }),
+  modules: text("Modules heading", { max: 80, required: true }),
+  nitrogen: text("Nitrogen reports row", { max: 80, required: true }),
+  saved: text("Saved reports row", { max: 80, required: true }),
+  freight: text("Freight calculator row", { max: 80, required: true }),
+  netback: text("Netback row", { max: 80, required: true }),
+  aquibot: text("Aquibot row", { max: 80, required: true }),
+  unlimited: text("Word for an unlimited allowance", { max: 30, required: true }),
+};
+
 const faq = (description = "Questions and answers. Search engines read these too.") =>
   section("Questions (FAQ)", description, {
     kicker: text("Small heading", { max: 80 }),
@@ -444,9 +465,10 @@ const HUB_ORDER_SCHEMA = {
       soon: text("Soon badge", { max: 20 }),
       desk: text("Trading desk tab", { max: 40, required: true }),
     }, { hideable: false }),
-    compare: section("Compare plans", "The comparison on the Aquifert Zero tab.", {
+    compare: section("Compare plans", "The comparison on the Aquifert Zero tab. The numbers and ticks come from Access & allowances.", {
       title: text("Heading", { max: 80, required: true }),
       sub: long("Line under the heading", { max: 240, rows: 2 }),
+      ...compareRows,
     }, { hideable: false }),
     waitlist: section("Join the waitlist", "The Aquifert Zero tab. The programmes and the calendar stay fixed.", {
       badge: text("Badge", { max: 30, required: true }),
@@ -634,25 +656,27 @@ export const SITE_SCHEMA = {
         ...backdrop(),
       }),
       sprout: section("AQ ZERO Sprout card", "Plan card wording. Prices and access are set in the admin under Access & allowances.", {
-        name: text("Name", { max: 60, required: true }),
-        tagline: text("Tagline", { max: 120 }),
+        ...planCard(),
         features: lines("Included", { hint: "One per line. Leave empty to list the plan's built-in features." }),
       }),
       harvest: section("AQ ZERO Harvest card", "Shown with the Most popular badge.", {
-        name: text("Name", { max: 60, required: true }),
-        tagline: text("Tagline", { max: 120 }),
+        ...planCard(),
         features: lines("Included", { hint: "One per line. Leave empty to list the plan's built-in features." }),
       }),
       scale: section("AQ ZERO Scale card", "Plan card wording.", {
-        name: text("Name", { max: 60, required: true }),
-        tagline: text("Tagline", { max: 120 }),
+        ...planCard(),
         features: lines("Included", { hint: "One per line. Leave empty to list the plan's built-in features." }),
       }),
       analytics: section("AQ Analytics card", "Plan card wording.", {
-        name: text("Name", { max: 60, required: true }),
-        tagline: text("Tagline", { max: 120 }),
+        ...planCard(),
         features: lines("Included", { hint: "One per line. Leave empty to list the plan's built-in features." }),
       }),
+      badges: section("Card badges and buttons", "The labels on every plan card.", {
+        popular: text("Most popular badge", { max: 40, required: true }),
+        current: text("Current plan badge and button", { max: 40, required: true }),
+        included: text("Included badge and button", { max: 40, required: true }),
+        start: text("Button for a plan they do not have", { max: 60, required: true, hint: "{name} becomes the plan name." }),
+      }, { hideable: false }),
       notes: section("Notes under the plans", "Three short cards.", {
         items: list("Notes", "title", { icon: icon(), title: text("Title", { max: 80, required: true }), text: long("Text", { max: 400, rows: 3 }) }, { min: 0, max: 6 }),
       }),
@@ -819,9 +843,10 @@ export const SITE_SCHEMA = {
         buttonLabel: text("Waitlist button text", { max: 60, required: true, hint: "The cards open the waitlist form. {name} becomes the programme name." }),
         footnote: text("Note under the cards", { max: 200, hint: "Leave empty to hide it." }),
       }),
-      compare: section("Compare plans", "The table of plans. Its rows come from Access & allowances.", {
+      compare: section("Compare plans", "The table of plans. The numbers and ticks come from Access & allowances.", {
         title: text("Heading", { max: 80, required: true }),
         sub: text("Text under the heading", { max: 200 }),
+        ...compareRows,
       }),
       steps: section("How it works", "Numbered steps.", {
         kicker: text("Small heading", { max: 80 }),
@@ -882,12 +907,43 @@ export const SITE_SCHEMA = {
   accountMembership: {
     label: "Account membership",
     path: "/hub/account/membership",
-    description: "The membership page under a signed-in account. Plan prices and which modules are included stay in Access & allowances.",
+    description: "The membership page under a signed-in account. Prices, allowances and which modules a plan includes stay in Access & allowances.",
     area: "hub",
     sections: {
-      compare: section("Compare plans", "The comparison beside the questions.", {
+      intro: section("Introduction", "The line above the plan cards, and the note shown on the free plan.", {
+        subtitle: long("Line above the cards", { max: 300, rows: 2, required: true }),
+        freeNote: long("Free-plan note", { max: 300, rows: 2, required: true }),
+        talk: text("Talk to the desk", { max: 40, required: true }),
+      }, { hideable: false }),
+      sprout: section("AQ Zero Sprout", "The first plan card.", planCard(), { hideable: false }),
+      harvest: section("AQ Zero Harvest", "Shown with the most popular badge.", planCard(), { hideable: false }),
+      scale: section("AQ Zero Scale", "The third plan card.", planCard(), { hideable: false }),
+      analytics: section("AQ Analytics", "The analytics plan card.", planCard(), { hideable: false }),
+      badges: section("Card badges and buttons", "Shared labels. {name} becomes the short plan name, such as Sprout.", {
+        popular: text("Most popular badge", { max: 40, required: true }),
+        current: text("Current plan badge and button", { max: 40, required: true }),
+        included: text("Included badge", { max: 40, required: true }),
+        select: text("Button to choose a plan", { max: 60, required: true, hint: "{name} becomes the short plan name." }),
+        switch: text("Button to change AQ Zero tier", { max: 60, required: true, hint: "{name} becomes the short plan name." }),
+      }, { hideable: false }),
+      messages: section("Requests and notices", "The request status, the admin note, and the note when a member opens a module from another page.", {
+        request: text("Request line", { max: 80, required: true, hint: "The plan name is added after this." }),
+        sent: text("Sent line", { max: 20, required: true, hint: "The date is added after this." }),
+        receivedLabel: text("Received status", { max: 40, required: true }),
+        receivedBody: long("Received explanation", { max: 240, rows: 2, required: true }),
+        progressLabel: text("In progress status", { max: 40, required: true }),
+        progressBody: long("In progress explanation", { max: 240, rows: 2, required: true }),
+        doneLabel: text("Done status", { max: 40, required: true }),
+        doneBody: long("Done explanation", { max: 240, rows: 2, required: true }),
+        admin: long("Admin note", { max: 400, rows: 3, required: true }),
+        openedIncluded: text("Module already in the plan", { max: 160, required: true, hint: "{module} becomes the module name." }),
+        openedFrom: text("Module on a higher plan", { max: 160, required: true, hint: "{module} becomes the module name and {plan} the plan that includes it." }),
+        openModule: text("Open module link", { max: 60, required: true, hint: "{module} becomes the module name." }),
+      }, { hideable: false }),
+      compare: section("Compare plans", "The comparison beside the questions. The numbers and ticks come from Access & allowances.", {
         title: text("Heading", { max: 80, required: true }),
         sub: long("Line under the heading", { max: 240, rows: 2 }),
+        ...compareRows,
       }, { hideable: false }),
       faq: faq("The questions beside the comparison."),
     },

@@ -20,6 +20,25 @@ function tierDefaults<T extends "sprout" | "harvest" | "scale">(tier: T, blurb: 
   } as Record<`${T}Name` | `${T}Tagline` | `${T}Blurb` | `${T}Features` | `${T}Missing`, string>;
 }
 
+const cardDefaults = (id: MembershipOffer["id"]) => {
+  const plan = offer(id);
+  return { name: plan.name, tagline: plan.tagline, features: plan.features.join("\n"), missing: plan.missing.join("\n") };
+};
+
+const COMPARE_ROWS = {
+  feature: "Feature",
+  yourPlan: "Your plan",
+  hubRow: "AQ ONE hub, Telex, analysis and library",
+  costRow: "Cost-to-cost quotes (no margin)",
+  modules: "AQ Analytics modules",
+  nitrogen: "Nitrogen reports a month",
+  saved: "Saved reports kept",
+  freight: "Freight calculator runs a month",
+  netback: "Netback calculations a month",
+  aquibot: "Aquibot questions a month",
+  unlimited: "Unlimited",
+};
+
 const moduleDefaults = (key: ModuleKey) => ({ name: moduleInfo(key).label, pitch: moduleInfo(key).pitch });
 const BALANCE = moduleDefaults("supply-demand");
 const ANALYTICS = offer("analytics");
@@ -299,13 +318,20 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       image: "/media/greenhouse-tomatoes.jpg",
       label: "Rows of tomato plants growing inside a modern greenhouse fed by water-soluble fertiliser",
     },
-    sprout: { name: "AQ ZERO Sprout", tagline: "Up to 200tons/month", features: "" },
-    harvest: { name: "AQ ZERO Harvest", tagline: "201 Tons /month", features: "" },
-    scale: { name: "AQ ZERO Scale", tagline: "Unlimited tons/month", features: "" },
+    sprout: { name: "AQ ZERO Sprout", tagline: "Up to 200tons/month", features: "", missing: "" },
+    harvest: { name: "AQ ZERO Harvest", tagline: "201 Tons /month", features: "", missing: "" },
+    scale: { name: "AQ ZERO Scale", tagline: "Unlimited tons/month", features: "", missing: "" },
     analytics: {
       name: "AQ Analytics",
       tagline: "Analytics only, no physical fertiliser",
       features: "AQ View market analysis\nTELEX desk intelligence\nTrend Analytics dashboards\nWeekly expert trader commentary",
+      missing: "",
+    },
+    badges: {
+      popular: "Most popular",
+      current: "Current plan",
+      included: "Included in your plan",
+      start: "Start with {name}",
     },
     notes: {
       items: [
@@ -513,6 +539,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     compare: {
       title: "Compare plans",
       sub: "Modules and allowances come straight from the desk’s current settings.",
+      ...COMPARE_ROWS,
     },
     steps: {
       kicker: "How AQ Zero works",
@@ -800,7 +827,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   ),
   hubOrder: {
     ...APP_PAGE_DEFAULTS.hubOrder,
-    compare: { title: "Compare plans", sub: "Modules and allowances come straight from the desk’s current settings." },
+    compare: { title: "Compare plans", sub: "Modules and allowances come straight from the desk’s current settings.", ...COMPARE_ROWS },
     tabs: { zero: "Aquifert Zero", soon: "Soon", desk: "Trading Desk" },
     waitlist: {
       badge: "Coming soon",
@@ -816,7 +843,37 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     },
   },
   accountMembership: {
-    compare: { title: "Compare plans", sub: "Modules and allowances come straight from the desk’s current settings." },
+    intro: {
+      subtitle: "One flat fee replaces the margin on every quote. Upgrade, downgrade or cancel any time.",
+      freeNote: "You are on AQ ONE, the free plan. Pick a membership below, or talk to the desk.",
+      talk: "Talk to the desk",
+    },
+    sprout: cardDefaults("sprout"),
+    harvest: cardDefaults("harvest"),
+    scale: cardDefaults("scale"),
+    analytics: cardDefaults("analytics"),
+    badges: {
+      popular: "Most popular",
+      current: "Your current plan",
+      included: "Included in your plan",
+      select: "Select {name}",
+      switch: "Switch to {name}",
+    },
+    messages: {
+      request: "Your request for",
+      sent: "Sent",
+      receivedLabel: "Received",
+      receivedBody: "The desk has your request and will be in touch shortly.",
+      progressLabel: "In progress",
+      progressBody: "The desk has been in touch. Reply to their email to finish the change.",
+      doneLabel: "Done",
+      doneBody: "This request is complete.",
+      admin: "You are an admin, so everything is unlocked for you. Member plan changes are made in Supabase or the admin console; requests sent here arrive in the admin queue.",
+      openedIncluded: "You opened {module}. It is included in your plan.",
+      openedFrom: "You opened {module}. It is included from {plan}.",
+      openModule: "Open {module}",
+    },
+    compare: { title: "Compare plans", sub: "Modules and allowances come straight from the desk’s current settings.", ...COMPARE_ROWS },
     faq: {
       kicker: "",
       title: "Questions",
