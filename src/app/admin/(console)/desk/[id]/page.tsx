@@ -4,7 +4,8 @@ import { DealRecord } from "@/components/admin/desk/deal-record";
 import { CloseTradeBoard } from "@/components/admin/close-trade/board";
 import { DeskShortlistsShell } from "@/components/admin/desk-shortlists/shell";
 import { TradeBoard } from "@/components/admin/desk-shortlists/trade-board";
-import { settleSupplierTrade } from "@/lib/desk-hitl/supplier-intake-store";
+import { answerFor } from "@/lib/desk-hitl/supplier-intake";
+import { ensureAquifertCertificate, settleSupplierTrade } from "@/lib/desk-hitl/supplier-intake-store";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { refreshDeskShortlistByRequestId } from "@/lib/trade/desk-closer";
@@ -22,6 +23,12 @@ export default async function DeskDealPage({ params, searchParams }: { params: P
   let deal = await getDeskDeal(id);
   if (!deal) notFound();
   deal = await settleSupplierTrade(deal);
+  for (const offer of deal.offers) {
+    for (const slot of ["coa", "tds"] as const) {
+      if (answerFor(offer, slot)) await ensureAquifertCertificate(deal, offer, slot).catch(() => null);
+    }
+  }
+  deal = (await getDeskDeal(id)) || deal;
   if (deal.status === "waiting_desk") {
     await refreshDeskShortlistByRequestId(deal.requestId).catch(() => undefined);
     deal = (await getDeskDeal(id)) || deal;

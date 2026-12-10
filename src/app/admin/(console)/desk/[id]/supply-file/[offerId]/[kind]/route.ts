@@ -2,13 +2,23 @@ import { NextResponse } from "next/server";
 import { isAdminUser } from "@/lib/admin-access";
 import { readLibraryFile } from "@/lib/data/files";
 import { answerFor, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
-import { intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
+import { ensureAquifertCertificate, intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
 import { getSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 
 const KINDS = ["coa", "tds", "photos", "firm-offer"] as const;
+
+function mediaType(filename: string, fallback: string) {
+  const ext = filename.toLowerCase().split(".").pop() ?? "";
+  if (ext === "pdf") return "application/pdf";
+  if (ext === "png") return "image/png";
+  if (ext === "webp") return "image/webp";
+  if (ext === "gif") return "image/gif";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  return fallback || "application/octet-stream";
+}
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; offerId: string; kind: string }> }) {
   const user = await getSession();
@@ -19,19 +29,32 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const deal = await getDeskDeal(id);
   const offer = deal?.offers.find((item) => item.id === offerId);
   const answer = offer ? answerFor(offer, slot) : null;
-  if (!answer || !offer) return NextResponse.json({ error: "File not found." }, { status: 404 });
+  if (!deal || !answer || !offer) return NextResponse.json({ error: "File not found." }, { status: 404 });
   const query = new URL(_req.url).searchParams;
   const brand = query.get("brand") === "aquifert" && (slot === "coa" || slot === "tds");
+  if (brand && (slot === "coa" || slot === "tds")) {
+    const copy = await ensureAquifertCertificate(deal, offer, slot).catch(() => null);
+    if (!copy) return NextResponse.json({ error: "File missing from storage." }, { status: 404 });
+    const name = `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`;
+    return new NextResponse(new Uint8Array(copy), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="${name}"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+  }
   const photoId = slot === "photos" ? query.get("file") : "";
   const photo = photoId ? offer.documents?.photos?.find((item) => item.fileId === photoId) : null;
-  const storageId = brand ? `cert-copy-${id}-${slot === "coa" ? "COA" : "TDS"}` : photoId || intakeFileId(offerId, slot);
-  const filename = brand ? `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf` : photo?.filename || answer.filename;
+  const storageId = photoId || intakeFileId(offerId, slot);
+  const filename = photo?.filename || answer.filename;
   const bytes = await readLibraryFile({ id: storageId, storedName: filename });
   if (!bytes) return NextResponse.json({ error: "File missing from storage." }, { status: 404 });
   return new NextResponse(new Uint8Array(bytes), {
     status: 200,
     headers: {
-      "Content-Type": brand ? "application/pdf" : photo?.filename && photo.filename.toLowerCase().endsWith(".pdf") ? "application/pdf" : answer.contentType || "application/octet-stream",
+      "Content-Type": mediaType(filename, answer.contentType),
       "Content-Disposition": `inline; filename="${filename.replace(/"/g, "")}"`,
       "Cache-Control": "private, max-age=60",
     },

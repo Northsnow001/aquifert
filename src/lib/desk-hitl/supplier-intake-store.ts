@@ -7,7 +7,7 @@ import { putLibraryFile, readLibraryFile } from "@/lib/data/files";
 import type { DeskDeal, DeskMessage, DeskOffer, SupplierAnswer, SupplierRequestLink } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { brandedHtml, brandedText, type EmailBlock } from "@/lib/email/brand";
-import { answerFor, FORM_SLOT_LABEL, formPath, SLOT_LABEL, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadTypeError, type IntakeKind, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { answerFor, fieldValue, FORM_SLOT_LABEL, formPath, SLOT_LABEL, SLOT_TEMPLATE, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadTypeError, type IntakeKind, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 
 const now = () => new Date().toISOString();
 const idOf = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -392,6 +392,111 @@ async function rememberOnSupplier(deal: DeskDeal, offer: DeskOffer, slot: Qualit
   }
 }
 
+export function certificateFields(deal: DeskDeal, slot: "coa" | "tds", answer: SupplierAnswer) {
+  const labels = [...SLOT_TEMPLATE[slot]];
+  for (const field of answer.fields) if (!labels.includes(field.label)) labels.push(field.label);
+  return labels.map((label) => ({
+    label,
+    value: fieldValue(answer, label) || (label === "Product" ? deal.product : ""),
+  }));
+}
+
+/** Builds the Aquifert letterhead when it is missing, and keeps the supplier report text editable. */
+export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer, slot: "coa" | "tds"): Promise<Uint8Array | null> {
+  const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
+  const liveOffer = latest.offers.find((item) => item.id === offer.id) ?? offer;
+  const answer = answerFor(liveOffer, slot);
+  if (!answer) return null;
+  const type = slot === "coa" ? "COA" : "TDS";
+  const storageId = `cert-copy-${deal.id}-${type}`;
+  const filename = `aquifert-${type}.pdf`;
+  const reportLabel = slot === "coa" ? "Results" : "Composition";
+  let current = answer;
+  if (!fieldValue(current, reportLabel)) {
+    const original = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename }).catch(() => null);
+    const { extractPdfText } = await import("@/lib/trade-execution/certificate-pdf");
+    const text = original ? extractPdfText(new Uint8Array(original)) : "";
+    if (text) {
+      current = { ...current, fields: [...current.fields.filter((field) => field.label !== reportLabel), { label: reportLabel, value: text }] };
+      const offers = patchOffer(latest, liveOffer.id, (item) => ({
+        ...item,
+        qualityAnswers: { ...(item.qualityAnswers ?? {}), [slot]: current },
+      }));
+      await save({ ...latest, offers });
+    }
+  }
+  const existing = await readLibraryFile({ id: storageId, storedName: filename }).catch(() => null);
+  if (existing && current === answer) return new Uint8Array(existing);
+  const { buildCertificatePdf } = await import("@/lib/trade-execution/certificate-pdf");
+  const { normaliseRules } = await import("@/lib/trade-execution/rules");
+  const details = certificateFields(latest, slot, current);
+  const copy = await buildCertificatePdf({
+    type,
+    reference: latest.requestId,
+    rules: normaliseRules([]),
+    extracted: {
+      product: fieldValue(current, "Product") || deal.product,
+      origin: fieldValue(current, "Origin"),
+      lab: fieldValue(current, "Laboratory"),
+      results: fieldValue(current, reportLabel),
+    },
+    details,
+  });
+  await putLibraryFile(storageId, filename, copy, "application/pdf");
+  return copy;
+}
+
+export async function acceptSupplierPhotos(input: {
+  token: string;
+  files: { filename: string; contentType: string; bytes: Uint8Array }[];
+  fields: { label: string; value: string }[];
+  note: string;
+}): Promise<{ ok: true } | { error: string }> {
+  const found = await findIntake(input.token);
+  if (!found || found.kind !== "quality") return { error: "This link is no longer active." };
+  const { deal, offer } = found;
+  const request = offer.qualityRequest;
+  if (!request) return { error: "This link is no longer active." };
+  const photos = [...(offer.documents?.photos ?? [])];
+  let last: SupplierAnswer | null = offer.qualityAnswers?.photos ?? null;
+  for (const file of input.files) {
+    if (!FILE_TYPES[file.contentType] || !uploadAllowed("photos", file.contentType)) return { error: uploadTypeError("photos") };
+    if (file.bytes.byteLength <= 0 || file.bytes.byteLength > 4 * 1024 * 1024) return { error: "Each photo must be 4 MB or smaller." };
+    const filename = file.filename.replace(/[^\w.\- ()&]+/g, "_").slice(0, 80) || `photo.${FILE_TYPES[file.contentType]}`;
+    const photoId = `supply-${offer.id}-photos-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    await putLibraryFile(photoId, filename, file.bytes, file.contentType);
+    const at = now();
+    photos.push({
+      filename,
+      href: `/admin/desk/${deal.id}/supply-file/${offer.id}/photos?file=${encodeURIComponent(photoId)}`,
+      receivedAt: at,
+      fileId: photoId,
+    });
+    last = {
+      at,
+      round: request.round,
+      destination: request.round === 2 ? "trade_execution" : "close_trade",
+      filename,
+      contentType: file.contentType,
+      fields: cleanFields(input.fields),
+      note: input.note.trim().slice(0, 800),
+    };
+    await rememberOnSupplier(deal, offer, "photos", photoId, filename);
+  }
+  if (!last) return { error: "Add at least one photo." };
+  const offers = patchOffer(deal, offer.id, (item) => ({
+    ...item,
+    documents: { ...(item.documents ?? {}), photos },
+    qualityAnswers: { ...(item.qualityAnswers ?? {}), photos: last! },
+  }));
+  const saved = await save({
+    ...deal,
+    offers,
+    messages: [...deal.messages, message(`${offer.supplierName} uploaded ${input.files.length} product photo${input.files.length === 1 ? "" : "s"}.`)],
+  });
+  return saved ? { ok: true } : { error: "The photos were stored, but the trade could not be updated." };
+}
+
 async function mirrorToExecution(deal: DeskDeal, answer: SupplierAnswer, bytes: Uint8Array, type: "COA" | "TDS") {
   try {
     const { buildCertificatePdf } = await import("@/lib/trade-execution/certificate-pdf");
@@ -405,7 +510,7 @@ async function mirrorToExecution(deal: DeskDeal, answer: SupplierAnswer, bytes: 
       results: value("Results") || value("Composition"),
     };
     const rules = normaliseRules([]);
-    const copy = await buildCertificatePdf({ type, reference: deal.requestId, rules, extracted });
+    const copy = await buildCertificatePdf({ type, reference: deal.requestId, rules, extracted, details: certificateFields(deal, type === "COA" ? "coa" : "tds", answer) });
     if (bytes.length) await putLibraryFile(`cert-original-${deal.id}-${type}`, answer.filename, bytes, answer.contentType);
     await putLibraryFile(`cert-copy-${deal.id}-${type}`, `aquifert-${type}.pdf`, copy, "application/pdf");
     await saveCertificate({

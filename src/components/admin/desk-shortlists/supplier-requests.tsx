@@ -196,20 +196,22 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
         {where}
         {answer.destination === "trade_execution" ? <a href={`/admin/desk/execution/${deal.id}`} style={{ marginLeft: 8 }}>Open Trade execution</a> : null}
       </p>
-      {branded ? (
-        <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
-          <div>
-            <p style={eyebrow}>Supplier original</p>
-            <DocumentView href={href} answer={answer} />
+      {branded && (slot === "coa" || slot === "tds") ? (
+        <div style={{ display: "grid", gap: 16 }}>
+          <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "start" }}>
+            <div>
+              <p style={eyebrow}>Supplier original</p>
+              <DocumentView href={href} answer={answer} />
+            </div>
+            <div>
+              <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
+              <iframe title="Aquifert copy" src={branded} style={{ width: "100%", height: 420, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
+            </div>
           </div>
-          <div>
-            <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
-            <iframe title="Aquifert copy" src={branded} style={{ width: "100%", height: 480, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
-            {slot === "coa" || slot === "tds" ? <CertificateEdit dealId={deal.id} slot={slot} answer={answer} /> : null}
-          </div>
+          <CertificateEdit deal={deal} slot={slot} answer={answer} />
         </div>
       ) : <DocumentView href={href} answer={answer} />}
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: 12 }}>
+      {branded ? null : <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: 12 }}>
         <article style={paper}>
           <p style={eyebrow}>Supplier response</p>
           <dl style={{ margin: 0 }}>
@@ -247,60 +249,78 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
             </ul>
           )}
         </article>
-      </div>
+      </div>}
     </section>
   );
 }
 
 function PhotoStrip({ title, note, photos }: { title: string; note: string; photos: { filename: string; href: string; receivedAt?: string }[] }) {
   const [index, setIndex] = useState(0);
-  const photo = photos[Math.min(index, photos.length - 1)];
+  const photo = photos[Math.min(index, Math.max(photos.length - 1, 0))];
   return (
     <section>
       <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{title}</h3>
-      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{note}</p>
-      {photo ? <DocumentView href={photo.href} answer={{ filename: photo.filename, contentType: "", at: photo.receivedAt || "", round: 1, destination: "close_trade", fields: [], note: "" }} /> : null}
-      {photos.length > 1 ? (
-        <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-          <button type="button" style={btn} onClick={() => setIndex((value) => (value - 1 + photos.length) % photos.length)}>Previous</button>
-          <span style={{ fontSize: 13 }}>{index + 1} of {photos.length}</span>
-          <button type="button" style={btn} onClick={() => setIndex((value) => (value + 1) % photos.length)}>Next</button>
-        </div>
+      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{note} · {photos.length} photo{photos.length === 1 ? "" : "s"}</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {photos.map((item, itemIndex) => (
+          <button key={item.href} type="button" aria-label={item.filename} aria-pressed={itemIndex === index} onClick={() => setIndex(itemIndex)} style={{ padding: 0, borderRadius: 10, overflow: "hidden", border: itemIndex === index ? "2px solid #0E5B45" : "1px solid #e4e2d9", background: "#fff", cursor: "pointer" }}>
+            <img src={item.href} alt="" style={{ display: "block", width: 88, height: 88, objectFit: "cover" }} />
+          </button>
+        ))}
+      </div>
+      {photo ? (
+        <figure style={{ margin: "12px 0 0" }}>
+          <img src={photo.href} alt={photo.filename} style={{ display: "block", width: "min(100%, 480px)", maxHeight: 420, objectFit: "contain", borderRadius: 12, border: "1px solid #e4e2d9", background: "#f7f6f2" }} />
+          <figcaption style={{ marginTop: 6, fontSize: 13, color: "#5c6b73" }}>{photo.filename}</figcaption>
+        </figure>
       ) : null}
     </section>
   );
 }
 
-function CertificateEdit({ dealId, slot, answer }: { dealId: string; slot: "coa" | "tds"; answer: SupplierAnswer }) {
+function CertificateEdit({ deal, slot, answer }: { deal: DeskDeal; slot: "coa" | "tds"; answer: SupplierAnswer }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [open, setOpen] = useState(false);
-  const [fields, setFields] = useState(answer.fields);
-  if (!open) return <button type="button" style={{ ...btn, marginTop: 8 }} onClick={() => setOpen(true)}>Edit Aquifert copy</button>;
+  const labels = [...SLOT_TEMPLATE[slot]];
+  for (const field of answer.fields) if (!labels.includes(field.label)) labels.push(field.label);
+  const [fields, setFields] = useState(labels.map((label) => ({
+    label,
+    value: fieldValue(answer, label) || (label === "Product" ? deal.product : ""),
+  })));
   return (
     <form
-      style={{ display: "grid", gap: 8, marginTop: 8 }}
+      style={{ display: "grid", gap: 10, padding: 14, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }}
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {
-          const result = await reviseCertificateAction({ id: dealId, slot, fields });
+          const result = await reviseCertificateAction({ id: deal.id, slot, fields });
           if (!result.ok) {
             toast.error(result.message);
             return;
           }
           toast.success("Aquifert copy updated.");
-          setOpen(false);
           router.refresh();
         });
       }}
     >
-      {fields.map((field, index) => (
-        <label key={field.label} style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 700 }}>
-          {field.label}
-          <input value={field.value} onChange={(event) => setFields((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, value: event.target.value } : item))} style={{ minHeight: 34, border: "1px solid #d7dde3", borderRadius: 8, padding: "0 8px" }} />
-        </label>
-      ))}
-      <button type="submit" style={btn} disabled={pending}>{pending ? "Saving…" : "Save Aquifert copy"}</button>
+      <p style={{ ...eyebrow, color: "#0E5B45" }}>Edit the Aquifert copy</p>
+      <p style={{ margin: 0, fontSize: 13, color: "#5c6b73" }}>These fields are what the buyer receives. The supplier file on the left stays as uploaded.</p>
+      <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+        {fields.map((field, index) => {
+          const long = field.label === "Results" || field.label === "Composition" || field.value.length > 80;
+          return (
+            <label key={field.label} style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 700, gridColumn: long ? "1 / -1" : undefined }}>
+              {field.label}
+              {long ? (
+                <textarea value={field.value} rows={6} onChange={(event) => setFields((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, value: event.target.value } : item))} style={{ fontWeight: 500, border: "1px solid #d7dde3", borderRadius: 8, padding: 8 }} />
+              ) : (
+                <input value={field.value} onChange={(event) => setFields((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, value: event.target.value } : item))} style={{ minHeight: 36, fontWeight: 500, border: "1px solid #d7dde3", borderRadius: 8, padding: "0 8px" }} />
+              )}
+            </label>
+          );
+        })}
+      </div>
+      <button type="submit" style={{ ...btn, justifySelf: "start" }} disabled={pending}>{pending ? "Saving…" : "Save Aquifert copy"}</button>
     </form>
   );
 }

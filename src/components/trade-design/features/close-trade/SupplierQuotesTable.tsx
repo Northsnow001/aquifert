@@ -35,7 +35,7 @@ export function SupplierQuotesTable({ deal, quotes, activeId, onUse }: { deal: D
         </div>
       </CardHeader>
       <TableScroll>
-        <Table className="min-w-[900px]">
+        <Table>
           <thead>
             <tr>
               <Th>Supplier</Th>
@@ -107,19 +107,22 @@ export function SupplierQuotesTable({ deal, quotes, activeId, onUse }: { deal: D
                       </div>
                     </Td>
                   </tr>
-                  {open ? (
-                    <tr id={`quote-${quote.id}`}>
-                      <td colSpan={8} className="border-b border-line-soft p-0">
-                        {offer ? <QuoteDetails quote={quote} deal={deal} offer={offer} active={selected} onUse={onUse} /> : null}
-                      </td>
-                    </tr>
-                  ) : null}
                 </Fragment>
               );
             })}
           </tbody>
         </Table>
       </TableScroll>
+      {(() => {
+        const quote = quotes.find((item) => item.id === openId);
+        const offer = quote ? deal.offers.find((item) => item.id === quote.id) : null;
+        if (!quote || !offer) return null;
+        return (
+          <div id={`quote-${quote.id}`} className="border-t border-line">
+            <QuoteDetails quote={quote} deal={deal} offer={offer} active={quote.id === activeId} onUse={onUse} />
+          </div>
+        );
+      })()}
     </Card>
   );
 }

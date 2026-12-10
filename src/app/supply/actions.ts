@@ -1,6 +1,6 @@
 "use server";
 
-import { acceptSupplierUpload, findIntake } from "@/lib/desk-hitl/supplier-intake-store";
+import { acceptSupplierPhotos, acceptSupplierUpload, findIntake } from "@/lib/desk-hitl/supplier-intake-store";
 import { FORM_SLOT_LABEL, resolveUploadType, SLOT_TEMPLATE } from "@/lib/desk-hitl/supplier-intake";
 
 export async function submitSupplierForm(formData: FormData): Promise<{ ok: true; received: string[] } | { ok: false; message: string }> {
@@ -12,6 +12,22 @@ export async function submitSupplierForm(formData: FormData): Promise<{ ok: true
   for (const slot of slots) {
     const files = formData.getAll(slot).filter((item): item is File => item instanceof File && item.size > 0);
     if (files.length === 0) continue;
+    if (slot === "photos") {
+      const fields = SLOT_TEMPLATE.photos.map((label) => ({ label, value: String(formData.get(`photos:${label}`) || "") }));
+      const result = await acceptSupplierPhotos({
+        token,
+        fields,
+        note: String(formData.get("photos:note") || ""),
+        files: await Promise.all(files.map(async (file) => ({
+          filename: file.name || "photo.jpg",
+          contentType: resolveUploadType(file.name || "", file.type || ""),
+          bytes: new Uint8Array(await file.arrayBuffer()),
+        }))),
+      });
+      if ("error" in result) return { ok: false, message: result.error };
+      received.push(FORM_SLOT_LABEL.photos);
+      continue;
+    }
     for (const file of files) {
     const fields = SLOT_TEMPLATE[slot].map((label) => ({ label, value: String(formData.get(`${slot}:${label}`) || "") }));
     const result = await acceptSupplierUpload({
