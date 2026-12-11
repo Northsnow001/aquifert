@@ -88,7 +88,7 @@ export async function updatePassword(_prev: PasswordState, formData: FormData): 
   return { saved: true, preview: true };
 }
 
-/** Switches the email code on or off for this account. Off unless the member turns it on. */
+/** Switches two-factor authentication on or off for this account. Off unless the member turns it on. */
 export async function setEmailTwoFactor(enabled: boolean): Promise<{ ok: true } | { error: string }> {
   if (!isSupabaseConfigured()) return { error: "Sign-in is not connected, so this switch cannot be saved yet." };
   const supabase = await createClient();

@@ -5,7 +5,7 @@ import { CircleAlert, CheckCircle2 } from "lucide-react";
 import { setEmailTwoFactor } from "@/app/(auth)/actions";
 import { noticeError, noticeOk } from "@/components/app/form";
 
-/** Account switch for an email code after the password. Off until the member turns it on. */
+/** Account switch for two-factor authentication. Off until the member turns it on. */
 export function TwoFactorSetting({ enabled }: { enabled: boolean }) {
   const [on, setOn] = useState(enabled);
   const [message, setMessage] = useState<string | null>(null);
@@ -22,14 +22,14 @@ export function TwoFactorSetting({ enabled }: { enabled: boolean }) {
         return;
       }
       setOn(next);
-      setMessage(next ? "An email code is now required after your password." : "Sign-in is username and password only.");
+      setMessage(next ? "Two-factor authentication is on. The next sign-in asks for the one-time password emailed to this account." : "Two-factor authentication is off. Sign-in is username and password only.");
     });
   };
 
   return (
     <section className="aq-card mt-5 max-w-xl p-5 md:p-6">
-      <h2 className="text-[17px] font-semibold text-ink">Email code</h2>
-      <p className="mt-0.5 text-[15px] text-mid">After a correct password, Aquifert emails a code to the address on this account. It stays off until you switch it on.</p>
+      <h2 className="text-[17px] font-semibold text-ink">Two-factor authentication</h2>
+      <p className="mt-0.5 text-[15px] text-mid">When this is on, a one-time password is emailed to the address on this account after a correct password. Sign-in finishes only when you enter that code. It stays off until you switch it on.</p>
       {error ? (
         <p className={`${noticeError} mt-4`}>
           <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /> {error}
@@ -40,7 +40,7 @@ export function TwoFactorSetting({ enabled }: { enabled: boolean }) {
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> {message}
         </p>
       ) : null}
-      <div className="mt-4 flex gap-2" role="group" aria-label="Email code">
+      <div className="mt-4 flex gap-2" role="group" aria-label="Two-factor authentication">
         <button
           type="button"
           disabled={pending}

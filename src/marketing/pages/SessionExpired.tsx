@@ -111,9 +111,9 @@ export default function SessionExpired() {
             {needsCode ? (
               <div className="mt-4">
                 <label htmlFor="reauth-code" className="text-[13px] font-semibold text-navy-900">
-                  Email code
+                  One-time password
                 </label>
-                <p className="mt-1 text-[13px] text-slate-600">We sent a code to {email}. It works once.</p>
+                <p className="mt-1 text-[13px] text-slate-600">We sent a one-time password to {email}. Enter it to finish signing in. It works once.</p>
                 <input
                   id="reauth-code"
                   inputMode="numeric"

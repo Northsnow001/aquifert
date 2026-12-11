@@ -117,9 +117,9 @@ export default function Login() {
             {needsCode ? (
               <div className="mt-4">
                 <label htmlFor="login-code" className="text-[13px] font-semibold text-navy-900">
-                  Email code
+                  One-time password
                 </label>
-                <p className="mt-1 text-[13px] text-slate-600">We sent a code to {email.trim().toLowerCase()}. It works once.</p>
+                <p className="mt-1 text-[13px] text-slate-600">We sent a one-time password to {email.trim().toLowerCase()}. Enter it to finish signing in. It works once.</p>
                 <input
                   id="login-code"
                   inputMode="numeric"
