@@ -142,7 +142,7 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
   const offer = selectedOffer(deal);
   const view = shortlistView(deal);
   const trade = { ...deskTrade(deal), trackerStep: position(step) };
-  const quotes: SupplierQuote[] = deal.offers.map((item) => ({
+  const quotes: SupplierQuote[] = (deal.offers ?? []).map((item) => ({
     id: item.id,
     supplierName: item.supplierName,
     pricePerMT: item.unitPrice,
@@ -160,7 +160,7 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
     ],
     messages: (item.messages ?? []).map((message) => ({ at: whenLondon(message.at), author: message.from, text: message.text })),
   }));
-  const thread: ThreadMessage[] = deal.messages.map((message) => ({
+  const thread: ThreadMessage[] = (deal.messages ?? []).map((message) => ({
     id: message.id,
     kind: message.from === "buyer" ? "buyer" : message.from === "system" ? "note" : "desk",
     text: message.text,
@@ -221,7 +221,7 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
             onDownload={download}
             people={peopleOnTrade(deal).map((person) => ({ initials: person.name.slice(0, 2).toUpperCase(), name: person.name, role: person.role }))}
             groups={[
-              { title: "Trade Negotiation", accent: "blue", events: deal.messages.map((message) => ({ id: message.id, at: whenLondon(message.at), channel: message.channel === "whatsapp" ? "WhatsApp" : message.channel === "email" ? "Email" : "Desk", actor: message.from, what: message.text, area: "Trade Negotiation" })) },
+              { title: "Trade Negotiation", accent: "blue", events: (deal.messages ?? []).map((message) => ({ id: message.id, at: whenLondon(message.at), channel: message.channel === "whatsapp" ? "WhatsApp" : message.channel === "email" ? "Email" : "Desk", actor: message.from, what: message.text, area: "Trade Negotiation" })) },
               { title: "Trade execution", accent: "green", events: audits.map((row) => ({ id: row.id, at: whenLondon(row.at), channel: row.channel === "email" ? "Email" : "Desk", actor: row.actor || "Desk", what: row.what, detail: row.detail || undefined, area: "Trade execution" })) },
             ]}
           />

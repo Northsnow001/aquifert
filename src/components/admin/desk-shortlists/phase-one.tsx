@@ -94,7 +94,7 @@ export function PhaseOne({
   const [perMt, setPerMt] = useState(deal.marginPerMt != null ? String(deal.marginPerMt) : "");
   const [plan, setPlan] = useState<BuyerPlan>(deal.buyerPlan ?? "aq_one");
   const [pending, start] = useTransition();
-  const offer = deal.offers.find((item) => item.id === offerId) ?? null;
+  const offer = (deal.offers ?? []).find((item) => item.id === offerId) ?? null;
   const priced = offer && !zero ? applyMargin(offer.unitPrice, margin.trim() === "" ? null : Number(margin), perMt.trim() === "" ? null : Number(perMt)) : null;
   const preview = priced && !("error" in priced) ? priced.buyerPrice : zero && offer ? offer.unitPrice : null;
   const priceText = preview != null && offer ? money(preview, offer.currency) : "";
@@ -138,8 +138,8 @@ export function PhaseOne({
     if ("error" in next) return;
     applyGenerated(indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, money(next.buyerPrice, offer.currency)));
   };
-  const lowest = bestPrice(deal.offers);
-  const recommendation = recommendedOffer(deal.offers);
+  const lowest = bestPrice(deal.offers ?? []);
+  const recommendation = recommendedOffer(deal.offers ?? []);
   const linkedOfferId = offerId || deal.selectedOfferId || recommendation?.id || "";
   const choiceOpen = deal.status !== "closed" && deal.firmOffer?.status !== "sent";
   const who = chosenBy(deal, offer);
@@ -181,7 +181,7 @@ export function PhaseOne({
         </div>
         {choiceOpen ? (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
-            {deal.offers.filter((item) => item.shortlisted !== false).map((item) => {
+            {(deal.offers ?? []).filter((item) => item.shortlisted !== false).map((item) => {
               const on = item.id === offerId;
               const recommended = recommendation?.id === item.id;
               return (
@@ -253,7 +253,7 @@ export function PhaseOne({
               </tr>
             </thead>
             <tbody>
-              {deal.offers.map((item) => {
+              {(deal.offers ?? []).map((item) => {
                 const on = item.shortlisted !== false;
                 const gap = lowest == null ? "—" : item.unitPrice === lowest ? "Lowest" : `+${money(item.unitPrice - lowest, item.currency)}`;
                 return (
@@ -287,9 +287,9 @@ export function PhaseOne({
             </tbody>
           </table>
         </div>
-        {deal.offers.length === 0 ? <p style={{ padding: 16, color: "var(--ds-muted)" }}>No quotes on this shortlist yet.</p> : null}
+        {(deal.offers ?? []).length === 0 ? <p style={{ padding: 16, color: "var(--ds-muted)" }}>No quotes on this shortlist yet.</p> : null}
         {(() => {
-          const open = deal.offers.find((item) => item.id === openId);
+          const open = (deal.offers ?? []).find((item) => item.id === openId);
           return open ? <QuoteDetail deal={deal} item={open} onUse={() => setOfferId(open.id)} /> : null;
         })()}
       </section> : null}
@@ -521,7 +521,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
 }
 
 function PackPhotos({ deal, pending, closed, onAdd, onRemove, onCertificate }: { deal: DeskDeal; pending: boolean; closed: boolean; onAdd: (offerId: string, fileId: string) => void; onRemove: (attachmentId: string) => void; onCertificate: (kind: "coa" | "tds", attached: boolean) => void }) {
-  const offer = deal.offers.find((item) => item.id === deal.selectedOfferId);
+  const offer = (deal.offers ?? []).find((item) => item.id === deal.selectedOfferId);
   const photos = offer?.documents?.photos ?? [];
   const selected = new Set((deal.foPack?.attachments ?? []).map((file) => file.id));
   if (!offer) return null;

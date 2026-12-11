@@ -25,6 +25,16 @@ export async function executionIds() {
   return new Set(bundle.stages.filter((row) => row.stage === "trade_execution").map((row) => row.deal_id));
 }
 
+/** One read of the execution records for a single trade. */
+export async function executionSnapshot(dealId: string) {
+  const bundle = await loadBundle();
+  return {
+    ids: new Set(bundle.stages.filter((row) => row.stage === "trade_execution").map((row) => row.deal_id)),
+    steps: bundle.events.filter((row) => row.deal_id === dealId).map((row) => row.step),
+    audits: bundle.audits.filter((row) => row.deal_id === dealId).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
+  };
+}
+
 export function inExecution(deal: DeskDeal, explicit: Set<string>) {
   if (explicit.has(deal.id)) return true;
   return dealInExecution(deal, null);

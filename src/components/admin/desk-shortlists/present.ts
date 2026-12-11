@@ -110,7 +110,7 @@ export function docCount(offer: DeskOffer) {
 
 export function chosenBy(deal: DeskDeal, offer: DeskOffer | null) {
   if (!offer) return "Not chosen yet";
-  const hit = [...deal.messages].reverse().find((message) => message.text.includes(offer.supplierName) && /\bchose\b/i.test(message.text));
+  const hit = [...(deal.messages ?? [])].reverse().find((message) => message.text.includes(offer.supplierName) && /\bchose\b/i.test(message.text));
   if (!hit) return "Desk";
   const name = hit.text.split(/\s+chose\s+/i)[0]?.replace(/^.*\b(?:note|system)\b[:\s]*/i, "").trim();
   return name || "Desk";
@@ -181,7 +181,7 @@ export function peopleOnTrade(deal: DeskDeal) {
   const people = [{ name: buyerLabel(deal), role: "Buyer" }];
   if (offer) people.push({ name: offer.supplierName, role: "Supplier · desk only" });
   const actors = new Set<string>();
-  for (const message of deal.messages) {
+  for (const message of deal.messages ?? []) {
     if (message.from === "desk") actors.add("Desk");
   }
   for (const name of actors) people.push({ name, role: "Desk" });

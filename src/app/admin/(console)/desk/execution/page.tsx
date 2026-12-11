@@ -23,7 +23,7 @@ export default async function TradeExecutionPage() {
           title: "Trade execution",
           lead: "Proforma invoice, sales contract, supplier pack and certificates. Open a trade to work those documents.",
         }}
-        rowHref={(id) => `/admin/desk/${id}?stage=execution`}
+        openQuery="stage=execution"
       />
     </DeskShortlistsShell>
   );

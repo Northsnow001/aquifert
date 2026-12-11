@@ -37,6 +37,10 @@ function money(amount: number) {
   return amount.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function text(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
 function offerAmount(amount: number) {
   return Number.isInteger(amount) ? String(amount) : money(amount);
 }
@@ -49,17 +53,18 @@ function firstName(name: string | null) {
 }
 
 function firmOfferFields(order: FirmOrderDraft): OfferLine[] {
-  const product = order.product.trim();
-  const specs = order.form_grade.trim();
-  const quantity = order.quantity_mt ? `${order.quantity_mt}MTS +/- ${order.tolerance_pct}% at seller option` : "";
-  const origin = order.origin.trim();
-  const packing = order.packing.trim();
-  const port = (order.discharge_port || order.price_basis || "").trim();
-  const incoterm = order.incoterm.trim();
+  const product = text(order.product);
+  const specs = text(order.form_grade);
+  const quantity = order.quantity_mt ? `${order.quantity_mt}MTS +/- ${order.tolerance_pct ?? 0}% at seller option` : "";
+  const origin = text(order.origin);
+  const packing = text(order.packing);
+  const port = text(order.discharge_port || order.price_basis);
+  const incoterm = text(order.incoterm);
   const place = [incoterm, port].filter(Boolean).join(" ");
   const destination = !place ? "" : /duty unpaid|customs uncleared|taxes unpaid/i.test(place) ? place : `${place} ${CUSTOMS}`;
   const pricedPlace = place && !/duty unpaid|customs uncleared|taxes unpaid/i.test(place) ? `${place} ${PRICE_CUSTOMS}` : place;
-  const amount = order.unit_price_usd != null ? `${order.currency || "USD"} ${offerAmount(order.unit_price_usd)}` : "";
+  const priceNumber = typeof order.unit_price_usd === "number" ? order.unit_price_usd : null;
+  const amount = priceNumber != null ? `${text(order.currency) || "USD"} ${offerAmount(priceNumber)}` : "";
   const price = amount && pricedPlace ? `${amount} /MT ${pricedPlace}` : amount ? `${amount} /MT` : "";
   return [
     { label: "Product:", value: product },
@@ -68,14 +73,14 @@ function firmOfferFields(order: FirmOrderDraft): OfferLine[] {
     { label: "Origin:", value: origin },
     { label: "Packing:", value: packing },
     { label: "Destination:", value: destination },
-    { label: "Free Days:", value: order.free_days.trim() },
-    { label: "Shipment Period:", value: order.shipping.trim() },
+    { label: "Free Days:", value: text(order.free_days) },
+    { label: "Shipment Period:", value: text(order.shipping) },
     { label: "Price:", value: price },
-    { label: "Inspection:", value: order.inspection.trim() },
+    { label: "Inspection:", value: text(order.inspection) },
     { label: "Insurance:", value: incoterm ? `As per ${incoterm} Incoterm` : "" },
-    { label: "Payment terms:", value: order.payment_terms.trim() },
-    { label: "Law:", value: order.law.trim() },
-    { label: "Validity:", value: order.validity.trim() },
+    { label: "Payment terms:", value: text(order.payment_terms) },
+    { label: "Law:", value: text(order.law) },
+    { label: "Validity:", value: text(order.validity) },
   ];
 }
 
@@ -87,7 +92,7 @@ export function firmOfferMissing(order: FirmOrderDraft, body = ""): string[] {
 }
 
 function opening(order: FirmOrderDraft, note: string) {
-  const name = firstName(order.buyer.name);
+  const name = firstName(order.buyer?.name ?? null);
   const lines = [`Hi${name ? ` ${name}` : ""},`, "", "Great to receive the confirmation.", "", "We can confirm as closed as per our outline below."];
   const written = note.trim();
   if (written && !/^dear\b/i.test(written) && !/we are pleased to submit our firm offer/i.test(written)) lines.push("", written);

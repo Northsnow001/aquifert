@@ -111,7 +111,7 @@ export function applyMargin(unitPrice: number, marginPct: number | null, marginP
 
 export function selectedOffer(deal: DeskDeal): DeskOffer | null {
   if (!deal.selectedOfferId) return null;
-  return deal.offers.find((offer) => offer.id === deal.selectedOfferId) ?? null;
+  return (deal.offers ?? []).find((offer) => offer.id === deal.selectedOfferId) ?? null;
 }
 
 /** The quote the indication was built from. An edited price does not drop it. */

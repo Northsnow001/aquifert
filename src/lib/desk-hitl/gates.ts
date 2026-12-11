@@ -42,10 +42,10 @@ export function indicationDraftText(deal: DeskDeal, template: string, price: str
 }
 
 export function firmOfferSubject(deal: Pick<DeskDeal, "product" | "quantityMt" | "destination" | "buyerCompany">) {
-  const company = deal.buyerCompany.trim();
-  const product = deal.product.trim() || "Product";
+  const company = (deal.buyerCompany || "").trim();
+  const product = (deal.product || "").trim() || "Product";
   const qty = deal.quantityMt ? `${deal.quantityMt} MT` : "Quantity to confirm";
-  const destination = deal.destination.trim() || "Destination to confirm";
+  const destination = (deal.destination || "").trim() || "Destination to confirm";
   const head = company ? `Firm Offer: ${company} - ${product}` : `Firm Offer: ${product}`;
   return `${head} - ${qty} - ${destination}`;
 }

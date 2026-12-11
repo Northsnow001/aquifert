@@ -32,27 +32,29 @@ export type PiEditorValues = {
   validity?: string;
 };
 
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+
 export function valuesFromPi(order: FirmOrderDraft): PiEditorValues {
   return {
-    buyerName: order.buyer.name ?? "",
-    buyerEmail: order.buyer.email ?? "",
-    buyerPhone: order.buyer.phone ?? "",
-    product: order.product,
+    buyerName: str(order.buyer?.name),
+    buyerEmail: str(order.buyer?.email),
+    buyerPhone: str(order.buyer?.phone),
+    product: str(order.product),
     quantityMt: order.quantity_mt ? String(order.quantity_mt) : "",
     unitPrice: order.unit_price_usd != null ? String(order.unit_price_usd) : "",
-    packing: order.packing,
-    incoterm: order.incoterm,
-    loadPort: order.load_port,
-    dischargePort: order.discharge_port || order.price_basis,
-    origin: order.origin,
-    shipping: order.shipping,
-    paymentTerms: order.payment_terms,
-    additionalInformation: order.additional_information,
-    invoiceNumber: order.order_ref ?? "",
-    invoiceDate: order.po_date,
-    freeDays: order.free_days,
-    law: order.law,
-    validity: order.validity,
+    packing: str(order.packing),
+    incoterm: str(order.incoterm),
+    loadPort: str(order.load_port),
+    dischargePort: str(order.discharge_port || order.price_basis),
+    origin: str(order.origin),
+    shipping: str(order.shipping),
+    paymentTerms: str(order.payment_terms),
+    additionalInformation: str(order.additional_information),
+    invoiceNumber: str(order.order_ref),
+    invoiceDate: str(order.po_date),
+    freeDays: str(order.free_days),
+    law: str(order.law),
+    validity: str(order.validity),
   };
 }
 
@@ -113,9 +115,9 @@ export function applyFirmOfferEditor(order: FirmOrderDraft, values: PiEditorValu
     ...next,
     document: "firm_offer",
     status: "FIRM_OFFER",
-    free_days: (values.freeDays ?? order.free_days).trim(),
-    law: (values.law ?? order.law).trim(),
-    validity: (values.validity ?? order.validity).trim(),
+    free_days: str(values.freeDays ?? order.free_days).trim(),
+    law: str(values.law ?? order.law).trim(),
+    validity: str(values.validity ?? order.validity).trim(),
   };
 }
 
