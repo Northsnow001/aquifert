@@ -784,7 +784,7 @@ export async function recordBuyerInbound(input: {
     const rfqStatus = latest ? String(latest.status || "") : "";
     const code = latest ? String(latest.code || "") : "";
     if (deskOwnsBuyerChat(rfqStatus)) {
-      return { event: "choose_trade", phase: "waiting_indication", requestId: code, reply: "" };
+      return { event: "choose_trade", requestId: code, reply: "" };
     }
     if (rfqStatus === "firm_interest" || rfqStatus === "firm_offer_sent") {
       return { event: "firm_interest", phase: "post_yes", requestId: code };
