@@ -29,6 +29,7 @@ const CONTACT = "/hub/contact?topic=AQ%20Zero";
 
 /** A register button sends members to the desk. Admins keep the membership link. Any other saved link is used as written. */
 function hrefFor(href: string, label: string, fallback: string, member: boolean) {
+  if (/^(?:\.\/)?join\/?$/.test(href.trim()) || /^\/(?:hub\/)?plans\/join\/?/.test(href.trim())) return "/hub/plans/join";
   if (/register/i.test(label)) return member ? CONTACT : REGISTER;
   if (!href || /\s/.test(href)) return fallback;
   if (href.startsWith("/") || href.startsWith("#") || /^(https?:|mailto:|tel:)/i.test(href)) return href;

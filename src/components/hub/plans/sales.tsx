@@ -19,24 +19,36 @@ export function HeroTitle({ title, highlight }: { title: string; highlight?: str
   );
 }
 
+/** Saved waitlist links, including a relative "join", all open the registration page. */
+export function waitlistHref(href: string, label: string) {
+  const value = href.trim();
+  const query = value.includes("?") ? value.slice(value.indexOf("?")) : "";
+  const path = value.split(/[?#]/)[0].replace(/\/$/, "");
+  const joinPath = path === "join" || path === "./join" || path === "/join" || path === "/plans/join" || path === "/hub/plans/join" || path === "plans/join";
+  if (joinPath) return `/hub/plans/join${query}`;
+  if (/join the waitlist/i.test(label)) return "/hub/plans/join";
+  return value;
+}
+
 /** A content-managed button: hidden without text, and site paths stay in the app while other links open in a new tab. */
 export function PlanLink({ href, label, className, arrow = false }: { href: string; label: string; className: string; arrow?: boolean }) {
-  if (!label.trim() || !href || /\s/.test(href)) return null;
+  const target = waitlistHref(href, label);
+  if (!label.trim() || !target || /\s/.test(target)) return null;
   const inner = (
     <>
       {label} {arrow ? <ArrowRight className="h-4 w-4" aria-hidden /> : null}
     </>
   );
-  if (href.startsWith("/") || href.startsWith("#")) {
+  if (target.startsWith("/") || target.startsWith("#")) {
     return (
-      <Link href={href} className={className}>
+      <Link href={target} className={className}>
         {inner}
       </Link>
     );
   }
-  const external = /^https?:/i.test(href);
+  const external = /^https?:/i.test(target);
   return (
-    <a href={href} className={className} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+    <a href={target} className={className} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
       {inner}
     </a>
   );
@@ -53,7 +65,7 @@ export function CrossSell({ eyebrow, line, href, cta, icon: Icon = ArrowRight }:
         {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
         <p className="mt-2 max-w-lg text-[18px] font-bold leading-snug text-ink">{line}</p>
       </div>
-      <Link href={href} className="inline-flex items-center gap-2 rounded-full bg-navy-700 px-6 py-3 text-[15px] font-semibold text-white no-underline transition hover:bg-navy-600 active:scale-[0.98]">
+      <Link href={waitlistHref(href, cta)} className="inline-flex items-center gap-2 rounded-full bg-navy-700 px-6 py-3 text-[15px] font-semibold text-white no-underline transition hover:bg-navy-600 active:scale-[0.98]">
         {cta} <Icon className="h-4 w-4" aria-hidden />
       </Link>
     </section>

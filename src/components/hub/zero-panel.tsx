@@ -186,6 +186,7 @@ export function ZeroRegisterDialog({
   copy,
   onSaved,
   onClose,
+  embedded = false,
 }: {
   initial: ZeroProgrammeId;
   name: string;
@@ -193,8 +194,10 @@ export function ZeroRegisterDialog({
   last: ZeroSummary | null;
   success: string;
   copy: WaitlistCopy;
-  onSaved: (registration: ZeroSummary) => void;
-  onClose: () => void;
+  onSaved?: (registration: ZeroSummary) => void;
+  onClose?: () => void;
+  /** Renders the form in the page. The sales buttons link here so a saved address no longer 404s. */
+  embedded?: boolean;
 }) {
   const [selected, setSelected] = useState<ZeroProgrammeId>(initial);
   const [intent, setIntent] = useState<ZeroIntent>(last?.intent ?? "waitlist");
@@ -208,8 +211,9 @@ export function ZeroRegisterDialog({
   const booking = step === "book";
 
   useEffect(() => {
+    if (embedded) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onClose?.();
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -217,37 +221,50 @@ export function ZeroRegisterDialog({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [onClose]);
+  }, [embedded, onClose]);
 
   const onBooked = (inviteeUri: string) => {
     if (!saved) return;
     const next = { ...saved, booked: true };
     setSaved(next);
-    onSaved(next);
+    onSaved?.(next);
     setStep("done");
     toast.success("Call booked.");
     void markZeroCallBooked(inviteeUri);
   };
 
-  if (!mounted) return null;
+  if (!embedded && !mounted) return null;
 
   const title = booking ? "Pick a call time" : `Register interest in ${current.name}`;
 
-  return createPortal(
-    <div className="aq-app fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="zero-dialog-title">
-      <button type="button" aria-label="Close" className="aq-backdrop absolute inset-0 cursor-default bg-[#0b1e2d]/50" onClick={onClose} />
+  const sheet = (
+    <div
+      className={
+        embedded
+          ? "aq-app w-full"
+          : "aq-app fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4"
+      }
+      role={embedded ? "region" : "dialog"}
+      aria-modal={embedded ? undefined : true}
+      aria-labelledby="zero-dialog-title"
+    >
+      {embedded ? null : <button type="button" aria-label="Close" className="aq-backdrop absolute inset-0 cursor-default bg-[#0b1e2d]/50" onClick={() => onClose?.()} />}
       <div
-        className={`aq-sheet aq-safe-bottom relative flex w-full flex-col overflow-hidden rounded-t-[22px] bg-white shadow-2xl sm:rounded-[22px] ${
-          booking ? "h-[92dvh] max-w-[980px] sm:h-[min(88vh,800px)]" : "max-h-[92dvh] max-w-[540px]"
+        className={`relative flex w-full flex-col overflow-hidden bg-white ${
+          embedded
+            ? `rounded-[22px] border border-border shadow-sm ${booking ? "h-[min(88vh,800px)]" : ""}`
+            : `aq-sheet aq-safe-bottom rounded-t-[22px] shadow-2xl sm:rounded-[22px] ${booking ? "h-[92dvh] max-w-[980px] sm:h-[min(88vh,800px)]" : "max-h-[92dvh] max-w-[540px]"}`
         }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
           <h2 id="zero-dialog-title" className="flex items-center gap-2 text-[17px] font-semibold text-ink">
             {booking ? <CalendarClock className="h-5 w-5 text-navy-600" aria-hidden /> : <Zap className="h-5 w-5 text-navy-600" fill="currentColor" aria-hidden />} {title}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-mid hover:bg-s2 hover:text-ink">
-            <X className="h-4 w-4" />
-          </button>
+          {embedded ? null : (
+            <button type="button" onClick={() => onClose?.()} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-mid hover:bg-s2 hover:text-ink">
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {booking ? (
@@ -307,7 +324,7 @@ export function ZeroRegisterDialog({
                 };
                 setSaved(summary);
                 track("generate_lead", { form_name: "aq_zero", programme: selected });
-                onSaved(summary);
+                onSaved?.(summary);
                 setContact({ name: value("name"), email: value("email") });
                 if (intent === "call") {
                   setStep("book");
@@ -403,9 +420,11 @@ export function ZeroRegisterDialog({
           </form>
         )}
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+
+  if (embedded) return sheet;
+  return createPortal(sheet, document.body);
 }
 
 function IntentChoice({ value, onChange, copy }: { value: ZeroIntent; onChange: (intent: ZeroIntent) => void; copy: WaitlistCopy }) {
