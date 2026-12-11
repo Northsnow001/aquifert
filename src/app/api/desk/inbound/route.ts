@@ -63,12 +63,13 @@ export async function POST(req: NextRequest) {
   const latestStatus = latest ? String(latest.status || "") : "";
   const latestOwned = deskOwnsBuyerChat(latestStatus);
   if (!("status" in result)) {
+    const bookIsClear = result.event === "chat" && !result.dealId && !result.requestId;
     const event = inboundAgentEvent({
-      wake,
-      openingNew,
+      wake: wake || bookIsClear,
+      openingNew: openingNew || bookIsClear,
       status: "",
       fallbackEvent: result.event,
-      latestRfqOwnedByDesk: latestOwned,
+      latestRfqOwnedByDesk: latestOwned && !bookIsClear,
     });
     const requestId = result.requestId || (event === "desk" ? String(latest?.code || "") : "");
     return NextResponse.json({

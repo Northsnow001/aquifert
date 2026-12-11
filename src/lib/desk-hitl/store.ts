@@ -776,6 +776,9 @@ export async function recordBuyerInbound(input: {
   const live = conversationDeal(related, lastOutbound);
   const fork = await settleTradeFork({ related, live, text, lastOutbound, phone });
   if (fork) return fork;
+  if (!related.length) {
+    return { event: "chat", phase: "rfq", freshTrade: true, requestId: "" };
+  }
   const startingNew = Boolean(live && buyerIsOpeningAnotherTrade(text, live.product));
   const route = routeWhatsAppToDeal({
     text,
@@ -2060,7 +2063,9 @@ export async function closeDeal(id: string, actor: string): Promise<DeskDeal | {
       }),
     ],
   };
-  return (await save(next))!;
+  const saved = (await save(next))!;
+  await syncRfqStatus(saved.requestId, "closed");
+  return saved;
 }
 
 export async function markPiSent(id: string, to: string, actor: string): Promise<DeskDeal | { error: string }> {

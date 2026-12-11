@@ -652,5 +652,15 @@ describe("inboundAgentEvent", () => {
       }),
       "desk",
     );
+    assert.equal(
+      inboundAgentEvent({
+        wake: true,
+        openingNew: true,
+        status: "",
+        fallbackEvent: "chat",
+        latestRfqOwnedByDesk: false,
+      }),
+      "chat",
+    );
   });
 });
