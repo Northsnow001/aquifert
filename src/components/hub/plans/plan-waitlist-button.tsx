@@ -44,7 +44,6 @@ export function PlanWaitlistButton({
           last={registered}
           success={success}
           copy={copy}
-          contactOnly
           onSaved={() => router.refresh()}
           onClose={() => setOpen(false)}
         />

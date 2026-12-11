@@ -24,8 +24,6 @@ export async function registerZeroInterest(input: {
   product: string;
   notes: string;
   website?: string;
-  /** Name and email only. The richer programme form leaves this unset. */
-  contactOnly?: boolean;
 }) {
   const user = await getSession();
   if (!user) return { ok: false as const, message: "Your session has ended. Sign in again to register." };
@@ -43,13 +41,10 @@ export async function registerZeroInterest(input: {
   const intent = input.intent;
   if (!isZeroIntent(intent)) return { ok: false as const, message: "Choose to join the waitlist or book a call." };
   if (!isZeroProgramme(programme)) return { ok: false as const, message: "Choose the programme you are interested in." };
-  if (!name) return { ok: false as const, message: "Add your name." };
+  if (!name || !company) return { ok: false as const, message: "Add your name and company." };
   if (!EMAIL_PATTERN.test(email)) return { ok: false as const, message: "Enter a valid email address." };
-  if (!input.contactOnly) {
-    if (!company) return { ok: false as const, message: "Add your name and company." };
-    if (!(Number(annualVolume) > 0)) return { ok: false as const, message: "Enter your estimated annual volume in metric tonnes." };
-    if (!(ZERO_PRODUCTS as readonly string[]).includes(product)) return { ok: false as const, message: "Choose the product you are most interested in." };
-  }
+  if (!(Number(annualVolume) > 0)) return { ok: false as const, message: "Enter your estimated annual volume in metric tonnes." };
+  if (!(ZERO_PRODUCTS as readonly string[]).includes(product)) return { ok: false as const, message: "Choose the product you are most interested in." };
 
   const since = Date.now() - WINDOW_MS;
   const recent = (await listZeroRegistrations()).filter((row) => row.userId === user.id && Date.parse(row.at) > since).length;

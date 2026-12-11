@@ -184,7 +184,6 @@ export function ZeroRegisterDialog({
   last,
   success,
   copy,
-  contactOnly = false,
   onSaved,
   onClose,
 }: {
@@ -194,12 +193,11 @@ export function ZeroRegisterDialog({
   last: ZeroSummary | null;
   success: string;
   copy: WaitlistCopy;
-  contactOnly?: boolean;
   onSaved: (registration: ZeroSummary) => void;
   onClose: () => void;
 }) {
   const [selected, setSelected] = useState<ZeroProgrammeId>(initial);
-  const [intent, setIntent] = useState<ZeroIntent>(contactOnly ? "waitlist" : last?.intent ?? "waitlist");
+  const [intent, setIntent] = useState<ZeroIntent>(last?.intent ?? "waitlist");
   const [step, setStep] = useState<Step>("form");
   const [saved, setSaved] = useState<ZeroSummary | null>(null);
   const [contact, setContact] = useState({ name, email });
@@ -233,7 +231,7 @@ export function ZeroRegisterDialog({
 
   if (!mounted) return null;
 
-  const title = booking ? "Pick a call time" : contactOnly ? "Join the waitlist" : `Register interest in ${current.name}`;
+  const title = booking ? "Pick a call time" : `Register interest in ${current.name}`;
 
   return createPortal(
     <div className="aq-app fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="zero-dialog-title">
@@ -285,14 +283,13 @@ export function ZeroRegisterDialog({
                 const result = await registerZeroInterest({
                   name: value("name"),
                   email: value("email"),
-                  company: contactOnly ? "" : value("company"),
+                  company: value("company"),
                   programme: selected,
-                  intent: contactOnly ? "waitlist" : intent,
-                  annualVolume: contactOnly ? "" : value("annualVolume"),
-                  product: contactOnly ? "" : value("product"),
-                  notes: contactOnly ? "" : value("notes"),
+                  intent,
+                  annualVolume: value("annualVolume"),
+                  product: value("product"),
+                  notes: value("notes"),
                   website: value("website"),
-                  contactOnly,
                 });
                 if (!result.ok) {
                   setError(result.message);
@@ -323,9 +320,8 @@ export function ZeroRegisterDialog({
           >
             <div className={dialogBody}>
               <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute left-[-9999px] h-px w-px opacity-0" />
-              {contactOnly ? null : <IntentChoice value={intent} onChange={setIntent} copy={copy} />}
+              <IntentChoice value={intent} onChange={setIntent} copy={copy} />
 
-              {contactOnly ? null : (
               <fieldset>
                 <legend className={labelClass}>Programme</legend>
                 <div className="grid grid-cols-2 gap-2">
@@ -346,40 +342,33 @@ export function ZeroRegisterDialog({
                   })}
                 </div>
               </fieldset>
-              )}
 
-              <div className={`grid gap-4 ${contactOnly ? "" : "sm:grid-cols-2"}`}>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="z-name" className={labelClass}>
                     Full name *
                   </label>
                   <input id="z-name" name="name" required autoComplete="name" defaultValue={name} className={fieldClass} />
                 </div>
-                {contactOnly ? null : (
                 <div>
                   <label htmlFor="z-company" className={labelClass}>
                     Company *
                   </label>
                   <input id="z-company" name="company" required autoComplete="organization" defaultValue={last?.company} placeholder="Company name" className={fieldClass} />
                 </div>
-                )}
                 <div>
                   <label htmlFor="z-email" className={labelClass}>
                     Email *
                   </label>
                   <input id="z-email" name="email" type="email" required autoComplete="email" defaultValue={email} className={fieldClass} />
                 </div>
-                {contactOnly ? null : (
                 <div>
                   <label htmlFor="z-volume" className={labelClass}>
                     Estimated annual volume (MT) *
                   </label>
                   <input id="z-volume" name="annualVolume" type="number" min="1" step="1" required defaultValue={last?.annualVolume} placeholder="e.g. 5000" className={fieldClass} />
                 </div>
-                )}
               </div>
-              {contactOnly ? null : (
-              <>
               <div>
                 <label htmlFor="z-product" className={labelClass}>
                   Primary product interest *
@@ -397,8 +386,6 @@ export function ZeroRegisterDialog({
                 </label>
                 <textarea id="z-notes" name="notes" rows={3} maxLength={2000} placeholder="Destinations, timing, current suppliers…" className={areaClass} />
               </div>
-              </>
-              )}
             </div>
 
             <div className={dialogFooter}>
