@@ -19,8 +19,7 @@ import type { SessionUser } from "@/lib/session-shared";
 import type { Theme } from "@/lib/theme";
 import { tradeCounts } from "@/lib/trade/store";
 import { tradeFlags } from "@/lib/trade-execution/flags";
-import { executionIds, inExecution } from "@/lib/trade-execution/service";
-import { listDeskDeals } from "@/lib/desk-hitl/store";
+import { executionIds } from "@/lib/trade-execution/service";
 import { zeroRegistrationCounts } from "@/lib/zero-interest";
 
 export async function AdminShell({ user, theme = "light", children }: { user: SessionUser; theme?: Theme; children: React.ReactNode }) {
@@ -49,10 +48,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
   const requestsNew = requests.fresh;
   const deskWaiting = deskNav.waiting;
   const flags = tradeFlags();
-  const executionLive = flags.execution ? await (async () => {
-    const [deals, ids] = await Promise.all([listDeskDeals(), executionIds()]);
-    return deals.filter((deal) => deal.status !== "closed" && inExecution(deal, ids)).length;
-  })() : 0;
+  const executionLive = flags.execution ? await executionIds().then((ids) => ids.size).catch(() => 0) : 0;
 
   const groups: NavGroup[] = [
     { title: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: "dashboard" }] },

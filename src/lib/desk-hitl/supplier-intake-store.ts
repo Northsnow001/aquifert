@@ -330,7 +330,7 @@ function onExecution(answer: SupplierAnswer): SupplierAnswer {
 }
 
 /** Send-again plus a completed upload parks the trade on Trade execution. Round 1 stays on Closed Trade. */
-export async function settleSupplierTrade(deal: DeskDeal): Promise<DeskDeal> {
+export async function settleSupplierTrade(deal: DeskDeal, alreadyInExecution?: Set<string>): Promise<DeskDeal> {
   if (deal.status === "closed") return deal;
   const mirror: Array<{ offerId: string; slot: "coa" | "tds"; answer: SupplierAnswer }> = [];
   let ready = false;
@@ -358,7 +358,8 @@ export async function settleSupplierTrade(deal: DeskDeal): Promise<DeskDeal> {
     return next;
   });
   let current = deal;
-  if (offers.some((offer, index) => offer !== deal.offers[index])) {
+  const changed = offers.some((offer, index) => offer !== deal.offers[index]);
+  if (changed) {
     current = await save({
       ...deal,
       offers,
@@ -366,8 +367,13 @@ export async function settleSupplierTrade(deal: DeskDeal): Promise<DeskDeal> {
     });
   }
   if (!ready) return current;
-  const { acceptIntoExecution } = await import("@/lib/trade-execution/service");
-  await acceptIntoExecution(current, "Desk", { because: "supplier_documents" }).catch(() => undefined);
+  const parked = alreadyInExecution?.has(deal.id) === true;
+  if (!changed && mirror.length === 0 && parked) return current;
+  if (!parked) {
+    const { acceptIntoExecution } = await import("@/lib/trade-execution/service");
+    await acceptIntoExecution(current, "Desk", { because: "supplier_documents" }).catch(() => undefined);
+    alreadyInExecution?.add(deal.id);
+  }
   for (const item of mirror) {
     const bytes = await readLibraryFile({ id: intakeFileId(item.offerId, item.slot), storedName: item.answer.filename }).catch((error) => {
       console.error("[desk] supplier file", error);
@@ -375,12 +381,15 @@ export async function settleSupplierTrade(deal: DeskDeal): Promise<DeskDeal> {
     });
     if (bytes) await mirrorToExecution(current, onExecution(item.answer), new Uint8Array(bytes), item.slot === "coa" ? "COA" : "TDS");
   }
+  if (!changed && mirror.length === 0) return current;
   return (await getRecord(DESK_DEALS, current.id)) ?? current;
 }
 
 export async function settleSupplierTrades(deals: DeskDeal[]) {
+  const { executionIds } = await import("@/lib/trade-execution/service");
+  const parked = await executionIds().catch(() => new Set<string>());
   const next: DeskDeal[] = [];
-  for (const deal of deals) next.push(await settleSupplierTrade(deal));
+  for (const deal of deals) next.push(await settleSupplierTrade(deal, parked));
   return next;
 }
 
