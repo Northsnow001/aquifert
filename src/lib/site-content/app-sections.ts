@@ -809,8 +809,8 @@ export const EXTRA_DEFAULTS = {
     costs: { title: "— Cost parameters", packaging: "Packaging", basis: "Pricing basis", inland: "Additional inland / known cost — optional", duty: "Import duty", applied: "Trade costs applied (USD/MT)" },
     actions: { calculate: "Calculate", calculating: "Calculating…" },
     allowance: {
-      limited: "{used} of {limit} calculated · {left} remaining · resets {date}",
-      open: "{used} calculated · unlimited · resets {date}",
+      limited: "{used} of {limit} calculated · {left} remaining · Reset {date}",
+      open: "{used} calculated · unlimited · Reset {date}",
     },
   },
   hubTools: {

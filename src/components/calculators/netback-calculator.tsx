@@ -25,12 +25,12 @@ const basisRows = (costs: NetbackCosts): Array<{ id: Basis; label: string; haula
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function usageLine(usage: NetbackUsage, limited: string, open: string) {
-  const [year, month] = usage.resetsOn.split("-");
-  const resets = `${MONTHS[Number(month) - 1] ?? ""} ${year ?? ""}`.toUpperCase();
+  const [year, month, day] = usage.resetsOn.split("-");
+  const resets = `${Number(day) || 1} ${MONTHS[Number(month) - 1] ?? ""} ${year ?? ""}`.trim();
   const left = Math.max(0, usage.limit - usage.used).toLocaleString();
   const tokens = { used: usage.used.toLocaleString(), limit: usage.limit.toLocaleString(), left, date: resets };
   const template = usage.limit > 0 ? limited : open;
-  return template.replace(/\{(used|limit|left|date)\}/g, (_, key: keyof typeof tokens) => tokens[key]);
+  return template.replace(/\{(used|limit|left|date)\}/g, (_, key: keyof typeof tokens) => tokens[key]).replace(/\bresets\b/gi, "Reset");
 }
 
 const DUTY_BANNER: Record<DutyTone, string> = {
@@ -228,10 +228,10 @@ export function NetbackCalculator({ ports, config, usage: initialUsage, heading 
     <section className="space-y-4">
       <div>
         <h1 className="text-[28px] font-semibold tracking-tight text-ink">{heading.title}</h1>
-        <p className="text-sm text-mid">{heading.description}{config.week ? ` · ${config.week}` : ""}</p>
+        <p className="text-sm text-mid">{heading.description}</p>
       </div>
 
-      <div className="rounded-xl border border-border bg-surface px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-mid">{usageLine(usage, copy.allowance.limited, copy.allowance.open)}</div>
+      <div className="rounded-xl border border-border bg-surface px-4 py-2.5 font-mono text-[11px] tracking-[0.12em] text-mid">{usageLine(usage, copy.allowance.limited, copy.allowance.open)}</div>
 
       <div className="flex items-center gap-2 rounded-xl border border-border bg-surface p-1.5">
         {([
