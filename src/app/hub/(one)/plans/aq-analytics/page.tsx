@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fragment } from "react";
 import { Activity, Bell, BookOpen, Check, LineChart, Newspaper, Scale, Ship, X } from "lucide-react";
 import { SalesHero } from "@/components/hub/sales-hero";
-import { ClosingCta, CrossSell, HeroTitle, PlanLink, heroGhost, heroPrimary } from "@/components/hub/plans/sales";
+import { ClosingCta, CrossSell, HeroTitle, PlanAction, PlanLink, heroGhost, heroPrimary } from "@/components/hub/plans/sales";
 import { PlanWaitlistButton } from "@/components/hub/plans/plan-waitlist-button";
 import { BillingNotice } from "@/components/hub/billing-notice";
 import { MockSubscribe } from "@/components/hub/mock-subscribe";
@@ -35,6 +35,14 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
   const { modules, admin } = access;
   const copy = content.aqAnalytics;
   const { hero, plan, crossSell, closing } = copy;
+  const waitlist = {
+    programme: "analytics" as const,
+    name: access.user.name,
+    email: access.user.email,
+    success: "You are on the waitlist. We will email you when it opens.",
+    registered: null,
+    copy: content.hubOrder.waitlist,
+  };
   const subscribed = access.user.plan === "growth" || access.user.plan === "enterprise" || (admin && prefs.mockPlan === "growth" && prefs.onboardingDone);
   const included = MODULES.filter((item) => PLAN_RANK.growth >= PLAN_RANK[modules.access[item.key]]);
 
@@ -65,7 +73,7 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
           {subscribed ? (
             <PlanLink href="/hub/analytics" label={plan.openLabel} className={`${heroPrimary} mt-6 justify-center`} />
           ) : (
-            <PlanWaitlistButton programme="analytics" name={access.user.name} email={access.user.email} success="You are on the waitlist. We will email you when it opens." registered={null} copy={content.hubOrder.waitlist} label={plan.registerLabel || "Join the waitlist"} className={`${heroPrimary} mt-6 justify-center`} />
+            <PlanWaitlistButton {...waitlist} label={plan.registerLabel || "Join the waitlist"} className={`${heroPrimary} mt-6 justify-center`} />
           )}
         </div>
 
@@ -84,13 +92,11 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
         </ul>
       </section>
     ),
-    crossSell: <CrossSell eyebrow={crossSell.eyebrow} line={crossSell.line} href={crossSell.buttonLink} cta={crossSell.buttonLabel} />,
+    crossSell: <CrossSell eyebrow={crossSell.eyebrow} line={crossSell.line} href={crossSell.buttonLink} cta={crossSell.buttonLabel} waitlist={{ ...waitlist, programme: "sprout" }} />,
     closing: (
       <ClosingCta title={closing.title} body={closing.body} gradient="linear-gradient(115deg, #16304D 0%, #254F76 55%, #2F6FB3 100%)" glow="-right-20 -top-24 bg-[#3AB0FF]/20">
-        <PlanLink href={closing.primaryLink} label={closing.primaryLabel} className={heroPrimary} arrow />
-        {!subscribed && closing.registerLabel ? (
-          <PlanWaitlistButton programme="analytics" name={access.user.name} email={access.user.email} success="You are on the waitlist. We will email you when it opens." registered={null} copy={content.hubOrder.waitlist} label={closing.registerLabel} className={heroGhost} />
-        ) : null}
+        <PlanAction href={closing.primaryLink} label={closing.primaryLabel} className={heroPrimary} arrow waitlist={waitlist} />
+        {!subscribed && closing.registerLabel ? <PlanWaitlistButton {...waitlist} label={closing.registerLabel} className={heroGhost} /> : null}
       </ClosingCta>
     ),
   };
@@ -104,12 +110,12 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
         {subscribed ? (
           <PlanLink href="/hub/analytics" label={hero.openLabel} className={heroPrimary} arrow />
         ) : (
-          <PlanWaitlistButton programme="analytics" name={access.user.name} email={access.user.email} success="You are on the waitlist. We will email you when it opens." registered={null} copy={content.hubOrder.waitlist} label={hero.registerLabel || "Join the waitlist"} className={heroPrimary} />
+          <PlanWaitlistButton {...waitlist} label={hero.registerLabel || "Join the waitlist"} className={heroPrimary} />
         )}
         {!subscribed && /waitlist/i.test(hero.secondaryLabel) ? (
-          <PlanWaitlistButton programme="analytics" name={access.user.name} email={access.user.email} success="You are on the waitlist. We will email you when it opens." registered={null} copy={content.hubOrder.waitlist} label={hero.secondaryLabel} className={heroGhost} />
+          <PlanWaitlistButton {...waitlist} label={hero.secondaryLabel} className={heroGhost} />
         ) : (
-          <PlanLink href={hero.secondaryLink || REGISTER} label={hero.secondaryLabel} className={heroGhost} />
+          <PlanAction href={hero.secondaryLink || REGISTER} label={hero.secondaryLabel} className={heroGhost} waitlist={waitlist} />
         )}
       </SalesHero>
 

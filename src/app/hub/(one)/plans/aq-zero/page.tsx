@@ -5,7 +5,7 @@ import { SalesHero } from "@/components/hub/sales-hero";
 import { ComparePlans } from "@/components/hub/plans/compare-plans";
 import { planAllowances } from "@/components/hub/plans/load";
 import { PlanWaitlistButton } from "@/components/hub/plans/plan-waitlist-button";
-import { ClosingCta, CrossSell, Eyebrow, HeroTitle, PlanLink, heroGhost, heroPrimary, PlanBadge } from "@/components/hub/plans/sales";
+import { ClosingCta, CrossSell, Eyebrow, HeroTitle, PlanAction, heroGhost, heroPrimary, PlanBadge } from "@/components/hub/plans/sales";
 import { BillingNotice } from "@/components/hub/billing-notice";
 import { ManageBillingForm } from "@/components/hub/subscribe-form";
 import { isAdminUser } from "@/lib/admin-access";
@@ -65,6 +65,14 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
     user.plan === "enterprise" ? ([...requests].sort((a, b) => b.at.localeCompare(a.at)).find((item) => item.status === "done" && item.requestedPlan === "enterprise" && item.tier)?.tier ?? null) : null;
   const tiers = MEMBERSHIP_OFFERS.filter((offer): offer is (typeof offer & { tier: MembershipTier }) => offer.tier !== null);
   const { hero, notice, programmes, compare, steps, crossSell, closing } = copy;
+  const waitlist = {
+    programme: "sprout" as const,
+    name: user.name,
+    email: user.email,
+    success: settings.zero.success,
+    registered: registration ? zeroSummary(registration) : null,
+    copy: content.hubOrder.waitlist,
+  };
 
   const blocks: Record<string, React.ReactNode> = {
     notice: (
@@ -160,11 +168,11 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
         </ol>
       </section>
     ),
-    crossSell: <CrossSell eyebrow={crossSell.eyebrow} line={crossSell.line} href={crossSell.buttonLink} cta={crossSell.buttonLabel} icon={Search} />,
+    crossSell: <CrossSell eyebrow={crossSell.eyebrow} line={crossSell.line} href={crossSell.buttonLink} cta={crossSell.buttonLabel} icon={Search} waitlist={{ ...waitlist, programme: "analytics" }} />,
     closing: (
       <ClosingCta title={closing.title} body={closing.body} gradient="linear-gradient(115deg, #254F76 0%, #16304D 60%, #10253C 100%)" glow="-bottom-24 -left-20 bg-teal-500/20">
-        <PlanLink href={hrefFor(closing.primaryLink, closing.primaryLabel, CONTACT, member)} label={closing.primaryLabel} className={heroPrimary} arrow />
-        <PlanLink href={hrefFor(closing.secondaryLink, closing.secondaryLabel, member ? CONTACT : REGISTER, member)} label={closing.secondaryLabel} className={heroGhost} />
+        <PlanAction href={hrefFor(closing.primaryLink, closing.primaryLabel, CONTACT, member)} label={closing.primaryLabel} className={heroPrimary} arrow waitlist={waitlist} />
+        <PlanAction href={hrefFor(closing.secondaryLink, closing.secondaryLabel, member ? CONTACT : REGISTER, member)} label={closing.secondaryLabel} className={heroGhost} waitlist={waitlist} />
       </ClosingCta>
     ),
   };
@@ -174,8 +182,8 @@ export default async function AqZeroPlanPage({ searchParams }: { searchParams: P
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <BillingNotice code={billing} />
       <SalesHero src={hero.video} poster={hero.image} videoLabel={hero.label} eyebrow={hero.eyebrow} badge={hero.badge || undefined} title={<HeroTitle title={hero.title} highlight={hero.highlight} />} sub={hero.sub}>
-        <PlanLink href={hrefFor(hero.primaryLink, hero.primaryLabel, "#aq-zero-tiers", member)} label={hero.primaryLabel} className={heroPrimary} arrow />
-        <PlanLink href={hrefFor(hero.secondaryLink, hero.secondaryLabel, CONTACT, member)} label={hero.secondaryLabel} className={heroGhost} />
+        <PlanAction href={hrefFor(hero.primaryLink, hero.primaryLabel, "#aq-zero-tiers", member)} label={hero.primaryLabel} className={heroPrimary} arrow waitlist={waitlist} />
+        <PlanAction href={hrefFor(hero.secondaryLink, hero.secondaryLabel, CONTACT, member)} label={hero.secondaryLabel} className={heroGhost} waitlist={waitlist} />
       </SalesHero>
 
       {sectionOrder("aqZero", copy._order)
