@@ -162,6 +162,27 @@ const PACKING_DETAIL =
 const CONFIRM_LINE =
   /^(yes|yep|yeah|ok|okay|sure|correct|confirmed?)(\s+(please\s+)?(send it|go ahead|email it))?[\s!.]*$|^(please send|send it|go ahead|email it)[\s!.]*$/i;
 const GREETING_ONLY = /^(hi|hello|hey|hiya|good (morning|afternoon|evening))[\s!.]*$/i;
+
+/** A hello on its own. It does not confirm an indication and it does not open a new trade. */
+export function isBuyerGreeting(text: string) {
+  return GREETING_ONLY.test(text.trim());
+}
+
+/** The firm-offer agent wrote this. A later hello is not an answer to it. */
+export function isUnsolicitedFirmSummary(text: string) {
+  const t = text.toLowerCase();
+  return t.includes("summary of the indication agreed") || t.includes("firm offer will be sent");
+}
+
+/** One line back, so a hello is not left unanswered while the desk has the trade. */
+export function deskGreetingReply(requestId: string) {
+  const id = displayRfqCode(requestId);
+  return `Hi. ${id} is with the desk, so I'll leave this chat with them. Tell me the fertiliser if you want a separate enquiry.`;
+}
+
+export function isDeskGreetingReply(text: string) {
+  return text.includes("is with the desk") && text.includes("separate enquiry");
+}
 const NEW_RFQ_PHRASE =
   /\b(new (order|rfq|request|enquiry|inquiry|supply)|another (order|rfq|product|supply)|different product|start (over|again)|fresh (rfq|enquiry))\b/i;
 
@@ -605,6 +626,22 @@ function newestOwned(deals: DeskConversation[]) {
   return [...owned].sort((a, b) => activityAt(b) - activityAt(a))[0];
 }
 
+/** A greeting stays on the trade the desk last spoke on, not on a firm-offer summary. */
+function dealForGreeting(deals: DeskConversation[]) {
+  const owned = deals.filter((deal) => DESK_OWNED_STATUS.has(deal.status));
+  if (!owned.length) return null;
+  const human = owned.filter((deal) => {
+    const line = lastDeskLine(deal);
+    return !line || !isUnsolicitedFirmSummary(line.text);
+  });
+  const pool = human.length ? human : owned;
+  return [...pool].sort((a, b) => {
+    const aAt = timeOf(lastDeskLine(a)?.at || a.updatedAt);
+    const bAt = timeOf(lastDeskLine(b)?.at || b.updatedAt);
+    return bAt - aAt;
+  })[0];
+}
+
 /**
  * Bind one WhatsApp to a single trade.
  * YES accepts an indication only when that indication is the message just sent.
@@ -616,6 +653,10 @@ export function routeWhatsAppToDeal(input: {
   lastOutbound?: string;
   deals: DeskConversation[];
 }): WhatsAppRoute {
+  if (isBuyerGreeting(input.text)) {
+    const greeted = dealForGreeting(input.deals);
+    if (greeted) return { kind: "hold", id: greeted.id };
+  }
   const answered = dealBeingAnswered(input.deals, input.lastOutbound || "");
   const question = (input.lastOutbound || "").trim() || (answered ? lastDeskLine(answered)?.text || "" : "");
   const answeringIndication = Boolean(

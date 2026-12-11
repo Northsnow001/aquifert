@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { DeskOffer } from "@/lib/desk-hitl/types";
-import { agreedPriceFromThread, applyBuyerTermAnswer, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, editedIndicationPrice, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, inboundAgentEvent, indicationOffer, indicationWhatsApp, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, parseTradeForkChoice, recommendedOffer, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, shouldTakeLocked, tradeForkQuestion } from "@/lib/desk-hitl/logic";
+import { agreedPriceFromThread, applyBuyerTermAnswer, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, deskGreetingReply, deskPhase, draftProductFrom, editedIndicationPrice, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, inboundAgentEvent, indicationOffer, indicationWhatsApp, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, parseTradeForkChoice, recommendedOffer, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, shouldTakeLocked, tradeForkQuestion } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 
 describe("buyerUnitPrice", () => {
@@ -525,6 +525,41 @@ describe("routeWhatsAppToDeal", () => {
     });
     assert.equal(route.kind, "hold");
     if (route.kind === "hold") assert.equal(route.id, "deal-122");
+  });
+
+  it("keeps hello on the desk trade, not the trade named in a firm-offer summary", () => {
+    const route = routeWhatsAppToDeal({
+      text: "hello",
+      startingNew: false,
+      lastOutbound:
+        "Thank you for confirming. Here is a summary of the indication agreed:\nTrade ID: rfq#115\nYour firm offer will be sent over to you soon.",
+      deals: [
+        {
+          id: "deal-115",
+          status: "indication_sent",
+          updatedAt: "2026-12-11T22:43:40.000Z",
+          messages: [
+            { at: "2026-12-11T21:00:00.000Z", from: "desk", text: INDICATION },
+            {
+              at: "2026-12-11T22:43:40.000Z",
+              from: "desk",
+              text: "Thank you for confirming. Here is a summary of the indication agreed:\nTrade ID: rfq#115\nYour firm offer will be sent over to you soon.",
+            },
+          ],
+        },
+        {
+          id: "deal-122",
+          status: "waiting_desk",
+          updatedAt: "2026-12-11T22:43:00.000Z",
+          messages: [{ at: "2026-12-11T22:43:00.000Z", from: "desk", text: "hi, can we talk on the phone" }],
+        },
+      ],
+    });
+    assert.equal(route.kind, "hold");
+    if (route.kind === "hold") assert.equal(route.id, "deal-122");
+    const reply = deskGreetingReply("rfq#122");
+    assert.match(reply, /RFQ#122 is with the desk/);
+    assert.doesNotMatch(reply, /rfq#115|DAP7|firm offer will be sent/i);
   });
 
   it("lets a new product leave the desk thread", () => {
