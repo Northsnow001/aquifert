@@ -6,8 +6,8 @@ import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/rec
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
 import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
-import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, editedIndicationPrice, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
-import { looksLikeProductGrade } from "@/lib/whatsapp/rfq-collect-logic";
+import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, editedIndicationPrice, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
+import { buyerIsStartingFresh, looksLikeProductGrade } from "@/lib/whatsapp/rfq-collect-logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
 import { ensureAquifertCertificate } from "@/lib/desk-hitl/supplier-intake-store";
@@ -479,6 +479,22 @@ function phoneMatches(deal: DeskDeal, digits: string) {
   return Boolean(theirs && digits && (theirs.endsWith(digits) || digits.endsWith(theirs)));
 }
 
+/** The last WhatsApp Aquifert sent this number. The buyer is answering that line, not an older trade. */
+async function lastWhatsAppOutbound(phone: string) {
+  const address = phone.trim();
+  if (!address) return "";
+  try {
+    const { listTradeThread } = await import("@/lib/trade/store");
+    const rows = await listTradeThread({ channel: "whatsapp", address });
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      if (rows[i].direction === "out" && rows[i].body.trim()) return rows[i].body.trim();
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
 export async function buyerHasLiveDeskThread(phone: string) {
   const digits = phone.replace(/\D/g, "");
   if (!digits) return false;
@@ -523,7 +539,7 @@ export async function recordBuyerInbound(input: {
     !offerIsLocked(row) &&
     (row.status === "indication_sent" || row.status === "negotiating");
   const mail = inboundEmail.toLowerCase();
-  const deal =
+  let deal =
     (input.requestId
       ? deals.find(
           (row) =>
@@ -607,17 +623,52 @@ export async function recordBuyerInbound(input: {
       return { event: "chat", phase: "rfq", dealId: saved.id, requestId: saved.requestId };
     }
   }
-  if (collecting && !offerIsLocked(collecting)) {
-    const startingNew =
-      looksLikeNewRfq(text, collecting.product) || looksLikeNewSupply(text, collecting.product);
-    if (!startingNew) {
-      const follow = await resolveFirmFollowUp(text, collecting.product);
-      if (follow === "firm_order") {
-        return continueFirmInterest(collecting, text, inboundEmail, phone, deliver);
-      }
+  const related = deals.filter(
+    (row) =>
+      row.status !== "closed" &&
+      (phoneMatches(row, digits) ||
+        (input.requestId != null && rfqKey(input.requestId) !== "" && rfqKey(row.requestId) === rfqKey(input.requestId))),
+  );
+  const lastOutbound = await lastWhatsAppOutbound(phone);
+  const startingNew = looksLikeNewRfq(text) || looksLikeNewSupply(text) || looksLikeProductGrade(text) || buyerIsStartingFresh(text);
+  const route = routeWhatsAppToDeal({
+    text,
+    startingNew,
+    lastOutbound,
+    deals: related.map((row) => ({
+      id: row.id,
+      status: row.status,
+      updatedAt: row.updatedAt,
+      collectingTerms: row.status === "firm_interest" && !row.execution?.confirmedAt && !offerIsLocked(row),
+      messages: row.messages.map((msg) => ({ at: msg.at, from: msg.from, text: msg.text })),
+    })),
+  });
+  if (route.kind === "hold") {
+    const owned = related.find((row) => row.id === route.id);
+    if (owned) {
+      const nextStatus = owned.status === "indication_sent" ? "negotiating" : owned.status;
+      return (await save({
+        ...owned,
+        status: nextStatus,
+        mattThread: true,
+        messages: [...owned.messages, message({ from: "buyer", channel: "whatsapp", text })],
+      }))!;
     }
   }
-  if (!deal && awaitingFo && kind === "agree") {
+  if (route.kind === "continue_terms") {
+    const live = related.find((row) => row.id === route.id) ?? collecting;
+    if (live && live.status === "firm_interest" && !offerIsLocked(live)) {
+      return continueFirmInterest(live, text, inboundEmail, phone, deliver);
+    }
+  }
+  if (route.kind === "accept") {
+    const accepted = related.find((row) => row.id === route.id);
+    if (accepted) deal = accepted;
+  } else if (route.kind === "open" && route.indicationId) {
+    const indicated = related.find((row) => row.id === route.indicationId);
+    if (indicated) deal = indicated;
+  }
+  if (!deal && awaitingFo && kind === "agree" && route.kind !== "hold") {
     return parkProformaForReview(awaitingFo, text, inboundEmail, "whatsapp");
   }
   if (!deal && awaitingFo && kind === "negotiate" && !offerIsLocked(awaitingFo)) {
@@ -631,37 +682,9 @@ export async function recordBuyerInbound(input: {
       ],
     }))!;
   }
-  const ownedDesk =
-    deals
-      .filter(
-        (row) =>
-          row.status !== "closed" &&
-          row.status !== "firm_interest" &&
-          (row.status === "waiting_desk" || row.status === "indication_sent" || row.status === "negotiating") &&
-          (phoneMatches(row, digits) ||
-            (input.requestId != null && rfqKey(input.requestId) !== "" && rfqKey(row.requestId) === rfqKey(input.requestId))),
-      )
-      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0] ?? null;
-  const leaveWithDesk = !input.collectingNew && !looksLikeNewRfq(text) && !looksLikeProductGrade(text);
-  if (ownedDesk && leaveWithDesk) {
-    const nextStatus = ownedDesk.status === "indication_sent" ? "negotiating" : ownedDesk.status;
-    return (await save({
-      ...ownedDesk,
-      status: nextStatus,
-      mattThread: true,
-      messages: [...ownedDesk.messages, message({ from: "buyer", channel: "whatsapp", text })],
-    }))!;
-  }
 
-  if (deal?.mattThread && leaveWithDesk) {
-    return (await save({
-      ...deal,
-      status: "negotiating",
-      messages: [...deal.messages, message({ from: "buyer", channel: "whatsapp", text })],
-    }))!;
-  }
-
-  if (deal?.status === "indication_sent" && isPlainRefusal(text)) {
+  const answeringIndication = route.kind === "open" && route.indicationId === deal?.id;
+  if (answeringIndication && deal?.status === "indication_sent" && isPlainRefusal(text)) {
     const saved = (await save({
       ...deal,
       messages: [...deal.messages, message({ from: "buyer", channel: "whatsapp", text })],
@@ -669,7 +692,7 @@ export async function recordBuyerInbound(input: {
     return { event: "negotiating", phase: "rfq", dealId: saved.id, requestId: saved.requestId };
   }
 
-  if (deal?.status === "indication_sent" && (kind === "negotiate" || looksLikeCounter(text)) && !isPlainRefusal(text)) {
+  if (answeringIndication && deal?.status === "indication_sent" && (kind === "negotiate" || looksLikeCounter(text)) && !isPlainRefusal(text)) {
     const ack = deliver
       ? message({
           from: "desk",
@@ -696,7 +719,7 @@ export async function recordBuyerInbound(input: {
     return deliverDeskLines(saved, [ack.id], undefined, phone || saved.buyerPhone);
   }
 
-  if (!deal || kind === "chat") return { event: "chat" };
+  if (!deal || kind === "chat" || route.kind !== "accept") return { event: "chat" };
 
   const inbound = message({ from: "buyer", channel: "whatsapp", text });
   if (kind === "agree") {
@@ -708,6 +731,7 @@ export async function recordBuyerInbound(input: {
     const agreed = (await save({
       ...deal,
       status: "firm_interest",
+      mattThread: false,
       firmInterestAt: now(),
       buyerPhone: phone || deal.buyerPhone,
       execution: exec,

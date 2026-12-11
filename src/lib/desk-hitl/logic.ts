@@ -484,6 +484,139 @@ export function isIndicationAsk(text: string): boolean {
   return /reply yes to confirm firm interest/i.test(text);
 }
 
+export type DeskConversation = {
+  id: string;
+  status: string;
+  updatedAt: string;
+  /** Still collecting firm-offer terms on this trade. */
+  collectingTerms?: boolean;
+  messages: Array<{ at: string; from: string; text: string }>;
+};
+
+export type WhatsAppRoute =
+  | { kind: "accept"; id: string }
+  | { kind: "hold"; id: string }
+  | { kind: "continue_terms"; id: string }
+  | { kind: "open"; indicationId?: string };
+
+const DESK_OWNED_STATUS = new Set(["waiting_desk", "indication_sent", "negotiating"]);
+
+function timeOf(value: string) {
+  const n = Date.parse(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function lastDeskLine(deal: DeskConversation) {
+  for (let i = deal.messages.length - 1; i >= 0; i -= 1) {
+    if (deal.messages[i].from === "desk" && deal.messages[i].text.trim()) return deal.messages[i];
+  }
+  return null;
+}
+
+function activityAt(deal: DeskConversation) {
+  const latest = deal.messages.reduce((max, row) => Math.max(max, timeOf(row.at)), 0);
+  return Math.max(latest, timeOf(deal.updatedAt));
+}
+
+function sameLine(a: string, b: string) {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** The trade whose last desk line is the WhatsApp the buyer is actually answering. */
+function dealBeingAnswered(deals: DeskConversation[], lastOutbound: string) {
+  const outbound = lastOutbound.trim();
+  if (outbound) {
+    const matched = deals.filter((deal) => {
+      const line = lastDeskLine(deal);
+      return Boolean(line && sameLine(line.text, outbound));
+    });
+    if (matched.length) return matched.sort((a, b) => activityAt(b) - activityAt(a))[0];
+    if (isIndicationAsk(outbound)) {
+      const waiting = deals.filter(
+        (deal) => deal.status === "indication_sent" && isIndicationAsk(lastDeskLine(deal)?.text || ""),
+      );
+      if (waiting.length) return waiting.sort((a, b) => activityAt(b) - activityAt(a))[0];
+    }
+    return null;
+  }
+  const withDesk = deals.filter((deal) => lastDeskLine(deal));
+  if (!withDesk.length) return null;
+  return withDesk.sort((a, b) => timeOf(lastDeskLine(b)!.at) - timeOf(lastDeskLine(a)!.at))[0];
+}
+
+function newestOwned(deals: DeskConversation[]) {
+  const owned = deals.filter((deal) => DESK_OWNED_STATUS.has(deal.status));
+  if (!owned.length) return null;
+  return [...owned].sort((a, b) => activityAt(b) - activityAt(a))[0];
+}
+
+/**
+ * Bind one WhatsApp to a single trade.
+ * YES accepts an indication only when that indication is the message just sent.
+ * A later desk line, including a phone-call question, keeps the reply on that conversation.
+ */
+export function routeWhatsAppToDeal(input: {
+  text: string;
+  startingNew: boolean;
+  lastOutbound?: string;
+  deals: DeskConversation[];
+}): WhatsAppRoute {
+  const answered = dealBeingAnswered(input.deals, input.lastOutbound || "");
+  const question = (input.lastOutbound || "").trim() || (answered ? lastDeskLine(answered)?.text || "" : "");
+  const answeringIndication = Boolean(
+    answered && answered.status === "indication_sent" && isIndicationAsk(question),
+  );
+  const askedAt = answered ? timeOf(lastDeskLine(answered)?.at || "") : 0;
+  const laterDeskLine = Boolean(
+    answered &&
+      input.deals.some((deal) => {
+        if (deal.id === answered.id) return false;
+        const line = lastDeskLine(deal);
+        return Boolean(line && timeOf(line.at) > askedAt);
+      }),
+  );
+  if (!input.startingNew && answeringIndication && answered && !laterDeskLine) {
+    if (classifyBuyerReply(input.text) === "agree" && !isPlainRefusal(input.text)) {
+      return { kind: "accept", id: answered.id };
+    }
+    if (
+      classifyBuyerReply(input.text) === "negotiate" ||
+      isPlainRefusal(input.text) ||
+      looksLikeCounter(input.text)
+    ) {
+      return { kind: "open", indicationId: answered.id };
+    }
+  }
+  if (!input.startingNew && answered?.collectingTerms && !isIndicationAsk(question) && !laterDeskLine) {
+    return { kind: "continue_terms", id: answered.id };
+  }
+  if (!input.startingNew) {
+    if (!laterDeskLine && answered && DESK_OWNED_STATUS.has(answered.status)) return { kind: "hold", id: answered.id };
+    const live = newestOwned(input.deals);
+    if (live) return { kind: "hold", id: live.id };
+  }
+  return { kind: "open", indicationId: answeringIndication && answered ? answered.id : undefined };
+}
+
+/** Agents stay off a desk-owned thread unless this line is a new enquiry. */
+export function inboundAgentEvent(input: {
+  wake: boolean;
+  openingNew: boolean;
+  status: string;
+  fallbackEvent: string;
+  latestRfqOwnedByDesk: boolean;
+}) {
+  const status = input.status.trim();
+  const humanOwns = status === "waiting_desk" || status === "indication_sent" || status === "negotiating";
+  if (humanOwns && !input.openingNew) return "desk";
+  if (status === "firm_interest") return "firm_interest";
+  if (input.wake && input.openingNew) return "chat";
+  if ((input.fallbackEvent === "chat" || input.wake) && input.latestRfqOwnedByDesk && !input.openingNew) return "desk";
+  if (input.wake) return "chat";
+  if (humanOwns) return "desk";
+  return input.fallbackEvent || "chat";
+}
+
 /** Once they have said YES, never resend the indication WhatsApp. */
 export function retireQueuedIndicationAsks<T extends { from: string; text: string; outboundStatus?: "queued" | "sent" | "failed" }>(
   messages: T[],

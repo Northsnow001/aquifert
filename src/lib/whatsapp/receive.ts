@@ -105,8 +105,9 @@ async function continueKnown(input: {
     const deskQuiet =
       queued.length ||
       desk.status === "firm_interest" ||
-      (Boolean(desk.mattThread) &&
-        (desk.status === "waiting_desk" || desk.status === "indication_sent" || desk.status === "negotiating"));
+      desk.status === "waiting_desk" ||
+      desk.status === "indication_sent" ||
+      desk.status === "negotiating";
     if (deskQuiet) {
       const lastDesk = [...desk.messages].reverse().find((row) => row.from === "desk");
       return { reply: queued.at(-1)?.text || lastDesk?.text || "", buyerId: buyer.id, desk: true };

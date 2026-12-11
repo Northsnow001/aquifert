@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { DeskOffer } from "@/lib/desk-hitl/types";
-import { agreedPriceFromThread, applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, editedIndicationPrice, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, recommendedOffer, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, seedFirmExecution, shouldTakeLocked } from "@/lib/desk-hitl/logic";
+import { agreedPriceFromThread, applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, editedIndicationPrice, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, inboundAgentEvent, indicationOffer, indicationWhatsApp, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, recommendedOffer, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, shouldTakeLocked } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 
 describe("buyerUnitPrice", () => {
@@ -455,5 +455,137 @@ describe("firm terms after YES", () => {
     assert.match(text, /Delivery window: 4 weeks/);
     assert.match(text, /Documents: COO/);
     assert.doesNotMatch(text, /\//);
+  });
+});
+
+const INDICATION = "Indication: USD 700 / MT.\nReply YES to confirm firm interest, or tell us what you need changed.";
+
+describe("routeWhatsAppToDeal", () => {
+  it("keeps a yes to the desk on that conversation, and off an older indication", () => {
+    const route = routeWhatsAppToDeal({
+      text: "yes pls",
+      startingNew: false,
+      lastOutbound: "hi, can we talk on the phone",
+      deals: [
+        {
+          id: "deal-115",
+          status: "indication_sent",
+          updatedAt: "2026-12-11T21:00:00.000Z",
+          messages: [{ at: "2026-12-11T21:00:00.000Z", from: "desk", text: INDICATION }],
+        },
+        {
+          id: "deal-122",
+          status: "waiting_desk",
+          updatedAt: "2026-12-11T22:43:00.000Z",
+          messages: [{ at: "2026-12-11T22:43:00.000Z", from: "desk", text: "hi, can we talk on the phone" }],
+        },
+      ],
+    });
+    assert.equal(route.kind, "hold");
+    if (route.kind === "hold") assert.equal(route.id, "deal-122");
+  });
+
+  it("accepts yes only for the indication that was just asked", () => {
+    const route = routeWhatsAppToDeal({
+      text: "yes pls",
+      startingNew: false,
+      lastOutbound: INDICATION,
+      deals: [
+        {
+          id: "deal-115",
+          status: "indication_sent",
+          updatedAt: "2026-12-11T21:00:00.000Z",
+          messages: [{ at: "2026-12-11T21:00:00.000Z", from: "desk", text: INDICATION }],
+        },
+      ],
+    });
+    assert.equal(route.kind, "accept");
+    if (route.kind === "accept") assert.equal(route.id, "deal-115");
+  });
+
+  it("does not accept an older indication after a later desk line", () => {
+    const route = routeWhatsAppToDeal({
+      text: "YES",
+      startingNew: false,
+      lastOutbound: INDICATION,
+      deals: [
+        {
+          id: "deal-115",
+          status: "indication_sent",
+          updatedAt: "2026-12-11T21:00:00.000Z",
+          messages: [{ at: "2026-12-11T21:00:00.000Z", from: "desk", text: INDICATION }],
+        },
+        {
+          id: "deal-122",
+          status: "waiting_desk",
+          updatedAt: "2026-12-11T22:43:00.000Z",
+          messages: [{ at: "2026-12-11T22:43:00.000Z", from: "desk", text: "hi, can we talk on the phone" }],
+        },
+      ],
+    });
+    assert.equal(route.kind, "hold");
+    if (route.kind === "hold") assert.equal(route.id, "deal-122");
+  });
+
+  it("lets a new product leave the desk thread", () => {
+    const route = routeWhatsAppToDeal({
+      text: "Lenny 56",
+      startingNew: true,
+      lastOutbound: "hi, can we talk on the phone",
+      deals: [
+        {
+          id: "deal-122",
+          status: "waiting_desk",
+          updatedAt: "2026-12-11T22:43:00.000Z",
+          messages: [{ at: "2026-12-11T22:43:00.000Z", from: "desk", text: "hi, can we talk on the phone" }],
+        },
+      ],
+    });
+    assert.equal(route.kind, "open");
+  });
+});
+
+describe("inboundAgentEvent", () => {
+  it("keeps the agent off a desk thread even when intake is still marked open", () => {
+    assert.equal(
+      inboundAgentEvent({
+        wake: true,
+        openingNew: false,
+        status: "waiting_desk",
+        fallbackEvent: "chat",
+        latestRfqOwnedByDesk: true,
+      }),
+      "desk",
+    );
+    assert.equal(
+      inboundAgentEvent({
+        wake: true,
+        openingNew: false,
+        status: "",
+        fallbackEvent: "chat",
+        latestRfqOwnedByDesk: true,
+      }),
+      "desk",
+    );
+    assert.equal(
+      inboundAgentEvent({
+        wake: false,
+        openingNew: false,
+        status: "firm_interest",
+        fallbackEvent: "chat",
+        latestRfqOwnedByDesk: true,
+      }),
+      "firm_interest",
+    );
+    assert.equal(
+      inboundAgentEvent({
+        wake: true,
+        openingNew: true,
+        status: "",
+        fallbackEvent: "desk",
+        latestRfqOwnedByDesk: true,
+      }),
+      "chat",
+    );
   });
 });

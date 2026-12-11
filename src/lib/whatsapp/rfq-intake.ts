@@ -4,6 +4,7 @@ import { getLatestBuyerRfq, getTradeBuyerByWhatsApp, patchTradeRfq } from "@/lib
 import {
   buyerIsStartingFresh,
   buyerTurnBelongsToRfqAgent,
+  deskOwnsBuyerChat,
   looksLikeDeskNegotiation,
   looksLikeProductGrade,
   rfqIntakeIsOpen,
@@ -19,8 +20,15 @@ export async function syncRfqIntake(phone: string, text: string) {
   const buyer = phone ? await getTradeBuyerByWhatsApp(phone).catch(() => null) : null;
   const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
   const extras = extrasBag(latest?.extras);
-  const wake = buyerTurnBelongsToRfqAgent(text, extras);
   const id = latest && typeof latest.id === "string" ? latest.id : "";
+  const status = latest ? String(latest.status || "") : "";
+  const deskOwns = deskOwnsBuyerChat(status);
+  if (deskOwns && id && "new_intake_at" in extras) {
+    delete extras.new_intake_at;
+    await patchTradeRfq(id, { extras }).catch(() => null);
+  }
+  if (deskOwns) return buyerIsStartingFresh(text) || looksLikeProductGrade(text);
+  const wake = buyerTurnBelongsToRfqAgent(text, extras);
   if (!id) return wake;
   if (looksLikeDeskNegotiation(text)) {
     if ("new_intake_at" in extras) {

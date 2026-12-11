@@ -574,6 +574,7 @@ export async function runKnownBuyerTurn(input: {
     };
     try {
       if (route === "rfq_ready") {
+        if (fields.extras && typeof fields.extras === "object") delete fields.extras.new_intake_at;
         const saved = draft?.id
           ? await patchTradeRfq(asString(draft.id), { ...fields, status: "open" }).then(() => ({
               id: asString(draft.id),

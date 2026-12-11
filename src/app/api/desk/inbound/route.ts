@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { deskPhase } from "@/lib/desk-hitl/logic";
+import { deskPhase, inboundAgentEvent, looksLikeNewRfq } from "@/lib/desk-hitl/logic";
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { getLatestBuyerRfq, getTradeBuyerByWhatsApp } from "@/lib/trade/store";
-import { deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
+import { buyerIsStartingFresh, deskOwnsBuyerChat, looksLikeProductGrade } from "@/lib/whatsapp/rfq-collect-logic";
 import { syncRfqIntake } from "@/lib/whatsapp/rfq-intake";
 
 export const runtime = "nodejs";
@@ -42,24 +42,24 @@ export async function POST(req: NextRequest) {
   if ("error" in result) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
   await logBuyerLine(phone, text);
   const echo = { phone, text, body: text, email: email || "" };
+  const openingNew = looksLikeNewRfq(text) || looksLikeProductGrade(text) || buyerIsStartingFresh(text);
+  const buyer = phone ? await getTradeBuyerByWhatsApp(phone).catch(() => null) : null;
+  const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
+  const latestStatus = latest ? String(latest.status || "") : "";
+  const latestOwned = deskOwnsBuyerChat(latestStatus);
   if (!("status" in result)) {
-    let event: string = result.event;
-    let requestId = result.requestId;
-    if (wake) {
-      event = "chat";
-    } else if (event === "chat" && phone) {
-      const buyer = await getTradeBuyerByWhatsApp(phone).catch(() => null);
-      const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
-      const status = latest ? String(latest.status || "") : "";
-      if (deskOwnsBuyerChat(status)) {
-        event = "desk";
-        requestId = requestId || String(latest?.code || "");
-      }
-    }
+    const event = inboundAgentEvent({
+      wake,
+      openingNew,
+      status: "",
+      fallbackEvent: result.event,
+      latestRfqOwnedByDesk: latestOwned,
+    });
+    const requestId = result.requestId || (event === "desk" ? String(latest?.code || "") : "");
     return NextResponse.json({
       ok: true,
       event,
-      phase: event === "desk" ? "waiting_indication" : wake ? "rfq" : result.phase ?? deskPhase({ event }),
+      phase: event === "desk" ? "waiting_indication" : wake && openingNew && event === "chat" ? "rfq" : result.phase ?? deskPhase({ event }),
       dealId: result.dealId,
       requestId,
       ...echo,
@@ -74,12 +74,17 @@ export async function POST(req: NextRequest) {
         }
       : null;
   const collectingTerms = result.status === "firm_interest" && !result.execution?.confirmedAt;
-  const humanOwns = result.status === "waiting_desk" || result.status === "indication_sent" || result.status === "negotiating";
-  const event = wake ? "chat" : collectingTerms ? "firm_interest" : humanOwns ? "desk" : "chat";
+  const event = inboundAgentEvent({
+    wake,
+    openingNew,
+    status: collectingTerms ? "firm_interest" : result.status,
+    fallbackEvent: "chat",
+    latestRfqOwnedByDesk: latestOwned,
+  });
   const phase =
     event === "desk"
       ? "waiting_indication"
-      : wake
+      : wake && openingNew && event === "chat"
         ? "rfq"
         : deskPhase({
           event,
