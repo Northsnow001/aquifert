@@ -13,7 +13,7 @@ import { ZERO_PRODUCTS } from "@/lib/desk-settings/types";
 import type { Plan } from "@/lib/session-shared";
 import { CmsSectionField } from "@/components/cms-preview";
 import type { SiteContent } from "@/lib/site-content/schema";
-import { programmeName, ZERO_NEXT_STEP, ZERO_PROGRAMMES, type ZeroIntent, type ZeroProgrammeId, type ZeroSummary } from "@/lib/zero-types";
+import { FLOW_PROGRAMME, programmeName, ZERO_NEXT_STEP, ZERO_PROGRAMMES, type ZeroIntent, type ZeroProgrammeId, type ZeroSummary } from "@/lib/zero-types";
 
 type WaitlistCopy = SiteContent["hubOrder"]["waitlist"];
 
@@ -207,7 +207,8 @@ export function ZeroRegisterDialog({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const current = ZERO_PROGRAMMES.find((item) => item.id === selected)!;
+  const choices = initial === FLOW_PROGRAMME.id ? [...ZERO_PROGRAMMES, FLOW_PROGRAMME] : ZERO_PROGRAMMES;
+  const current = choices.find((item) => item.id === selected) ?? choices[0];
   const booking = step === "book";
 
   useEffect(() => {
@@ -342,7 +343,7 @@ export function ZeroRegisterDialog({
               <fieldset>
                 <legend className={labelClass}>Programme</legend>
                 <div className="grid grid-cols-2 gap-2">
-                  {ZERO_PROGRAMMES.map((item) => {
+                  {choices.map((item) => {
                     const active = item.id === selected;
                     return (
                       <label

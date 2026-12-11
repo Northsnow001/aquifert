@@ -26,6 +26,10 @@ export type PiEditorValues = {
   additionalInformation: string;
   invoiceNumber: string;
   invoiceDate: string;
+  /** Firm-offer terms. Omitted on the proforma and sales-contract forms, which leave the stored values as they are. */
+  freeDays?: string;
+  law?: string;
+  validity?: string;
 };
 
 export function valuesFromPi(order: FirmOrderDraft): PiEditorValues {
@@ -46,6 +50,9 @@ export function valuesFromPi(order: FirmOrderDraft): PiEditorValues {
     additionalInformation: order.additional_information,
     invoiceNumber: order.order_ref ?? "",
     invoiceDate: order.po_date,
+    freeDays: order.free_days,
+    law: order.law,
+    validity: order.validity,
   };
 }
 
@@ -102,7 +109,14 @@ export function applySalesContractEditor(order: FirmOrderDraft, values: PiEditor
 export function applyFirmOfferEditor(order: FirmOrderDraft, values: PiEditorValues): FirmOrderDraft | { error: string } {
   const next = applyPiEditor(order, values);
   if ("error" in next) return next;
-  return { ...next, document: "firm_offer", status: "FIRM_OFFER" };
+  return {
+    ...next,
+    document: "firm_offer",
+    status: "FIRM_OFFER",
+    free_days: (values.freeDays ?? order.free_days).trim(),
+    law: (values.law ?? order.law).trim(),
+    validity: (values.validity ?? order.validity).trim(),
+  };
 }
 
 /** n8n PI payload → stored draft. Rejects firm offer / PO / supplier pack. */

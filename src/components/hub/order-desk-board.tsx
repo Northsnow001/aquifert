@@ -37,12 +37,14 @@ export function OrderDeskBoard({
   name,
   email,
   success,
+  labels,
   ports,
   initial,
 }: {
   name: string;
   email: string;
   success: string;
+  labels: { pallets: string; packaging: string; port: string; volume: string; call: string; yes: string; no: string; submit: string };
   ports: PortRecord[];
   initial?: { product?: string; destination?: PortRecord };
 }) {
@@ -233,8 +235,8 @@ export function OrderDeskBoard({
               {packaging === "Other" ? <Field label="Specify packaging" name="packagingOther" required /> : null}
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <YesNo legend="Pallets required?" value={pallets} onChange={setPallets} />
-              <YesNo legend="Customised packaging?" value={customPackaging} onChange={setCustomPackaging} />
+              <YesNo legend={labels.pallets} yes={labels.yes} no={labels.no} value={pallets} onChange={setPallets} />
+              <YesNo legend={labels.packaging} yes={labels.yes} no={labels.no} value={customPackaging} onChange={setCustomPackaging} />
             </div>
           </Section>
 
@@ -243,7 +245,7 @@ export function OrderDeskBoard({
               <div className="sm:col-span-2">
                 <PortField
                   countryLabel="Destination country"
-                  label="FOB or CFR destination port"
+                  label={labels.port}
                   value={port}
                   onSelect={setPort}
                   ports={ports}
@@ -300,8 +302,8 @@ export function OrderDeskBoard({
 
           <Section title="Additional information">
             <div className="grid gap-4 sm:grid-cols-2">
-              <YesNo legend="Can you receive / arrange > 1,000 tonnes per year?" value={largeVolume} onChange={setLargeVolume} />
-              <YesNo legend="Interested in a call?" value={wantsCall} onChange={setWantsCall} />
+              <YesNo legend={labels.volume} yes={labels.yes} no={labels.no} value={largeVolume} onChange={setLargeVolume} />
+              <YesNo legend={labels.call} yes={labels.yes} no={labels.no} value={wantsCall} onChange={setWantsCall} />
             </div>
             <label className="mt-4 block">
               <span className={labelClass}>Additional notes (optional)</span>
@@ -316,7 +318,7 @@ export function OrderDeskBoard({
           ) : null}
           <button type="submit" disabled={pending} className={`${btnPrimary} w-full`}>
             <Send className="h-4 w-4" />
-            {pending ? "Submitting…" : "Submit enquiry to trading desk"}
+            {pending ? "Submitting…" : labels.submit}
           </button>
         </form>
       )}
@@ -351,20 +353,21 @@ function Field({
   );
 }
 
-function YesNo({ legend, value, onChange }: { legend: string; value: string; onChange: (value: "yes" | "no") => void }) {
+function YesNo({ legend, yes, no, value, onChange }: { legend: string; yes: string; no: string; value: string; onChange: (value: "yes" | "no") => void }) {
+  const choices = [{ id: "yes" as const, label: yes }, { id: "no" as const, label: no }];
   return (
     <fieldset>
       <legend className={labelClass}>{legend}</legend>
       <div className="inline-flex gap-1 rounded-full bg-black/[.05] p-1">
-        {(["yes", "no"] as const).map((option) => (
+        {choices.map((option) => (
           <button
-            key={option}
+            key={option.id}
             type="button"
-            aria-pressed={value === option}
-            onClick={() => onChange(option)}
-            className={`h-8 rounded-full px-5 text-[14.5px] font-semibold capitalize transition ${value === option ? "bg-white text-ink shadow-[0_1px_3px_rgb(16_38_59/0.12)]" : "text-mid"}`}
+            aria-pressed={value === option.id}
+            onClick={() => onChange(option.id)}
+            className={`h-8 rounded-full px-5 text-[14.5px] font-semibold transition ${value === option.id ? "bg-white text-ink shadow-[0_1px_3px_rgb(16_38_59/0.12)]" : "text-mid"}`}
           >
-            {option}
+            {option.label}
           </button>
         ))}
       </div>

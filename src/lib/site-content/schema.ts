@@ -333,10 +333,12 @@ const HUB_DASHBOARD_SCHEMA = {
       core: text("On AQ ONE", { max: 200, required: true }),
       analytics: text("When AQ Analytics is included", { max: 200, required: true }),
     }, { hideable: false }),
-    actions: section("Actions", "The heading and the two buttons.", {
+    actions: section("Actions", "The heading, the two buttons, and the first shortcut under Ask Aquibot.", {
       title: text("Heading", { max: 40, required: true }),
       nitrogen: text("Nitrogen Report button", { max: 40, required: true }),
       buy: text("Buy Fertiliser button", { max: 40, required: true }),
+      freight: text("First shortcut under Ask Aquibot", { max: 40, required: true }),
+      freightLink: link("First shortcut destination", { required: true }),
     }, { hideable: false }),
     totals: section("Totals", "The four boxes. The numbers stay live. {date}, {freight} and {netback} are filled in.", {
       orders: text("Order requests label", { max: 40, required: true }),
@@ -481,6 +483,16 @@ const HUB_ORDER_SCHEMA = {
       callBadge: text("Call badge", { max: 30 }),
       join: text("Join button", { max: 40, required: true }),
       joined: text("Confirmation heading", { max: 60, required: true }),
+    }, { hideable: false }),
+    deskForm: section("Trading desk form", "Labels on the trading desk tab. The line under the page heading is the introduction above. The form still sends the same enquiry.", {
+      pallets: text("Pallets required", { max: 60, required: true }),
+      packaging: text("Customised packaging", { max: 60, required: true }),
+      port: text("Delivery port label", { max: 80, required: true }),
+      volume: text("First additional question", { max: 120, required: true }),
+      call: text("Interested in a call", { max: 80, required: true }),
+      yes: text("Yes", { max: 20, required: true }),
+      no: text("No", { max: 20, required: true }),
+      submit: text("Submit button", { max: 60, required: true }),
     }, { hideable: false }),
   },
 };
@@ -733,6 +745,17 @@ export const SITE_SCHEMA = {
       }),
     },
   },
+  signIn: {
+    label: "Sign in",
+    path: "/login",
+    description: "The line under the Sign in heading. The form stays fixed.",
+    area: "site",
+    sections: {
+      intro: section("Sign in", "The line under the Sign in heading.", {
+        subtitle: text("Line under the heading", { max: 160, required: true }),
+      }, { hideable: false }),
+    },
+  },
   help: {
     label: "Help",
     path: "/help",
@@ -887,6 +910,11 @@ export const SITE_SCHEMA = {
         registerLabel: text("Card button text, before they have the plan", { max: 60, required: true }),
         openLabel: text("Card button text, once they have the plan", { max: 60, required: true }),
         ...moduleCards(),
+      }),
+      flow: section("AQ Flow", "Freight derivatives (FFA) on this page. The button opens the existing waitlist.", {
+        title: text("Heading", { max: 40, required: true }),
+        body: long("Text", { max: 400, rows: 3, required: true }),
+        button: text("Waitlist button", { max: 40, required: true }),
       }),
       crossSell: crossSell(),
       closing: section("Closing banner", "The navy banner at the bottom of the page.", {

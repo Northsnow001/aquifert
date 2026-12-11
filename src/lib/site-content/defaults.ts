@@ -418,6 +418,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       secondaryLink: "/membership",
     },
   },
+  signIn: {
+    intro: { subtitle: "Access your AQ ONE Fertiliser Portal" },
+  },
   help: {
     seo: {
       title: "Help & Aquibot, Aquifert Support",
@@ -616,7 +619,12 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       primaryLink: "/hub/contact?topic=AQ%20Analytics",
       registerLabel: "Register for AQ Analytics",
     },
-    _order: ["plan", "crossSell", "closing"],
+    flow: {
+      title: "AQ Flow",
+      body: "Freight derivatives (FFA) inside AQ Analytics. Join the waitlist and the desk will tell you when this section opens.",
+      button: "Join the waitlist",
+    },
+    _order: ["plan", "flow", "crossSell", "closing"],
   },
   ...APP_PAGE_DEFAULTS,
   hubHome: {
@@ -720,7 +728,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       core: "AQ ONE is included. Upgrade any time to unlock AQ Analytics.",
       analytics: "Your plan includes AQ Analytics. Locked items show what else is available.",
     },
-    actions: { title: "Dashboard", nitrogen: "Nitrogen Report", buy: "Buy Fertiliser" },
+    actions: { title: "Dashboard", nitrogen: "Nitrogen Report", buy: "Buy Fertiliser", freight: "Price a freight", freightLink: "/hub/freight-calculator" },
     totals: {
       orders: "Order requests",
       ordersHint: "With the desk",
@@ -840,6 +848,16 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       callBadge: "Early discount",
       join: "Join the waitlist",
       joined: "You're on the waitlist",
+    },
+    deskForm: {
+      pallets: "Pallets required?",
+      packaging: "Customised packaging?",
+      port: "FOB or CFR destination port",
+      volume: "Can you receive / arrange > 1,000 tonnes per year?",
+      call: "Interested in a call?",
+      yes: "Yes",
+      no: "No",
+      submit: "Submit enquiry to trading desk",
     },
   },
   accountMembership: {

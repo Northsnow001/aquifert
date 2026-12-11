@@ -92,6 +92,18 @@ export default async function AqAnalyticsPlanPage({ searchParams }: { searchPara
         </ul>
       </section>
     ),
+    flow: (
+      <section className="rounded-[22px] border border-[#d7e3ea] bg-white p-7 shadow-[0_16px_40px_-28px_rgb(16_38_59/0.45)]">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4ebf0] bg-[#f7fafb] text-[#5d7384]">
+          <Ship className="h-5 w-5" aria-hidden />
+        </div>
+        <h2 className="mt-4 text-[20px] font-bold text-ink">{copy.flow.title}</h2>
+        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-mid">{copy.flow.body}</p>
+        <div className="mt-6 max-w-xs">
+          <PlanWaitlistButton {...waitlist} programme="flow" label={copy.flow.button || "Join the waitlist"} className={`${heroPrimary} justify-center`} />
+        </div>
+      </section>
+    ),
     crossSell: <CrossSell eyebrow={crossSell.eyebrow} line={crossSell.line} href={crossSell.buttonLink} cta={crossSell.buttonLabel} waitlist={{ ...waitlist, programme: "sprout" }} />,
     closing: (
       <ClosingCta title={closing.title} body={closing.body} gradient="linear-gradient(115deg, #16304D 0%, #254F76 55%, #2F6FB3 100%)" glow="-right-20 -top-24 bg-[#3AB0FF]/20">

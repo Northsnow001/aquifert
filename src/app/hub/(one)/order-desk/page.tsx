@@ -50,6 +50,7 @@ export default async function OrderDeskPage({ searchParams }: { searchParams: Pr
           name={user?.name ?? ""}
           email={user?.email ?? ""}
           success={settings.orderDesk.success}
+          labels={heading.deskForm}
           ports={ports}
           initial={{ product: typeof product === "string" ? product : undefined, destination: typeof destination === "string" ? resolvePort(destination, ports) : undefined }}
         />

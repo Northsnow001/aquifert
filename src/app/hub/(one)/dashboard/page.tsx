@@ -102,7 +102,7 @@ export default async function DashboardPage() {
   return (
     <div className="flex flex-col gap-6 pb-2">
       <div>
-        <HomeHero name={user.name} line={copy.heading.title} />
+        <HomeHero name={user.name} line={copy.heading.title} firstShortcut={{ label: copy.actions.freight, href: copy.actions.freightLink }} />
         <p className="mt-1 text-center text-[14.5px] text-mid">
           <Tag tone="teal" className="mr-1.5 align-middle">
             {PLAN_LABEL[user.plan]} plan

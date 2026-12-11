@@ -1,7 +1,14 @@
 import { MEMBERSHIP_OFFERS, type MembershipOffer } from "@/lib/aq-modules/membership";
 import { CALENDLY_URL } from "@/lib/calendly";
 
-export type ZeroProgrammeId = MembershipOffer["id"];
+export type ZeroProgrammeId = MembershipOffer["id"] | "flow";
+
+/** Freight derivatives inside AQ Analytics. It is a waitlist choice, not a membership card. */
+export const FLOW_PROGRAMME = {
+  id: "flow" as const,
+  name: "AQ Flow",
+  tagline: "Freight derivatives (FFA) inside AQ Analytics",
+};
 
 /** The membership offers shown on the Aquifert Zero tab. */
 export const ZERO_PROGRAMMES = MEMBERSHIP_OFFERS.map((offer) => ({
@@ -13,9 +20,9 @@ export const ZERO_PROGRAMMES = MEMBERSHIP_OFFERS.map((offer) => ({
   popular: offer.popular ?? false,
 }));
 
-export const isZeroProgramme = (value: unknown): value is ZeroProgrammeId => ZERO_PROGRAMMES.some((item) => item.id === value);
+export const isZeroProgramme = (value: unknown): value is ZeroProgrammeId => value === FLOW_PROGRAMME.id || ZERO_PROGRAMMES.some((item) => item.id === value);
 
-export const programmeName = (id: string | null | undefined) => ZERO_PROGRAMMES.find((item) => item.id === id)?.name ?? "";
+export const programmeName = (id: string | null | undefined) => (id === FLOW_PROGRAMME.id ? FLOW_PROGRAMME.name : ZERO_PROGRAMMES.find((item) => item.id === id)?.name ?? "");
 
 export const ZERO_INTENTS = ["waitlist", "call"] as const;
 export type ZeroIntent = (typeof ZERO_INTENTS)[number];

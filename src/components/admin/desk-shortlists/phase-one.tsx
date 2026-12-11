@@ -463,6 +463,9 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           <Field caption="Discharge" value={values.dischargePort} onChange={(value) => set("dischargePort", value)} />
           <Field caption="Origin" value={values.origin} onChange={(value) => set("origin", value)} />
           <Field caption="Shipping window" value={values.shipping} onChange={(value) => set("shipping", value)} />
+          <Field caption="Free days" value={values.freeDays ?? ""} onChange={(value) => set("freeDays", value)} />
+          <Field caption="Law" value={values.law ?? ""} onChange={(value) => set("law", value)} />
+          <Field caption="Validity" value={values.validity ?? ""} onChange={(value) => set("validity", value)} />
           <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--ds-muted)" }}>PAYMENT</p>
           <label className="ds-field">Payment terms<textarea value={values.paymentTerms} onChange={(event) => set("paymentTerms", event.target.value)} /></label>
           <label className="ds-field">Additional information<textarea value={values.additionalInformation} onChange={(event) => set("additionalInformation", event.target.value)} /></label>

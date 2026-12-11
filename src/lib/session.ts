@@ -66,6 +66,7 @@ const readSession = cache(async (): Promise<SessionUser | null> => {
       admin: user.app_metadata?.role === "admin",
       createdAt: user.created_at,
       emailTwoFactor: meta.two_factor_email === true,
+      twoFactorRemindedAt: text(meta.two_factor_reminded_at),
     };
   }
 

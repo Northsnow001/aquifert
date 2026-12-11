@@ -6,6 +6,8 @@ import { HubChrome } from "@/components/hub/hub-chrome";
 import { MarketTicker, stanceOf, type TickerItem } from "@/components/hub/market-ticker";
 import { SuspendedNotice } from "@/components/hub/suspended-notice";
 import { AddressRefusedNotice } from "@/components/hub/address-refused-notice";
+import { TwoFactorReminder } from "@/components/hub/two-factor-reminder";
+import { twoFactorReminderDue } from "@/lib/two-factor-reminder";
 import { isAdminUser } from "@/lib/admin-access";
 import { canPreviewAqAnalytics, hasActiveSubscription } from "@/lib/aq-analytics-access";
 import { canPreviewAqZero } from "@/lib/aq-zero/audience";
@@ -52,6 +54,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   return (
     <I18nProvider initial={isLang(saved) ? saved : "en"}>
       <HubChrome user={user} admin={admin} unlocked={unlocked} theme={parseTheme(jar.get(THEME_COOKIE)?.value)} ticker={<MarketTicker items={ticker} />} access={access}>
+        {twoFactorReminderDue({ enabled: user.emailTwoFactor === true, remindedAt: user.twoFactorRemindedAt }) ? <TwoFactorReminder /> : null}
         {children}
       </HubChrome>
     </I18nProvider>

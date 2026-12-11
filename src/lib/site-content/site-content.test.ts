@@ -154,7 +154,7 @@ test("hub plan pages keep a section order: the hero stays first, junk is dropped
   const saved = normalizePage("aqZero", { _order: ["closing", "hero", "nope", "closing", "steps", 7] });
   assert.deepEqual(saved._order, ["closing", "steps", "notice", "programmes", "compare", "crossSell"]);
   assert.deepEqual(sectionOrder("aqZero", saved._order), ["hero", "closing", "steps", "notice", "programmes", "compare", "crossSell"]);
-  assert.deepEqual(normalizePage("aqAnalytics", { _order: "plan" })._order, ["plan", "crossSell", "closing"]);
+  assert.deepEqual(normalizePage("aqAnalytics", { _order: "plan" })._order, ["plan", "flow", "crossSell", "closing"]);
   assert.ok(!("_order" in normalizePage("home", { _order: ["faq"] })), "public pages keep their fixed layout");
 });
 

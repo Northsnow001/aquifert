@@ -17,6 +17,8 @@ export type SessionUser = {
   createdAt?: string;
   /** Email code after the password. Off unless the member switches it on. */
   emailTwoFactor?: boolean;
+  /** When the member last dismissed the two-factor reminder, ISO 8601. */
+  twoFactorRemindedAt?: string;
 };
 
 export function initials(name: string): string {

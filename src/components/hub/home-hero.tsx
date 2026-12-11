@@ -21,7 +21,7 @@ const ACTIONS = [
 ];
 
 /** `hub` is the hub's centred greeting, without the shortcut buttons. */
-export function HomeHero({ name, variant = "dashboard", line = "What do you want to check today?" }: { name: string; variant?: "dashboard" | "hub"; line?: string }) {
+export function HomeHero({ name, variant = "dashboard", line = "What do you want to check today?", firstShortcut }: { name: string; variant?: "dashboard" | "hub"; line?: string; firstShortcut?: { label: string; href: string } }) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [hint, setHint] = useState(0);
@@ -74,14 +74,14 @@ export function HomeHero({ name, variant = "dashboard", line = "What do you want
       </form>
       {hub ? null : (
         <div className="mt-4 flex max-w-full flex-wrap justify-center gap-2">
-          {ACTIONS.map((action) => (
+          {ACTIONS.map((action, index) => (
             <Link
               key={action.href}
-              href={action.href}
+              href={index === 0 && firstShortcut?.href ? firstShortcut.href : action.href}
               className="inline-flex items-center gap-1.5 rounded-full border border-black/[.07] bg-white px-3.5 py-2 text-[14.5px] font-medium text-ink no-underline shadow-[0_1px_2px_rgb(16_38_59/0.05)] transition hover:-translate-y-px hover:border-blue/30 hover:text-blue"
             >
               <action.icon className="h-3.5 w-3.5 text-blue" />
-              {action.label}
+              {index === 0 && firstShortcut?.label ? firstShortcut.label : action.label}
             </Link>
           ))}
         </div>

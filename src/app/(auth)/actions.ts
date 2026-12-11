@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DEMO_COOKIE } from "@/lib/session";
 import type { SessionUser } from "@/lib/session-shared";
@@ -96,6 +97,18 @@ export async function setEmailTwoFactor(enabled: boolean): Promise<{ ok: true } 
   if (!data.user) return { error: "Sign in again before changing this." };
   const { error } = await supabase!.auth.updateUser({ data: { two_factor_email: enabled } });
   if (error) return { error: error.message };
+  return { ok: true };
+}
+
+/** Hides the two-factor reminder for 30 days. It does not switch two-factor authentication on. */
+export async function dismissTwoFactorReminder(): Promise<{ ok: true } | { error: string }> {
+  if (!isSupabaseConfigured()) return { error: "Sign-in is not connected, so this reminder cannot be saved yet." };
+  const supabase = await createClient();
+  const { data } = await supabase!.auth.getUser();
+  if (!data.user) return { error: "Sign in again before changing this." };
+  const { error } = await supabase!.auth.updateUser({ data: { two_factor_reminded_at: new Date().toISOString() } });
+  if (error) return { error: error.message };
+  revalidatePath("/hub", "layout");
   return { ok: true };
 }
 

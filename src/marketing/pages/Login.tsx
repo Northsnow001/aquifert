@@ -18,7 +18,7 @@ const inputCls =
 const NOT_CONFIGURED =
   "Sign-in is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to enable Supabase Auth.";
 
-export default function Login() {
+export default function Login({ subtitle = "Access your AQ ONE Fertiliser Portal" }: { subtitle?: string }) {
   const [params] = useSearchParams();
   const redirectTo = safeRedirectPath(params.get("redirect_to") ?? params.get("next") ?? undefined);
 
@@ -88,7 +88,7 @@ export default function Login() {
             <Logo size={36} />
           </Link>
           <h1 className="mt-8 text-2xl font-bold tracking-tight text-navy-900">Sign in</h1>
-          <p className="mt-1.5 text-sm text-slate-600">Access your AQ ONE Fertiliser Portal</p>
+          <p className="mt-1.5 text-sm text-slate-600">{subtitle}</p>
 
           <form className="mt-6" onSubmit={onSubmit}>
             <input

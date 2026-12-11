@@ -227,6 +227,9 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
             <Field id="dischargePort" caption="Discharge / basis" value={values.dischargePort} onChange={set} />
             <Field id="origin" caption="Origin" value={values.origin} onChange={set} />
             <Field id="shipping" caption="Shipping window" value={values.shipping} onChange={set} />
+            <Field id="freeDays" caption="Free days" value={values.freeDays ?? ""} onChange={set} />
+            <Field id="law" caption="Law" value={values.law ?? ""} onChange={set} />
+            <Field id="validity" caption="Validity" value={values.validity ?? ""} onChange={set} />
           </fieldset>
           <fieldset className="space-y-3" disabled={closed}>
             <legend className="text-[12px] font-semibold uppercase tracking-wide text-dim">Document</legend>

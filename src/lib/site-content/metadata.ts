@@ -5,7 +5,7 @@ import type { AppPageKey } from "@/lib/site-content/app-pages";
 import { SITE_SCHEMA, type SitePageKey } from "@/lib/site-content/schema";
 import { getSiteContent } from "@/lib/site-content/store";
 
-type EditablePage = Exclude<SitePageKey, "global" | "aqZero" | "aqAnalytics" | "accountMembership" | AppPageKey>;
+type EditablePage = Exclude<SitePageKey, "global" | "aqZero" | "aqAnalytics" | "accountMembership" | "signIn" | AppPageKey>;
 
 const SHARE_IMAGE = "/media/hero-ship-containers.jpg";
 
