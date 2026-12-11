@@ -5,7 +5,7 @@ import { Button } from '@/components/trade-design/ui/button';
 
 /** Bottom of Close trade: explains the hand-off to Trade execution. */
 export function HandOffCard({ tradeId, reference, buyerName }: { tradeId: string; reference: string; buyerName: string }) {
-  const base = `/admin/desk/execution/${tradeId}`;
+  const base = `/admin/desk/${tradeId}?stage=execution`;
   return (
     <section className="rounded-card border-2 border-dashed border-green/50 bg-green-tint p-5">
       <div className="flex flex-wrap items-center gap-3">
@@ -18,7 +18,7 @@ export function HandOffCard({ tradeId, reference, buyerName }: { tradeId: string
           <Link href={base}>Open in Trade execution <ArrowRight /></Link>
         </Button>
         <Button asChild variant="secondary">
-          <Link href={base}>Trade documents <ArrowRight /></Link>
+          <Link href={`${base}&tab=docs`}>Trade documents <ArrowRight /></Link>
         </Button>
       </div>
       <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ink-2">

@@ -16,11 +16,11 @@ const PHASES = [
   { n: 3 as const, title: "Trade tracking" },
 ];
 
-export function TradeBoard({ deal, template }: { deal: DeskDeal; template: string }) {
+export function TradeBoard({ deal, template, initialPhase, initialTab }: { deal: DeskDeal; template: string; initialPhase?: 1 | 2 | 3; initialTab?: "details" | "docs" | "history" }) {
   const phase = tradePhase(deal);
   const view = shortlistView(deal);
-  const [tab, setTab] = useState<"details" | "docs" | "history">("details");
-  const [open, setOpen] = useState<1 | 2 | 3 | null>(phase);
+  const [tab, setTab] = useState<"details" | "docs" | "history">(initialTab ?? "details");
+  const [open, setOpen] = useState<1 | 2 | 3 | null>(initialPhase ?? phase);
   const offer = selectedOffer(deal);
   const price = deal.buyerPrice;
   const total = price != null && deal.quantityMt ? price * deal.quantityMt : null;
@@ -34,7 +34,7 @@ export function TradeBoard({ deal, template }: { deal: DeskDeal; template: strin
   return (
     <div className="ds-stack">
       <div>
-        <Link href="/admin/desk" style={{ fontSize: 13, fontWeight: 700, textDecoration: "none" }}>Desk shortlists</Link>
+        <Link href={initialPhase === 2 ? "/admin/desk/execution" : "/admin/desk"} style={{ fontSize: 13, fontWeight: 700, textDecoration: "none" }}>{initialPhase === 2 ? "Trade execution" : "Desk shortlists"}</Link>
         <div className="ds-head" style={{ marginTop: 8 }}>
           <div>
             <span className="ds-eyb ds-mono">{referenceOf(deal)}</span>

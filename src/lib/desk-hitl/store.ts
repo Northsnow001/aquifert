@@ -49,34 +49,52 @@ export async function preloadFirmOfferQuality(deal: DeskDeal): Promise<DeskDeal>
   });
   const pack = emptyFoPack(deal.foPack);
   const plan = planQualityPreload(pack, offer.id, sources);
-  if (!plan.actions.length && !plan.dropIds.length) return deal;
+  for (const source of sources) {
+    try {
+      await ensureAquifertCertificate(deal, offer, source.kind);
+    } catch (error) {
+      console.error("[firm-offer] quality file", source.kind, error);
+    }
+  }
+  if (!plan.actions.length && !plan.dropIds.length) return (await getRecord(DESK_DEALS, deal.id)) ?? deal;
   let attachments = pack.attachments.filter((file) => !plan.dropIds.includes(file.id));
-  for (const id of plan.dropIds) await deleteFoAttachmentFile(id);
+  for (const id of plan.dropIds) {
+    try {
+      await deleteFoAttachmentFile(id);
+    } catch (error) {
+      console.error("[firm-offer] could not drop an old quality file", error);
+    }
+  }
   const seen = { ...(pack.seenQuality ?? {}) };
   for (const action of plan.actions) {
     if (action.mode === "add") continue;
-    const copy = await ensureAquifertCertificate(deal, offer, action.source.kind);
-    if (!copy) continue;
-    const filename = `aquifert-${action.source.kind === "coa" ? "COA" : "TDS"}.pdf`;
-    await storeFoAttachmentFile(action.id, filename, copy, "application/pdf");
-    const file = {
-      id: action.id,
-      kind: action.source.kind,
-      filename,
-      contentType: "application/pdf",
-      uploadedAt: action.source.at,
-    };
-    attachments = attachments.map((item) => (item.id === action.id ? file : item));
-    seen[action.source.kind] = action.source.at;
+    try {
+      const copy = await ensureAquifertCertificate(deal, offer, action.source.kind);
+      if (!copy) continue;
+      const filename = `aquifert-${action.source.kind === "coa" ? "COA" : "TDS"}.pdf`;
+      await storeFoAttachmentFile(action.id, filename, copy, "application/pdf");
+      const file = {
+        id: action.id,
+        kind: action.source.kind,
+        filename,
+        contentType: "application/pdf" as const,
+        uploadedAt: action.source.at,
+      };
+      attachments = attachments.map((item) => (item.id === action.id ? file : item));
+      seen[action.source.kind] = action.source.at;
+    } catch (error) {
+      console.error("[firm-offer] quality file", action.source.kind, error);
+    }
   }
   const sameFiles = attachments.length === pack.attachments.length && attachments.every((file, index) => file.id === pack.attachments[index]?.id && file.uploadedAt === pack.attachments[index]?.uploadedAt);
   const sameSeen = JSON.stringify(seen) === JSON.stringify(pack.seenQuality ?? {});
-  if (sameFiles && sameSeen) return deal;
+  if (sameFiles && sameSeen) return (await getRecord(DESK_DEALS, deal.id)) ?? deal;
+  const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
   const next: DeskDeal = {
-    ...deal,
-    foPack: { ...pack, attachments, seenQuality: seen },
+    ...latest,
+    foPack: { ...emptyFoPack(latest.foPack), attachments, seenQuality: seen },
   };
-  return (await save(next)) ?? deal;
+  return (await save(next)) ?? latest;
 }
 
 /** Unsent buyer documents follow the price just chosen. A sent document stays as it was sent. */

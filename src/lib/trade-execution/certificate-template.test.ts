@@ -40,6 +40,53 @@ Chloride <=20ppm
 Iron <5ppm
 `;
 
+test("a two-product supplier COA keeps both grades and the analysis table", () => {
+  const parsed = parseSupplierDocument("coa", `
+SDLOMON
+川发农化
+APPLICATION S
+MONOAMMONIUM PHOSPHATE MAP 12-61-00
+MONOPOTASSIUM PHOSPHATE MKP 00-52-34
+TECHNICAL DATA SHEET
+No Item Unit MAP 12-61-00 MKP 00-52-34
+1 Appearance White crystal White crystal
+2 Total nutrients % 61 52
+3 P2O5 % 61 52
+`, { supplierName: "SDLOMON" });
+  const value = (label: string) => parsed.fields.find((field) => field.label === label)?.value ?? "";
+  assert.match(value("Commodity"), /MONOAMMONIUM PHOSPHATE MAP 12-61-00/);
+  assert.match(value("Commodity"), /MONOPOTASSIUM PHOSPHATE MKP 00-52-34/);
+  assert.doesNotMatch(value("Commodity"), /APPLICATION/i);
+  assert.match(value("Results"), /Appearance/);
+  assert.match(value("Results"), /White crystal/);
+  assert.match(value("Results"), /Total nutrients/);
+  assert.match(value("Results"), /61/);
+  assert.match(value("Results"), /52/);
+  assert.match(value("Results"), /P2O5/);
+  assert.equal(supplierIdentityLeft(parsed.fields.map((field) => field.value).join("\n")).length, 0);
+});
+
+test("a supplier COA table is read when each cell is on its own line", () => {
+  const parsed = parseSupplierDocument("coa", `
+MONOAMMONIUM PHOSPHATE MAP 12-61-00
+1
+Appearance
+White crystal
+White crystal
+2
+Total nutrients
+%
+61
+52
+`);
+  const results = parsed.fields.find((field) => field.label === "Results")?.value ?? "";
+  assert.match(results, /Appearance/);
+  assert.match(results, /White crystal/);
+  assert.match(results, /Total nutrients/);
+  assert.match(results, /61/);
+  assert.match(results, /52/);
+});
+
 test("a supplier COA is rewritten into the Aquifert sections", () => {
   const parsed = parseSupplierDocument("coa", RISSO, { supplierName: "Risso" });
   const value = (label: string) => parsed.fields.find((field) => field.label === label)?.value ?? "";
@@ -55,6 +102,46 @@ test("a supplier COA is rewritten into the Aquifert sections", () => {
   assert.equal(coverage.find((row) => row.label === "Commodity")?.state, "provided");
   assert.equal(coverage.find((row) => row.label.startsWith("Results"))?.state, "provided");
   assert.equal(coverage.find((row) => row.label === "Certification wording")?.state, "template");
+});
+
+test("a supplier TDS table is read when each cell is on its own line", () => {
+  const parsed = parseSupplierDocument("tds", `
+J&E GROUP
+TOWER B, 8/F TEL: +86 28 6782 7508 EMAIL: BD@SOLOMON.COM
+NITRIC ACID 56%
+Technical Analysis
+Chemical & Physical Properties
+HNO3 concentration
+Min 55.0%
+Appearance
+Clear transparent colorless liquid
+Density at 20°C
+1.345 g/cm³
+`, { supplierName: "J&E" });
+  const value = (label: string) => parsed.fields.find((field) => field.label === label)?.value ?? "";
+  assert.equal(value("Commodity"), "NITRIC ACID 56%");
+  assert.match(value("Specification"), /HNO3 concentration/);
+  assert.match(value("Specification"), /min 55\.0%/);
+  assert.match(value("Specification"), /Appearance/);
+  assert.match(value("Specification"), /Clear transparent colorless liquid/);
+  assert.match(value("Specification"), /Density at 20 C/);
+  assert.match(value("Specification"), /1\.345 g\/cm3/);
+  assert.equal(value("Properties"), "Clear transparent colorless liquid");
+  assert.equal(supplierIdentityLeft(parsed.fields.map((field) => field.value).join("\n")).length, 0);
+});
+
+test("a supplier TDS table is read when the item and value share a line", () => {
+  const parsed = parseSupplierDocument("tds", `
+NITRIC ACID 56%
+Chemical & Physical Properties
+HNO3 concentration Min 55.0%
+Appearance Clear transparent colorless liquid
+Density at 20°C 1.345 g/cm³
+`);
+  const spec = parsed.fields.find((field) => field.label === "Specification")?.value ?? "";
+  assert.match(spec, /HNO3 concentration/);
+  assert.match(spec, /Appearance/);
+  assert.match(spec, /1\.345 g\/cm3/);
 });
 
 test("a supplier TDS keeps product facts and flags sections the upload did not contain", () => {

@@ -295,7 +295,8 @@ export async function reviseCertificate(input: { id: string; slot: "coa" | "tds"
   const { supplierIdentityLeft } = await import("@/lib/trade-execution/certificate-template");
   const blocked = supplierIdentityLeft(input.fields.map((field) => field.value).join("\n"));
   if (blocked.length) return { error: `Supplier identity is still in the Aquifert copy (${blocked.join(", ")}). Remove it, then save.` };
-  const answer = { ...current, fields: cleanFields(input.fields), review: { ...(current.review ?? { removed: [] }), saved: true } };
+  const { CERTIFICATE_PARSER } = await import("@/lib/trade-execution/certificate-template");
+  const answer = { ...current, fields: cleanFields(input.fields), review: { ...(current.review ?? { removed: [] }), saved: true, parsed: true, parser: CERTIFICATE_PARSER } };
   const offers = patchOffer(deal, offer.id, (item) => ({
     ...item,
     qualityAnswers: { ...(item.qualityAnswers ?? {}), [input.slot]: answer },
@@ -368,7 +369,10 @@ export async function settleSupplierTrade(deal: DeskDeal): Promise<DeskDeal> {
   const { acceptIntoExecution } = await import("@/lib/trade-execution/service");
   await acceptIntoExecution(current, "Desk", { because: "supplier_documents" }).catch(() => undefined);
   for (const item of mirror) {
-    const bytes = await readLibraryFile({ id: intakeFileId(item.offerId, item.slot), storedName: item.answer.filename });
+    const bytes = await readLibraryFile({ id: intakeFileId(item.offerId, item.slot), storedName: item.answer.filename }).catch((error) => {
+      console.error("[desk] supplier file", error);
+      return null;
+    });
     if (bytes) await mirrorToExecution(current, onExecution(item.answer), new Uint8Array(bytes), item.slot === "coa" ? "COA" : "TDS");
   }
   return (await getRecord(DESK_DEALS, current.id)) ?? current;
@@ -423,9 +427,15 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
   const storageId = `cert-copy-${deal.id}-${type}`;
   const filename = `aquifert-${type}.pdf`;
   try {
+    const { CERTIFICATE_PARSER } = await import("@/lib/trade-execution/certificate-template");
+    const current = answer.review?.parsed === true && (answer.review.saved === true || answer.review.parser === CERTIFICATE_PARSER);
+    if (current) {
+      const stored = await readLibraryFile({ id: storageId, storedName: filename }).catch(() => null);
+      if (stored?.length) return new Uint8Array(stored);
+    }
     const original = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename }).catch(() => null);
     const built = await structuredCopy(slot, answer, original ? new Uint8Array(original) : null, liveOffer.supplierName, false);
-    if (answer.review?.parsed !== true) {
+    if (!current) {
       const offers = patchOffer(latest, liveOffer.id, (item) => ({
         ...item,
         qualityAnswers: { ...(item.qualityAnswers ?? {}), [slot]: built.answer },
@@ -442,9 +452,9 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
 
 async function structuredCopy(slot: "coa" | "tds", answer: SupplierAnswer, original: Uint8Array | null, supplierName: string, preferFields: boolean) {
   const { buildStructuredCertificate } = await import("@/lib/trade-execution/certificate-pdf");
-  const { modelFromFields, parseSupplierDocument, supplierPdfHasImage } = await import("@/lib/trade-execution/certificate-template");
+  const { CERTIFICATE_PARSER, modelFromFields, parseSupplierDocument, supplierPdfHasImage } = await import("@/lib/trade-execution/certificate-template");
   let next = answer;
-  const useFields = preferFields || answer.review?.parsed === true;
+  const useFields = preferFields || (answer.review?.parsed === true && (answer.review.saved === true || answer.review.parser === CERTIFICATE_PARSER));
   if (!useFields) {
     const { extractPdfText } = await import("@/lib/trade-execution/certificate-pdf");
     const text = original?.length ? await extractPdfText(original.slice()) : "";
@@ -453,7 +463,7 @@ async function structuredCopy(slot: "coa" | "tds", answer: SupplierAnswer, origi
     if (original?.length && supplierPdfHasImage(original) && !removed.some((line) => /embedded image/i.test(line.removed))) {
       removed.push({ removed: "An image embedded in the supplier document", replacement: "" });
     }
-    next = { ...answer, fields: parsed.fields, review: { removed, parsed: true } };
+    next = { ...answer, fields: parsed.fields, review: { removed, parsed: true, parser: CERTIFICATE_PARSER } };
   }
   const bytes = await buildStructuredCertificate(modelFromFields(slot, next.fields));
   return { answer: next, bytes };

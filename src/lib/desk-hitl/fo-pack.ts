@@ -37,7 +37,12 @@ export async function storeFoAttachmentFile(attachmentId: string, filename: stri
 }
 
 export async function readFoAttachmentFile(file: DeskFoAttachment): Promise<Buffer | null> {
-  return readLibraryFile({ id: foStorageId(file.id), storedName: file.filename });
+  try {
+    return await readLibraryFile({ id: foStorageId(file.id), storedName: file.filename });
+  } catch (error) {
+    console.error("[firm-offer] attachment", file.filename, error);
+    return null;
+  }
 }
 
 export async function deleteFoAttachmentFile(attachmentId: string) {

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
 import type { PiEditorValues } from "@/lib/desk-hitl/pi";
 import {
@@ -318,32 +318,54 @@ export async function saveFirmOfferDraftAction(input: {
   return { ok: true };
 }
 
+function firmOfferFailure(error: unknown) {
+  console.error("[firm-offer]", error);
+  const message = error instanceof Error ? error.message.trim() : "";
+  return message && message.length < 180 ? message : "The firm offer could not be sent. Wait a moment and try again.";
+}
+
 async function firmOfferMail(id: string, values: PiEditorValues, subject: string, note: string, body: string, actor: string) {
-  const saved = await saveFirmOfferDraft(id, values, actor);
-  if ("error" in saved) return saved;
-  const withFiles = await preloadFirmOfferQuality(saved);
-  await saveFirmEmail({ id, subject, note, body, actor });
-  const order = withFiles.firmOffer?.order;
-  if (!order) return { error: "No firm offer on this deal yet." };
-  const missing = firmOfferMissing(order, body);
-  if (missing.length) return { error: `These firm-offer fields have no value yet: ${missing.join(", ")}.` };
-  const settings = await getDeskSettings();
-  const letter = body.trim() ? firmOfferEmailFromMarkdown(body) : firmOfferEmailDocument({ order, note });
-  const { selectedOffer } = await import("@/lib/desk-hitl/logic");
-  const { supplierIdentityLeft } = await import("@/lib/trade-execution/certificate-template");
-  const chosen = selectedOffer(withFiles);
-  for (const file of withFiles.foPack?.attachments ?? []) {
-    if (file.kind !== "coa" && file.kind !== "tds") continue;
-    const blocked = supplierIdentityLeft((chosen?.qualityAnswers?.[file.kind]?.fields ?? []).map((field) => field.value).join("\n"));
-    if (blocked.length) return { error: `The Aquifert ${file.kind.toUpperCase()} still contains supplier identity (${blocked.join(", ")}). Clean it and save before sending.` };
+  try {
+    const saved = await saveFirmOfferDraft(id, values, actor);
+    if ("error" in saved) return saved;
+    let withFiles = saved;
+    try {
+      withFiles = await preloadFirmOfferQuality(saved);
+    } catch (error) {
+      console.error("[firm-offer] quality files", error);
+    }
+    const drafted = await saveFirmEmail({ id, subject, note, body, actor });
+    if (drafted && "error" in drafted) return drafted;
+    const order = withFiles.firmOffer?.order;
+    if (!order) return { error: "No firm offer on this deal yet." };
+    const missing = firmOfferMissing(order, body);
+    if (missing.length) return { error: `These firm-offer fields have no value yet: ${missing.join(", ")}.` };
+    const settings = await getDeskSettings();
+    const letter = body.trim() ? firmOfferEmailFromMarkdown(body) : firmOfferEmailDocument({ order, note });
+    const { selectedOffer } = await import("@/lib/desk-hitl/logic");
+    const { supplierIdentityLeft } = await import("@/lib/trade-execution/certificate-template");
+    const chosen = selectedOffer(withFiles);
+    for (const file of withFiles.foPack?.attachments ?? []) {
+      if (file.kind !== "coa" && file.kind !== "tds") continue;
+      const blocked = supplierIdentityLeft((chosen?.qualityAnswers?.[file.kind]?.fields ?? []).map((field) => field?.value ?? "").join("\n"));
+      if (blocked.length) return { error: `The Aquifert ${file.kind.toUpperCase()} still contains supplier identity (${blocked.join(", ")}). Clean it and save before sending.` };
+    }
+    const attachments = [];
+    const { ensureAquifertCertificate } = await import("@/lib/desk-hitl/supplier-intake-store");
+    for (const file of withFiles.foPack?.attachments ?? []) {
+      let content = await readFoAttachmentFile(file);
+      if ((file.kind === "coa" || file.kind === "tds") && chosen) {
+        const designed = await ensureAquifertCertificate(withFiles, chosen, file.kind);
+        if (designed) content = Buffer.from(designed);
+      }
+      if (!content) return { error: `Could not read ${file.filename}. Upload it again.` };
+      attachments.push({ filename: `${FO_ATTACHMENT_LABEL[file.kind]}-${file.filename}`, content, contentType: file.contentType });
+    }
+    return { saved, order, settings, text: letter.text, html: letter.html, subject: subject.trim(), attachments };
+  } catch (error) {
+    unstable_rethrow(error);
+    return { error: firmOfferFailure(error) };
   }
-  const attachments = [];
-  for (const file of withFiles.foPack?.attachments ?? []) {
-    const content = await readFoAttachmentFile(file);
-    if (!content) return { error: `Could not read ${file.filename}. Upload it again.` };
-    attachments.push({ filename: `${FO_ATTACHMENT_LABEL[file.kind]}-${file.filename}`, content, contentType: file.contentType });
-  }
-  return { saved, order, settings, text: letter.text, html: letter.html, subject: subject.trim(), attachments };
 }
 
 export async function sendFirmOfferToBuyerAction(input: {
@@ -353,32 +375,42 @@ export async function sendFirmOfferToBuyerAction(input: {
   note: string;
   body?: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
-  const user = await requireAdmin();
-  const id = String(input.id ?? "").trim();
-  const actor = user.name || user.email;
-  const packed = await firmOfferMail(id, input.values, String(input.subject ?? ""), String(input.note ?? ""), String(input.body ?? ""), actor);
-  if ("error" in packed) return { ok: false, message: packed.error };
-  const to = packed.order.buyer.email?.trim() || "";
-  if (!to.includes("@")) return { ok: false, message: "Set a buyer email on the firm offer before sending." };
-  const mailed = await sendEmail(
-    {
-      kind: "firm-offer-buyer",
-      to,
-      subject: packed.subject,
-      text: packed.text,
-      html: packed.html,
-      attachments: packed.attachments,
-    },
-    packed.settings.delivery,
-  );
-  if (mailed.status === "failed") return { ok: false, message: mailed.error || "Email failed." };
-  if (mailed.status === "held") return { ok: false, message: "Email is not connected (SMTP or Resend). The draft was saved but not sent." };
-  const sent = await markFirmOfferSent(id, to, actor);
-  if ("error" in sent) return { ok: false, message: sent.error };
-  await recordDealSend({ id, actor, channel: "email", to, subject: packed.subject, body: packed.text });
-  revalidatePath("/admin/desk");
-  revalidatePath(`/admin/desk/${id}`);
-  return { ok: true };
+  try {
+    const user = await requireAdmin();
+    const id = String(input.id ?? "").trim();
+    const actor = user.name || user.email;
+    const packed = await firmOfferMail(id, input.values, String(input.subject ?? ""), String(input.note ?? ""), String(input.body ?? ""), actor);
+    if ("error" in packed) return { ok: false, message: packed.error };
+    const to = packed.order.buyer.email?.trim() || "";
+    if (!to.includes("@")) return { ok: false, message: "Set a buyer email on the firm offer before sending." };
+    const mailed = await sendEmail(
+      {
+        kind: "firm-offer-buyer",
+        to,
+        subject: packed.subject,
+        text: packed.text,
+        html: packed.html,
+        attachments: packed.attachments,
+      },
+      packed.settings.delivery,
+    );
+    if (mailed.status === "failed") return { ok: false, message: mailed.error || "Email failed." };
+    if (mailed.status === "held") return { ok: false, message: "Email is not connected (SMTP or Resend). The draft was saved but not sent." };
+    try {
+      const sent = await markFirmOfferSent(id, to, actor);
+      if ("error" in sent) console.error("[firm-offer] sent, but the trade was not marked", sent.error);
+      else await recordDealSend({ id, actor, channel: "email", to, subject: packed.subject, body: packed.text });
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error("[firm-offer] sent, but the trade record did not update", error);
+    }
+    revalidatePath("/admin/desk");
+    revalidatePath(`/admin/desk/${id}`);
+    return { ok: true };
+  } catch (error) {
+    unstable_rethrow(error);
+    return { ok: false, message: firmOfferFailure(error) };
+  }
 }
 
 export async function sendFirmOfferDraftToMeAction(input: {
@@ -388,27 +420,37 @@ export async function sendFirmOfferDraftToMeAction(input: {
   note: string;
   body?: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
-  const user = await requireAdmin();
-  const id = String(input.id ?? "").trim();
-  const actor = user.name || user.email;
-  if (!user.email.includes("@")) return { ok: false, message: "Your admin account has no email address for the draft." };
-  const packed = await firmOfferMail(id, input.values, String(input.subject ?? ""), String(input.note ?? ""), String(input.body ?? ""), actor);
-  if ("error" in packed) return { ok: false, message: packed.error };
-  const mailed = await sendEmail(
-    {
-      kind: "firm-offer-draft",
-      to: user.email,
-      subject: `Draft: ${packed.subject}`,
-      text: packed.text,
-      html: packed.html,
-      attachments: packed.attachments,
-    },
-    packed.settings.delivery,
-  );
-  if (mailed.status !== "sent") return { ok: false, message: mailed.error || "The draft email was not sent. It is saved on the trade." };
-  await recordDealSend({ id, actor, channel: "email-draft", to: user.email, subject: packed.subject, body: packed.text });
-  revalidatePath(`/admin/desk/${id}`);
-  return { ok: true };
+  try {
+    const user = await requireAdmin();
+    const id = String(input.id ?? "").trim();
+    const actor = user.name || user.email;
+    if (!user.email.includes("@")) return { ok: false, message: "Your admin account has no email address for the draft." };
+    const packed = await firmOfferMail(id, input.values, String(input.subject ?? ""), String(input.note ?? ""), String(input.body ?? ""), actor);
+    if ("error" in packed) return { ok: false, message: packed.error };
+    const mailed = await sendEmail(
+      {
+        kind: "firm-offer-draft",
+        to: user.email,
+        subject: `Draft: ${packed.subject}`,
+        text: packed.text,
+        html: packed.html,
+        attachments: packed.attachments,
+      },
+      packed.settings.delivery,
+    );
+    if (mailed.status !== "sent") return { ok: false, message: mailed.error || "The draft email was not sent. It is saved on the trade." };
+    try {
+      await recordDealSend({ id, actor, channel: "email-draft", to: user.email, subject: packed.subject, body: packed.text });
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error("[firm-offer] draft sent, but the trade record did not update", error);
+    }
+    revalidatePath(`/admin/desk/${id}`);
+    return { ok: true };
+  } catch (error) {
+    unstable_rethrow(error);
+    return { ok: false, message: firmOfferFailure(error) };
+  }
 }
 
 export async function sendMillFirmOfferAction(input: {
@@ -499,15 +541,21 @@ export async function setPackCertificateAction(input: { id: string; kind: "coa" 
     return { ok: true };
   }
   const copy = await ensureAquifertCertificate(deal, offer, kind);
-  const fresh = await getDeskDeal(id);
-  const answer = fresh?.offers.find((item) => item.id === offer.id)?.qualityAnswers?.[kind];
-  if (!answer?.review?.saved) return { ok: false, message: "Save the Aquifert copy before attaching it." };
-  const blocked = supplierIdentityLeft(answer.fields.map((field) => field.value).join("\n"));
-  if (blocked.length) return { ok: false, message: `The Aquifert ${kind.toUpperCase()} still contains supplier identity (${blocked.join(", ")}). Clean it and save before attaching.` };
   if (!copy) return { ok: false, message: "The Aquifert copy could not be prepared." };
-  if (fresh?.foPack?.attachments.some((file) => file.id === attachmentId)) return { ok: true };
+  const fresh = (await getDeskDeal(id)) ?? deal;
+  const answer = fresh.offers.find((item) => item.id === offer.id)?.qualityAnswers?.[kind];
+  if (!answer?.review?.saved) return { ok: false, message: "Save the Aquifert copy before attaching it." };
+  const blocked = supplierIdentityLeft((answer?.fields ?? []).map((field) => field.value).join("\n"));
+  if (blocked.length) return { ok: false, message: `The Aquifert ${kind.toUpperCase()} still contains supplier identity (${blocked.join(", ")}). Clean it and save before attaching.` };
   const filename = `aquifert-${kind === "coa" ? "COA" : "TDS"}.pdf`;
-  const saved = await addFoAttachment(id, { id: attachmentId, kind, filename, contentType: "application/pdf", uploadedAt: answer.at }, copy, user.name || user.email);
+  if (fresh.foPack?.attachments.some((file) => file.id === attachmentId)) {
+    const { storeFoAttachmentFile } = await import("@/lib/desk-hitl/fo-pack");
+    await storeFoAttachmentFile(attachmentId, filename, copy, "application/pdf");
+    revalidatePath("/admin/desk");
+    revalidatePath(`/admin/desk/${id}`);
+    return { ok: true };
+  }
+  const saved = await addFoAttachment(id, { id: attachmentId, kind, filename, contentType: "application/pdf", uploadedAt: answer?.at || new Date().toISOString() }, copy, user.name || user.email);
   if ("error" in saved) return { ok: false, message: saved.error };
   revalidatePath("/admin/desk");
   revalidatePath(`/admin/desk/${id}`);

@@ -20,6 +20,7 @@ export async function sendWhatsAppText(to: string, body: string) {
     method: "POST",
     headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: params,
+    signal: AbortSignal.timeout(8_000),
   });
   if (!response.ok) {
     const json = (await response.json().catch(() => null)) as { message?: string } | null;

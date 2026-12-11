@@ -62,10 +62,18 @@ const TDS_FOOTER =
 const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 
+/** Bump when extraction changes, so a stored Aquifert copy is read from the supplier file again. */
+export const CERTIFICATE_PARSER = 3;
+
 const pdfSafe = (value: string) =>
   value
     .replace(/≥/g, ">=")
     .replace(/≤/g, "<=")
+    .replace(/³/g, "3")
+    .replace(/²/g, "2")
+    .replace(/℃/g, " C")
+    .replace(/°/g, " ")
+    .replace(/[μµ]/g, "u")
     .replace(/[–—]/g, "-")
     .replace(/[·•]/g, " | ")
     .replace(/[“”]/g, "\"")
@@ -110,31 +118,170 @@ function methodOf(line: string) {
   return line.match(/\b((?:NY\/?T?|GB\/?T?|ISO|ASTM)[\w./-]*\d{2,}[\w./-]*)/i)?.[1] ?? "";
 }
 
+function normalizeSpecLine(line: string) {
+  return line
+    .replace(/[≥＞]/g, ">=")
+    .replace(/[≤＜]/g, "<=")
+    .replace(/³/g, "3")
+    .replace(/²/g, "2")
+    .replace(/℃/g, " C")
+    .replace(/°\s*C/gi, " C")
+    .replace(/°/g, " ")
+    .replace(/[μµ]/g, "u")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isProductTitle(item: string, value: string) {
+  if (!/^\d+(?:\.\d+)?%$/.test(value.trim())) return false;
+  if (/content|concentration|purity|assay|nitrogen|moisture|min|max/i.test(item)) return false;
+  return /acid|urea|nitrate|sulphate|sulfate|fertili[sz]er|phosphate|ammonia|chloride|solution/i.test(item);
+}
+
+function withoutCjk(line: string) {
+  return line.replace(/[\u3400-\u9fff]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function splitRepeated(value: string): [string, string] | null {
+  const words = value.split(/\s+/).filter(Boolean);
+  if (words.length < 2 || words.length % 2 !== 0) return null;
+  const mid = words.length / 2;
+  const left = words.slice(0, mid).join(" ");
+  const right = words.slice(mid).join(" ");
+  return left.toLowerCase() === right.toLowerCase() ? [left, right] : null;
+}
+
 function rowFromLine(line: string): SpecRow | null {
-  const text = line.replace(/\s+/g, " ").trim();
-  if (text.length < 3 || text.length > 180 || !/\d/.test(text)) return null;
-  if (isIdentityLine(text) || isMetaLine(text)) return null;
+  const text = withoutCjk(normalizeSpecLine(line));
+  if (text.length < 3 || text.length > 180) return null;
+  if (isIdentityLine(text) || isMetaLine(text) || isHeading(text) || isTableHeader(text)) return null;
+  const body = text.replace(/^\d{1,2}[.)]?\s+(?=[A-Za-z])/, "");
+  const paired = measuredPair(body);
+  if (paired) return paired;
+  const qualitative = body.match(/^(appearance|colou?r|odou?r|form|physical state|solubility|clarity)\b[:\s-]+(.+)$/i);
+  if (qualitative && qualitative[2].trim().length >= 2) {
+    const repeated = splitRepeated(qualitative[2].trim());
+    if (repeated) return { item: labelWord(qualitative[1]), unit: "", standard: repeated[0], analysis: repeated[1], method: "", mdl: "" };
+    return { item: labelWord(qualitative[1]), unit: "", standard: qualitative[2].trim(), analysis: "", method: "", mdl: "" };
+  }
+  if (!/\d/.test(body)) return null;
   const comparison = "(?:>=|<=|>|<)";
   const num = "[\\d.]+";
   const limit = `(?:${comparison}\\s*${num}(?:\\s*-\\s*${num})?|${num}\\s*-\\s*${num}|min\\.?\\s*${num}%?)`;
-  const safe = text.replace(/≥/g, ">=").replace(/≤/g, "<=");
-  let match = safe.match(new RegExp(`^(.+?)\\s+(${limit})\\s+(${num}%?)$`, "i"));
+  let match = body.match(new RegExp(`^(.+?)\\s+(${limit})\\s+(${num}%?)$`, "i"));
   if (match) {
-    return { item: cleanItem(match[1]), unit: unitOf(match[1], safe), standard: match[2].trim(), analysis: match[3], method: methodOf(safe), mdl: "" };
+    return { item: cleanItem(match[1]), unit: unitOf(match[1], body), standard: match[2].trim(), analysis: match[3], method: methodOf(body), mdl: "" };
   }
-  match = safe.match(new RegExp(`^(.+?)\\s+(${comparison}\\s*${num}\\s*(?:ppm|%|mg\\/kg)?)$`, "i"));
+  match = body.match(new RegExp(`^(.+?)\\s+(${comparison}\\s*${num}\\s*(?:ppm|%|mg\\/kg)?)$`, "i"));
   if (match) {
-    return { item: cleanItem(match[1]), unit: unitOf(match[1], match[2]), standard: match[2].trim(), analysis: "", method: methodOf(safe), mdl: "" };
+    return { item: cleanItem(match[1]), unit: unitOf(match[1], match[2]), standard: match[2].trim(), analysis: "", method: methodOf(body), mdl: "" };
   }
-  match = safe.match(/^(.+?)\s+min\.?\s+([\d.]+%?)$/i);
+  match = body.match(/^(.+?)\s+min\.?\s+([\d.]+%?)$/i);
   if (match) {
-    return { item: cleanItem(match[1]), unit: match[2].includes("%") ? "%" : "", standard: `min ${match[2]}`, analysis: "", method: "", mdl: "" };
+    return { item: cleanItem(match[1]), unit: match[2].includes("%") || body.includes("%") ? "%" : "", standard: `min ${match[2]}`, analysis: "", method: "", mdl: "" };
   }
-  match = safe.match(/^(.+?)\s+([\d.]+\s*(?:ppm|%|g\/cm3|g\/ml))$/i);
+  match = body.match(/^(.+?)\s+([\d.]+\s*-\s*[\d.]+\s*(?:ppm|%|mg\/kg|g\/cm3)?)$/i);
   if (match && match[1].length <= 48) {
+    return { item: cleanItem(match[1]), unit: unitOf("", match[2]), standard: match[2].replace(/\s+/g, ""), analysis: "", method: "", mdl: "" };
+  }
+  match = body.match(/^(.+?)\s+([\d.]+\s*(?:ppm|%|g\/cm3|g\/ml|mg\/kg))$/i);
+  if (match && match[1].length <= 48 && !isProductTitle(match[1], match[2])) {
     return { item: cleanItem(match[1]), unit: unitOf("", match[2]), standard: match[2].trim(), analysis: "", method: "", mdl: "" };
   }
+  match = body.match(/^(.+?[A-Za-z)])\s+([\d.]+\s*(?:ppm|%|g\/cm3|g\/ml|mg\/kg)?)$/i);
+  if (match && match[1].length <= 48 && !isProductTitle(match[1], match[2])) {
+    return { item: cleanItem(match[1]), unit: unitOf(match[1], match[2]), standard: match[2].trim(), analysis: "", method: methodOf(body), mdl: "" };
+  }
   return null;
+}
+
+function measuredPair(text: string): SpecRow | null {
+  const value = "((?:>=|<=|>|<)?\\s*[\\d.]+%?)";
+  const match = text.match(new RegExp(`^(.+?)\\s+(?:(%|ppm|mg\\/kg|g\\/cm3|g\\/ml)\\s+)?${value}\\s+${value}$`, "i"));
+  if (!match || match[1].length > 48) return null;
+  const item = cleanItem(match[1]);
+  if (!item || isProductTitle(item, match[3]) || isHeading(item)) return null;
+  return {
+    item,
+    unit: match[2] || unitOf(match[1], text),
+    standard: match[3].replace(/\s+/g, ""),
+    analysis: match[4].replace(/\s+/g, ""),
+    method: methodOf(text),
+    mdl: "",
+  };
+}
+
+function labelWord(value: string) {
+  return value.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+}
+
+function looksLikeValue(line: string) {
+  const text = normalizeSpecLine(line);
+  if (!text || text.length > 80) return false;
+  if (/^(?:min|max|>=|<=|>|<|\d)/i.test(text)) return true;
+  return /^(?:clear|colou?rless|white|yellow|transparent|liquid|solid|crystal|flakes|granular|none|pass|slight)/i.test(text);
+}
+
+function looksLikeItem(line: string) {
+  const text = normalizeSpecLine(line);
+  if (text.length < 3 || text.length > 60) return false;
+  if (isIdentityLine(text) || isMetaLine(text) || isHeading(text) || looksLikeValue(text) || rowFromLine(text)) return false;
+  return /[A-Za-z]/.test(text);
+}
+
+/** A spec table often arrives as one line per cell, or as a row number followed by its cells. */
+function specRowsFromLines(lines: string[]) {
+  const rows: SpecRow[] = [];
+  const prepared = lines.map((line) => withoutCjk(normalizeSpecLine(line))).filter(Boolean);
+  for (let index = 0; index < prepared.length; index += 1) {
+    const line = prepared[index] ?? "";
+    if (isHeading(line) || isTableHeader(line)) continue;
+    const block = indexedCells(prepared, index);
+    if (block) {
+      rows.push(block.row);
+      index = block.next - 1;
+      continue;
+    }
+    const direct = rowFromLine(line);
+    if (direct) {
+      rows.push(direct);
+      continue;
+    }
+    const next = prepared[index + 1] ?? "";
+    if (looksLikeItem(line) && looksLikeValue(next)) {
+      const paired = rowFromLine(`${line} ${next}`);
+      if (paired) {
+        rows.push(paired);
+        index += 1;
+      }
+    }
+  }
+  return rows;
+}
+
+function isRowIndex(lines: string[], cursor: number) {
+  return /^\d{1,2}$/.test(lines[cursor] ?? "") && looksLikeItem(lines[cursor + 1] ?? "");
+}
+
+function indexedCells(lines: string[], start: number): { row: SpecRow; next: number } | null {
+  if (!isRowIndex(lines, start)) return null;
+  const item = lines[start + 1] ?? "";
+  let cursor = start + 2;
+  let unit = "";
+  if (/^(%|ppm|mg\/kg|g\/cm3|g\/ml)$/i.test(lines[cursor] ?? "")) {
+    unit = lines[cursor] ?? "";
+    cursor += 1;
+  }
+  const values: string[] = [];
+  while (cursor < lines.length && values.length < 2 && looksLikeValue(lines[cursor] ?? "") && !isRowIndex(lines, cursor)) {
+    values.push(lines[cursor] ?? "");
+    cursor += 1;
+  }
+  if (!values.length) return null;
+  return {
+    row: { item: cleanItem(item), unit: unit || unitOf(item, values.join(" ")), standard: values[0] ?? "", analysis: values[1] ?? "", method: "", mdl: "" },
+    next: cursor,
+  };
 }
 
 function cleanItem(value: string) {
@@ -144,7 +291,7 @@ function cleanItem(value: string) {
 function isIdentityLine(line: string) {
   if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(line) && !/@aquifert\.com/i.test(line)) return true;
   if (/(?:\+\d[\d\s().-]{7,}\d)|(?:\b[TM]:\s*\+?\d)/i.test(line)) return true;
-  if (/[\u3400-\u9fff]/.test(line)) return true;
+  if (/[\u3400-\u9fff]/.test(line) && !/[A-Za-z]{3,}/.test(withoutCjk(line))) return true;
   if (/disclaimer|sampling personnel|sampling location/i.test(line)) return true;
   if (/https?:\/\/|www\./i.test(line) && !/aquifert\.com/i.test(line)) return true;
   if (/\bhong\s?kong\b|\bhongkong\b/i.test(line)) return true;
@@ -158,6 +305,41 @@ function isMetaLine(line: string) {
 
 function isConclusion(line: string) {
   return /^(in conclusion|conclusion|we hereby|we as beneficiary|the quality of this batch)/i.test(line.trim());
+}
+
+function isHeading(line: string) {
+  return /^(technical analysis|technical data\s*sheet|chemical\s*(?:&|and)\s*physical properties|chemical properties|physical properties|specification|inspection items|test items?|applications?)$/i.test(line.trim());
+}
+
+function isTableHeader(line: string) {
+  return /^no\.?\s+item\b/i.test(line) || (/\bitem\b/i.test(line) && /\bunit\b/i.test(line));
+}
+
+function isProductLine(line: string) {
+  return /\b(phosphate|sulphate|sulfate|nitrate|urea|ammonia|acid|chloride|map|mkp|dap|npk)\b/i.test(line);
+}
+
+function suitableCommodity(line: string, supplierName: string) {
+  const text = withoutCjk(normalizeSpecLine(line));
+  if (text.length < 3 || text.length > 90) return "";
+  if (isIdentityLine(text) || isMetaLine(text) || isHeading(text) || isBrandLine(text) || isTableHeader(text)) return "";
+  if (/^applications?\b/i.test(text) || /certificate|technical data/i.test(text)) return "";
+  if (rowFromLine(text)) return "";
+  if (supplierName.length > 2 && text.toLowerCase().includes(supplierName.toLowerCase())) return "";
+  return text;
+}
+
+function commodityFrom(lines: string[], supplierName: string) {
+  const labelled = pick(lines.join("\n"), /(?:product name|commodity)\s*[:：]\s*(.+)/i);
+  if (labelled) return labelled;
+  const candidates = lines.map((line) => suitableCommodity(line, supplierName)).filter(Boolean);
+  const products = candidates.filter((line) => isProductLine(line));
+  if (products.length) return products.slice(0, 2).join(" / ");
+  return candidates[0] || "";
+}
+
+function isBrandLine(line: string) {
+  return /\b(group|ltd|limited|inc|corp|company|co\.)\b/i.test(line) && !/acid|urea|fertili/i.test(line);
 }
 
 function physicalRows(text: string): SpecRow[] {
@@ -314,12 +496,10 @@ export function parseSupplierDocument(kind: "coa" | "tds", source: string, optio
   }
 
   const independent = kind === "coa" && /independent certificate|report number|testing completed|\bMDL\b/i.test(text);
-  const commodity = pick(text, /(?:product name|commodity)\s*[:：]\s*(.+)/i)
-    || lines.find((line) => line.length > 2 && line.length < 80 && !isIdentityLine(line) && !isMetaLine(line) && !/certificate|technical data/i.test(line) && !rowFromLine(line))
-    || "";
+  const commodity = commodityFrom(lines, supplierName);
   const physical = physicalRows(text);
   const physicalItems = new Set(physical.map((row) => row.item.toLowerCase()));
-  const rows = lines.map(rowFromLine).filter((row): row is SpecRow => Boolean(row));
+  const rows = specRowsFromLines(lines);
   const unique = rows
     .filter((row, index) => rows.findIndex((item) => item.item.toLowerCase() === row.item.toLowerCase()) === index)
     .filter((row) => !physicalItems.has(row.item.toLowerCase()));
@@ -339,7 +519,7 @@ export function parseSupplierDocument(kind: "coa" | "tds", source: string, optio
         "CAS number": pick(text, /CAS(?:\s*(?:number|no\.?))?\s*[:：]\s*([0-9]{2,}-[0-9-]+)/i),
         "EC number": pick(text, /EC(?:\s*(?:number|no\.?))?\s*[:：]\s*([0-9][0-9-]{4,})/i),
         "Shelf life": pick(text, /shelf\s*life\s*[:：]\s*(.+)/i),
-        Properties: pick(text, /description\s*[:：]\s*(.+)/i),
+        Properties: pick(text, /description\s*[:：]\s*(.+)/i) || unique.find((row) => /^appearance$/i.test(row.item))?.standard || "",
         Application: pick(text, /application\s*[:：]\s*(.+)/i),
         Packing: pick(text, /^(?!approved\s)packing\s*[:：]\s*(.+)/im) || pick(text, /approved packing\s*[:：]\s*(.+)/i),
         Storage: pick(text, /storage\s*[:：]\s*(.+)/i),

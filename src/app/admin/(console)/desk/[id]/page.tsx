@@ -4,8 +4,7 @@ import { DealRecord } from "@/components/admin/desk/deal-record";
 import { CloseTradeBoard } from "@/components/admin/close-trade/board";
 import { DeskShortlistsShell } from "@/components/admin/desk-shortlists/shell";
 import { TradeBoard } from "@/components/admin/desk-shortlists/trade-board";
-import { answerFor } from "@/lib/desk-hitl/supplier-intake";
-import { ensureAquifertCertificate, settleSupplierTrade } from "@/lib/desk-hitl/supplier-intake-store";
+import { settleSupplierTrade } from "@/lib/desk-hitl/supplier-intake-store";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { refreshDeskShortlistByRequestId } from "@/lib/trade/desk-closer";
@@ -16,24 +15,31 @@ import { effectiveStep } from "@/lib/trade-execution/tracker";
 
 export const dynamic = "force-dynamic";
 
-export default async function DeskDealPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ conversation?: string }> }) {
+export default async function DeskDealPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ conversation?: string; stage?: string; tab?: string }> }) {
   const { id } = await params;
-  const { conversation } = await searchParams;
+  const { conversation, stage, tab } = await searchParams;
   const settings = await getDeskSettings();
   let deal = await getDeskDeal(id);
   if (!deal) notFound();
-  deal = await settleSupplierTrade(deal);
-  for (const offer of deal.offers) {
-    for (const slot of ["coa", "tds"] as const) {
-      if (answerFor(offer, slot)) await ensureAquifertCertificate(deal, offer, slot).catch(() => null);
-    }
-  }
+  const opened = deal;
+  deal = await settleSupplierTrade(opened).catch((error) => {
+    console.error("[desk] settle", error);
+    return opened;
+  });
   deal = (await getDeskDeal(id)) || deal;
   if (deal.status === "waiting_desk") {
     await refreshDeskShortlistByRequestId(deal.requestId).catch(() => undefined);
     deal = (await getDeskDeal(id)) || deal;
   }
   const messagingBuyer = conversation === "buyer";
+  if (stage === "execution") {
+    const docs = tab === "docs" || tab === "history" ? tab : "details";
+    return (
+      <DeskShortlistsShell>
+        <TradeBoard deal={deal} template={settings.indicationTemplate} initialPhase={2} initialTab={docs} />
+      </DeskShortlistsShell>
+    );
+  }
   if (tradeFlags().closeTrade || messagingBuyer) {
     const [steps, audits, ids] = await Promise.all([stepsFor(deal.id), auditFor(deal.id), executionIds()]);
     return (

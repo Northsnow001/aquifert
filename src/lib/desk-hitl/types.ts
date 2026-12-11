@@ -76,7 +76,7 @@ export type SupplierAnswer = {
   fields: { label: string; value: string }[];
   note: string;
   /** What the supplier page contained that the Aquifert copy does not. */
-  review?: { removed: { removed: string; replacement: string }[]; parsed?: boolean; saved?: boolean };
+  review?: { removed: { removed: string; replacement: string }[]; parsed?: boolean; saved?: boolean; parser?: number };
 };
 
 export type SupplierMessage = {

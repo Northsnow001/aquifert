@@ -212,7 +212,7 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
             const result = await acceptExecutionAction(deal.id);
             if (!result.ok) { toast.error(result.message); return; }
             toast.success(result.message);
-            router.push(`/admin/desk/execution/${deal.id}`);
+            router.push(`/admin/desk/${deal.id}?stage=execution`);
           })}>{pending ? "Moving…" : "Mark the quote accepted"}</Button>
         </TabsContent>
         <TabsContent value="history">

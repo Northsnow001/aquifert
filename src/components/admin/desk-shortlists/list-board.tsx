@@ -16,7 +16,7 @@ const FILTERS: { key: ShortlistFilter; label: string; sub: string; dot: string }
   { key: "sent", label: "Sent to buyer", sub: "Waiting on the buyer", dot: "#1D6FC4" },
 ];
 
-export function ShortlistBoard({ deals, closedCount }: { deals: DeskDeal[]; closedCount: number }) {
+export function ShortlistBoard({ deals, closedCount, heading, rowHref }: { deals: DeskDeal[]; closedCount: number; heading?: { title: string; lead: string }; rowHref?: (id: string) => string }) {
   const router = useRouter();
   const [filter, setFilter] = useState<ShortlistFilter>("all");
   const [query, setQuery] = useState("");
@@ -36,10 +36,10 @@ export function ShortlistBoard({ deals, closedCount }: { deals: DeskDeal[]; clos
       <div className="ds-head">
         <div>
           <span className="ds-eyb">TRADE BOOK</span>
-          <h1>Desk shortlists</h1>
-          <p className="ds-lead">A shortlist opens after three unique supplier quotes, or after 24 hours with whatever we have. Each one runs through three phases: negotiation and firm offer, trade execution, then trade tracking.</p>
+          <h1>{heading?.title ?? "Desk shortlists"}</h1>
+          <p className="ds-lead">{heading?.lead ?? "A shortlist opens after three unique supplier quotes, or after 24 hours with whatever we have. Each one runs through three phases: negotiation and firm offer, trade execution, then trade tracking."}</p>
         </div>
-        {open.length > 0 ? (
+        {!heading && open.length > 0 ? (
           <button
             type="button"
             className="ds-btn ds-btn-bad"
@@ -78,7 +78,7 @@ export function ShortlistBoard({ deals, closedCount }: { deals: DeskDeal[]; clos
         ))}
       </div>
 
-      <div className="ds-kpis">
+      {heading ? null : <div className="ds-kpis">
         {FILTERS.map((item) => (
           <button key={item.key} type="button" className="ds-kpi" aria-pressed={filter === item.key} onClick={() => setFilter(filter === item.key ? "all" : item.key)}>
             <span className="ds-kpi-label"><i className="ds-dot" style={{ background: item.dot }} />{item.label}</span>
@@ -86,7 +86,7 @@ export function ShortlistBoard({ deals, closedCount }: { deals: DeskDeal[]; clos
             <span>{item.sub}</span>
           </button>
         ))}
-      </div>
+      </div>}
 
       <section className="ds-card">
         <div className="ds-search">
@@ -100,7 +100,7 @@ export function ShortlistBoard({ deals, closedCount }: { deals: DeskDeal[]; clos
           <div style={{ minWidth: 900 }}>
             <div className="ds-table-head"><span>TRADE</span><span>STATUS</span><span>PHASE</span><span>NEXT STEP</span><span /></div>
             {rows.map(({ deal, view }, index) => (
-              <Link key={deal.id} href={`/admin/desk/${deal.id}`} className="ds-row">
+              <Link key={deal.id} href={rowHref?.(deal.id) ?? `/admin/desk/${deal.id}`} className="ds-row">
                 <span style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
                   <span className="ds-initial" style={{ background: rowTint(index) }}>{(deal.product || "?").trim().charAt(0).toUpperCase()}</span>
                   <span style={{ minWidth: 0 }}>
