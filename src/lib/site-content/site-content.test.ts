@@ -170,6 +170,8 @@ test("the hub hero cannot be hidden, other hub sections can", () => {
 test("plan card defaults match the plans members can register for", () => {
   const cards = DEFAULT_SITE_CONTENT.aqZero.programmes;
   assert.equal(cards.sproutName, "AQ Zero Sprout");
+  assert.equal(splitLines(DEFAULT_SITE_CONTENT.hubOrder.sprout.features)[0], "Cost-to-cost pricing (no margin)");
+  assert.ok(splitLines(DEFAULT_SITE_CONTENT.hubOrder.harvest.missing).includes("Dedicated account manager"));
   assert.ok(splitLines(cards.harvestFeatures).includes("Invoice financing options"));
   assert.equal(cards.scaleMissing, "");
   assert.equal(DEFAULT_SITE_CONTENT.aqAnalytics.plan.telexName, "AQ TELEX");

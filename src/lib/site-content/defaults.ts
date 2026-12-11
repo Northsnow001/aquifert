@@ -837,6 +837,10 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ...APP_PAGE_DEFAULTS.hubOrder,
     compare: { title: "Compare plans", sub: "Modules and allowances come straight from the desk’s current settings.", ...COMPARE_ROWS },
     tabs: { zero: "Aquifert Zero", soon: "Soon", desk: "Trading Desk" },
+    sprout: cardDefaults("sprout"),
+    harvest: { ...cardDefaults("harvest"), badge: "Most popular" },
+    scale: cardDefaults("scale"),
+    analytics: cardDefaults("analytics"),
     waitlist: {
       badge: "Coming soon",
       intro: "Choose the programme that fits how you buy and register your interest. The desk confirms pricing and availability with you.",

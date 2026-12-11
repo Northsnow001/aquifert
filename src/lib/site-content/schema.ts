@@ -459,7 +459,7 @@ const HUB_AQUIBOT_SCHEMA = {
 
 const HUB_ORDER_SCHEMA = {
   ...APP_PAGE_SCHEMA.hubOrder,
-  description: "Buy Fertiliser: the heading, the two tabs, and the Aquifert Zero waitlist. The enquiry form fields and where it is delivered stay fixed. People who join are listed under Buy Fertiliser in the admin.",
+  description: "Buy Fertiliser: the heading, the two tabs, the Aquifert Zero programme cards, and the waitlist. The enquiry form still sends the same enquiry. People who join are listed under Buy Fertiliser in the admin.",
   sections: {
     ...APP_PAGE_SCHEMA.hubOrder.sections,
     tabs: section("Tabs", "The switch between Aquifert Zero and the trading desk.", {
@@ -472,7 +472,14 @@ const HUB_ORDER_SCHEMA = {
       sub: long("Line under the heading", { max: 240, rows: 2 }),
       ...compareRows,
     }, { hideable: false }),
-    waitlist: section("Join the waitlist", "The Aquifert Zero tab. The programmes and the calendar stay fixed.", {
+    sprout: section("AQ Zero Sprout", "The first programme card on the Aquifert Zero tab.", planCard(), { hideable: false }),
+    harvest: section("AQ Zero Harvest", "The second programme card. The badge sits above the card.", {
+      ...planCard(),
+      badge: text("Badge", { max: 40, hint: "Leave empty to show the card without a badge." }),
+    }, { hideable: false }),
+    scale: section("AQ Zero Scale", "The third programme card.", planCard(), { hideable: false }),
+    analytics: section("AQ Analytics", "The fourth programme card.", planCard(), { hideable: false }),
+    waitlist: section("Join the waitlist", "The Aquifert Zero tab. The programme cards are the sections above. The calendar stays fixed.", {
       badge: text("Badge", { max: 30, required: true }),
       intro: text("Line beside the badge", { max: 240, required: true }),
       slots: text("Pilot slots line", { max: 160 }),

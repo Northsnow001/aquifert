@@ -11,11 +11,15 @@ import { CalendlyFrame } from "@/components/hub/calendly-frame";
 import { calendlyLink } from "@/lib/calendly";
 import { ZERO_PRODUCTS } from "@/lib/desk-settings/types";
 import type { Plan } from "@/lib/session-shared";
-import { CmsSectionField } from "@/components/cms-preview";
+import { CmsSectionField, useCmsSectionValue } from "@/components/cms-preview";
+import { splitLines } from "@/lib/site-content/normalize";
 import type { SiteContent } from "@/lib/site-content/schema";
 import { FLOW_PROGRAMME, programmeName, ZERO_NEXT_STEP, ZERO_PROGRAMMES, type ZeroIntent, type ZeroProgrammeId, type ZeroSummary } from "@/lib/zero-types";
 
 type WaitlistCopy = SiteContent["hubOrder"]["waitlist"];
+type OrderCards = Pick<SiteContent["hubOrder"], "sprout" | "harvest" | "scale" | "analytics">;
+
+const cardName = (id: string | null | undefined, cards: OrderCards) => (id && id in cards ? cards[id as keyof OrderCards].name : programmeName(id));
 
 const noop = () => () => {};
 
@@ -28,6 +32,55 @@ const INTENTS: Array<{ id: ZeroIntent; title: string; detail: string; icon: type
   { id: "call", title: "Book a call", detail: "Pick a time in the desk calendar and lock in early discounted access.", icon: PhoneCall, badge: "Early discount" },
 ];
 
+function ProgrammeCard({ programme, card, mine, onOpen }: { programme: (typeof ZERO_PROGRAMMES)[number]; card: OrderCards[keyof OrderCards]; mine: boolean; onOpen: () => void }) {
+  const name = useCmsSectionValue(programme.id, "name", card.name) || programme.name;
+  const tagline = useCmsSectionValue(programme.id, "tagline", card.tagline);
+  const features = splitLines(useCmsSectionValue(programme.id, "features", card.features));
+  const missing = splitLines(useCmsSectionValue(programme.id, "missing", card.missing));
+  const badgeText = useCmsSectionValue(programme.id, "badge", "badge" in card ? card.badge : "");
+  const analytics = programme.id === "analytics";
+  const frame = mine ? "ring-2 ring-[#2fa865]" : programme.popular ? "border-2 border-teal-500 shadow-[0_18px_40px_-22px_rgb(79_127_114/0.7)]" : analytics ? "border-2 border-navy-400" : "";
+  const badge = mine ? "Registered" : programme.popular ? badgeText : "";
+  return (
+    <section aria-label={name} className={`aq-card relative flex flex-col p-6 transition-transform duration-200 hover:-translate-y-0.5 ${frame}`}>
+      {badge ? (
+        <span className={`absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-white shadow-sm ${mine ? "bg-[#2fa865]" : "bg-teal-500"}`}>
+          {badge}
+        </span>
+      ) : null}
+      <h2 className="text-[18px] font-bold text-ink">{name}</h2>
+      {tagline ? <p className="mt-0.5 text-[13.5px] text-dim">{tagline}</p> : null}
+      <ul className="mt-4 space-y-2 text-[15px]">
+        {features.map((feature) => (
+          <li key={feature} className="flex items-start gap-2 text-ink">
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-500" aria-hidden /> {feature}
+          </li>
+        ))}
+        {missing.map((feature) => (
+          <li key={feature} className="flex items-start gap-2 text-[#a3b0bd]">
+            <X className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span>
+              {feature} <span className="sr-only">(not included)</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto pt-6">
+        <button
+          type="button"
+          onClick={onOpen}
+          className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-4 py-2 text-center text-[15px] font-semibold leading-snug transition active:scale-[0.98] ${
+            mine ? "border border-[#2fa865] bg-white text-[#1f7a45] hover:bg-[#f1faf4]" : programme.popular ? "bg-teal-500 text-white shadow-[0_8px_18px_-10px_rgb(79_127_114/0.9)] hover:bg-teal-600" : "bg-navy-600 text-white shadow-[0_8px_18px_-10px_rgb(37_79_118/0.9)] hover:bg-navy-700"
+          }`}
+        >
+          {mine ? <Check className="h-4 w-4 shrink-0" aria-hidden /> : null}
+          {mine ? "Update my details" : `Register for ${name}`}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function ZeroPanel({
   name,
   email,
@@ -37,6 +90,7 @@ export function ZeroPanel({
   registered,
   compare,
   copy,
+  cards,
 }: {
   name: string;
   email: string;
@@ -47,6 +101,7 @@ export function ZeroPanel({
   registered: ZeroSummary | null;
   compare?: ReactNode;
   copy: WaitlistCopy;
+  cards: OrderCards;
 }) {
   const [done, setDone] = useState<ZeroSummary | null>(registered);
   const [dialog, setDialog] = useState<ZeroProgrammeId | null>(null);
@@ -72,7 +127,7 @@ export function ZeroPanel({
           <div className="min-w-0 flex-1 text-[15px]">
             <p className="font-semibold text-ink">
               {done.intent === "call" ? (done.booked ? "You booked a call" : "You asked for a call") : copy.joined}
-              {done.programme ? ` for ${programmeName(done.programme)}` : ""} on {day(done.at)}.
+              {done.programme ? ` for ${cardName(done.programme, cards)}` : ""} on {day(done.at)}.
             </p>
             <p className="text-mid">
               {done.product} · {Number(done.annualVolume).toLocaleString("en-GB")} MT a year.{" "}
@@ -98,66 +153,9 @@ export function ZeroPanel({
       ) : null}
 
       <div className="aq-stagger grid gap-5 pt-3 sm:grid-cols-2">
-        {ZERO_PROGRAMMES.map((programme) => {
-          // Sales / waitlist surface: never deep-link into the live product from these cards,
-          // even for admins or members whose plan already includes the programme.
-          const mine = done?.programme === programme.id;
-          const analytics = programme.id === "analytics";
-          const frame = mine
-            ? "ring-2 ring-[#2fa865]"
-            : programme.popular
-              ? "border-2 border-teal-500 shadow-[0_18px_40px_-22px_rgb(79_127_114/0.7)]"
-              : analytics
-                ? "border-2 border-navy-400"
-                : "";
-          const badge = mine ? "Registered" : programme.popular ? "Most popular" : null;
-          return (
-            <section key={programme.id} aria-label={programme.name} className={`aq-card relative flex flex-col p-6 transition-transform duration-200 hover:-translate-y-0.5 ${frame}`}>
-              {badge ? (
-                <span
-                  className={`absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-white shadow-sm ${
-                    mine ? "bg-[#2fa865]" : "bg-teal-500"
-                  }`}
-                >
-                  {badge}
-                </span>
-              ) : null}
-              <h2 className="text-[18px] font-bold text-ink">{programme.name}</h2>
-              <p className="mt-0.5 text-[13.5px] text-dim">{programme.tagline}</p>
-              <ul className="mt-4 space-y-2 text-[15px]">
-                {programme.features.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2 text-ink">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-500" aria-hidden /> {feature}
-                  </li>
-                ))}
-                {programme.missing.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2 text-[#a3b0bd]">
-                    <X className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    <span>
-                      {feature} <span className="sr-only">(not included)</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-auto pt-6">
-                <button
-                  type="button"
-                  onClick={() => setDialog(programme.id)}
-                  className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-4 py-2 text-center text-[15px] font-semibold leading-snug transition active:scale-[0.98] ${
-                    mine
-                      ? "border border-[#2fa865] bg-white text-[#1f7a45] hover:bg-[#f1faf4]"
-                      : programme.popular
-                        ? "bg-teal-500 text-white shadow-[0_8px_18px_-10px_rgb(79_127_114/0.9)] hover:bg-teal-600"
-                        : "bg-navy-600 text-white shadow-[0_8px_18px_-10px_rgb(37_79_118/0.9)] hover:bg-navy-700"
-                  }`}
-                >
-                  {mine ? <Check className="h-4 w-4 shrink-0" aria-hidden /> : null}
-                  {mine ? "Update my details" : `Register for ${programme.name}`}
-                </button>
-              </div>
-            </section>
-          );
-        })}
+        {ZERO_PROGRAMMES.map((programme) => (
+          <ProgrammeCard key={programme.id} programme={programme} card={cards[programme.id]} mine={done?.programme === programme.id} onOpen={() => setDialog(programme.id)} />
+        ))}
       </div>
 
       <div>

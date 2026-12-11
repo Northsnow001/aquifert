@@ -44,6 +44,7 @@ export default async function OrderDeskPage({ searchParams }: { searchParams: Pr
           registered={registration ? zeroSummary(registration) : null}
           compare={modules && allowances ? <ComparePlans plan={user?.plan ?? null} allowances={allowances} access={modules.access} title={heading.compare.title} sub={heading.compare.sub} rows={heading.compare} /> : null}
           copy={heading.waitlist}
+          cards={{ sprout: heading.sprout, harvest: heading.harvest, scale: heading.scale, analytics: heading.analytics }}
         />
       ) : (
         <OrderDeskBoard
