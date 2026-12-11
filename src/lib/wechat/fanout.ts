@@ -10,6 +10,7 @@ import {
   saveSupplierChatState,
   upsertRfqAsk,
 } from "@/lib/trade/store";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { sendWechatTemplate, sendWechatText } from "@/lib/wechat/send";
 
 function asText(value: unknown) {
@@ -29,6 +30,7 @@ function sleep(ms: number) {
 
 export function rfqAskCopy(rfq: Record<string, unknown>) {
   const code = asText(rfq.code);
+  const shown = displayRfqCode(code);
   const product = asText(rfq.product_label);
   const quantity = qtyLabel(rfq.quantity_mt);
   const packing = asText(rfq.packing);
@@ -37,7 +39,7 @@ export function rfqAskCopy(rfq: Record<string, unknown>) {
   const shipping = asText(rfq.shipment_window);
   const price = [incoterm, dest].filter(Boolean).join(" ");
   const text = [
-    `Aquifert enquiry ${code}`,
+    `Aquifert enquiry ${shown}`,
     product ? `Product: ${product}` : "",
     quantity ? `Quantity: ${quantity}` : "",
     packing ? `Packing: ${packing}` : "",
@@ -46,13 +48,14 @@ export function rfqAskCopy(rfq: Record<string, unknown>) {
     incoterm ? `Incoterm: ${incoterm}` : "",
     "Please reply with this RFQ No., then product, USD/MT, Incoterms, qty, packing, load port, validity — or NO OFFER.",
     "",
-    `Aquifert 询盘 ${code}`,
+    `Aquifert 询盘 ${shown}`,
     "请回复该询盘编号，以及产品、美元/吨、贸易术语、数量、包装、装货港、有效期，或回复无报价。",
   ]
     .filter((line, index, rows) => line !== "" || rows[index - 1] !== "")
     .join("\n");
   return {
-    tradeId: code,
+    code,
+    tradeId: shown,
     product,
     quantity,
     packing,
@@ -113,12 +116,12 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
       await saveSupplierChatState(mill.id, {
         stage: "awaiting_previous_quote",
         quoteType: "previous",
-        rfqId: copy.tradeId,
+        rfqId: copy.code,
         missingFields: [],
         followUpCount: 0,
         captured: {},
       }).catch(() => undefined);
-      await markSupplierLastRfq(mill.id, copy.tradeId).catch(() => undefined);
+      await markSupplierLastRfq(mill.id, copy.code).catch(() => undefined);
     } else failed += 1;
     await sleep(80);
   }
@@ -148,5 +151,5 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
       )
       .catch(() => undefined);
   }
-  return { sent, failed, skipped, total: suppliers.length, code: copy.tradeId };
+  return { sent, failed, skipped, total: suppliers.length, code: copy.code };
 }
