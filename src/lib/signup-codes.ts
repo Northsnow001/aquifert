@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkSignupAddress } from "@/app/(auth)/signup-check";
 import { existingAccountKind, phoneToE164 } from "@/marketing/lib/auth-signup";
+import { findAuthUserByEmail, sendBrandedSignInCode } from "@/lib/email/sign-in-code";
 import { friendlyAuthError } from "@/marketing/lib/auth-errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -39,6 +40,7 @@ export async function sendSignupCodes(input: SignupCodeInput): Promise<{ ok: tru
   const metadata = { name, company, country, phone, full_name: name };
   const ready = await accountForCodes(db, { email, phone, metadata });
   if (!ready.ok) return ready;
+  if (ready.sentCode) return { ok: true };
 
   const emailSend = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: false, data: metadata } });
   if (!emailSend.error) return { ok: true };
@@ -51,7 +53,7 @@ export async function sendSignupCodes(input: SignupCodeInput): Promise<{ ok: tru
 async function accountForCodes(
   db: SupabaseClient,
   input: { email: string; phone: string; metadata: Record<string, string> },
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<{ ok: true; sentCode?: boolean } | { ok: false; message: string }> {
   const created = await db.auth.admin.createUser({
     email: input.email,
     phone: input.phone,
@@ -66,11 +68,17 @@ async function accountForCodes(
     return { ok: false, message: kind ? TAKEN : friendlyAuthError(created.error.message, "signup") };
   }
 
-  const link = await db.auth.admin.generateLink({ type: "magiclink", email: input.email });
-  const user = link.data?.user;
-  if (link.error || !user) return { ok: false, message: TAKEN };
+  const found = await findAuthUserByEmail(db, input.email);
+  const user = found.user;
+  if (found.error || !user) return { ok: false, message: found.error ? friendlyAuthError(found.error, "signup") : TAKEN };
   const owned = phoneToE164(user.phone ?? "");
   if (owned && owned !== input.phone) return { ok: false, message: TAKEN };
+  // Already confirmed. signInWithOtp would email Supabase's "Sign in" link. Send the code only, with nothing to click.
+  if (user.email_confirmed_at) {
+    const sent = await sendBrandedSignInCode(input.email, input.metadata.name);
+    if (!sent.ok) return sent;
+    return { ok: true, sentCode: true };
+  }
   const updated = await db.auth.admin.updateUserById(user.id, {
     ...(owned ? {} : { phone: input.phone }),
     phone_confirm: true,

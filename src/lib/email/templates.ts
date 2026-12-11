@@ -117,13 +117,42 @@ export function analyticsWaitlistEmail(input: { name: string; deskEmail?: string
 
 const SUPABASE_GREETING = "Hello{{ if .Data.name }} {{ .Data.name }}{{ end }}";
 
+const CODE_INTRO =
+  "use the code below to confirm your email and continue to Aquifert ONE. Enter it on the verification screen in your browser. There is no link to click.";
+
+/** The verification email people actually receive. Supabase is not asked to send this, so its default sign-in link is never used. */
+export function verificationCodeEmail(input: { name?: string; email: string; code: string }): ComposedEmail {
+  const name = input.name?.trim() ?? "";
+  const greeting = name ? `Hello ${name}` : "Hello";
+  return compose("Your Aquifert verification code", {
+    title: "Your Aquifert verification code",
+    preheader: "Your Aquifert verification code is inside. It expires in about an hour.",
+    tagline: "Transparent Global Fertiliser Access",
+    eyebrow: "Security check",
+    heading: "Confirm your email address",
+    blocks: [
+      { kind: "text", html: inline(`${greeting}, ${CODE_INTRO}`) },
+      { kind: "code", label: "Verification code", code: input.code },
+      {
+        kind: "note",
+        html: inline(
+          `The code expires in **about an hour**. If you did not request it, you can ignore this email. Never share this code with anyone, including Aquifert staff.\nSent to ${input.email.trim()}`,
+        ),
+      },
+    ],
+    footerNote: "This is an automated security message. Please do not reply.",
+  });
+}
+
 /** Goes straight to our reset page; the token is only redeemed when the new password is saved. */
 const RESET_LINK = "{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery";
 const INVITE_LINK = "{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&type=invite";
 
 /**
- * Supabase Auth sends sign-in codes and password resets itself, so these are pasted into Supabase
- * (Authentication → Email Templates). Placeholders use Supabase's {{ .Token }} / {{ .TokenHash }} syntax;
+ * Password resets and invitations are still sent by Supabase Auth, so these are pasted into Supabase
+ * (Authentication → Email Templates). Sign-in codes are sent by Aquifert mail instead, which keeps
+ * Supabase's default "Your sign-in link" template from ever going out.
+ * Placeholders use Supabase's {{ .Token }} / {{ .TokenHash }} syntax;
  * {{ .SiteURL }} is the Site URL under Authentication → URL Configuration.
  */
 export function supabaseAuthTemplates() {
@@ -137,7 +166,7 @@ export function supabaseAuthTemplates() {
       {
         kind: "text",
         html: inline(
-          `${SUPABASE_GREETING}, use the code below to confirm your email and continue to Aquifert ONE. Enter it on the verification screen in your browser. There is no link to click.`,
+          `${SUPABASE_GREETING}, ${CODE_INTRO}`,
         ),
       },
       { kind: "code", label: "Verification code", code: "{{ .Token }}" },

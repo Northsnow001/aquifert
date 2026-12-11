@@ -149,18 +149,22 @@ export default function VerifyEmail() {
             phone: pending.phone,
           }
         : undefined;
-      const supabase = getSupabaseBrowser();
-      const { error: otpError } =
-        channel === "sms"
-          ? await supabase.auth.signInWithOtp({
-              phone,
-              options: { shouldCreateUser: true, channel: "sms", data: profileData },
-            })
-          : await supabase.auth.signInWithOtp({
-              email,
-              options: { shouldCreateUser: true, data: profileData },
-            });
-      if (otpError) throw otpError;
+      if (channel === "sms") {
+        const supabase = getSupabaseBrowser();
+        const { error: otpError } = await supabase.auth.signInWithOtp({
+          phone,
+          options: { shouldCreateUser: true, channel: "sms", data: profileData },
+        });
+        if (otpError) throw otpError;
+      } else {
+        const response = await fetch("/api/signup/resend", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email, ...profileData }),
+        });
+        const body = (await response.json().catch(() => null)) as { message?: string } | null;
+        if (!response.ok) throw new Error(body?.message || "Could not resend code.");
+      }
       setResendIn(60);
       setDigits(Array(CODE_LEN).fill(""));
       inputsRef.current[0]?.focus();

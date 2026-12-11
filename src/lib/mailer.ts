@@ -16,6 +16,7 @@ export type MailKind =
   | "contact-admin"
   | "lead-admin"
   | "signup-admin"
+  | "sign-in-code"
   | "membership-admin"
   | "pi-buyer"
   | "firm-offer-buyer"

@@ -15,7 +15,7 @@ import { ZERO_INTENT_LABEL, ZERO_NEXT_STEP } from "../zero-types";
 import { ORDER_SAMPLE, ZERO_SAMPLE, formEmail, orderEmailData, zeroEmailData } from "./forms";
 import { renderEmail } from "./render";
 import { DEFAULT_DESK_SETTINGS, RETIRED_TEMPLATES } from "./types";
-import { analyticsWaitlistEmail, contactReceiptEmail, splitTopic, supabaseAuthTemplates } from "../email/templates";
+import { analyticsWaitlistEmail, contactReceiptEmail, splitTopic, supabaseAuthTemplates, verificationCodeEmail } from "../email/templates";
 
 const rules = { blocked: [], allowed: [] };
 
@@ -190,6 +190,16 @@ test("Supabase auth templates keep Supabase placeholders intact", () => {
   assert.ok(!reset.html.includes("ConfirmationURL"));
   assert.ok(!invite.html.includes("ConfirmationURL"));
   assert.ok(!reset.html.includes("{{FIRST_NAME}}"));
+
+  const code = verificationCodeEmail({ name: "Kayode Daniel", email: "kayode.simba@gmail.com", code: "266684" });
+  assert.equal(code.subject, "Your Aquifert verification code");
+  assert.ok(code.html.includes("Hello Kayode Daniel,"));
+  assert.ok(code.html.includes("266684"));
+  assert.ok(code.html.includes("There is no link to click."));
+  assert.ok(!code.html.includes("ConfirmationURL"));
+  assert.ok(!code.html.includes("Your sign-in link"));
+  assert.ok(!code.html.includes(">Sign in<"));
+  assert.ok(!code.text.includes("Follow the link below"));
 });
 
 test("waitlist rows fill the Supabase columns, treating older registrations as waitlist sign-ups", () => {
