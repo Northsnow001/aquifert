@@ -31,7 +31,7 @@ import { indicationDraftText, firmOfferSubject } from "@/lib/desk-hitl/gates";
 import { applyMargin, recommendedOffer } from "@/lib/desk-hitl/logic";
 import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
-import { firmOfferEmailFromMarkdown, firmOfferLetterMarkdown } from "@/lib/firm-order/offer-email";
+import { firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type BuyerPlan, type DeskDeal, type DeskOffer, type FoAttachmentKind, type OfferChannel } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
@@ -377,7 +377,11 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
     const seeded = order ? valuesFromPi(order) : emptyValues;
     return { ...seeded, buyerName: seeded.buyerName || deal.buyerName || "", buyerEmail: seeded.buyerEmail || deal.buyerEmail || "", buyerPhone: seeded.buyerPhone || deal.buyerPhone || "" };
   });
-  const [body, setBody] = useState(() => deal.firmEmail?.body?.trim() || (order ? letterFrom(order, values, opening) : ""));
+  const [body, setBody] = useState(() => {
+    const saved = deal.firmEmail?.body?.trim() || "";
+    const fresh = order ? letterFrom(order, values, opening) : "";
+    return saved && isCurrentFirmOfferLetter(saved) ? saved : fresh || saved;
+  });
   const sentOffer = deal.firmOffer?.status === "sent";
   useEffect(() => {
     if (deal.buyerPrice == null || sentOffer) return;
@@ -406,10 +410,14 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
   };
   const run = (work: () => Promise<{ ok: boolean; message?: string }>, success: string) => {
     start(async () => {
-      const result = await work();
-      if (!result.ok) { toast.error(result.message || "That did not save."); return; }
-      toast.success(success);
-      router.refresh();
+      try {
+        const result = await work();
+        if (!result?.ok) { toast.error(result?.message || "That did not save."); return; }
+        toast.success(success);
+        router.refresh();
+      } catch (error) {
+        toast.error(error instanceof Error && error.message ? error.message : "That did not finish. Wait a moment and try again.");
+      }
     });
   };
 

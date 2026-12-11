@@ -22,7 +22,7 @@ import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/d
 import { firmOfferMismatches, firmOfferSubject } from "@/lib/desk-hitl/gates";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
-import { firmOfferEmailFromMarkdown, firmOfferLetterMarkdown } from "@/lib/firm-order/offer-email";
+import { firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type DeskDeal, type FoAttachmentKind } from "@/lib/desk-hitl/types";
 
 const emptyValues: PiEditorValues = {
@@ -91,10 +91,11 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
     };
   });
   const [body, setBody] = useState(() => {
-    if (deal.firmEmail?.body?.trim()) return deal.firmEmail.body;
-    if (!order) return "";
+    const saved = deal.firmEmail?.body?.trim() || "";
+    if (!order) return saved;
     const seeded = valuesFromPi(order);
-    return letterFrom(order, { ...seeded, buyerName: seeded.buyerName || deal.buyerName || "", buyerEmail: seeded.buyerEmail || deal.buyerEmail || "", buyerPhone: seeded.buyerPhone || deal.buyerPhone || "" }, opening);
+    const fresh = letterFrom(order, { ...seeded, buyerName: seeded.buyerName || deal.buyerName || "", buyerEmail: seeded.buyerEmail || deal.buyerEmail || "", buyerPhone: seeded.buyerPhone || deal.buyerPhone || "" }, opening);
+    return saved && isCurrentFirmOfferLetter(saved) ? saved : fresh || saved;
   });
   const review = useMemo(() => (body.trim() ? firmOfferEmailFromMarkdown(body).html : ""), [body]);
   if (!order || deal.status === "waiting_desk") return null;
@@ -118,13 +119,17 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
 
   const send = () => {
     start(async () => {
-      const result = await sendFirmOfferToBuyerAction({ id: deal.id, values, subject, note, body });
-      if (!result.ok) {
-        toast.error(result.message);
-        return;
+      try {
+        const result = await sendFirmOfferToBuyerAction({ id: deal.id, values, subject, note, body });
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+        toast.success(`Firm offer emailed to ${values.buyerEmail} and the selected supplier.`);
+        router.refresh();
+      } catch (error) {
+        toast.error(error instanceof Error && error.message ? error.message : "The firm offer could not be sent. Wait a moment and try again.");
       }
-      toast.success(`Firm offer emailed to ${values.buyerEmail} and the selected supplier.`);
-      router.refresh();
     });
   };
 
@@ -388,12 +393,16 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
                 disabled={pending || closed}
                 onClick={() => {
                   start(async () => {
-                    const result = await sendFirmOfferDraftToMeAction({ id: deal.id, values, subject, note, body });
-                    if (!result.ok) {
-                      toast.error(result.message);
-                      return;
+                    try {
+                      const result = await sendFirmOfferDraftToMeAction({ id: deal.id, values, subject, note, body });
+                      if (!result.ok) {
+                        toast.error(result.message);
+                        return;
+                      }
+                      toast.success("Draft emailed to you.");
+                    } catch (error) {
+                      toast.error(error instanceof Error && error.message ? error.message : "The draft could not be sent. Wait a moment and try again.");
                     }
-                    toast.success("Draft emailed to you.");
                   });
                 }}
               >

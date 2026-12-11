@@ -90,7 +90,7 @@ function opening(order: FirmOrderDraft, note: string) {
   const name = firstName(order.buyer.name);
   const lines = [`Hi${name ? ` ${name}` : ""},`, "", "Great to receive the confirmation.", "", "We can confirm as closed as per our outline below."];
   const written = note.trim();
-  if (written && !/^dear\b/i.test(written)) lines.push("", written);
+  if (written && !/^dear\b/i.test(written) && !/we are pleased to submit our firm offer/i.test(written)) lines.push("", written);
   return lines;
 }
 
@@ -180,6 +180,11 @@ export function firmOfferMessageHtml(input: { order: FirmOrderDraft; note: strin
 export function firmOfferMessageText(input: { order: FirmOrderDraft; note: string }) {
   const letter = letterBlocks(input);
   return [...letter.opening, "", plainFields(letter.fields), "", letter.close, "", ...letter.signOff, "", letter.footer].join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** True when the desk letter already follows the 14-field firm-offer email. Older drafts do not. */
+export function isCurrentFirmOfferLetter(body: string) {
+  return body.includes("We can confirm as closed as per our outline below.") && OFFER_LABELS.every((label) => body.includes(label));
 }
 
 /** The letter, ready to edit. The same words as the firm offer, written as plain text. */
