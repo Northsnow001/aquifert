@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
   const latestStatus = latest ? String(latest.status || "") : "";
   const latestOwned = deskOwnsBuyerChat(latestStatus);
   if (!("status" in result)) {
-    const bookIsClear = result.event === "chat" && !result.dealId && !result.requestId;
+    const bookIsClear = result.event === "chat" && !result.dealId && !result.requestId && !latestOwned;
     const event = inboundAgentEvent({
       wake: wake || bookIsClear,
       openingNew: openingNew || bookIsClear,

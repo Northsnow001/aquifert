@@ -6,7 +6,7 @@ import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/rec
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
 import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
-import { applyBuyerTermAnswer, applyMargin, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, contractAlreadySent, deskGreetingReply, editedIndicationPrice, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isBuyerGreeting, isDeskGreetingReply, isIndicationAsk, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, parseTradeForkChoice, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, tradeForkQuestion, type DeskPhase } from "@/lib/desk-hitl/logic";
+import { applyBuyerTermAnswer, applyMargin, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, contractAlreadySent, editedIndicationPrice, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, parseTradeForkChoice, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, tradeForkQuestion, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
 import { ensureAquifertCertificate } from "@/lib/desk-hitl/supplier-intake-store";
@@ -777,6 +777,18 @@ export async function recordBuyerInbound(input: {
   const fork = await settleTradeFork({ related, live, text, lastOutbound, phone });
   if (fork) return fork;
   if (!related.length) {
+    const { getLatestBuyerRfq, getTradeBuyerByWhatsApp } = await import("@/lib/trade/store");
+    const { deskOwnsBuyerChat } = await import("@/lib/whatsapp/rfq-collect-logic");
+    const buyer = phone ? await getTradeBuyerByWhatsApp(phone).catch(() => null) : null;
+    const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
+    const rfqStatus = latest ? String(latest.status || "") : "";
+    const code = latest ? String(latest.code || "") : "";
+    if (deskOwnsBuyerChat(rfqStatus)) {
+      return { event: "choose_trade", phase: "waiting_indication", requestId: code, reply: "" };
+    }
+    if (rfqStatus === "firm_interest" || rfqStatus === "firm_offer_sent") {
+      return { event: "firm_interest", phase: "post_yes", requestId: code };
+    }
     return { event: "chat", phase: "rfq", freshTrade: true, requestId: "" };
   }
   const startingNew = Boolean(live && buyerIsOpeningAnotherTrade(text, live.product));
@@ -796,11 +808,6 @@ export async function recordBuyerInbound(input: {
     const owned = related.find((row) => row.id === route.id);
     if (owned) {
       const buyerLine = message({ from: "buyer", channel: "whatsapp", text });
-      if (isBuyerGreeting(text) && !isDeskGreetingReply(lastOutbound)) {
-        const reply = deskGreetingReply(owned.requestId);
-        const sent = await sendOnDeal({ ...owned, messages: [...owned.messages, buyerLine] }, reply, phone);
-        return { event: "choose_trade", reply, dealId: sent.saved.id, requestId: sent.saved.requestId };
-      }
       const nextStatus = owned.status === "indication_sent" ? "negotiating" : owned.status;
       return (await save({
         ...owned,
