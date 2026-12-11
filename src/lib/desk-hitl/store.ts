@@ -6,8 +6,7 @@ import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/rec
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
 import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
-import { applyBuyerTermAnswer, applyMargin, buyerUnitPrice, classifyBuyerReply, editedIndicationPrice, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, type DeskPhase } from "@/lib/desk-hitl/logic";
-import { buyerIsStartingFresh, looksLikeProductGrade } from "@/lib/whatsapp/rfq-collect-logic";
+import { applyBuyerTermAnswer, applyMargin, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, contractAlreadySent, editedIndicationPrice, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, parseTradeForkChoice, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, tradeForkQuestion, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
 import { ensureAquifertCertificate } from "@/lib/desk-hitl/supplier-intake-store";
@@ -479,6 +478,150 @@ function phoneMatches(deal: DeskDeal, digits: string) {
   return Boolean(theirs && digits && (theirs.endsWith(digits) || digits.endsWith(theirs)));
 }
 
+function activityStamp(deal: DeskDeal) {
+  const fromMessages = deal.messages.reduce((max, row) => Math.max(max, Date.parse(row.at) || 0), 0);
+  return Math.max(fromMessages, Date.parse(deal.updatedAt) || 0);
+}
+
+/** The trade this WhatsApp is actually in. Another open trade is left alone. */
+function conversationDeal(deals: DeskDeal[], lastOutbound: string) {
+  const outbound = lastOutbound.trim().toLowerCase();
+  if (outbound) {
+    const matched = deals.filter((deal) => {
+      const line = [...deal.messages].reverse().find((row) => row.from === "desk" && row.text.trim());
+      return Boolean(line && line.text.trim().toLowerCase() === outbound);
+    });
+    if (matched.length) return matched.sort((a, b) => activityStamp(b) - activityStamp(a))[0];
+  }
+  const open = deals.filter((deal) => deal.status !== "closed");
+  if (!open.length) return null;
+  return [...open].sort((a, b) => activityStamp(b) - activityStamp(a))[0];
+}
+
+function namedTradeKey(text: string) {
+  const match = text.match(/\brfq\s*#?\s*(\d+)\b/i);
+  return match ? match[1] : "";
+}
+
+function otherOpenLabels(deals: DeskDeal[], live: DeskDeal) {
+  return deals
+    .filter((deal) => deal.id !== live.id && deal.status !== "closed" && !contractAlreadySent(deal))
+    .sort((a, b) => activityStamp(b) - activityStamp(a))
+    .map((deal) => (deal.product ? `${displayRfqCode(deal.requestId)} (${deal.product})` : displayRfqCode(deal.requestId)));
+}
+
+async function sendOnDeal(deal: DeskDeal, body: string, phone: string) {
+  const outbound = message({ from: "desk", channel: "whatsapp", text: body, outboundStatus: "queued" });
+  const saved = (await save({ ...deal, messages: [...deal.messages, outbound] }))!;
+  const delivered = await deliverDeskLines(saved, [outbound.id], undefined, phone || saved.buyerPhone);
+  return { saved: delivered, reply: body };
+}
+
+/**
+ * Before the sales contract, a new enquiry asks whether to archive this trade,
+ * stay on it, or keep it and start a separate one. The reply never lands on a different trade.
+ */
+async function settleTradeFork(input: {
+  related: DeskDeal[];
+  live: DeskDeal | null;
+  text: string;
+  lastOutbound: string;
+  phone: string;
+}): Promise<{ event: "choose_trade" | "chat"; phase?: DeskPhase; dealId?: string; requestId?: string; reply?: string; freshTrade?: boolean } | DeskDeal | null> {
+  const live = input.live;
+  if (!live || live.status === "closed" || contractAlreadySent(live)) {
+    if (live && contractAlreadySent(live) && buyerIsOpeningAnotherTrade(input.text, live.product)) {
+      return { event: "chat", phase: "rfq", freshTrade: true };
+    }
+    return null;
+  }
+  const buyerLine = message({ from: "buyer", channel: "whatsapp", text: input.text });
+  if (isTradeForkAsk(input.lastOutbound)) {
+    const choice = parseTradeForkChoice(input.text);
+    const named = namedTradeKey(input.text);
+    const namedDeal =
+      named && choice === "cancel"
+        ? input.related.find(
+            (deal) => rfqKey(deal.requestId) === named && deal.status !== "closed" && !contractAlreadySent(deal),
+          )
+        : null;
+    const target = namedDeal ?? live;
+    if (choice === "cancel") {
+      const closed = (await save({
+        ...target,
+        status: "closed",
+        archivedAt: now(),
+        mattThread: false,
+        asideAt: null,
+        messages: [
+          ...target.messages,
+          buyerLine,
+          message({
+            from: "system",
+            channel: "app",
+            text: `Buyer archived ${displayRfqCode(target.requestId)} before the sales contract. It is off the active list.`,
+          }),
+        ],
+      }))!;
+      await syncRfqStatus(closed.requestId, "closed");
+      const reply = `${displayRfqCode(closed.requestId)} is archived and off the active list. What fertiliser should the new trade cover?`;
+      const sent = await sendOnDeal(closed, reply, input.phone);
+      return { event: "choose_trade", reply, dealId: sent.saved.id, requestId: sent.saved.requestId, freshTrade: true };
+    }
+    if (choice === "continue") {
+      const reply = `We'll continue with ${displayRfqCode(live.requestId)}. This chat stays on that trade only.`;
+      const sent = await sendOnDeal({ ...live, asideAt: null, messages: [...live.messages, buyerLine] }, reply, input.phone);
+      return { event: "choose_trade", reply, dealId: sent.saved.id, requestId: sent.saved.requestId };
+    }
+    if (choice === "fresh") {
+      const reply = `${displayRfqCode(live.requestId)} stays active, on its own conversation. What fertiliser should the separate trade cover?`;
+      const sent = await sendOnDeal(
+        {
+          ...live,
+          asideAt: now(),
+          messages: [
+            ...live.messages,
+            buyerLine,
+            message({
+              from: "system",
+              channel: "app",
+              text: `Buyer kept ${displayRfqCode(live.requestId)} active and started a separate trade.`,
+            }),
+          ],
+        },
+        reply,
+        input.phone,
+      );
+      return { event: "choose_trade", reply, dealId: sent.saved.id, requestId: sent.saved.requestId, freshTrade: true };
+    }
+    const again = tradeForkQuestion({
+      requestId: live.requestId,
+      product: live.product,
+      others: otherOpenLabels(input.related, live),
+    });
+    const sent = await sendOnDeal({ ...live, messages: [...live.messages, buyerLine] }, again, input.phone);
+    return { event: "choose_trade", reply: again, dealId: sent.saved.id, requestId: sent.saved.requestId };
+  }
+  if (live.asideAt) {
+    const namesThis = namedTradeKey(input.text) === rfqKey(live.requestId) || input.text.toLowerCase().includes(live.requestId.trim().toLowerCase());
+    if (!namesThis) return { event: "chat", phase: "rfq", freshTrade: true, requestId: "" };
+    const saved = (await save({
+      ...live,
+      asideAt: null,
+      messages: [...live.messages, buyerLine],
+    }))!;
+    return saved;
+  }
+  if (!buyerIsOpeningAnotherTrade(input.text, live.product)) return null;
+  const question = tradeForkQuestion({
+    requestId: live.requestId,
+    product: live.product,
+    others: otherOpenLabels(input.related, live),
+  });
+  const sent = await sendOnDeal({ ...live, messages: [...live.messages, buyerLine] }, question, input.phone);
+  return { event: "choose_trade", reply: question, dealId: sent.saved.id, requestId: sent.saved.requestId };
+}
+
 /** The last WhatsApp Aquifert sent this number. The buyer is answering that line, not an older trade. */
 async function lastWhatsAppOutbound(phone: string) {
   const address = phone.trim();
@@ -525,7 +668,7 @@ export async function recordBuyerInbound(input: {
   deliver?: boolean;
   /** A new enquiry is being collected, so this line is not part of the desk's current trade. */
   collectingNew?: boolean;
-}): Promise<DeskDeal | { error: string } | { event: "chat" | "negotiating" | "firm_interest"; phase?: DeskPhase; dealId?: string; requestId?: string }> {
+}): Promise<DeskDeal | { error: string } | { event: "chat" | "negotiating" | "firm_interest" | "choose_trade"; phase?: DeskPhase; dealId?: string; requestId?: string; reply?: string; freshTrade?: boolean }> {
   const text = input.text.trim().slice(0, 4000);
   if (!text) return { error: "Empty message." };
   const deliver = input.deliver !== false;
@@ -630,7 +773,10 @@ export async function recordBuyerInbound(input: {
         (input.requestId != null && rfqKey(input.requestId) !== "" && rfqKey(row.requestId) === rfqKey(input.requestId))),
   );
   const lastOutbound = await lastWhatsAppOutbound(phone);
-  const startingNew = looksLikeNewRfq(text) || looksLikeNewSupply(text) || looksLikeProductGrade(text) || buyerIsStartingFresh(text);
+  const live = conversationDeal(related, lastOutbound);
+  const fork = await settleTradeFork({ related, live, text, lastOutbound, phone });
+  if (fork) return fork;
+  const startingNew = Boolean(live && buyerIsOpeningAnotherTrade(text, live.product));
   const route = routeWhatsAppToDeal({
     text,
     startingNew,

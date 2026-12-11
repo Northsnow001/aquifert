@@ -27,7 +27,11 @@ export async function syncRfqIntake(phone: string, text: string) {
     delete extras.new_intake_at;
     await patchTradeRfq(id, { extras }).catch(() => null);
   }
-  if (deskOwns) return buyerIsStartingFresh(text) || looksLikeProductGrade(text);
+  if (deskOwns) {
+    return /\b(new (order|rfq|request|enquiry|inquiry|supply)|another (order|rfq|product|supply)|different product|fresh (rfq|enquiry))\b/i.test(
+      text,
+    );
+  }
   const wake = buyerTurnBelongsToRfqAgent(text, extras);
   if (!id) return wake;
   if (looksLikeDeskNegotiation(text)) {

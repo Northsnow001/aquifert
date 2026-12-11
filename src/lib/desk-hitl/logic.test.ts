@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { DeskOffer } from "@/lib/desk-hitl/types";
-import { agreedPriceFromThread, applyBuyerTermAnswer, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, editedIndicationPrice, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, inboundAgentEvent, indicationOffer, indicationWhatsApp, isPlainRefusal, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, recommendedOffer, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, shouldTakeLocked } from "@/lib/desk-hitl/logic";
+import { agreedPriceFromThread, applyBuyerTermAnswer, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, deskPhase, draftProductFrom, editedIndicationPrice, emptyExecution, finalConfirmationText, firmOfferNextAsk, firmOfferPackingAsk, hideBuyerPriceFromSupplier, inboundAgentEvent, indicationOffer, indicationWhatsApp, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewRfq, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, nextFirmAsk, offerIsLocked, parseBuyerEmailReply, parseFollowUpIntent, parseReplyIntent, parseShortlistBody, parseTradeForkChoice, recommendedOffer, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, shouldTakeLocked, tradeForkQuestion } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 
 describe("buyerUnitPrice", () => {
@@ -545,6 +545,26 @@ describe("routeWhatsAppToDeal", () => {
   });
 });
 
+describe("trade fork", () => {
+  it("asks before a new trade replaces one that has no sales contract", () => {
+    assert.equal(buyerIsOpeningAnotherTrade("new order"), true);
+    assert.equal(buyerIsOpeningAnotherTrade("urea", "DAP7"), true);
+    assert.equal(buyerIsOpeningAnotherTrade("hi", "DAP7"), false);
+    assert.equal(buyerIsOpeningAnotherTrade("yes pls", "DAP7"), false);
+    assert.equal(buyerIsOpeningAnotherTrade("urea", "urea"), false);
+    const asked = tradeForkQuestion({ requestId: "rfq#122", product: "StressorIV", others: ["RFQ#115 (DAP7)"] });
+    assert.match(asked, /RFQ#122 \(StressorIV\)/);
+    assert.match(asked, /RFQ#115 \(DAP7\) stays on its own conversation/);
+    assert.equal(isTradeForkAsk(asked), true);
+    assert.equal(parseTradeForkChoice("1"), "cancel");
+    assert.equal(parseTradeForkChoice("yes"), "cancel");
+    assert.equal(parseTradeForkChoice("2"), "continue");
+    assert.equal(parseTradeForkChoice("3"), "fresh");
+    assert.equal(parseTradeForkChoice("keep it active and start a separate trade"), "fresh");
+    assert.equal(parseTradeForkChoice("500 MT"), null);
+  });
+});
+
 describe("inboundAgentEvent", () => {
   it("keeps the agent off a desk thread even when intake is still marked open", () => {
     assert.equal(
@@ -586,6 +606,16 @@ describe("inboundAgentEvent", () => {
         latestRfqOwnedByDesk: true,
       }),
       "chat",
+    );
+    assert.equal(
+      inboundAgentEvent({
+        wake: true,
+        openingNew: true,
+        status: "waiting_desk",
+        fallbackEvent: "chat",
+        latestRfqOwnedByDesk: true,
+      }),
+      "desk",
     );
   });
 });

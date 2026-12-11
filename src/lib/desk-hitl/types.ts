@@ -233,6 +233,10 @@ export type DeskDeal = {
    */
   newEnquiry?: { product: string; at: string } | null;
   firmInterestAt: string | null;
+  /** Buyer kept this trade open and started another. Later lines stay off this trade until they name its id. */
+  asideAt?: string | null;
+  /** Buyer archived the trade before the sales contract. It is off the active list. */
+  archivedAt?: string | null;
   /**
    * Matt is talking to the buyer on this indication.
    * Buyer messages stay on the desk until he hands the thread to the firm offer agent or ends it.

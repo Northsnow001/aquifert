@@ -180,6 +180,61 @@ function looksLikeProductName(text: string) {
  * While packing is open, stay on that deal unless they clearly start something else.
  * Origin/port/country answers (india, lagos) stay. Only a different fertiliser SKU leaves.
  */
+export function contractAlreadySent(deal: { salesContract?: { status?: string } | null }) {
+  return deal.salesContract?.status === "sent";
+}
+
+/** A deliberate new enquiry. A greeting, or a yes to the desk, stays on the trade already in this chat. */
+export function buyerIsOpeningAnotherTrade(text: string, currentProduct = "") {
+  const t = text.trim();
+  if (!t || t.length > 160) return false;
+  if (GREETING_ONLY.test(t) || CONFIRM_LINE.test(t) || isPlainRefusal(t)) return false;
+  if (/^(yes|yep|yeah|ok|okay|sure)(\s+(please|pls))?[\s!.]*$/i.test(t)) return false;
+  return looksLikeNewSupply(t, currentProduct) || NEW_RFQ_PHRASE.test(t);
+}
+
+const TRADE_FORK_MARK = "Reply 1 to archive it";
+
+export function isTradeForkAsk(text: string) {
+  return text.includes(TRADE_FORK_MARK) && text.includes("Reply 3 to keep it active");
+}
+
+export type TradeForkChoice = "cancel" | "continue" | "fresh";
+
+/** The reply to the archive / continue / separate-trade question. A bare yes archives. */
+export function parseTradeForkChoice(text: string): TradeForkChoice | null {
+  const t = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s#]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!t || t.length > 160) return null;
+  if (/^(1|cancel|archive|yes|yes please|yes pls|yep|yeah|archive it|cancel it)$/.test(t)) return "cancel";
+  if (/^(2|continue|stay|no|carry on|same one|this one|keep going)$/.test(t)) return "continue";
+  if (/^(3|new|both|separate|new trade|start new|alongside|keep both)$/.test(t)) return "fresh";
+  if (/\b(don't|do not|not)\s+cancel\b/.test(t)) return "continue";
+  if (/\b(archive|cancel)\b/.test(t)) return "cancel";
+  if (/\b(new trade|separate trade|start a new|another trade|keep it active)\b/.test(t)) return "fresh";
+  if (/\b(continue|stay with|carry on)\b/.test(t)) return "continue";
+  return null;
+}
+
+export function tradeForkQuestion(input: { requestId: string; product?: string; others?: string[] }) {
+  const id = displayRfqCode(input.requestId);
+  const product = (input.product || "").trim();
+  const named = product ? `${id} (${product})` : id;
+  const others = (input.others || []).map((item) => item.trim()).filter(Boolean);
+  const aside = others.length
+    ? ` ${others.join(" and ")} ${others.length === 1 ? "stays" : "stay"} on ${others.length === 1 ? "its" : "their"} own conversation.`
+    : "";
+  return [
+    `You still have ${named} open. The sales contract has not been sent.${aside}`,
+    "Reply 1 to archive it and take it off the active list.",
+    "Reply 2 to continue that trade.",
+    "Reply 3 to keep it active and start a separate trade. Each trade keeps its own conversation.",
+  ].join("\n");
+}
+
 export function looksLikeNewRfq(text: string, currentProduct = ""): boolean {
   const t = text.trim();
   if (!t) return false;
@@ -608,7 +663,7 @@ export function inboundAgentEvent(input: {
 }) {
   const status = input.status.trim();
   const humanOwns = status === "waiting_desk" || status === "indication_sent" || status === "negotiating";
-  if (humanOwns && !input.openingNew) return "desk";
+  if (humanOwns) return "desk";
   if (status === "firm_interest") return "firm_interest";
   if (input.wake && input.openingNew) return "chat";
   if ((input.fallbackEvent === "chat" || input.wake) && input.latestRfqOwnedByDesk && !input.openingNew) return "desk";

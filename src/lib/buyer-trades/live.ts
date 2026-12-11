@@ -28,10 +28,11 @@ function qty(value: number | null) {
   return value && value > 0 ? value : null;
 }
 
-function stageOf(status: string): { stage: MemberStage; label: string } {
-  if (status === "lost" || status === "expired") return { stage: "completed", label: "Closed" };
-  if (status === "closed" || status === "won") return { stage: "completed", label: "Completed" };
-  if (status === "firm_interest" || status === "firm_offer_sent") return { stage: "confirmed", label: "Confirmed" };
+function stageOf(deal: { status: string; archivedAt?: string | null }): { stage: MemberStage; label: string } {
+  if (deal.archivedAt) return { stage: "completed", label: "Archived" };
+  if (deal.status === "lost" || deal.status === "expired") return { stage: "completed", label: "Closed" };
+  if (deal.status === "closed" || deal.status === "won") return { stage: "completed", label: "Completed" };
+  if (deal.status === "firm_interest" || deal.status === "firm_offer_sent") return { stage: "confirmed", label: "Confirmed" };
   return { stage: "quote", label: "Trade Negotiation" };
 }
 
@@ -56,7 +57,7 @@ function documentsFor(deal: DeskDeal): MemberDoc[] {
 }
 
 function fromDeal(deal: DeskDeal): MemberTrade {
-  const mapped = stageOf(deal.status);
+  const mapped = stageOf(deal);
   const execution = deal.execution;
   const quantity = qty(deal.quantityMt);
   const route = [deal.incoterm, deal.destination].filter(Boolean).join(" · ");
@@ -138,7 +139,7 @@ function fromEnquiry(item: { id: string; at: string; payload: Record<string, str
 
 function fromRfq(row: Record<string, unknown>): MemberTrade {
   const status = String(row.status ?? "");
-  const mapped = stageOf(status);
+  const mapped = stageOf({ status });
   const quantity = qty(typeof row.quantity_mt === "number" ? row.quantity_mt : Number(row.quantity_mt));
   const destination = [String(row.destination_port ?? ""), String(row.destination_country ?? "")].filter(Boolean).join(", ");
   const id = String(row.id ?? "");

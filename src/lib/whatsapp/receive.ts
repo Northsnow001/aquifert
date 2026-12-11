@@ -91,6 +91,19 @@ async function continueKnown(input: {
     collectingNew: wake,
     requestId: startingNew || wake ? undefined : latest?.code ? String(latest.code) : undefined,
   }).catch(() => ({ event: "chat" as const }));
+  if (desk && "event" in desk && desk.event === "choose_trade") {
+    return { reply: "", buyerId: buyer.id, desk: true };
+  }
+  if (desk && "freshTrade" in desk && desk.freshTrade) {
+    const turn = await runKnownBuyerTurn({ buyer, text: input.text, messages: [], phase: "rfq" });
+    await outbound(input.phone, buyer.id, turn.reply, { agent: turn.agent, rfqCode: turn.rfqCode, route: turn.route, freshTrade: true }, input.deliver);
+    if (turn.fanout && turn.rfqId) {
+      await fanOutBuyerRfq(turn.rfqId).catch((error) => {
+        console.error("[rfq fan-out]", error instanceof Error ? error.message : error);
+      });
+    }
+    return { reply: turn.reply, buyerId: buyer.id };
+  }
   const newRfqPhase = startingNew;
   if (desk && "messages" in desk && !newRfqPhase) {
     const queued = desk.messages.filter((row) => {

@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { deskPhase, inboundAgentEvent, looksLikeNewRfq } from "@/lib/desk-hitl/logic";
+import { buyerIsOpeningAnotherTrade, deskPhase, inboundAgentEvent } from "@/lib/desk-hitl/logic";
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { getLatestBuyerRfq, getTradeBuyerByWhatsApp } from "@/lib/trade/store";
-import { buyerIsStartingFresh, deskOwnsBuyerChat, looksLikeProductGrade } from "@/lib/whatsapp/rfq-collect-logic";
+import { deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
 import { syncRfqIntake } from "@/lib/whatsapp/rfq-intake";
 
 export const runtime = "nodejs";
@@ -42,7 +42,22 @@ export async function POST(req: NextRequest) {
   if ("error" in result) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
   await logBuyerLine(phone, text);
   const echo = { phone, text, body: text, email: email || "" };
-  const openingNew = looksLikeNewRfq(text) || looksLikeProductGrade(text) || buyerIsStartingFresh(text);
+  const openingNew = buyerIsOpeningAnotherTrade(text);
+  if (!("status" in result) && (result.event === "choose_trade" || result.freshTrade)) {
+    return NextResponse.json({
+      ok: true,
+      event: result.freshTrade && result.event !== "choose_trade" ? "chat" : "desk",
+      phase: result.freshTrade && result.event !== "choose_trade" ? "rfq" : "waiting_indication",
+      reply: result.reply || "",
+      freshTrade: Boolean(result.freshTrade),
+      dealId: result.dealId,
+      requestId: result.freshTrade && result.event !== "choose_trade" ? "" : result.requestId,
+      ...echo,
+      ...(result.freshTrade && result.event !== "choose_trade"
+        ? { body: `${text}\n\nNEW TRADE. Ignore every earlier Trade ID, product, price, and indication. Collect this enquiry on its own.` }
+        : {}),
+    });
+  }
   const buyer = phone ? await getTradeBuyerByWhatsApp(phone).catch(() => null) : null;
   const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
   const latestStatus = latest ? String(latest.status || "") : "";
