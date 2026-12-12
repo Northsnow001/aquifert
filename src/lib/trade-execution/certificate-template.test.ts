@@ -110,6 +110,70 @@ pH (1:250 Dilution) 5.5 - 7.5 5.8 NY2670-2015
   assert.equal(parsed.fields.find((field) => field.label === "Batch number")?.value, "20250526");
 });
 
+test("the Aquifert certificate keeps the six-column rows", () => {
+  const parsed = parseSupplierDocument("coa", `
+Independent Certificate of Analysis
+COMMODITY: MAGNESIUM NITRATE HEXAHYDRATE PRILL
+Report Number: QDAJ26052500001
+Testing Completed: 7 August 2026
+Issue Date: 7 August 2026
+No
+Test Item
+Unit
+Test Method
+MDL
+Result
+1
+Total Nitrogen
+%
+NY/T 2542-2014
+/
+10.82
+3
+pH
+/
+NY/T 1973-2021
+/
+5.62
+5
+As*
+mg/kg
+NY/T 1978-2022
+Clause 5.4
+0.1
+ND
+Remark:
+ND = Not detected
+*The test was carried out by an external laboratory.
+`);
+  const value = (label: string) => parsed.fields.find((field) => field.label === label)?.value ?? "";
+  assert.equal(value("Commodity"), "MAGNESIUM NITRATE HEXAHYDRATE PRILL");
+  assert.equal(value("Report number"), "QDAJ26052500001");
+  assert.equal(value("Testing completed"), "7 August 2026");
+  assert.equal(value("Issue date"), "7 August 2026");
+  assert.match(value("Results"), /Total Nitrogen \| % \| +\| 10\.82 \| NY\/T 2542-2014/);
+  assert.match(value("Results"), /pH \| +\| +\| 5\.62 \| NY\/T 1973-2021/);
+  assert.match(value("Results"), /As\* \| mg\/kg \| +\| ND \| NY\/T 1978-2022 Clause 5\.4 \| 0\.1/);
+  assert.match(value("Remarks"), /ND = Not detected/);
+  assert.match(value("Remarks"), /\*The test was carried out by an external laboratory/);
+});
+
+test("a wrapped test method stays on its row", () => {
+  const parsed = parseSupplierDocument("coa", `
+COMMODITY: MAGNESIUM NITRATE HEXAHYDRATE PRILL
+No Test Item Unit Test Method MDL Result
+1 Total Nitrogen % NY/T 2542-2014 / 10.82
+4 Solubility at 20C g/l In house method / 2847
+NY/T 1978-2022
+5 As* mg/kg 0.1 ND
+Clause 5.4
+`);
+  const results = parsed.fields.find((field) => field.label === "Results")?.value ?? "";
+  assert.match(results, /Total Nitrogen \| % \| +\| 10\.82 \| NY\/T 2542-2014/);
+  assert.match(results, /Solubility at 20C \| g\/l \| +\| 2847 \| In house method/);
+  assert.match(results, /As\* \| mg\/kg \| +\| ND \| NY\/T 1978-2022 Clause 5\.4 \| 0\.1/);
+});
+
 test("the commodity on the copy is the product on the trade", () => {
   assert.equal(commodityOnTrade("UREA AMMONIUM NITRATE SOLUTION (UAN)", "Potash"), "Potash");
   assert.equal(commodityOnTrade("UREA AMMONIUM NITRATE SOLUTION (UAN)", "Urea ammonium nitrate"), "UREA AMMONIUM NITRATE SOLUTION (UAN)");

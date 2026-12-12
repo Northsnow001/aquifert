@@ -463,7 +463,8 @@ async function structuredCopy(slot: "coa" | "tds", answer: SupplierAnswer, origi
   const { buildStructuredCertificate } = await import("@/lib/trade-execution/certificate-pdf");
   const { CERTIFICATE_PARSER, commodityOnTrade, modelFromFields, parseSupplierDocument, supplierPdfHasImage } = await import("@/lib/trade-execution/certificate-template");
   let next = answer;
-  const useFields = answer.review?.parser === CERTIFICATE_PARSER && (preferFields || answer.review.saved === true);
+  const hasRows = answer.fields.some((field) => (field.label === "Results" || field.label === "Specification") && field.value.trim());
+  const useFields = answer.review?.parsed === true && (answer.review.parser === CERTIFICATE_PARSER ? preferFields || answer.review.saved === true : hasRows);
   if (!useFields) {
     const { extractPdfText } = await import("@/lib/trade-execution/certificate-pdf");
     const text = original?.length ? await extractPdfText(original.slice()) : "";
@@ -473,6 +474,8 @@ async function structuredCopy(slot: "coa" | "tds", answer: SupplierAnswer, origi
       removed.push({ removed: "An image embedded in the supplier document", replacement: "" });
     }
     next = { ...answer, fields: parsed.fields, review: { removed, parsed: true, parser: CERTIFICATE_PARSER } };
+  } else if (answer.review?.parser !== CERTIFICATE_PARSER) {
+    next = { ...next, review: { ...(answer.review ?? { removed: [], parsed: true }), parsed: true, parser: CERTIFICATE_PARSER } };
   }
   if (!useFields) {
     const commodity = commodityOnTrade(next.fields.find((field) => field.label === "Commodity")?.value ?? "", tradeProduct);

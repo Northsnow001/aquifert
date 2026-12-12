@@ -54,11 +54,6 @@ export const TDS_TEMPLATE_FIELDS = [
   "Transport",
 ] as const;
 
-const COA_FOOTER_LINES = [
-  "www.aquifert.com",
-  "LONDON OFFICE",
-  "71-75 Shelton Street London WC2H 9JQ United Kingdom",
-];
 const TDS_FOOTER =
   "Aquifert Limited | 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom | Tel: +44 (0)7401 608015 | mol@aquifert.com | www.aquifert.com | Company No. 14506592";
 
@@ -66,7 +61,7 @@ const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 
 /** Bump when extraction changes, so a stored Aquifert copy is read from the supplier file again. */
-export const CERTIFICATE_PARSER = 5;
+export const CERTIFICATE_PARSER = 6;
 
 /** The commodity on the Aquifert copy is the product on this trade. The uploaded file fills the name only when the trade has none, or when it is the same product written out more fully. */
 export function commodityOnTrade(fromFile: string, fromTrade: string) {
@@ -290,18 +285,57 @@ function looksLikeValue(line: string) {
 
 function looksLikeItem(line: string) {
   const text = normalizeSpecLine(line);
-  if (text.length < 3 || text.length > 60) return false;
+  if (text.length < 2 || text.length > 60) return false;
+  if (/^(no|unit|mdl|result|test item|test method|remark:?)$/i.test(text)) return false;
   if (isIdentityLine(text) || isMetaLine(text) || isHeading(text) || looksLikeValue(text) || rowFromLine(text)) return false;
-  return /[A-Za-z]/.test(text);
+  return /[A-Za-z]/.test(text) && (text.length >= 3 || /^ph$/i.test(text));
+}
+
+function certificateRow(line: string): SpecRow | null {
+  const match = line.match(/^(\d{1,2})\s+(.+?)\s+(%|ppm|mg\/kg|g\/l|g\/cm3|g\/ml|\/)\s+((?:NY\/?T?|GB\/?T?|ISO|ASTM)\s+[\w./-]+(?:\s+Clause\s+[\d.]+)?|In house method)\s+(\/|[\d.]+)\s+(ND|\/|[\d.]+)$/i);
+  if (!match) return null;
+  return {
+    item: cleanItem(match[2] ?? ""),
+    unit: match[3] === "/" ? "" : match[3] ?? "",
+    standard: "",
+    analysis: match[6] === "/" ? "" : match[6] ?? "",
+    method: match[4] ?? "",
+    mdl: match[5] === "/" ? "" : match[5] ?? "",
+  };
+}
+
+/** A method printed above its row, with the clause printed below, belongs to that row. */
+function attachSplitMethods(lines: string[]) {
+  const next: string[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const methodOnly = /^(?:NY\/?T?|GB\/?T?|ISO|ASTM)\s+[\w./-]+$/i.test(line);
+    const row = lines[index + 1] ?? "";
+    const clause = lines[index + 2] ?? "";
+    const split = row.match(/^(\d{1,2}\s+.+?)\s+(\/|[\d.]+)\s+(ND|\/|[\d.]+)$/i);
+    if (methodOnly && split) {
+      const clauseText = /^Clause\s+[\d.]+$/i.test(clause) ? ` ${clause}` : "";
+      next.push(`${split[1]} ${line}${clauseText} ${split[2]} ${split[3]}`.replace(/\s+/g, " "));
+      index += clauseText ? 2 : 1;
+      continue;
+    }
+    next.push(line);
+  }
+  return next;
 }
 
 /** A spec table often arrives as one line per cell, or as a row number followed by its cells. */
 function specRowsFromLines(lines: string[]) {
   const rows: SpecRow[] = [];
-  const prepared = lines.map((line) => withoutCjk(normalizeSpecLine(line))).filter(Boolean);
+  const prepared = attachSplitMethods(lines.map((line) => withoutCjk(normalizeSpecLine(line))).filter(Boolean));
   for (let index = 0; index < prepared.length; index += 1) {
     const line = prepared[index] ?? "";
     if (isHeading(line) || isTableHeader(line)) continue;
+    const shaped = certificateRow(line);
+    if (shaped) {
+      rows.push(shaped);
+      continue;
+    }
     const block = indexedCells(prepared, index);
     if (block) {
       rows.push(block.row);
@@ -329,14 +363,49 @@ function isRowIndex(lines: string[], cursor: number) {
   return /^\d{1,2}$/.test(lines[cursor] ?? "") && looksLikeItem(lines[cursor + 1] ?? "");
 }
 
+function isUnitToken(line: string) {
+  return /^(%|ppm|mg\/kg|g\/l|g\/cm3|g\/ml|\/)$/i.test(line);
+}
+
+function isMethodToken(line: string) {
+  return /^(?:NY\/?T?|GB\/?T?|ISO|ASTM)\b/i.test(line) || /^in house\b/i.test(line);
+}
+
+function isResultToken(line: string) {
+  return /^(?:ND|\/|[\d.]+%?)$/i.test(line);
+}
+
 function indexedCells(lines: string[], start: number): { row: SpecRow; next: number } | null {
   if (!isRowIndex(lines, start)) return null;
   const item = lines[start + 1] ?? "";
   let cursor = start + 2;
   let unit = "";
-  if (/^(%|ppm|mg\/kg|g\/cm3|g\/ml)$/i.test(lines[cursor] ?? "")) {
-    unit = lines[cursor] ?? "";
+  if (isUnitToken(lines[cursor] ?? "") && (isMethodToken(lines[cursor + 1] ?? "") || isUnitToken(lines[cursor] ?? ""))) {
+    unit = (lines[cursor] ?? "") === "/" ? "" : lines[cursor] ?? "";
     cursor += 1;
+  }
+  if (isMethodToken(lines[cursor] ?? "")) {
+    let method = lines[cursor] ?? "";
+    cursor += 1;
+    if (/^clause\b/i.test(lines[cursor] ?? "")) {
+      method = `${method} ${lines[cursor]}`;
+      cursor += 1;
+    }
+    const mdl = lines[cursor] ?? "";
+    const result = lines[cursor + 1] ?? "";
+    if (isResultToken(mdl) && isResultToken(result) && !isRowIndex(lines, cursor)) {
+      return {
+        row: {
+          item: cleanItem(item),
+          unit,
+          standard: "",
+          analysis: result === "/" ? "" : result,
+          method,
+          mdl: mdl === "/" ? "" : mdl,
+        },
+        next: cursor + 2,
+      };
+    }
   }
   const values: string[] = [];
   while (cursor < lines.length && values.length < 2 && looksLikeValue(lines[cursor] ?? "") && !isRowIndex(lines, cursor)) {
@@ -733,7 +802,173 @@ const TDS_FACE: Record<string, string> = {
   Transport: "TRANSPORT",
 };
 
+/** Letter page laid out to the Magnesium Nitrate certificate: Carlito, the same columns, and the same footer. */
+async function renderCoaReplica(model: CertificateModel) {
+  const { PDFDocument, rgb } = await import("pdf-lib");
+  const { readFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const fontkit = (await import("@pdf-lib/fontkit")).default;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  doc.setTitle("Independent Certificate of Analysis");
+  doc.setAuthor("Aquifert Limited");
+  doc.setCreator("Aquifert");
+  doc.setProducer("Aquifert");
+  const root = process.cwd();
+  const read = (parts: string[]) => readFile(join(root, ...parts));
+  const font = await doc.embedFont(await read(["src", "lib", "trade-execution", "fonts", "Carlito-Regular.ttf"]), { features: { liga: false } });
+  const bold = await doc.embedFont(await read(["src", "lib", "trade-execution", "fonts", "Carlito-Bold.ttf"]), { features: { liga: false } });
+  const logo = await doc.embedPng(await read(["public", "brand", "coa-logo.png"]));
+  const footerArt = await doc.embedPng(await read(["public", "brand", "coa-footer.png"]));
+  const pageW = 612;
+  const pageH = 792;
+  const navy = rgb(0.039, 0.184, 0.255);
+  const ink = rgb(0, 0, 0);
+  const link = rgb(0.404, 0.659, 0.569);
+  const grey = rgb(0x73 / 255, 0x73 / 255, 0x73 / 255);
+  const white = rgb(1, 1, 1);
+  const cols = [44, 78, 243, 294, 426, 469, 532];
+  const headers = ["No", "Test Item", "Unit", "Test Method", "MDL", "Result"];
+  type Face = typeof font;
+  const rise = (face: Face, size: number) => {
+    const metrics = (face as unknown as { embedder?: { font?: { ascent?: number; unitsPerEm?: number } } }).embedder?.font;
+    if (metrics?.ascent && metrics.unitsPerEm) return (metrics.ascent / metrics.unitsPerEm) * size;
+    return size * 0.75;
+  };
+  const baseline = (glyphTop: number, size: number, face: Face) => pageH - glyphTop - rise(face, size);
+  const pages: ReturnType<typeof doc.addPage>[] = [];
+  const addPage = () => {
+    const item = doc.addPage([pageW, pageH]);
+    pages.push(item);
+    item.drawImage(footerArt, { x: 0, y: 0, width: pageW, height: 240 });
+    item.drawImage(logo, { x: 162, y: pageH - 92, width: 255, height: 92 });
+    return item;
+  };
+  const textAt = (item: ReturnType<typeof doc.addPage>, value: string, x: number, glyphTop: number, size: number, face: Face, color = ink) => {
+    const safe = pdfSafe(value);
+    if (!safe) return;
+    item.drawText(safe, { x, y: baseline(glyphTop, size, face), size, font: face, color });
+  };
+  const centered = (value: string, face: Face, size: number, left: number, right: number) => {
+    const width = face.widthOfTextAtSize(pdfSafe(value), size);
+    return left + (right - left - width) / 2;
+  };
+  const rule = (item: ReturnType<typeof doc.addPage>, x1: number, x2: number, y1: number, y2: number) => {
+    item.drawLine({ start: { x: x1, y: pageH - y1 }, end: { x: x2, y: pageH - y2 }, thickness: 0.6, color: ink });
+  };
+  const banner = (item: ReturnType<typeof doc.addPage>) => {
+    item.drawRectangle({ x: 49, y: pageH - 146, width: 480, height: 24, color: navy });
+    const title = "Independent Certificate of Analysis";
+    textAt(item, title, centered(title, bold, 20, 49, 529), 126, 20, bold, white);
+  };
+  const methodLines = (method: string) => {
+    const text = pdfSafe(method).trim();
+    if (!text) return ["/"];
+    const clause = text.match(/^(.*)\s+(Clause\s+.+)$/i);
+    if (clause) return [clause[1], clause[2]];
+    if (font.widthOfTextAtSize(text, 14) <= 124) return [text];
+    return wrap(text, font, 14, 124);
+  };
+  const records = model.rows.map((row, index) => {
+    const lines = [
+      [String(index + 1)],
+      [pdfSafe(row.item) || ""],
+      [pdfSafe(row.unit) || "/"],
+      methodLines(row.method),
+      [pdfSafe(row.mdl) || "/"],
+      [pdfSafe(row.analysis || row.standard) || ""],
+    ];
+    const depth = Math.max(...lines.map((line) => line.length), 1);
+    return { lines, height: depth === 1 ? 19 : 19 + (depth - 1) * 16.5 };
+  });
+  let page = addPage();
+  banner(page);
+  const facts: [string, string][] = [
+    ["COMMODITY", model.commodity],
+    ["Report Number", model.meta.find((item) => item.label === "Report Number")?.value ?? ""],
+    ["Testing Completed", model.meta.find((item) => item.label === "Testing Completed")?.value ?? ""],
+    ["Issue Date", model.meta.find((item) => item.label === "Issue Date")?.value ?? ""],
+  ];
+  facts.forEach(([label, value], index) => {
+    const glyphTop = 164 + index * 19.5;
+    const tag = `${label}: `;
+    textAt(page, tag, 50, glyphTop, 16, bold);
+    textAt(page, value, 50 + bold.widthOfTextAtSize(tag, 16), glyphTop, 16, font);
+  });
+  let cursor = 0;
+  let tableTop = 272;
+  const paintRows = (from: number, top: number) => {
+    const bands = [top, top + 19];
+    let rowTop = top + 19;
+    let index = from;
+    page.drawRectangle({ x: 44, y: pageH - (top + 19), width: 488, height: 19, color: navy });
+    headers.forEach((label, cellIndex) => {
+      const left = cols[cellIndex] ?? 0;
+      const right = cols[cellIndex + 1] ?? left;
+      textAt(page, label, centered(label, bold, 14, left, right), top + 4, 14, bold, white);
+    });
+    while (index < records.length) {
+      const record = records[index];
+      if (!record || rowTop + record.height > 640) break;
+      record.lines.forEach((cell, cellIndex) => {
+        const left = cols[cellIndex] ?? 0;
+        const right = cols[cellIndex + 1] ?? left;
+        const face = cellIndex === 0 ? bold : font;
+        const offset = cell.length > 1 ? 4 : 4 + ((record.lines.reduce((max, item) => Math.max(max, item.length), 1) - 1) * 16.5) / 2;
+        cell.forEach((line, lineIndex) => {
+          textAt(page, line, centered(line, face, 14, left, right), rowTop + offset + lineIndex * 16.5, 14, face);
+        });
+      });
+      rowTop += record.height;
+      bands.push(rowTop);
+      index += 1;
+    }
+    for (const band of bands) rule(page, 44, 532, band, band);
+    rule(page, 44, 44, top, rowTop);
+    rule(page, 532, 532, top, rowTop);
+    for (let edge = 1; edge < cols.length - 1; edge += 1) rule(page, cols[edge] ?? 0, cols[edge] ?? 0, top, rowTop);
+    return { index, bottom: rowTop };
+  };
+  let first = true;
+  while (cursor < records.length || first) {
+    if (!first) {
+      page = addPage();
+      banner(page);
+      tableTop = 168;
+    }
+    const previous = cursor;
+    const painted = paintRows(cursor, tableTop);
+    cursor = painted.index;
+    if (first && model.remarks.trim()) {
+      let glyphTop = painted.bottom + 4;
+      textAt(page, "Remark:", 50, glyphTop, 16, bold);
+      for (const line of model.remarks.split(/\n/).map((item) => item.trim()).filter(Boolean)) {
+        const size = /^ND = Not detected$/i.test(line) ? 16 : 11;
+        glyphTop += size === 16 ? 19 : 16;
+        textAt(page, line, 50, glyphTop, size, bold);
+      }
+    }
+    if (cursor >= records.length || cursor === previous) break;
+    first = false;
+  }
+  for (const item of pages) {
+    const site = "www.aquifert.com";
+    textAt(item, site, 49, 685, 12, bold, link);
+    item.drawLine({
+      start: { x: 49, y: pageH - 697 },
+      end: { x: 49 + bold.widthOfTextAtSize(site, 12), y: pageH - 697 },
+      thickness: 1,
+      color: link,
+    });
+    textAt(item, "LONDON OFFICE", 49, 714.2, 9, font, grey);
+    textAt(item, "71-75 Shelton Street  London", 49, 727.8, 9, font, grey);
+    textAt(item, "WC2H 9JQ  United Kingdom", 49, 741.2, 9, font, grey);
+  }
+  return doc.save();
+}
+
 export async function renderCertificatePdf(model: CertificateModel, logo?: Uint8Array) {
+  if (model.kind === "coa") return renderCoaReplica(model);
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const NAVY = rgb(9 / 255, 46 / 255, 65 / 255);
   const GREEN = rgb(14 / 255, 91 / 255, 69 / 255);
@@ -780,18 +1015,6 @@ export async function renderCertificatePdf(model: CertificateModel, logo?: Uint8
       page.drawText(line, { x: left, y, size: options.size, font: face, color: options.color ?? INK });
       y -= options.size + 4;
     }
-  };
-  const pair = (label: string, value: string, valueFace: typeof font = font) => {
-    const size = 9;
-    const tag = `${label}:`;
-    const tagWidth = bold.widthOfTextAtSize(`${tag} `, size);
-    const lines = wrap(value, valueFace, size, Math.max(80, width - tagWidth));
-    lines.forEach((line, index) => {
-      room(size + 4);
-      if (index === 0) page.drawText(tag, { x: left, y, size, font: bold, color: INK });
-      if (line) page.drawText(line, { x: left + tagWidth, y, size, font: valueFace, color: INK });
-      y -= size + 4;
-    });
   };
   const blockLines = (text: string, face: typeof font, size: number, max: number) =>
     text.split(/\n/).flatMap((part) => wrap(part, face, size, max)).filter(Boolean);
@@ -897,42 +1120,12 @@ export async function renderCertificatePdf(model: CertificateModel, logo?: Uint8
       y -= 8;
       grid(after);
     }
-  } else {
-    banner("Independent Certificate of Analysis", NAVY);
-    pair("COMMODITY", model.commodity, bold);
-    for (const item of model.meta) pair(item.label, item.value);
-    y -= 8;
-    table(
-      ["No", "Test Item", "Unit", "Test Method", "MDL", "Result"],
-      [0.08, 0.26, 0.12, 0.24, 0.12, 0.18],
-      model.rows.map((row, index) => [String(index + 1), row.item, row.unit, row.method, row.mdl, row.analysis || row.standard]),
-      NAVY,
-    );
-    if (model.remarks.trim()) {
-      y -= 10;
-      room(14);
-      page.drawText("Remark:", { x: left, y, size: 9, font: bold, color: INK });
-      y -= 14;
-      for (const line of model.remarks.split(/\n/).map((item) => item.trim()).filter(Boolean)) paint(line, { size: 8 });
-    }
   }
 
-  const foot = model.kind === "tds"
-    ? ["Aquifert Limited | 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom", "Tel: +44 (0)7401 608015 | mol@aquifert.com | www.aquifert.com | Company No. 14506592"]
-    : COA_FOOTER_LINES;
+  const foot = ["Aquifert Limited | 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom", "Tel: +44 (0)7401 608015 | mol@aquifert.com | www.aquifert.com | Company No. 14506592"];
   for (const item of pages) {
-    if (model.kind === "coa") {
-      item.drawSvgPath("M 0 0 L 92 0 L 92 -70 Z", { x: PAGE_W - 92, y: 0, color: rgb(0.55, 0.78, 0.48) });
-      item.drawSvgPath("M 0 0 L 54 0 L 54 -40 Z", { x: PAGE_W - 54, y: 0, color: rgb(0.18, 0.55, 0.32) });
-    }
     foot.forEach((line, index) => {
-      item.drawText(line, {
-        x: left,
-        y: model.kind === "tds" ? 36 - index * 10 : 46 - index * 11,
-        size: model.kind === "tds" ? 7 : 8,
-        font: index === 0 && model.kind === "coa" ? bold : font,
-        color: index === 0 && model.kind === "coa" ? GREEN : MUTED,
-      });
+      item.drawText(line, { x: left, y: 36 - index * 10, size: 7, font, color: MUTED });
     });
   }
   return doc.save();
