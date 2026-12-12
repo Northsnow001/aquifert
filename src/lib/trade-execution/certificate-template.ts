@@ -61,7 +61,7 @@ const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 
 /** Bump when extraction changes, so a stored Aquifert copy is read from the supplier file again. */
-export const CERTIFICATE_PARSER = 6;
+export const CERTIFICATE_PARSER = 7;
 
 /** The commodity on the Aquifert copy is the product on this trade. The uploaded file fills the name only when the trade has none, or when it is the same product written out more fully. */
 export function commodityOnTrade(fromFile: string, fromTrade: string) {
@@ -84,14 +84,10 @@ const pdfSafe = (value: string) =>
     .replace(/℃/g, " C")
     .replace(/°/g, " ")
     .replace(/[μµ]/g, "u")
-    .replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (digit) => String("₀₁₂₃₄₅₆₇₈₉".indexOf(digit)))
-    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (digit) => String("⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(digit)))
-    .replace(/[–—]/g, "-")
-    .replace(/·/g, ".")
     .replace(/•/g, " | ")
     .replace(/[“”]/g, "\"")
     .replace(/[‘’]/g, "'")
-    .replace(/[^\n\r\t\x20-\x7E]/g, "")
+    .replace(/[^\n\r\t\x20-\x7E₀₁₂₃₄₅₆₇₈₉·–]/g, "")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 
@@ -699,6 +695,79 @@ export function templateCoverage(kind: "coa" | "tds", fields: { label: string; v
   return rows;
 }
 
+const TDS_STACK: Record<string, string> = {
+  commodity: "Commodity",
+  origin: "Origin",
+  formula: "Formula",
+  "molecular weight": "Molecular weight",
+  "hs code": "HS code",
+  "cas no": "CAS number",
+  "cas no.": "CAS number",
+  properties: "Properties",
+  application: "Application",
+  packing: "Packing",
+  storage: "Storage",
+};
+
+function tdsSpecLine(line: string): SpecRow | null {
+  const text = normalizeSpecLine(line);
+  const withUnit = text.match(/^(.+?)\s+(%|ppm|mg\/kg|g\/l|g\/cm3|g\/ml)\s+(.+)$/i);
+  if (withUnit && (withUnit[1]?.length ?? 0) <= 60 && !/^inspection items$/i.test(withUnit[1] ?? "")) {
+    return { item: cleanItem(withUnit[1] ?? ""), unit: withUnit[2] ?? "", standard: (withUnit[3] ?? "").trim(), analysis: "", method: "", mdl: "" };
+  }
+  const ranged = text.match(/^(.+?)\s+([\d.]+\s*[\-–]\s*[\d.]+)\s+([\d.]+)$/i);
+  if (ranged && (ranged[1]?.length ?? 0) <= 40) {
+    return { item: cleanItem(ranged[1] ?? ""), unit: (ranged[2] ?? "").replace(/\s+/g, " "), standard: ranged[3] ?? "", analysis: "", method: "", mdl: "" };
+  }
+  return null;
+}
+
+/** Reads a TDS whose labels sit beside, or just above, their values. */
+function readTdsSheet(lines: string[]) {
+  const fields: Record<string, string> = {};
+  const rows: SpecRow[] = [];
+  let spec = false;
+  let current = "";
+  let pending: string[] = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || /^technical data sheet$/i.test(line)) continue;
+    if (/^specification$/i.test(line)) {
+      spec = true;
+      current = "";
+      continue;
+    }
+    if (/^(inspection items|unit|standard)$/i.test(line)) continue;
+    if (!spec) {
+      const match = line.match(/^(commodity|origin|formula|molecular weight|hs code|cas no\.?|properties|application|packing|storage)(?:\s+|$)(.*)$/i);
+      if (match) {
+        const key = (match[1] ?? "").toLowerCase().replace(/\.$/, "");
+        current = TDS_STACK[key] || TDS_STACK[`${key}.`] || "";
+        const rest = (match[2] ?? "").trim();
+        if (current && rest) fields[current] = rest;
+        continue;
+      }
+      if (current && !/^[A-Z0-9 .()\-]{8,}$/.test(line)) {
+        fields[current] = `${fields[current] ?? ""} ${line}`.replace(/\s+/g, " ").trim();
+      }
+      continue;
+    }
+    const row = tdsSpecLine(line);
+    if (row) {
+      pending = [];
+      rows.push(row);
+      continue;
+    }
+    pending.push(normalizeSpecLine(line));
+    if (pending.length < 3) continue;
+    const [item, unit, standard] = pending;
+    pending = [];
+    if (!item || !standard || /^(inspection items|unit|standard)$/i.test(item)) continue;
+    rows.push({ item: cleanItem(item), unit: unit ?? "", standard, analysis: "", method: "", mdl: "" });
+  }
+  return { fields, rows };
+}
+
 export function parseSupplierDocument(kind: "coa" | "tds", source: string, options?: { supplierName?: string }) {
   const supplierName = options?.supplierName?.trim() ?? "";
   const text = source.replace(/\r/g, "");
@@ -730,21 +799,23 @@ export function parseSupplierDocument(kind: "coa" | "tds", source: string, optio
     return found ? `${label}: ${found}` : "";
   }).filter(Boolean).join("\n");
 
+  const sheet = kind === "tds" ? readTdsSheet(lines) : { fields: {}, rows: [] as SpecRow[] };
+  const sheetRows = sheet.rows.length ? sheet.rows : unique;
   const values: Record<string, string> = kind === "tds"
     ? {
-        Commodity: commodity,
-        Origin: pick(text, /^origin\s*[:：]\s*(.+)/im),
-        Formula: pick(text, /(?:chemical\s*)?formula\s*[:：]\s*(.+)/i).replace(/([A-Za-z])\s+(?=\d)/g, "$1"),
-        "Molecular weight": pick(text, /molecular weight\s*[:：]\s*([\d.]+)/i),
-        "HS code": pick(text, /HS(?:\s*code)?\s*[:：]\s*([0-9.]{4,})/i),
-        "CAS number": pick(text, /CAS(?:\s*(?:number|no\.?))?\s*[:：]\s*([0-9]{2,}-[0-9-]+)/i),
+        Commodity: sheet.fields.Commodity || commodity,
+        Origin: pick(text, /^origin\s*[:：]\s*(.+)/im) || sheet.fields.Origin || "",
+        Formula: (pick(text, /(?:chemical\s*)?formula\s*[:：]\s*(.+)/i) || sheet.fields.Formula || "").replace(/([A-Za-z])\s+(?=\d)/g, "$1"),
+        "Molecular weight": pick(text, /molecular weight\s*[:：]\s*([\d.]+)/i) || sheet.fields["Molecular weight"] || "",
+        "HS code": pick(text, /HS(?:\s*code)?\s*[:：]\s*([0-9.]{4,})/i) || sheet.fields["HS code"] || "",
+        "CAS number": pick(text, /CAS(?:\s*(?:number|no\.?))?\s*[:：]\s*([0-9]{2,}-[0-9-]+)/i) || sheet.fields["CAS number"] || "",
         "EC number": pick(text, /EC(?:\s*(?:number|no\.?))?\s*[:：]\s*([0-9][0-9-]{4,})/i),
         "Shelf life": pick(text, /shelf\s*life\s*[:：]\s*(.+)/i),
-        Properties: pick(text, /description\s*[:：]\s*(.+)/i) || unique.find((row) => /^appearance$/i.test(row.item))?.standard || "",
-        Application: pick(text, /application\s*[:：]\s*(.+)/i) || paragraphAfter(lines, "Description"),
-        Packing: pick(text, /^(?!approved\s)packing\s*[:：]\s*(.+)/im) || pick(text, /approved packing\s*[:：]\s*(.+)/i),
-        Storage: pick(text, /storage\s*[:：]\s*(.+)/i),
-        Specification: rowsToText(unique, "tds"),
+        Properties: pick(text, /description\s*[:：]\s*(.+)/i) || sheet.fields.Properties || unique.find((row) => /^appearance$/i.test(row.item))?.standard || "",
+        Application: pick(text, /application\s*[:：]\s*(.+)/i) || sheet.fields.Application || paragraphAfter(lines, "Description"),
+        Packing: pick(text, /^(?!approved\s)packing\s*[:：]\s*(.+)/im) || sheet.fields.Packing || pick(text, /approved packing\s*[:：]\s*(.+)/i),
+        Storage: pick(text, /storage\s*[:：]\s*(.+)/i) || sheet.fields.Storage || "",
+        Specification: rowsToText(sheetRows, "tds"),
         Physical: rowsToText(physical, "tds"),
         Standards: pick(text, /standards?(?:\s*(?:&|and)\s*directive references)?\s*[:：]\s*(.+)/i),
         Labelling: pick(text, /labell?ing\s*[:：]\s*(.+)/i),
@@ -967,166 +1038,173 @@ async function renderCoaReplica(model: CertificateModel) {
   return doc.save();
 }
 
-export async function renderCertificatePdf(model: CertificateModel, logo?: Uint8Array) {
-  if (model.kind === "coa") return renderCoaReplica(model);
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const NAVY = rgb(9 / 255, 46 / 255, 65 / 255);
-  const GREEN = rgb(14 / 255, 91 / 255, 69 / 255);
-  const INK = rgb(0.1, 0.12, 0.14);
-  const RULE = rgb(0.75, 0.78, 0.8);
-  const WHITE = rgb(1, 1, 1);
-  const MUTED = rgb(0.28, 0.33, 0.36);
+/** A4 sheet laid out to the Magnesium Nitrate technical data sheet. */
+async function renderTdsReplica(model: CertificateModel) {
+  const { PDFDocument, rgb } = await import("pdf-lib");
+  const { readFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const fontkit = (await import("@pdf-lib/fontkit")).default;
   const doc = await PDFDocument.create();
-  doc.setTitle(model.kind === "tds" ? "Technical Data Sheet" : "Independent Certificate of Analysis");
+  doc.registerFontkit(fontkit);
+  doc.setTitle("Technical Data Sheet");
   doc.setAuthor("Aquifert Limited");
   doc.setCreator("Aquifert");
   doc.setProducer("Aquifert");
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mark = logo ? await doc.embedPng(logo).catch(() => null) : null;
+  const root = process.cwd();
+  const read = (parts: string[]) => readFile(join(root, ...parts));
+  const font = await doc.embedFont(await read(["src", "lib", "trade-execution", "fonts", "Arimo-Regular.ttf"]), { subset: false, features: { liga: false } });
+  const bold = await doc.embedFont(await read(["src", "lib", "trade-execution", "fonts", "Arimo-Bold.ttf"]), { subset: false, features: { liga: false } });
+  const logo = await doc.embedPng(await read(["public", "brand", "tds-logo.png"]));
+  const pageW = 595.3;
+  const pageH = 841.89;
+  const navy = rgb(0.1216, 0.2314, 0.3529);
+  const green = rgb(0.4, 0.6824, 0.5725);
+  const blue = rgb(0x0d / 255, 0x73 / 255, 0xb1 / 255);
+  const ink = rgb(0, 0, 0);
+  const body = rgb(0x1a / 255, 0x1a / 255, 0x1a / 255);
+  const grey = rgb(0x55 / 255, 0x55 / 255, 0x55 / 255);
+  const pale = rgb(0.9333, 0.9647, 0.949);
+  const hair = rgb(0.749, 0.851, 0.8);
+  const white = rgb(1, 1, 1);
+  const left = 56.7;
+  const right = 538.6;
+  const valueX = 192.8;
+  type Face = typeof font;
+  const rise = (face: Face, size: number) => {
+    const metrics = (face as unknown as { embedder?: { font?: { ascent?: number; unitsPerEm?: number } } }).embedder?.font;
+    if (metrics?.ascent && metrics.unitsPerEm) return (metrics.ascent / metrics.unitsPerEm) * size;
+    return size * 0.9;
+  };
+  const shown = (value: string) => pdfSafe(value).replace(/>=/g, "≥").replace(/<=/g, "≤");
   const pages: ReturnType<typeof doc.addPage>[] = [];
-  let page = doc.addPage([PAGE_W, PAGE_H]);
-  pages.push(page);
-  let y = PAGE_H - 32;
-  const left = 36;
-  const width = PAGE_W - 72;
-  const floor = 78;
-
-  const fresh = () => {
-    page = doc.addPage([PAGE_W, PAGE_H]);
-    pages.push(page);
-    y = PAGE_H - 36;
+  const addPage = () => {
+    const item = doc.addPage([pageW, pageH]);
+    pages.push(item);
+    item.drawImage(logo, { x: 56.7, y: pageH - 84, width: 150, height: 39 });
+    item.drawRectangle({ x: 56.7, y: pageH - 116.7, width: 481.8, height: 20.7, color: navy });
+    item.drawRectangle({ x: 56.7, y: pageH - 130.5, width: 481.8, height: 13.8, color: green });
+    const title = "TECHNICAL DATA SHEET";
+    const titleSize = 18;
+    const titleWidth = bold.widthOfTextAtSize(title, titleSize);
+    item.drawText(title, { x: 56.7 + (481.8 - titleWidth) / 2, y: pageH - 96.6 - rise(bold, titleSize), size: titleSize, font: bold, color: white });
+    const product = shown(model.commodity).toUpperCase();
+    let productSize = 12;
+    while (productSize > 8 && bold.widthOfTextAtSize(product, productSize) > 460) productSize -= 0.5;
+    const productWidth = bold.widthOfTextAtSize(product, productSize);
+    if (product) item.drawText(product, { x: 56.7 + (481.8 - productWidth) / 2, y: pageH - 117.1 - rise(bold, productSize), size: productSize, font: bold, color: white });
+    return item;
   };
-  const room = (height: number) => {
-    if (y - height < floor) fresh();
+  const textAt = (item: ReturnType<typeof doc.addPage>, value: string, x: number, glyphTop: number, size: number, face: Face, color = ink, raw = false) => {
+    const safe = raw ? value : shown(value);
+    if (!safe) return;
+    item.drawText(safe, { x, y: pageH - glyphTop - rise(face, size), size, font: face, color });
   };
-  const banner = (text: string, color: ReturnType<typeof rgb>) => {
-    room(26);
-    page.drawRectangle({ x: left, y: y - 22, width, height: 22, color });
-    const size = 11;
-    const textWidth = bold.widthOfTextAtSize(text, size);
-    page.drawText(text, { x: left + Math.max(8, (width - textWidth) / 2), y: y - 15, size, font: bold, color: WHITE });
-    y -= 32;
-  };
-  const paint = (text: string, options: { size: number; face?: typeof font; color?: ReturnType<typeof rgb> }) => {
-    const face = options.face ?? font;
-    for (const line of wrap(text, face, options.size, width)) {
-      room(options.size + 4);
-      page.drawText(line, { x: left, y, size: options.size, font: face, color: options.color ?? INK });
-      y -= options.size + 4;
+  let page = addPage();
+  let glyphTop = 150.3;
+  const facts = model.meta.filter((item) => !["Standards", "Labelling", "Safety", "Transport"].includes(item.label));
+  const paintFact = (label: string, value: string) => {
+    const lines = wrap(shown(value), font, 9.5, right - valueX);
+    const ruleAt = glyphTop + 14.4 + Math.max(0, lines.length - 1) * 10.9;
+    if (ruleAt > 760) {
+      page = addPage();
+      glyphTop = 150.3;
+      return paintFact(label, value);
     }
+    textAt(page, label, left, glyphTop, 9, bold, blue);
+    lines.forEach((line, index) => textAt(page, line, valueX, glyphTop + index * 10.9, 9.5, font));
+    page.drawLine({ start: { x: left, y: pageH - ruleAt }, end: { x: right, y: pageH - ruleAt }, thickness: 0.5, color: hair });
+    glyphTop = ruleAt + 4;
   };
-  const blockLines = (text: string, face: typeof font, size: number, max: number) =>
-    text.split(/\n/).flatMap((part) => wrap(part, face, size, max)).filter(Boolean);
-  const grid = (rows: { label: string; value: string }[]) => {
-    const labelWidth = 150;
-    for (const item of rows) {
-      const face = TDS_FACE[item.label] || item.label.toUpperCase();
-      const lines = blockLines(item.value, font, 9, width - labelWidth - 8);
-      const height = Math.max(lines.length, 1) * 12 + 8;
-      room(height);
-      const top = y;
-      page.drawRectangle({ x: left, y: top - height, width, height, borderColor: RULE, borderWidth: 0.4, color: WHITE });
-      page.drawText(face, { x: left + 6, y: top - 14, size: 8, font: bold, color: NAVY });
-      lines.forEach((line, index) => {
-        page.drawText(line, { x: left + labelWidth, y: top - 14 - index * 12, size: 9, font, color: INK });
+  for (const fact of facts) paintFact(TDS_FACE[fact.label] || fact.label.toUpperCase(), fact.value);
+  glyphTop += 16.5;
+  textAt(page, "SPECIFICATION", left, glyphTop, 11, bold, blue);
+  let tableTop = glyphTop + 19.4;
+  const cols = [57, 288.8, 388.8, 538.8];
+  const records = model.rows.map((row) => [row.item, row.unit, row.standard || row.analysis]);
+  const paintTable = (rows: string[][], top: number) => {
+    const height = 20.4;
+    let cursor = top;
+    const drawHeader = () => {
+      page.drawRectangle({ x: cols[0], y: pageH - (cursor + height), width: cols[3] - cols[0], height, color: green });
+      const headers = ["Inspection Items", "Unit", "Standard"];
+      headers.forEach((label, index) => {
+        const x0 = cols[index] ?? 0;
+        const x1 = cols[index + 1] ?? x0;
+        const x = index === 0 ? x0 + 7.1 : x0 + ((x1 - x0) - bold.widthOfTextAtSize(label, 9.5)) / 2;
+        textAt(page, label, x, cursor + 5.3, 9.5, bold, white);
       });
-      y = top - height;
-    }
-  };
-  const table = (columns: string[], weights: number[], records: string[][], header: ReturnType<typeof rgb>) => {
-    const colW = weights.map((weight) => width * weight);
-    const paintHeader = () => {
-      room(20);
-      const top = y;
-      const height = 18;
-      page.drawRectangle({ x: left, y: top - height, width, height, color: header });
-      let x = left;
-      columns.forEach((column, index) => {
-        page.drawText(column, { x: x + 4, y: top - 13, size: 8, font: bold, color: WHITE });
-        x += colW[index] ?? 0;
-      });
-      y = top - height;
+      cursor += height;
     };
-    paintHeader();
-    if (!records.length) {
-      paint("No analytical rows were read from the supplier document.", { size: 9 });
-      return;
-    }
-    records.forEach((record) => {
-      const wrapped = record.map((cell, index) => blockLines(cell, font, 8, Math.max(16, (colW[index] ?? 40) - 8)));
-      const lines = Math.max(...wrapped.map((item) => Math.max(item.length, 1)), 1);
-      const height = lines * 11 + 8;
-      if (y - height < floor) {
-        fresh();
-        paintHeader();
+    drawHeader();
+    let index = 0;
+    while (index < rows.length) {
+      if (cursor + height > 770) break;
+      const stripe = index % 2 === 0 ? white : pale;
+      for (let cell = 0; cell < 3; cell += 1) {
+        const x0 = cols[cell] ?? 0;
+        const x1 = cols[cell + 1] ?? x0;
+        page.drawRectangle({ x: x0, y: pageH - (cursor + height), width: x1 - x0, height, color: stripe });
       }
-      const top = y;
-      let x = left;
-      wrapped.forEach((item, index) => {
-        const cell = item.length ? item : [""];
-        page.drawRectangle({
-          x,
-          y: top - height,
-          width: colW[index] ?? 0,
-          height,
-          borderColor: RULE,
-          borderWidth: 0.4,
-          color: WHITE,
-        });
-        cell.forEach((line, lineIndex) => {
-          if (line) page.drawText(line, { x: x + 4, y: top - 12 - lineIndex * 11, size: 8, font, color: INK });
-        });
-        x += colW[index] ?? 0;
+      const record = rows[index] ?? [];
+      record.forEach((cell, cellIndex) => {
+        const x0 = cols[cellIndex] ?? 0;
+        const x1 = cols[cellIndex + 1] ?? x0;
+        const text = shown(cell);
+        const x = cellIndex === 0 ? x0 + 7.1 : x0 + ((x1 - x0) - font.widthOfTextAtSize(text, 9.5)) / 2;
+        textAt(page, text, x, cursor + 5.3, 9.5, font, body);
       });
-      y = top - height;
-    });
+      cursor += height;
+      index += 1;
+    }
+    const bottom = cursor;
+    page.drawLine({ start: { x: cols[0], y: pageH - top }, end: { x: cols[3], y: pageH - top }, thickness: 0.5, color: hair });
+    page.drawLine({ start: { x: cols[0], y: pageH - bottom }, end: { x: cols[3], y: pageH - bottom }, thickness: 0.5, color: hair });
+    for (const edge of cols) page.drawLine({ start: { x: edge, y: pageH - top }, end: { x: edge, y: pageH - bottom }, thickness: 0.5, color: hair });
+    let band = top + height;
+    for (let row = 0; row < index; row += 1) {
+      page.drawLine({ start: { x: cols[0], y: pageH - band }, end: { x: cols[3], y: pageH - band }, thickness: 0.5, color: hair });
+      band += height;
+    }
+    return { index, bottom };
   };
-
-  if (mark) {
-    const height = 34;
-    const markWidth = Math.min(120, (mark.width / mark.height) * height);
-    page.drawImage(mark, { x: (PAGE_W - markWidth) / 2, y: y - height, width: markWidth, height });
-    y -= height + 10;
-  }
-
-  if (model.kind === "tds") {
-    banner("TECHNICAL DATA SHEET", NAVY);
-    if (model.commodity) banner(pdfSafe(model.commodity).slice(0, 70), GREEN);
-    const tail = new Set(["Standards", "Labelling", "Safety", "Transport"]);
-    grid(model.meta.filter((item) => !tail.has(item.label)));
-    y -= 10;
-    paint("SPECIFICATION", { size: 10, face: bold, color: NAVY });
-    y -= 4;
-    table(
-      ["Inspection Items", "Unit", "Standard"],
-      [0.46, 0.16, 0.38],
-      model.rows.map((row) => [row.item, row.unit, row.standard || row.analysis]),
-      GREEN,
-    );
-    if (model.physical.length) {
-      y -= 8;
-      paint("PHYSICAL ANALYSIS", { size: 10, face: bold, color: NAVY });
-      y -= 4;
-      table(
-        ["Inspection Items", "Unit", "Standard"],
-        [0.46, 0.16, 0.38],
-        model.physical.map((row) => [row.item, row.unit, row.standard || row.analysis]),
-        GREEN,
-      );
+  let remaining = records;
+  let firstTable = true;
+  while (remaining.length || firstTable) {
+    if (!firstTable) {
+      page = addPage();
+      tableTop = 150.3;
     }
-    const after = model.meta.filter((item) => tail.has(item.label));
-    if (after.length) {
-      y -= 8;
-      grid(after);
-    }
+    const painted = paintTable(remaining, tableTop);
+    remaining = remaining.slice(painted.index);
+    glyphTop = painted.bottom + 16;
+    firstTable = false;
+    if (!remaining.length) break;
   }
-
-  const foot = ["Aquifert Limited | 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom", "Tel: +44 (0)7401 608015 | mol@aquifert.com | www.aquifert.com | Company No. 14506592"];
+  const tail = model.meta.filter((item) => ["Standards", "Labelling", "Safety", "Transport"].includes(item.label));
+  for (const fact of tail) paintFact(TDS_FACE[fact.label] || fact.label.toUpperCase(), fact.value);
+  if (model.physical.length) {
+    glyphTop += 8;
+    textAt(page, "PHYSICAL ANALYSIS", left, glyphTop, 11, bold, blue);
+    paintTable(model.physical.map((row) => [row.item, row.unit, row.standard || row.analysis]), glyphTop + 19.4);
+  }
+  const address = "  |  71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom";
+  const phone = "Tel: +44 (0)7401 608015  |  mol@aquifert.com  |  www.aquifert.com  |  Company No. 14506592";
   for (const item of pages) {
-    foot.forEach((line, index) => {
-      item.drawText(line, { x: left, y: 36 - index * 10, size: 7, font, color: MUTED });
-    });
+    item.drawLine({ start: { x: 56.7, y: pageH - 789.4 }, end: { x: 538.5, y: pageH - 789.4 }, thickness: 1, color: green });
+    const name = "Aquifert Limited";
+    const lineWidth = bold.widthOfTextAtSize(name, 8.5) + font.widthOfTextAtSize(address, 8);
+    let x = 56.7 + (481.8 - lineWidth) / 2;
+    textAt(item, name, x, 796.2, 8.5, bold, blue, true);
+    x += bold.widthOfTextAtSize(name, 8.5);
+    textAt(item, address, x, 796.7, 8, font, grey, true);
+    const phoneWidth = font.widthOfTextAtSize(phone, 8);
+    textAt(item, phone, 56.7 + (481.8 - phoneWidth) / 2, 808, 8, font, grey, true);
   }
   return doc.save();
+}
+
+export async function renderCertificatePdf(model: CertificateModel, logo?: Uint8Array) {
+  void logo;
+  if (model.kind === "coa") return renderCoaReplica(model);
+  return renderTdsReplica(model);
 }

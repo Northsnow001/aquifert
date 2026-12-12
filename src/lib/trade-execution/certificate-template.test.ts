@@ -225,6 +225,44 @@ test("a supplier COA is rewritten into the Aquifert sections", () => {
   assert.equal(coverage.find((row) => row.label === "Certification wording"), undefined);
 });
 
+test("a Magnesium Nitrate TDS keeps the sheet fields and the specification", () => {
+  const parsed = parseSupplierDocument("tds", `
+TECHNICAL DATA SHEET
+MAGNESIUM NITRATE HEXAHYDRATE
+COMMODITY Magnesium Nitrate Hexahydrate
+ORIGIN China
+FORMULA Mg(NO₃)₂·6H₂O
+MOLECULAR WEIGHT 256.41
+HS CODE 2834.29
+CAS NO. 13446-18-9
+PROPERTIES Monoclinic crystals. Easily soluble in water, liquid ammonia and alcohol. Liquefies
+in air; burns and explodes when mixed with organics.
+APPLICATION Used as a dehydrating agent in making nitrates, in incineration and in chemical
+experimentation.
+PACKING In 25 / 50 / 500 / 1000 kg PP/PE bags, or on customer request.
+STORAGE In a cool and dry warehouse. The package must be kept sealed and protected
+from moisture.
+SPECIFICATION
+Purity % >= 98.0
+Nitrogen (N) % >= 10.7
+pH 4.0 – 7.0 6.0
+`);
+  const value = (label: string) => parsed.fields.find((field) => field.label === label)?.value ?? "";
+  assert.equal(value("Commodity"), "Magnesium Nitrate Hexahydrate");
+  assert.equal(value("Origin"), "China");
+  assert.match(value("Formula"), /Mg\(NO/);
+  assert.equal(value("Molecular weight"), "256.41");
+  assert.equal(value("HS code"), "2834.29");
+  assert.equal(value("CAS number"), "13446-18-9");
+  assert.match(value("Properties"), /Monoclinic crystals/);
+  assert.match(value("Properties"), /mixed with organics/);
+  assert.match(value("Application"), /experimentation/);
+  assert.match(value("Packing"), /PP\/PE bags/);
+  assert.match(value("Storage"), /from moisture/);
+  assert.match(value("Specification"), /Purity \| % \| >= 98\.0/);
+  assert.match(value("Specification"), /pH \| 4\.0 – 7\.0 \| 6\.0/);
+});
+
 test("a supplier TDS table is read when each cell is on its own line", () => {
   const parsed = parseSupplierDocument("tds", `
 J&E GROUP
