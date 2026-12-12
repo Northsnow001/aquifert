@@ -1,6 +1,7 @@
 import { PlanWaitlistButton, type WaitlistButtonProps } from "@/components/hub/plans/plan-waitlist-button";
 
 const cta = "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#178F6B] px-6 text-[15px] font-semibold text-white shadow-[0_12px_28px_-16px_rgb(23_143_107/0.95)] transition hover:bg-[#147a5c] active:scale-[0.98]";
+const ctaOnDark = "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold text-[#071E36] shadow-[0_12px_28px_-16px_rgb(7_30_54/0.45)] transition hover:bg-[#E8F6F1] active:scale-[0.98]";
 
 const path = [
   { n: "01", title: "See the market", body: "Pricing, freight, trade flows, and what is loading for the destinations you follow." },
@@ -62,7 +63,7 @@ function Join({ waitlist, label, light = false }: { waitlist: WaitlistButtonProp
       programme="analytics"
       only={["analytics"]}
       label={label}
-      className={light ? `${cta} bg-white text-[#071E36] hover:bg-[#E8F6F1]` : cta}
+      className={light ? ctaOnDark : cta}
     />
   );
 }
