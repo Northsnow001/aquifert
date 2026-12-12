@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { messageSupplierAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { saveCadenceAction, saveTrackingAction, sendCadenceNowAction } from "@/app/admin/(console)/desk/follow-up-actions";
 import { buyerLabel, whenLondon } from "@/components/admin/desk-shortlists/present";
+import { fillCadence } from "@/lib/desk-hitl/cadence-fill";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
-import { CADENCE_FREQUENCIES, SHIPMENT_STAGES, type DeskCadence, type DeskDeal } from "@/lib/desk-hitl/types";
+import { CADENCE_FREQUENCIES, SHIPMENT_STAGES, type DeskCadence, type DeskDeal, type ShipmentStage } from "@/lib/desk-hitl/types";
 
 const STAGE_LABEL: Record<(typeof SHIPMENT_STAGES)[number], string> = {
   contract_signed: "Contract signed",
@@ -44,6 +45,7 @@ export function PhaseThree({ deal }: { deal: DeskDeal }) {
   const [loadPort, setLoadPort] = useState(follow?.tracking.loadPort ?? "");
   const [eta, setEta] = useState(follow?.tracking.eta ?? "");
   const index = SHIPMENT_STAGES.indexOf(stage as (typeof SHIPMENT_STAGES)[number]);
+  const letterDeal: DeskDeal = { ...deal, followUp: { tracking: { stage: (SHIPMENT_STAGES.find((item) => item === stage) ?? null) as ShipmentStage | null, vessel, loadPort, eta }, supplierCadence: cadenceOf(follow?.supplierCadence, "supplier"), buyerCadence: cadenceOf(follow?.buyerCadence, "buyer") } };
 
   return (
     <div className="ds-stack">
@@ -66,18 +68,24 @@ export function PhaseThree({ deal }: { deal: DeskDeal }) {
           router.refresh();
         })}>Save shipment</button>
       </section>
-      <CadenceCard dealId={deal.id} audience="supplier" cadence={cadenceOf(follow?.supplierCadence, "supplier")} note="Sends on the cadence only. Switching it on does not send now." />
-      <CadenceCard dealId={deal.id} audience="buyer" cadence={cadenceOf(follow?.buyerCadence, "buyer")} note="Also sends when the stage changes, while this is on. Switching it on does not send now." />
+      <CadenceCard dealId={deal.id} audience="supplier" cadence={cadenceOf(follow?.supplierCadence, "supplier")} note="Sends on the cadence only. Switching it on does not send now." letterDeal={letterDeal} />
+      <CadenceCard dealId={deal.id} audience="buyer" cadence={cadenceOf(follow?.buyerCadence, "buyer")} note="Also sends when the stage changes, while this is on. Switching it on does not send now." letterDeal={letterDeal} />
       <Replies deal={deal} />
     </div>
   );
 }
 
-function CadenceCard({ dealId, audience, cadence, note }: { dealId: string; audience: "supplier" | "buyer"; cadence: DeskCadence; note: string }) {
+function CadenceCard({ dealId, audience, cadence, note, letterDeal }: { dealId: string; audience: "supplier" | "buyer"; cadence: DeskCadence; note: string; letterDeal?: DeskDeal }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(cadence);
+  const filledSubject = letterDeal ? fillCadence(draft.subject, letterDeal) : draft.subject;
+  const filledBody = letterDeal ? fillCadence(draft.body, letterDeal) : draft.body;
+  const [letter, setLetter] = useState({ subject: filledSubject, body: filledBody, touched: false });
+  useEffect(() => {
+    setLetter((current) => (current.touched || (current.subject === filledSubject && current.body === filledBody) ? current : { subject: filledSubject, body: filledBody, touched: false }));
+  }, [filledSubject, filledBody]);
   const save = (next: DeskCadence, success: string) => start(async () => {
     const result = await saveCadenceAction({ id: dealId, audience, enabled: next.enabled, frequency: next.frequency, subject: next.subject, body: next.body });
     if (!result.ok) { toast.error(result.message); return; }
@@ -98,12 +106,19 @@ function CadenceCard({ dealId, audience, cadence, note }: { dealId: string; audi
         ))}
       </div>
       <p style={{ marginTop: 10, fontSize: 13, color: "var(--ds-ink-2)" }}>{draft.nextRunAt ? `Next send ${whenLondon(draft.nextRunAt)}` : "No send scheduled."}{draft.lastSentAt ? ` · Last sent ${whenLondon(draft.lastSentAt)}` : ""}</p>
+      {letterDeal ? (
+        <div className="ds-stack" style={{ marginTop: 12 }}>
+          <p style={{ color: "var(--ds-muted)" }}>Edit this email, then send it. The {audience} receives this wording.</p>
+          <label className="ds-field">Subject<input value={letter.subject} onChange={(event) => setLetter({ subject: event.target.value, body: letter.body, touched: true })} /></label>
+          <label className="ds-field">Message<textarea rows={8} value={letter.body} onChange={(event) => setLetter({ subject: letter.subject, body: event.target.value, touched: true })} /></label>
+        </div>
+      ) : null}
       {editing ? (
         <div className="ds-stack" style={{ marginTop: 12 }}>
-          <label className="ds-field">Subject<input value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} /></label>
-          <label className="ds-field">Message<textarea rows={6} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} /></label>
+          <label className="ds-field">Template subject<input value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} /></label>
+          <label className="ds-field">Template message<textarea rows={6} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} /></label>
         </div>
-      ) : (
+      ) : letterDeal ? null : (
         <div className="ds-preview" style={{ marginTop: 12, minHeight: 0 }}>
           <strong>{draft.subject}</strong>
           <p style={{ whiteSpace: "pre-wrap", marginTop: 8 }}>{draft.body}</p>
@@ -115,7 +130,7 @@ function CadenceCard({ dealId, audience, cadence, note }: { dealId: string; audi
         <button type="button" className="ds-btn" disabled={pending} onClick={() => start(async () => {
           const saved = await saveCadenceAction({ id: dealId, audience, enabled: draft.enabled, frequency: draft.frequency, subject: draft.subject, body: draft.body });
           if (!saved.ok) { toast.error(saved.message); return; }
-          const result = await sendCadenceNowAction({ id: dealId, audience });
+          const result = await sendCadenceNowAction({ id: dealId, audience, subject: letterDeal ? letter.subject : undefined, body: letterDeal ? letter.body : undefined });
           if (!result.ok) { toast.error(result.message); return; }
           toast.success("Update sent.");
           router.refresh();

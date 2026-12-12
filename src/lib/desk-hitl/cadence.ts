@@ -1,31 +1,18 @@
 import "server-only";
 
+import { fillCadence } from "@/lib/desk-hitl/cadence-fill";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { listDeskDeals, recordDealSend, saveDeskFollowUp } from "@/lib/desk-hitl/store";
 import type { CadenceFrequency, DeskCadence, DeskDeal, DeskFollowUp } from "@/lib/desk-hitl/types";
 import { sendEmail } from "@/lib/mailer";
-import { displayRfqCode } from "@/lib/trade/rfq-code";
+
+export { fillCadence };
 
 const HOURS: Record<CadenceFrequency, number> = { Daily: 24, "Every 2 days": 48, "Twice a week": 84, Weekly: 168 };
 
 export function nextCadenceAt(frequency: CadenceFrequency, from = new Date()) {
   return new Date(from.getTime() + HOURS[frequency] * 60 * 60 * 1000).toISOString();
-}
-
-export function fillCadence(template: string, deal: DeskDeal) {
-  const offer = selectedOffer(deal);
-  const tracking = deal.followUp?.tracking;
-  const stage = tracking?.stage ? tracking.stage.replaceAll("_", " ") : "to confirm";
-  return template
-    .replaceAll("[RFQ]", displayRfqCode(deal.requestId))
-    .replaceAll("[PRODUCT]", deal.product || "the product")
-    .replaceAll("[QTY]", deal.quantityMt ? `${deal.quantityMt} MT` : "the quantity")
-    .replaceAll("[STAGE]", stage)
-    .replaceAll("[VESSEL NAME]", tracking?.vessel.trim() || "to confirm")
-    .replaceAll("[LOAD PORT]", tracking?.loadPort.trim() || "to confirm")
-    .replaceAll("[ETA]", tracking?.eta.trim() || "to confirm")
-    .replaceAll("[SUPPLIER EMAIL]", offer?.supplierEmail?.trim() || "the supplier");
 }
 
 export function blankFollowUp(current: DeskFollowUp | null | undefined): DeskFollowUp {
@@ -45,15 +32,15 @@ function due(cadence: DeskCadence | undefined, now: number) {
   return Boolean(cadence?.enabled && cadence.nextRunAt && Date.parse(cadence.nextRunAt) <= now);
 }
 
-async function mail(deal: DeskDeal, audience: "supplier" | "buyer", actor: string) {
+async function mail(deal: DeskDeal, audience: "supplier" | "buyer", actor: string, letter?: { subject: string; body: string }) {
   const follow = blankFollowUp(deal.followUp);
   const cadence = audience === "supplier" ? follow.supplierCadence : follow.buyerCadence;
   const offer = selectedOffer(deal);
   const to = audience === "supplier" ? offer?.supplierEmail?.trim() || "" : deal.buyerEmail?.trim() || deal.firmOffer?.order.buyer.email?.trim() || "";
   if (!to.includes("@")) return { error: audience === "supplier" ? "The chosen supplier has no email." : "The buyer has no email." };
   const settings = await getDeskSettings();
-  const subject = fillCadence(cadence.subject, deal).trim();
-  const text = fillCadence(cadence.body, deal).trim();
+  const subject = fillCadence(letter?.subject ?? cadence.subject, deal).trim();
+  const text = fillCadence(letter?.body ?? cadence.body, deal).trim();
   if (!subject || !text) return { error: "Write a subject and a message before sending." };
   const mailed = await sendEmail(
     { kind: "desk-cadence", to, subject, text, html: `<p>${text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll("\n", "<br/>")}</p>` },
@@ -76,10 +63,10 @@ async function mail(deal: DeskDeal, audience: "supplier" | "buyer", actor: strin
   return { ok: true as const };
 }
 
-export async function sendCadenceNow(id: string, audience: "supplier" | "buyer", actor: string) {
+export async function sendCadenceNow(id: string, audience: "supplier" | "buyer", actor: string, letter?: { subject: string; body: string }) {
   const deal = (await listDeskDeals()).find((item) => item.id === id);
   if (!deal) return { error: "That shortlist was not found." };
-  return mail({ ...deal, followUp: blankFollowUp(deal.followUp) }, audience, actor);
+  return mail({ ...deal, followUp: blankFollowUp(deal.followUp) }, audience, actor, letter);
 }
 
 export async function runDueCadences(actor = "Cadence") {

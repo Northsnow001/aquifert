@@ -260,6 +260,26 @@ export type DeskDeal = {
   followUp?: DeskFollowUp | null;
   /** Set when the desk marks the quote accepted. Trade execution can start from this even before the execution tables exist. */
   quoteAcceptedAt?: string | null;
+  /** A file the desk uploaded onto one document row. */
+  manualFiles?: DeskManualFile[];
+  /** The latest request or send for a document row. */
+  docMail?: DeskDocMail[];
+};
+
+export type DeskManualFile = {
+  docId: string;
+  fileId: string;
+  filename: string;
+  contentType: string;
+  uploadedAt: string;
+};
+
+export type DeskDocMail = {
+  docId: string;
+  at: string;
+  kind: "request" | "send";
+  party: "buyer" | "supplier";
+  to: string;
 };
 
 export type BuyerReplyKind = "agree" | "negotiate" | "chat";

@@ -59,9 +59,10 @@ export async function saveCadenceAction(input: { id: string; audience: "supplier
   return { ok: true as const };
 }
 
-export async function sendCadenceNowAction(input: { id: string; audience: "supplier" | "buyer" }) {
+export async function sendCadenceNowAction(input: { id: string; audience: "supplier" | "buyer"; subject?: string; body?: string }) {
   const name = await actor();
-  const result = await sendCadenceNow(input.id, input.audience, name);
+  const letter = typeof input.subject === "string" && typeof input.body === "string" ? { subject: input.subject, body: input.body } : undefined;
+  const result = await sendCadenceNow(input.id, input.audience, name, letter);
   if ("error" in result) return { ok: false as const, message: result.error };
   revalidatePath(`/admin/desk/${input.id}`);
   return { ok: true as const };
