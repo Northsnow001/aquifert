@@ -46,6 +46,7 @@ export function normaliseRules(rules: RedactionRule[]): RedactionRule[] {
 export function dealInExecution(deal: DeskDeal, stage: "close_trade" | "trade_execution" | null = null) {
   if (stage === "trade_execution") return true;
   if (stage === "close_trade") return false;
+  if (deal.quoteAcceptedAt) return true;
   return Boolean(deal.pi || deal.salesContract || deal.followUp?.tracking.stage);
 }
 

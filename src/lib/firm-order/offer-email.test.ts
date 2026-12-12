@@ -26,7 +26,11 @@ describe("firmOfferEmailDocument", () => {
     assert.match(mail.html, /Hi Harbour,/);
     assert.match(mail.html, /Great to receive the confirmation/);
     assert.match(mail.html, /We can confirm as closed as per our outline below/);
-    assert.match(mail.html, /white-space:pre-wrap/);
+    assert.match(mail.html, /font-family:'Segoe UI','Segoe UI Variable Text',sans-serif/);
+    assert.match(mail.html, /font-size:11pt/);
+    assert.match(mail.html, /font-weight:400/);
+    assert.match(mail.html, /<table role="presentation"/);
+    assert.match(mail.html, /Product:<\/td><td[^>]*>DAP</);
     assert.doesNotMatch(mail.html, /width:170px/);
     assert.doesNotMatch(mail.html, /logo-v2\.png/);
     assert.match(mail.html, /34kg bags/);
@@ -60,6 +64,9 @@ describe("firmOfferEmailDocument", () => {
     assert.match(edited.html, /revised offer/);
     assert.match(edited.text, /This is the revised offer/);
     assert.match(edited.text, /Product:          DAP/);
+    assert.match(edited.html, /<td[^>]*>DAP</);
+    const emphasised = firmOfferEmailFromMarkdown(letter.replace("Great to receive the confirmation.", "**Please see the suggested container loading below**"));
+    assert.match(emphasised.html, /<strong style="[^"]*font-weight:700[^"]*">Please see the suggested container loading below<\/strong>/);
     assert.doesNotMatch(edited.html, /logo-v2\.png/);
     assert.match(edited.text, /USD 840 \/MT/);
     const filled = { ...order, free_days: "14", law: "English law", validity: "7 days" };

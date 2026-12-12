@@ -161,6 +161,13 @@ export function SupplierReplyBoard({ deal, offer, onlyExecution = false }: { dea
 
 const PREVIEW_HEIGHT = 640;
 
+function copyRevision(answer: SupplierAnswer) {
+  const text = answer.fields.map((field) => `${field.label}\n${field.value}`).join("\n");
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(36);
+}
+
 function DocumentView({ href, answer, height = 480 }: { href: string; answer: SupplierAnswer; height?: number }) {
   const name = answer.filename.toLowerCase();
   const pdf = answer.contentType === "application/pdf" || name.endsWith(".pdf");
@@ -190,7 +197,7 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
     const photos = offer.documents?.photos?.length ? offer.documents.photos : [{ filename: answer.filename, href, receivedAt: answer.at }];
     return <PhotoStrip title={SLOT_LABEL[slot]} note={where} photos={photos} dealId={deal.id} offerId={offer.id} />;
   }
-  const branded = slot === "coa" || slot === "tds" ? `${href}?brand=aquifert` : "";
+  const branded = slot === "coa" || slot === "tds" ? `${href}?brand=aquifert&v=${copyRevision(answer)}` : "";
   const gaps = slot === "firm_offer" ? firmOfferGaps(deal, answer) : missingLabels(slot, answer);
   const template = SLOT_TEMPLATE[slot];
   return (
@@ -209,7 +216,7 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
             </div>
             <div>
               <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
-              <iframe title="Aquifert copy" src={`${branded}&v=7`} style={{ width: "100%", height: PREVIEW_HEIGHT, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
+              <iframe key={branded} title="Aquifert copy" src={branded} style={{ width: "100%", height: PREVIEW_HEIGHT, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
             </div>
           </div>
           <CertificateEdit key={`${answer.at}:${answer.fields.map((field) => field.value).join("\n")}`} deal={deal} slot={slot} answer={answer} />

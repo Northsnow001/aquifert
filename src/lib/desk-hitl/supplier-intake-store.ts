@@ -505,12 +505,13 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
   try {
     const { CERTIFICATE_PARSER } = await import("@/lib/trade-execution/certificate-template");
     const current = answer.review?.parsed === true && answer.review.parser === CERTIFICATE_PARSER;
-    if (current) {
+    const saved = answer.review?.saved === true;
+    if (current && !saved) {
       const stored = await readLibraryFile({ id: storageId, storedName: filename }).catch(() => null);
       if (stored?.length) return new Uint8Array(stored);
     }
     const original = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename }).catch(() => null);
-    const built = await structuredCopy(slot, answer, original ? new Uint8Array(original) : null, liveOffer.supplierName, answer.review?.saved === true, latest.product || liveOffer.product || "");
+    const built = await structuredCopy(slot, answer, original ? new Uint8Array(original) : null, liveOffer.supplierName, saved, latest.product || liveOffer.product || "");
     if (!current) {
       const offers = patchOffer(latest, liveOffer.id, (item) => ({
         ...item,

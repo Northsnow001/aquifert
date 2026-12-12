@@ -93,10 +93,18 @@ export async function acceptIntoExecution(deal: DeskDeal, actor: string, options
     bundle.events.push({ id: `trk-${deal.id}-1`, deal_id: deal.id, step: 1, at: now(), note: supplierDocs ? "Supplier documents received" : "Quote accepted", moved_by: actor });
   }
   bundle.audits.push({ id: idOf("aud"), deal_id: deal.id, stage: "trade_execution", area: "Trade Negotiation", at: now(), channel: "Desk", actor, what: supplierDocs ? "Moved to Trade execution" : "Quote accepted", detail: supplierDocs ? "The supplier form was sent again and a file came back, so the trade is now on Trade execution." : "The trade moved to Trade execution at step 1." });
-  if (!(await saveBundle(bundle))) return { error: UNSAVED };
-  if (!notify) return { ok: true as const };
+  const bundleSaved = await saveBundle(bundle);
+  if (!bundleSaved) console.error("[trade-execution] stage tables were not written. The acceptance is kept on the trade.");
+  if (!notify) {
+    if (!fresh.quoteAcceptedAt) {
+      await putRecords(DESK_DEALS, [{ ...fresh, quoteAcceptedAt: now(), updatedAt: now() }]);
+    }
+    return { ok: true as const };
+  }
+  if (fresh.quoteAcceptedAt) return { ok: true as const };
   const next = {
     ...fresh,
+    quoteAcceptedAt: now(),
     updatedAt: now(),
     messages: [...fresh.messages, { id: idOf("msg"), at: now(), from: "system" as const, channel: "app" as const, text: `${actor} accepted the firm offer. Trade execution has started at step 1.` }],
   };

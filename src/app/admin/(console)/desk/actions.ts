@@ -45,7 +45,7 @@ import { getDeskSettings } from "@/lib/desk-settings/store";
 import { buyerQualityDocsEmail } from "@/lib/email/templates";
 import { fillBlankOfferLines, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
-import { emailSupplierRequest, intakeFileId, removeProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
+import { emailSupplierRequest, ensureAquifertCertificate, intakeFileId, removeProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
 import { getSession } from "@/lib/session";
 
@@ -232,12 +232,12 @@ export async function sendQualityToBuyerAction(input: {
       if (!attachments.some((file) => photos.some((photo) => photo.filename === file.filename))) missing.push(label);
       continue;
     }
-    const bytes = await readLibraryFile({ id: `cert-copy-${deal.id}-${slot === "coa" ? "COA" : "TDS"}`, storedName: `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf` });
+    const bytes = await ensureAquifertCertificate(deal, offer, slot);
     if (!bytes) {
       missing.push(`${label} Aquifert copy`);
       continue;
     }
-    attachments.push({ filename: `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`, content: bytes, contentType: "application/pdf" });
+    attachments.push({ filename: `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`, content: Buffer.from(bytes), contentType: "application/pdf" });
   }
   if (missing.length) return { ok: false, message: `${missing.join(", ")} ${missing.length === 1 ? "has" : "have"} not come back on the form yet.` };
   const labels = slots.map((slot) => SLOT_LABEL[slot]);
@@ -354,7 +354,6 @@ async function firmOfferMail(id: string, values: PiEditorValues, subject: string
     }
     const attachments = [];
     const sentCertificate = new Set<"coa" | "tds">();
-    const { ensureAquifertCertificate } = await import("@/lib/desk-hitl/supplier-intake-store");
     for (const file of withFiles.foPack?.attachments ?? []) {
       if (file.kind === "coa" || file.kind === "tds") {
         if (sentCertificate.has(file.kind)) continue;
@@ -369,16 +368,6 @@ async function firmOfferMail(id: string, values: PiEditorValues, subject: string
       const content = await readFoAttachmentFile(file);
       if (!content) return { error: `Could not read ${file.filename}. Upload it again.` };
       attachments.push({ filename: `${FO_ATTACHMENT_LABEL[file.kind]}-${file.filename}`, content, contentType: file.contentType });
-    }
-    const packedNames = new Set(attachments.map((file) => file.filename));
-    for (const photo of chosen?.documents?.photos ?? []) {
-      if (!photo.fileId || packedNames.has(photo.filename) || packedNames.has(`Photo-${photo.filename}`)) continue;
-      const bytes = await readLibraryFile({ id: photo.fileId, storedName: photo.filename });
-      if (!bytes) continue;
-      const lower = photo.filename.toLowerCase();
-      const contentType = lower.endsWith(".png") ? "image/png" : lower.endsWith(".webp") ? "image/webp" : lower.endsWith(".gif") ? "image/gif" : lower.endsWith(".pdf") ? "application/pdf" : "image/jpeg";
-      attachments.push({ filename: photo.filename, content: bytes, contentType });
-      packedNames.add(photo.filename);
     }
     return { saved, order, settings, text: letter.text, html: letter.html, subject: subject.trim(), attachments };
   } catch (error) {
@@ -562,7 +551,6 @@ export async function setPackCertificateAction(input: { id: string; kind: "coa" 
   if (!deal) return { ok: false, message: "That trade was not found." };
   const { selectedOffer } = await import("@/lib/desk-hitl/logic");
   const { preloadAttachmentId } = await import("@/lib/desk-hitl/fo-preload");
-  const { ensureAquifertCertificate } = await import("@/lib/desk-hitl/supplier-intake-store");
   const { supplierIdentityLeft } = await import("@/lib/trade-execution/certificate-template");
   const offer = selectedOffer(deal);
   if (!offer) return { ok: false, message: "Choose the supplier before attaching a certificate." };

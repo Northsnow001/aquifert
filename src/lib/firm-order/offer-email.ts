@@ -127,9 +127,91 @@ function plainFields(fields: OfferLine[]) {
     .join("\n\n");
 }
 
-/** The letter, with line breaks kept and no email template around it. */
+const FONT = "'Segoe UI','Segoe UI Variable Text',sans-serif";
+const RUN = `font-family:${FONT};font-size:11pt;font-weight:400;line-height:normal;color:#000000;`;
+const STRONG = `font-family:${FONT};font-size:11pt;font-weight:700;`;
+const EM = `font-family:${FONT};font-size:11pt;font-style:italic;font-weight:400;`;
+
+function labelOf(line: string) {
+  return OFFER_LABELS.find((item) => line.startsWith(item) && (line.length === item.length || line[item.length] === " ")) ?? null;
+}
+
+/** Bold and italic marks from the letter editor, in the same 11pt face. */
+function inlineHtml(value: string) {
+  return escapeHtml(value)
+    .replace(/\*\*([\s\S]+?)\*\*/g, `<strong style="${STRONG}">$1</strong>`)
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,;:])/g, `$1<em style="${EM}">$2</em>`);
+}
+
+function paragraphHtml(value: string) {
+  return `<p style="margin:0 0 16px;${RUN}">${inlineHtml(value).replace(/\n/g, "<br>")}</p>`;
+}
+
+type LetterBlock = { kind: "p"; text: string } | { kind: "fields"; rows: OfferLine[] };
+
+function blocksFromLetter(text: string): LetterBlock[] {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const blocks: LetterBlock[] = [];
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index] ?? "";
+    if (labelOf(line)) {
+      const rows: OfferLine[] = [];
+      while (index < lines.length) {
+        const current = lines[index] ?? "";
+        const label = labelOf(current);
+        if (label) {
+          rows.push({ label, value: current.slice(label.length).trim() });
+          index += 1;
+          continue;
+        }
+        if (rows.length && /^\s+\S/.test(current)) {
+          const last = rows[rows.length - 1]!;
+          last.value = last.value ? `${last.value}\n${current.trim()}` : current.trim();
+          index += 1;
+          continue;
+        }
+        if (!current.trim()) {
+          let look = index + 1;
+          while (look < lines.length && !(lines[look] ?? "").trim()) look += 1;
+          const ahead = lines[look] ?? "";
+          if (labelOf(ahead) || /^\s+\S/.test(ahead)) {
+            index += 1;
+            continue;
+          }
+        }
+        break;
+      }
+      blocks.push({ kind: "fields", rows });
+      continue;
+    }
+    if (!line.trim()) {
+      index += 1;
+      continue;
+    }
+    blocks.push({ kind: "p", text: line.trim() });
+    index += 1;
+  }
+  return blocks;
+}
+
+function fieldsHtml(rows: OfferLine[]) {
+  const cells = rows
+    .map((row, index) => {
+      const gap = index === rows.length - 1 ? "0" : "16px";
+      const value = inlineHtml(row.value).replace(/\n/g, "<br>");
+      return `<tr><td valign="top" style="padding:0 32px ${gap} 0;${RUN}white-space:nowrap;vertical-align:top;">${inlineHtml(row.label)}</td><td valign="top" style="padding:0 0 ${gap} 0;${RUN}vertical-align:top;">${value}</td></tr>`;
+    })
+    .join("");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 16px;${RUN}"><tbody>${cells}</tbody></table>`;
+}
+
+/** The letter in Segoe UI 11pt. Offer labels share one column so the values line up. */
 function plainBodyHtml(value: string) {
-  return `<div style="white-space:pre-wrap">${escapeHtml(value)}</div>`;
+  const body = blocksFromLetter(value)
+    .map((block) => (block.kind === "fields" ? fieldsHtml(block.rows) : paragraphHtml(block.text)))
+    .join("");
+  return `<div style="${RUN}">${body}</div>`;
 }
 
 function parseAlignedFields(markdown: string): OfferLine[] | null {

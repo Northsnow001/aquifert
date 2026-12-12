@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { commodityOnTrade, parseSupplierDocument, supplierIdentityLeft, templateCoverage } from "./certificate-template";
+import { commodityOnTrade, modelFromFields, parseSupplierDocument, supplierIdentityLeft, templateCoverage } from "./certificate-template";
 
 const RISSO = `
 CERTIFICATE OF ANALYSIS
@@ -319,4 +319,30 @@ test("a supplier TDS keeps product facts and flags sections the upload did not c
   assert.equal(coverage.find((row) => row.label === "Origin")?.state, "missing");
   assert.equal(coverage.find((row) => row.label === "HS code")?.state, "missing");
   assert.equal(coverage.find((row) => row.label === "CAS number")?.state, "provided");
+});
+
+test("edited TDS fields are what the Aquifert copy is built from", () => {
+  const model = modelFromFields("tds", [
+    { label: "Commodity", value: "Potash" },
+    { label: "Origin", value: "China" },
+    { label: "Formula", value: "Mg(NO3)2.6H2O" },
+    { label: "Molecular weight", value: "256.41" },
+    { label: "Packing", value: "Pallets" },
+    { label: "Properties", value: "Monoclinic crystals." },
+    { label: "Application", value: "Used as a dehydrating agent." },
+    { label: "Storage", value: "Keep sealed." },
+    { label: "Specification", value: "Purity | % | >= 98.0\nNitrogen (N) | % | >= 10.7" },
+  ]);
+  assert.equal(model.commodity, "Potash");
+  assert.equal(model.meta.find((item) => item.label === "Origin")?.value, "China");
+  assert.equal(model.meta.find((item) => item.label === "Formula")?.value, "Mg(NO3)2.6H2O");
+  assert.equal(model.meta.find((item) => item.label === "Molecular weight")?.value, "256.41");
+  assert.equal(model.meta.find((item) => item.label === "Packing")?.value, "Pallets");
+  assert.equal(model.meta.find((item) => item.label === "Properties")?.value, "Monoclinic crystals.");
+  assert.equal(model.meta.find((item) => item.label === "Application")?.value, "Used as a dehydrating agent.");
+  assert.equal(model.meta.find((item) => item.label === "Storage")?.value, "Keep sealed.");
+  assert.deepEqual(model.rows.map((row) => [row.item, row.unit, row.standard]), [
+    ["Purity", "%", ">= 98.0"],
+    ["Nitrogen (N)", "%", ">= 10.7"],
+  ]);
 });

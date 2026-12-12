@@ -7,6 +7,7 @@ import { getDeskDeal } from "@/lib/desk-hitl/store";
 import { getSession } from "@/lib/session";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 const KINDS = ["coa", "tds", "photos", "firm-offer"] as const;
 

@@ -497,7 +497,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           <label className="ds-field">Personal note<textarea value={note} onChange={(event) => setNote(event.target.value)} /></label>
           <div>
             <p style={{ fontWeight: 700, marginBottom: 8 }}>Pack files for the buyer</p>
-            <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>Tick the Aquifert COA and the Aquifert TDS that should go with the firm offer. A certificate is attached only while its tick is on. The product photos on this trade are sent with it. Delete a photo if it should not be sent.</p>
+            <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>Tick the Aquifert COA, the Aquifert TDS, and the product photos that should go with the firm offer. Only a ticked file is attached.</p>
             <PackPhotos deal={deal} pending={pending} closed={closed} onAdd={(offerId, fileId) => run(() => addPackPhotoAction({ id: deal.id, offerId, fileId }), "Photo added to the pack.")} onRemove={(attachmentId) => run(() => removeFoAttachmentAction({ id: deal.id, attachmentId }), "Removed from the pack.")} onCertificate={(kind, attached) => run(() => setPackCertificateAction({ id: deal.id, kind, attached }), attached ? "Certificate added to the pack." : "Certificate removed from the pack.")} />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
               <label className="ds-field">Type<select value={kind} onChange={(event) => setKind(event.target.value as FoAttachmentKind)}>{FO_ATTACHMENT_KINDS.map((item) => <option key={item} value={item}>{FO_ATTACHMENT_LABEL[item]}</option>)}</select></label>

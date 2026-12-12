@@ -258,6 +258,8 @@ export type DeskDeal = {
   sends?: DealSend[];
   /** Shipment tracker and email cadences. Absent until the desk sets them. */
   followUp?: DeskFollowUp | null;
+  /** Set when the desk marks the quote accepted. Trade execution can start from this even before the execution tables exist. */
+  quoteAcceptedAt?: string | null;
 };
 
 export type BuyerReplyKind = "agree" | "negotiate" | "chat";
