@@ -562,6 +562,36 @@ describe("routeWhatsAppToDeal", () => {
     assert.doesNotMatch(reply, /rfq#115|DAP7|firm offer will be sent/i);
   });
 
+  it("keeps a no on the firm-offer question, and off a new enquiry", () => {
+    const route = routeWhatsAppToDeal({
+      text: "no",
+      startingNew: false,
+      lastOutbound: "Good — we can proceed at USD 1,200 / MT. Any origin you can accept, or origins you cannot take?",
+      deals: [
+        {
+          id: "deal-123",
+          status: "firm_interest",
+          updatedAt: "2026-12-12T00:31:00.000Z",
+          collectingTerms: true,
+          messages: [
+            {
+              at: "2026-12-12T00:31:00.000Z",
+              from: "desk",
+              text: "Good — we can proceed at USD 1,200 / MT. Any origin you can accept, or origins you cannot take?",
+            },
+          ],
+        },
+      ],
+    });
+    assert.equal(route.kind, "continue_terms");
+    if (route.kind === "continue_terms") assert.equal(route.id, "deal-123");
+    const answered = applyBuyerTermAnswer(
+      emptyExecution({ packing: "bulk", destinationPort: "Delhi", incoterm: "FOB", shipmentWindow: "4 weeks" }),
+      "no",
+    );
+    assert.equal(answered.origin, "Any origin");
+  });
+
   it("lets a new product leave the desk thread", () => {
     const route = routeWhatsAppToDeal({
       text: "Lenny 56",

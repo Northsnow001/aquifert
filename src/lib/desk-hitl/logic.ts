@@ -687,6 +687,13 @@ export function routeWhatsAppToDeal(input: {
     return { kind: "continue_terms", id: answered.id };
   }
   if (!input.startingNew) {
+    const collecting = input.deals.filter((deal) => deal.collectingTerms);
+    if (collecting.length) {
+      const live = [...collecting].sort((a, b) => activityAt(b) - activityAt(a))[0];
+      return { kind: "continue_terms", id: live.id };
+    }
+  }
+  if (!input.startingNew) {
     if (!laterDeskLine && answered && DESK_OWNED_STATUS.has(answered.status)) return { kind: "hold", id: answered.id };
     const live = newestOwned(input.deals);
     if (live) return { kind: "hold", id: live.id };
@@ -885,6 +892,12 @@ export function applyBuyerTermAnswer(exec: DeskExecution, text: string): DeskExe
   if (looksLikePackingAnswer(value)) return { ...exec, packing: value };
   const gap = nextFirmGap(exec);
   if (!gap) return { ...exec, notes: [exec.notes, value].filter(Boolean).join(" · ") };
+  if (gap === "origin" && /^(no|nope|nah|none|any|any origin|no restriction|no restrictions)$/i.test(value)) {
+    return { ...exec, origin: "Any origin" };
+  }
+  if (gap === "inspection" && /^(no|nope|nah|none|no inspection)$/i.test(value)) {
+    return { ...exec, inspection: "none" };
+  }
   return { ...exec, [gap]: value };
 }
 

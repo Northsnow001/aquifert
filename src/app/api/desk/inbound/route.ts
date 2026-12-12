@@ -63,14 +63,16 @@ export async function POST(req: NextRequest) {
   const latestStatus = latest ? String(latest.status || "") : "";
   const latestOwned = deskOwnsBuyerChat(latestStatus);
   if (!("status" in result)) {
-    const bookIsClear = result.event === "chat" && !result.dealId && !result.requestId && !latestOwned;
-    const event = inboundAgentEvent({
+    const handedToFirmOffer = latestStatus === "firm_interest" || latestStatus === "firm_offer_sent";
+    const bookIsClear = result.event === "chat" && !result.dealId && !result.requestId && !latestOwned && !handedToFirmOffer;
+    const routed = inboundAgentEvent({
       wake: wake || bookIsClear,
       openingNew: openingNew || bookIsClear,
       status: "",
       fallbackEvent: result.event,
       latestRfqOwnedByDesk: latestOwned && !bookIsClear,
     });
+    const event = handedToFirmOffer && routed === "chat" ? "desk" : routed;
     const requestId = result.requestId || (event === "desk" ? String(latest?.code || "") : "");
     return NextResponse.json({
       ok: true,

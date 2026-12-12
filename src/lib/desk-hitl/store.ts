@@ -820,7 +820,8 @@ export async function recordBuyerInbound(input: {
   if (route.kind === "continue_terms") {
     const live = related.find((row) => row.id === route.id) ?? collecting;
     if (live && live.status === "firm_interest" && !offerIsLocked(live)) {
-      return continueFirmInterest(live, text, inboundEmail, phone, deliver);
+      const saved = await continueFirmInterest(live, text, inboundEmail, phone, true);
+      return { event: "choose_trade", reply: "", dealId: saved.id, requestId: saved.requestId };
     }
   }
   if (route.kind === "accept") {
