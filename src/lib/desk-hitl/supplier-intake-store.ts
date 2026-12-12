@@ -437,7 +437,7 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
   const filename = `aquifert-${type}.pdf`;
   try {
     const { CERTIFICATE_PARSER } = await import("@/lib/trade-execution/certificate-template");
-    const current = answer.review?.parsed === true && (answer.review.saved === true || answer.review.parser === CERTIFICATE_PARSER);
+    const current = answer.review?.parsed === true && answer.review.parser === CERTIFICATE_PARSER;
     if (current) {
       const stored = await readLibraryFile({ id: storageId, storedName: filename }).catch(() => null);
       if (stored?.length) return new Uint8Array(stored);

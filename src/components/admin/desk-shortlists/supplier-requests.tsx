@@ -208,7 +208,7 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
             </div>
             <div>
               <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
-              <iframe title="Aquifert copy" src={`${branded}&v=6`} style={{ width: "100%", height: 640, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
+              <iframe title="Aquifert copy" src={`${branded}&v=7`} style={{ width: "100%", height: 640, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
             </div>
           </div>
           <CertificateEdit key={`${answer.at}:${answer.fields.map((field) => field.value).join("\n")}`} deal={deal} slot={slot} answer={answer} />

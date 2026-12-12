@@ -66,6 +66,34 @@ No Item Unit MAP 12-61-00 MKP 00-52-34
   assert.equal(supplierIdentityLeft(parsed.fields.map((field) => field.value).join("\n")).length, 0);
 });
 
+test("a stamped supplier COA drops the echo and keeps the implementation standard as the test method", () => {
+  const parsed = parseSupplierDocument("coa", `
+CERTIFICATE OF ANALYSIS
+Urea ammonium nitrate solution
+,PSOHPHQWDWLRQ 6WDQGDUGV: NY2670-2015
+Urea ammonium Sampling date
+Product Name batch number 20250526
+20250526
+Sampling factory Sampling 王艳芳
+Item Standard Result
+TOTAL NITROGEN,% >=32.0 32.4
+>=7.8 >= 7 . 8 8.3 8 . 3
+AMMONIUM NITROGEN,%
+PH,（1:250 DILUTION），% 5.5-7.5 5 . 5 - 7 . 5 5 5.8 . 8
+The quality of this batch of products meets the NY2670- e q u a l i t y o f t h i s b a t c h
+2015 standard.
+`, { supplierName: "Risso" });
+  const value = (label: string) => parsed.fields.find((field) => field.label === label)?.value ?? "";
+  assert.equal(value("Commodity"), "Urea ammonium nitrate solution");
+  assert.equal(value("Batch number"), "20250526");
+  assert.equal(value("Sampling date"), "20250526");
+  assert.match(value("Results"), /TOTAL NITROGEN \| % \| >=32\.0 \| 32\.4 \| NY2670-2015/);
+  assert.match(value("Results"), /AMMONIUM NITROGEN \| % \| >=7\.8 \| 8\.3 \| NY2670-2015/);
+  assert.match(value("Results"), /5\.5-7\.5 \| 5\.8 \| NY2670-2015/);
+  assert.doesNotMatch(value("Results"), /quality of this batch|e q u a l i t y|王/);
+  assert.equal(supplierIdentityLeft(value("Commodity") + value("Results") + value("Remarks")).length, 0);
+});
+
 test("a supplier COA table is read when each cell is on its own line", () => {
   const parsed = parseSupplierDocument("coa", `
 MONOAMMONIUM PHOSPHATE MAP 12-61-00
@@ -95,13 +123,20 @@ test("a supplier COA is rewritten into the Aquifert sections", () => {
   assert.match(value("Sampling date"), /20250526/);
   assert.match(value("Results"), /Total nitrogen/i);
   assert.match(value("Results"), /32\.4/);
+  assert.match(value("Results"), /NY2670-2015/);
+  assert.match(value("Remarks"), /Total nitrogen: >=32\.0/i);
+  assert.equal(value("Format"), "independent");
+  assert.equal(value("Report number"), "");
+  assert.doesNotMatch(value("Remarks"), /quality of this batch/i);
   assert.equal(supplierIdentityLeft(parsed.fields.map((field) => field.value).join("\n")).length, 0);
   assert.ok(parsed.removed.some((line) => /sampling location/i.test(line.removed) && line.replacement === ""));
-  assert.ok(parsed.removed.some((line) => /conclusion/i.test(line.removed) && /ANLAYSIS/.test(line.replacement)));
+  assert.ok(parsed.removed.some((line) => /conclusion/i.test(line.removed) && line.replacement === ""));
   const coverage = templateCoverage("coa", parsed.fields);
   assert.equal(coverage.find((row) => row.label === "Commodity")?.state, "provided");
   assert.equal(coverage.find((row) => row.label.startsWith("Results"))?.state, "provided");
-  assert.equal(coverage.find((row) => row.label === "Certification wording")?.state, "template");
+  assert.equal(coverage.find((row) => row.label === "Report number")?.state, "missing");
+  assert.equal(coverage.find((row) => row.label === "Remarks")?.state, "provided");
+  assert.equal(coverage.find((row) => row.label === "Certification wording"), undefined);
 });
 
 test("a supplier TDS table is read when each cell is on its own line", () => {

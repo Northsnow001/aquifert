@@ -54,8 +54,11 @@ export const TDS_TEMPLATE_FIELDS = [
   "Transport",
 ] as const;
 
-const CERTIFICATION = "WE AS BENEFICIARY HEREBY CERTIFYING THAT THE ABOVE PRODUCTS ANLAYSIS ARE TRUE AND UP TO STANDARD.";
-const COA_FOOTER = "LONDON OFFICE  71-75 Shelton Street London WC2H 9JQ United Kingdom  |  www.aquifert.com";
+const COA_FOOTER_LINES = [
+  "www.aquifert.com",
+  "LONDON OFFICE",
+  "71-75 Shelton Street London WC2H 9JQ United Kingdom",
+];
 const TDS_FOOTER =
   "Aquifert Limited | 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom | Tel: +44 (0)7401 608015 | mol@aquifert.com | www.aquifert.com | Company No. 14506592";
 
@@ -63,7 +66,7 @@ const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 
 /** Bump when extraction changes, so a stored Aquifert copy is read from the supplier file again. */
-export const CERTIFICATE_PARSER = 3;
+export const CERTIFICATE_PARSER = 4;
 
 const pdfSafe = (value: string) =>
   value
@@ -74,8 +77,11 @@ const pdfSafe = (value: string) =>
     .replace(/℃/g, " C")
     .replace(/°/g, " ")
     .replace(/[μµ]/g, "u")
+    .replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (digit) => String("₀₁₂₃₄₅₆₇₈₉".indexOf(digit)))
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (digit) => String("⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(digit)))
     .replace(/[–—]/g, "-")
-    .replace(/[·•]/g, " | ")
+    .replace(/·/g, ".")
+    .replace(/•/g, " | ")
     .replace(/[“”]/g, "\"")
     .replace(/[‘’]/g, "'")
     .replace(/[^\n\r\t\x20-\x7E]/g, "")
@@ -110,12 +116,45 @@ function pick(text: string, pattern: RegExp) {
 }
 
 function unitOf(item: string, rest: string) {
+  if (/^ph\b/i.test(item)) return "";
   if (/%/.test(`${item} ${rest}`)) return "%";
-  return rest.match(/\b(ppm|mg\/kg|g\/cm3|g\/ml)\b/i)?.[1] ?? (/\bC\b/.test(rest) ? "C" : "");
+  return rest.match(/\b(ppm|mg\/kg|g\/l|g\/cm3|g\/ml)\b/i)?.[1] ?? (/\bC\b/.test(rest) ? "C" : "");
 }
 
 function methodOf(line: string) {
   return line.match(/\b((?:NY\/?T?|GB\/?T?|ISO|ASTM)[\w./-]*\d{2,}[\w./-]*)/i)?.[1] ?? "";
+}
+
+/** One test method named for the whole certificate, such as an implementation standard. */
+function documentMethod(lines: string[]) {
+  const header: string[] = [];
+  const conclusion: string[] = [];
+  for (const line of lines) {
+    const code = methodOf(line);
+    if (!code || rowFromLine(line)) continue;
+    if (isConclusion(line)) conclusion.push(code);
+    else if (/implementation|\bstandards?\b|PSOHPHQWDWLRQ|6WDQGDUGV/i.test(line)) header.push(code);
+  }
+  const chosen = [...new Set(header)];
+  if (chosen.length === 1) return chosen[0];
+  const fallback = [...new Set(conclusion)];
+  return !chosen.length && fallback.length === 1 ? fallback[0] : "";
+}
+
+function withDocumentMethod(rows: SpecRow[], method: string) {
+  if (!method) return rows;
+  return rows.map((row) => (row.method.trim() ? row : { ...row, method }));
+}
+
+function coaRemarks(text: string, rows: SpecRow[]) {
+  const notes: string[] = [];
+  if (/\bND\b/.test(text)) notes.push("ND = Not detected");
+  if (/external laboratory/i.test(text)) notes.push("*The test was carried out by an external laboratory.");
+  const standards = rows
+    .filter((row) => row.standard.trim() && row.analysis.trim())
+    .map((row) => `${row.item}: ${row.standard}`);
+  if (standards.length) notes.push(standards.join("\n"));
+  return notes.join("\n");
 }
 
 function normalizeSpecLine(line: string) {
@@ -187,6 +226,10 @@ function rowFromLine(line: string): SpecRow | null {
   match = body.match(/^(.+?)\s+([\d.]+\s*(?:ppm|%|g\/cm3|g\/ml|mg\/kg))$/i);
   if (match && match[1].length <= 48 && !isProductTitle(match[1], match[2])) {
     return { item: cleanItem(match[1]), unit: unitOf("", match[2]), standard: match[2].trim(), analysis: "", method: "", mdl: "" };
+  }
+  match = body.match(/^(boiling point|melting point|flash point)\s+(\d[\d.]*\s*C(?:\s*\([^)]*\))?)$/i);
+  if (match) {
+    return { item: cleanItem(match[1]), unit: "C", standard: match[2].trim(), analysis: "", method: "", mdl: "" };
   }
   match = body.match(/^(.+?[A-Za-z)])\s+([\d.]+\s*(?:ppm|%|g\/cm3|g\/ml|mg\/kg)?)$/i);
   if (match && match[1].length <= 48 && !isProductTitle(match[1], match[2])) {
@@ -285,7 +328,14 @@ function indexedCells(lines: string[], start: number): { row: SpecRow; next: num
 }
 
 function cleanItem(value: string) {
-  return value.replace(/[,.%]+$/g, "").replace(/\s+/g, " ").trim();
+  return value
+    .replace(/[（]/g, "(")
+    .replace(/[）]/g, ")")
+    .replace(/[，]/g, ", ")
+    .replace(/\s*,\s*(?=\()/g, " ")
+    .replace(/[,.\s%]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function isIdentityLine(line: string) {
@@ -293,6 +343,9 @@ function isIdentityLine(line: string) {
   if (/(?:\+\d[\d\s().-]{7,}\d)|(?:\b[TM]:\s*\+?\d)/i.test(line)) return true;
   if (/[\u3400-\u9fff]/.test(line) && !/[A-Za-z]{3,}/.test(withoutCjk(line))) return true;
   if (/disclaimer|sampling personnel|sampling location/i.test(line)) return true;
+  if (/sampling/i.test(line) && /factory|personnel|location|[\u3400-\u9fff]/.test(line)) return true;
+  if (/^(order quantity|location personnel)$/i.test(line.trim())) return true;
+  if (/QVSHFWLRQ|PSOHPHQWDWLRQ/.test(line) && !methodOf(line)) return true;
   if (/https?:\/\/|www\./i.test(line) && !/aquifert\.com/i.test(line)) return true;
   if (/\bhong\s?kong\b|\bhongkong\b/i.test(line)) return true;
   if (/\b(?:RM|ROOM|FLOOR|TOWER)\b.+\d/i.test(line) && !/nitrogen|nitrate|acid/i.test(line)) return true;
@@ -300,11 +353,78 @@ function isIdentityLine(line: string) {
 }
 
 function isMetaLine(line: string) {
+  if (/PSOHPHQWDWLRQ|6WDQGDUGV/.test(line)) return true;
   return /^(product name|commodity|chemical formula|formula|molecular weight|cas|hs code|ec number|shelf life|origin|batch|sampling date|report number|testing completed|issue date|implementation standard|certificate of analysis|technical data sheet|un no|imdg|packing group|approved packing|standards|labell?ing|safety)\b/i.test(line.trim());
 }
 
 function isConclusion(line: string) {
-  return /^(in conclusion|conclusion|we hereby|we as beneficiary|the quality of this batch)/i.test(line.trim());
+  return /^(in conclusion|conclusion|we hereby|we as beneficiary|the quality of this batch|\d{4}\s+standard\b)/i.test(line.trim());
+}
+
+/** Drops the spaced-out second copy a stamped PDF draws over the real line. */
+function stripEcho(line: string) {
+  const echo = (token: string) => token.length <= 1 || /^(?:>=|<=|>|<|≥|≤)$/.test(token);
+  const tokens = line.split(/\s+/).filter(Boolean);
+  const kept: string[] = [];
+  let index = 0;
+  while (index < tokens.length) {
+    if (echo(tokens[index] ?? "")) {
+      let end = index;
+      while (end < tokens.length && echo(tokens[end] ?? "")) end += 1;
+      const run = end - index;
+      if (run >= 3 || (end === tokens.length && run >= 2)) {
+        index = end;
+        continue;
+      }
+    }
+    kept.push(tokens[index] ?? "");
+    index += 1;
+  }
+  return kept.join(" ").trim();
+}
+
+function rejoinSplitRows(lines: string[]) {
+  const next: string[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const following = lines[index + 1] ?? "";
+    const valuesFirst = /^(?:>=|<=|>|<|≥|≤)\s*[\d.]/.test(line) && !/[A-Za-z]{3,}/.test(line);
+    const itemNext = /[A-Za-z]{3,}/.test(following) && !/\d/.test(following);
+    if (valuesFirst && itemNext) {
+      next.push(`${following} ${line}`);
+      index += 1;
+      continue;
+    }
+    next.push(line);
+  }
+  return next;
+}
+
+function samplingDateFrom(lines: string[]) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const same = line.match(/sampling date\s*[:：]?\s*(\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4}|\d{6,8}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/i);
+    if (same?.[1] && !/batch|product/i.test(same[1])) return same[1];
+    if (/sampling date\s*$/i.test(line)) {
+      const next = lines.slice(index + 1, index + 4).find((item) => /^\d{6,8}$/.test(item.trim()));
+      if (next) return next.trim();
+    }
+  }
+  return "";
+}
+
+function paragraphAfter(lines: string[], label: string) {
+  const start = lines.findIndex((line) => new RegExp(`^${label}\\b`, "i").test(line));
+  if (start < 0) return "";
+  const first = (lines[start] ?? "").replace(new RegExp(`^${label}\\s*[:：]?\\s*`, "i"), "").trim();
+  const body: string[] = [];
+  if (first && first.toLowerCase() !== label.toLowerCase()) body.push(first);
+  for (const line of lines.slice(start + 1)) {
+    if (!line || isMetaLine(line) || isHeading(line) || isConclusion(line) || isIdentityLine(line) || rowFromLine(line)) break;
+    if (/^un no\b/i.test(line)) break;
+    body.push(line);
+  }
+  return body.join(" ").replace(/\s+/g, " ").trim();
 }
 
 function isHeading(line: string) {
@@ -323,7 +443,7 @@ function suitableCommodity(line: string, supplierName: string) {
   const text = withoutCjk(normalizeSpecLine(line));
   if (text.length < 3 || text.length > 90) return "";
   if (isIdentityLine(text) || isMetaLine(text) || isHeading(text) || isBrandLine(text) || isTableHeader(text)) return "";
-  if (/^applications?\b/i.test(text) || /certificate|technical data/i.test(text)) return "";
+  if (/^applications?\b/i.test(text) || /certificate|technical data|sampling|batch number|order quantity/i.test(text)) return "";
   if (rowFromLine(text)) return "";
   if (supplierName.length > 2 && text.toLowerCase().includes(supplierName.toLowerCase())) return "";
   return text;
@@ -334,7 +454,8 @@ function commodityFrom(lines: string[], supplierName: string) {
   if (labelled) return labelled;
   const candidates = lines.map((line) => suitableCommodity(line, supplierName)).filter(Boolean);
   const products = candidates.filter((line) => isProductLine(line));
-  if (products.length) return products.slice(0, 2).join(" / ");
+  const distinct = products.filter((line, index) => !products.some((other, otherIndex) => otherIndex !== index && other.length > line.length && other.toLowerCase().includes(line.toLowerCase())));
+  if (distinct.length) return distinct.slice(0, 2).join(" / ");
   return candidates[0] || "";
 }
 
@@ -417,19 +538,24 @@ export function modelFromFields(kind: "coa" | "tds", fields: { label: string; va
       remarks: "",
     };
   }
-  const format = field(fields, "Format").toLowerCase() === "independent" ? "independent" : "simple";
-  const meta = (format === "independent"
-    ? [["Report number", field(fields, "Report number")], ["Testing completed", field(fields, "Testing completed")], ["Issue date", field(fields, "Issue date")]]
-    : [["Batch number", field(fields, "Batch number")], ["Sampling date", field(fields, "Sampling date")]]
-  ).filter(([, value]) => value);
+  const meta = [
+    ["Report Number", field(fields, "Report number")],
+    ["Testing Completed", field(fields, "Testing completed")],
+    ["Issue Date", field(fields, "Issue date")],
+  ];
+  const rows = rowsFromText(field(fields, "Results"), "coa");
+  const standards = rows
+    .filter((row) => row.standard.trim() && row.analysis.trim())
+    .map((row) => `${row.item}: ${row.standard}`)
+    .join("\n");
   return {
     kind,
-    format,
+    format: "independent" as const,
     commodity,
     meta: meta.map(([label, value]) => ({ label, value })),
-    rows: rowsFromText(field(fields, "Results"), "coa"),
+    rows,
     physical: [],
-    remarks: field(fields, "Remarks"),
+    remarks: field(fields, "Remarks") || standards,
   };
 }
 
@@ -463,17 +589,19 @@ export function templateCoverage(kind: "coa" | "tds", fields: { label: string; v
       row("Footer", "Aquifert letterhead", "template"),
     ];
   }
-  const independent = value("Format").toLowerCase() === "independent";
   const rows: TemplateRow[] = [
     row("Commodity", value("Commodity")),
-    independent ? row("Report number", value("Report number")) : row("Batch number", value("Batch number")),
-    independent ? row("Testing completed", value("Testing completed")) : row("Sampling date", value("Sampling date")),
+    row("Report number", value("Report number")),
+    row("Testing completed", value("Testing completed")),
+    row("Issue date", value("Issue date")),
   ];
-  if (independent) rows.push(row("Issue date", value("Issue date")));
-  rows.push(row(independent ? "Results (test item, unit, method, MDL, result)" : "Results (item, standard, analysis, method)", value("Results")));
-  if (independent) rows.push(row("Remarks", value("Remarks")));
-  if (!independent) rows.push(row("Certification wording", CERTIFICATION, "template"));
-  rows.push(row("Footer", "Aquifert letterhead", "template"));
+  if (value("Batch number")) rows.push(row("Batch number", value("Batch number")));
+  if (value("Sampling date")) rows.push(row("Sampling date", value("Sampling date")));
+  rows.push(
+    row("Results (test item, unit, method, MDL, result)", value("Results")),
+    row("Remarks", value("Remarks")),
+    row("Footer", "Aquifert letterhead", "template"),
+  );
   return rows;
 }
 
@@ -481,7 +609,7 @@ export function parseSupplierDocument(kind: "coa" | "tds", source: string, optio
   const supplierName = options?.supplierName?.trim() ?? "";
   const text = source.replace(/\r/g, "");
   const removed: RemovedLine[] = [];
-  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const lines = rejoinSplitRows(text.split("\n").map((line) => stripEcho(line.trim())).filter(Boolean));
   for (const line of lines) {
     const named = supplierName.length > 2 && line.toLowerCase().includes(supplierName.toLowerCase());
     if (/disclaimer/i.test(line)) {
@@ -489,17 +617,16 @@ export function parseSupplierDocument(kind: "coa" | "tds", source: string, optio
       continue;
     }
     if (isConclusion(line)) {
-      removed.push({ removed: line.slice(0, 180), replacement: kind === "coa" ? CERTIFICATION : "" });
+      removed.push({ removed: line.slice(0, 180), replacement: "" });
       continue;
     }
     if (named || isIdentityLine(line)) removed.push({ removed: line.slice(0, 180), replacement: "" });
   }
 
-  const independent = kind === "coa" && /independent certificate|report number|testing completed|\bMDL\b/i.test(text);
   const commodity = commodityFrom(lines, supplierName);
   const physical = physicalRows(text);
   const physicalItems = new Set(physical.map((row) => row.item.toLowerCase()));
-  const rows = specRowsFromLines(lines);
+  const rows = withDocumentMethod(specRowsFromLines(lines), kind === "coa" ? documentMethod(lines) : "");
   const unique = rows
     .filter((row, index) => rows.findIndex((item) => item.item.toLowerCase() === row.item.toLowerCase()) === index)
     .filter((row) => !physicalItems.has(row.item.toLowerCase()));
@@ -513,14 +640,14 @@ export function parseSupplierDocument(kind: "coa" | "tds", source: string, optio
     ? {
         Commodity: commodity,
         Origin: pick(text, /^origin\s*[:：]\s*(.+)/im),
-        Formula: pick(text, /(?:chemical\s*)?formula\s*[:：]\s*(.+)/i),
+        Formula: pick(text, /(?:chemical\s*)?formula\s*[:：]\s*(.+)/i).replace(/([A-Za-z])\s+(?=\d)/g, "$1"),
         "Molecular weight": pick(text, /molecular weight\s*[:：]\s*([\d.]+)/i),
         "HS code": pick(text, /HS(?:\s*code)?\s*[:：]\s*([0-9.]{4,})/i),
         "CAS number": pick(text, /CAS(?:\s*(?:number|no\.?))?\s*[:：]\s*([0-9]{2,}-[0-9-]+)/i),
         "EC number": pick(text, /EC(?:\s*(?:number|no\.?))?\s*[:：]\s*([0-9][0-9-]{4,})/i),
         "Shelf life": pick(text, /shelf\s*life\s*[:：]\s*(.+)/i),
         Properties: pick(text, /description\s*[:：]\s*(.+)/i) || unique.find((row) => /^appearance$/i.test(row.item))?.standard || "",
-        Application: pick(text, /application\s*[:：]\s*(.+)/i),
+        Application: pick(text, /application\s*[:：]\s*(.+)/i) || paragraphAfter(lines, "Description"),
         Packing: pick(text, /^(?!approved\s)packing\s*[:：]\s*(.+)/im) || pick(text, /approved packing\s*[:：]\s*(.+)/i),
         Storage: pick(text, /storage\s*[:：]\s*(.+)/i),
         Specification: rowsToText(unique, "tds"),
@@ -532,14 +659,14 @@ export function parseSupplierDocument(kind: "coa" | "tds", source: string, optio
       }
     : {
         Commodity: commodity,
-        Format: independent ? "independent" : "simple",
+        Format: "independent",
         "Batch number": pick(text, /batch(?:\s*(?:number|no\.?))?\s*[:：]?\s*([A-Z0-9][A-Z0-9-]{3,})/i),
-        "Sampling date": pick(text, /sampling date\s*[:：]?\s*([^\n]+)/i).replace(/sampling location[\s\S]*$/i, "").trim(),
+        "Sampling date": samplingDateFrom(lines),
         "Report number": pick(text, /report(?:\s*(?:number|no\.?))?\s*[:：]\s*([A-Z0-9-]+)/i),
         "Testing completed": pick(text, /testing completed\s*[:：]\s*(.+)/i),
         "Issue date": pick(text, /issue date\s*[:：]\s*(.+)/i),
         Results: rowsToText(unique, "coa"),
-        Remarks: /\bND\b/.test(text) ? "ND = Not detected" : "",
+        Remarks: coaRemarks(text, unique),
       };
 
   const labels = kind === "tds" ? TDS_TEMPLATE_FIELDS : COA_TEMPLATE_FIELDS;
@@ -562,131 +689,226 @@ function wrap(text: string, font: { widthOfTextAtSize: (value: string, size: num
   return lines.length ? lines : [""];
 }
 
+const TDS_FACE: Record<string, string> = {
+  Commodity: "COMMODITY",
+  Origin: "ORIGIN",
+  Formula: "FORMULA",
+  "Molecular weight": "MOLECULAR WEIGHT",
+  "HS code": "HS CODE",
+  "CAS number": "CAS NO.",
+  "EC number": "EC NUMBER",
+  "Shelf life": "SHELF LIFE",
+  Properties: "PROPERTIES",
+  Application: "APPLICATION",
+  Packing: "PACKING",
+  Storage: "STORAGE",
+  Standards: "STANDARDS",
+  Labelling: "LABELLING",
+  Safety: "SAFETY",
+  Transport: "TRANSPORT",
+};
+
 export async function renderCertificatePdf(model: CertificateModel, logo?: Uint8Array) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const NAVY = rgb(0.07, 0.16, 0.28);
-  const GREEN = rgb(0.08, 0.42, 0.3);
-  const INK = rgb(0.11, 0.11, 0.11);
-  const RULE = rgb(0.82, 0.84, 0.86);
+  const NAVY = rgb(9 / 255, 46 / 255, 65 / 255);
+  const GREEN = rgb(14 / 255, 91 / 255, 69 / 255);
+  const INK = rgb(0.1, 0.12, 0.14);
+  const RULE = rgb(0.75, 0.78, 0.8);
   const WHITE = rgb(1, 1, 1);
+  const MUTED = rgb(0.28, 0.33, 0.36);
   const doc = await PDFDocument.create();
+  doc.setTitle(model.kind === "tds" ? "Technical Data Sheet" : "Independent Certificate of Analysis");
+  doc.setAuthor("Aquifert Limited");
+  doc.setCreator("Aquifert");
+  doc.setProducer("Aquifert");
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const mark = logo ? await doc.embedPng(logo).catch(() => null) : null;
+  const pages: ReturnType<typeof doc.addPage>[] = [];
   let page = doc.addPage([PAGE_W, PAGE_H]);
-  let y = PAGE_H - 36;
+  pages.push(page);
+  let y = PAGE_H - 32;
   const left = 36;
   const width = PAGE_W - 72;
+  const floor = 78;
 
   const fresh = () => {
     page = doc.addPage([PAGE_W, PAGE_H]);
+    pages.push(page);
     y = PAGE_H - 36;
   };
   const room = (height: number) => {
-    if (y - height < 56) fresh();
+    if (y - height < floor) fresh();
   };
-  const paint = (text: string, options: { size: number; face?: typeof font; color?: ReturnType<typeof rgb>; indent?: number }) => {
+  const banner = (text: string, color: ReturnType<typeof rgb>) => {
+    room(26);
+    page.drawRectangle({ x: left, y: y - 22, width, height: 22, color });
+    const size = 11;
+    const textWidth = bold.widthOfTextAtSize(text, size);
+    page.drawText(text, { x: left + Math.max(8, (width - textWidth) / 2), y: y - 15, size, font: bold, color: WHITE });
+    y -= 32;
+  };
+  const paint = (text: string, options: { size: number; face?: typeof font; color?: ReturnType<typeof rgb> }) => {
     const face = options.face ?? font;
-    const lines = wrap(text, face, options.size, width - (options.indent ?? 0));
-    for (const line of lines) {
+    for (const line of wrap(text, face, options.size, width)) {
       room(options.size + 4);
-      page.drawText(line, { x: left + (options.indent ?? 0), y, size: options.size, font: face, color: options.color ?? INK });
+      page.drawText(line, { x: left, y, size: options.size, font: face, color: options.color ?? INK });
       y -= options.size + 4;
     }
   };
+  const pair = (label: string, value: string, valueFace: typeof font = font) => {
+    const size = 9;
+    const tag = `${label}:`;
+    const tagWidth = bold.widthOfTextAtSize(`${tag} `, size);
+    const lines = wrap(value, valueFace, size, Math.max(80, width - tagWidth));
+    lines.forEach((line, index) => {
+      room(size + 4);
+      if (index === 0) page.drawText(tag, { x: left, y, size, font: bold, color: INK });
+      if (line) page.drawText(line, { x: left + tagWidth, y, size, font: valueFace, color: INK });
+      y -= size + 4;
+    });
+  };
+  const blockLines = (text: string, face: typeof font, size: number, max: number) =>
+    text.split(/\n/).flatMap((part) => wrap(part, face, size, max)).filter(Boolean);
+  const grid = (rows: { label: string; value: string }[]) => {
+    const labelWidth = 150;
+    for (const item of rows) {
+      const face = TDS_FACE[item.label] || item.label.toUpperCase();
+      const lines = blockLines(item.value, font, 9, width - labelWidth - 8);
+      const height = Math.max(lines.length, 1) * 12 + 8;
+      room(height);
+      const top = y;
+      page.drawRectangle({ x: left, y: top - height, width, height, borderColor: RULE, borderWidth: 0.4, color: WHITE });
+      page.drawText(face, { x: left + 6, y: top - 14, size: 8, font: bold, color: NAVY });
+      lines.forEach((line, index) => {
+        page.drawText(line, { x: left + labelWidth, y: top - 14 - index * 12, size: 9, font, color: INK });
+      });
+      y = top - height;
+    }
+  };
+  const table = (columns: string[], weights: number[], records: string[][], header: ReturnType<typeof rgb>) => {
+    const colW = weights.map((weight) => width * weight);
+    const paintHeader = () => {
+      room(20);
+      const top = y;
+      const height = 18;
+      page.drawRectangle({ x: left, y: top - height, width, height, color: header });
+      let x = left;
+      columns.forEach((column, index) => {
+        page.drawText(column, { x: x + 4, y: top - 13, size: 8, font: bold, color: WHITE });
+        x += colW[index] ?? 0;
+      });
+      y = top - height;
+    };
+    paintHeader();
+    if (!records.length) {
+      paint("No analytical rows were read from the supplier document.", { size: 9 });
+      return;
+    }
+    records.forEach((record) => {
+      const wrapped = record.map((cell, index) => blockLines(cell, font, 8, Math.max(16, (colW[index] ?? 40) - 8)));
+      const lines = Math.max(...wrapped.map((item) => Math.max(item.length, 1)), 1);
+      const height = lines * 11 + 8;
+      if (y - height < floor) {
+        fresh();
+        paintHeader();
+      }
+      const top = y;
+      let x = left;
+      wrapped.forEach((item, index) => {
+        const cell = item.length ? item : [""];
+        page.drawRectangle({
+          x,
+          y: top - height,
+          width: colW[index] ?? 0,
+          height,
+          borderColor: RULE,
+          borderWidth: 0.4,
+          color: WHITE,
+        });
+        cell.forEach((line, lineIndex) => {
+          if (line) page.drawText(line, { x: x + 4, y: top - 12 - lineIndex * 11, size: 8, font, color: INK });
+        });
+        x += colW[index] ?? 0;
+      });
+      y = top - height;
+    });
+  };
 
   if (mark) {
-    const height = 28;
-    const markWidth = (mark.width / mark.height) * height;
-    page.drawImage(mark, { x: left, y: y - height + 8, width: markWidth, height });
-    y -= height + 8;
+    const height = 34;
+    const markWidth = Math.min(120, (mark.width / mark.height) * height);
+    page.drawImage(mark, { x: (PAGE_W - markWidth) / 2, y: y - height, width: markWidth, height });
+    y -= height + 10;
   }
 
   if (model.kind === "tds") {
-    page.drawRectangle({ x: left, y: y - 22, width, height: 22, color: NAVY });
-    page.drawText("TECHNICAL DATA SHEET", { x: left + 8, y: y - 16, size: 11, font: bold, color: WHITE });
-    y -= 34;
-    if (model.commodity) {
-      page.drawRectangle({ x: left, y: y - 20, width, height: 20, color: GREEN });
-      page.drawText(pdfSafe(model.commodity).slice(0, 80), { x: left + 8, y: y - 14, size: 10, font: bold, color: WHITE });
-      y -= 32;
+    banner("TECHNICAL DATA SHEET", NAVY);
+    if (model.commodity) banner(pdfSafe(model.commodity).slice(0, 70), GREEN);
+    const tail = new Set(["Standards", "Labelling", "Safety", "Transport"]);
+    grid(model.meta.filter((item) => !tail.has(item.label)));
+    y -= 10;
+    paint("SPECIFICATION", { size: 10, face: bold, color: NAVY });
+    y -= 4;
+    table(
+      ["Inspection Items", "Unit", "Standard"],
+      [0.46, 0.16, 0.38],
+      model.rows.map((row) => [row.item, row.unit, row.standard || row.analysis]),
+      GREEN,
+    );
+    if (model.physical.length) {
+      y -= 8;
+      paint("PHYSICAL ANALYSIS", { size: 10, face: bold, color: NAVY });
+      y -= 4;
+      table(
+        ["Inspection Items", "Unit", "Standard"],
+        [0.46, 0.16, 0.38],
+        model.physical.map((row) => [row.item, row.unit, row.standard || row.analysis]),
+        GREEN,
+      );
+    }
+    const after = model.meta.filter((item) => tail.has(item.label));
+    if (after.length) {
+      y -= 8;
+      grid(after);
     }
   } else {
-    paint(model.format === "independent" ? "INDEPENDENT CERTIFICATE OF ANALYSIS" : "CERTIFICATE OF ANALYSIS", { size: 13, face: bold, color: NAVY });
-    y -= 6;
-    if (model.commodity) paint(model.commodity, { size: 11, face: bold });
-  }
-
-  for (const item of model.meta) {
-    paint(`${item.label}:  ${item.value}`, { size: 9 });
-  }
-  y -= 8;
-
-  const columns = model.kind === "tds"
-    ? ["Inspection items", "Unit", "Standard"]
-    : model.format === "independent"
-      ? ["No", "Test item", "Unit", "Test method", "MDL", "Result"]
-      : ["Item", "Standard", "Analysis", "Test method"];
-  const weights = model.kind === "tds" ? [0.5, 0.15, 0.35] : model.format === "independent" ? [0.08, 0.28, 0.12, 0.22, 0.12, 0.18] : [0.34, 0.22, 0.2, 0.24];
-  const drawHeader = () => {
-    room(18);
-    page.drawRectangle({ x: left, y: y - 4, width, height: 16, color: GREEN });
-    let x = left + 4;
-    columns.forEach((column, index) => {
-      page.drawText(column, { x, y, size: 8, font: bold, color: WHITE });
-      x += width * weights[index];
-    });
-    y -= 18;
-  };
-  drawHeader();
-  model.rows.forEach((row, index) => {
-    const cells = model.kind === "tds"
-      ? [row.item, row.unit, row.standard || row.analysis]
-      : model.format === "independent"
-        ? [String(index + 1), row.item, row.unit, row.method, row.mdl, row.analysis || row.standard]
-        : [row.item, row.standard, row.analysis, row.method];
-    room(16);
-    if (index % 2 === 0) page.drawRectangle({ x: left, y: y - 4, width, height: 14, color: rgb(0.96, 0.97, 0.96) });
-    let x = left + 4;
-    cells.forEach((cell, cellIndex) => {
-      page.drawText(pdfSafe(cell).slice(0, 42), { x, y, size: 8, font, color: INK });
-      x += width * weights[cellIndex];
-    });
-    y -= 14;
-  });
-  if (!model.rows.length) paint("No analytical rows were read from the supplier document.", { size: 9 });
-  if (model.physical.length && model.kind === "tds") {
-    y -= 10;
-    paint("Physical analysis", { size: 10, face: bold, color: NAVY });
-    drawHeader();
-    model.physical.forEach((row, index) => {
-      room(16);
-      if (index % 2 === 0) page.drawRectangle({ x: left, y: y - 4, width, height: 14, color: rgb(0.96, 0.97, 0.96) });
-      let x = left + 4;
-      [row.item, row.unit, row.standard || row.analysis].forEach((cell, cellIndex) => {
-        page.drawText(pdfSafe(cell).slice(0, 42), { x, y, size: 8, font, color: INK });
-        x += width * weights[cellIndex];
-      });
+    banner("Independent Certificate of Analysis", NAVY);
+    pair("COMMODITY", model.commodity, bold);
+    for (const item of model.meta) pair(item.label, item.value);
+    y -= 8;
+    table(
+      ["No", "Test Item", "Unit", "Test Method", "MDL", "Result"],
+      [0.08, 0.26, 0.12, 0.24, 0.12, 0.18],
+      model.rows.map((row, index) => [String(index + 1), row.item, row.unit, row.method, row.mdl, row.analysis || row.standard]),
+      NAVY,
+    );
+    if (model.remarks.trim()) {
+      y -= 10;
+      room(14);
+      page.drawText("Remark:", { x: left, y, size: 9, font: bold, color: INK });
       y -= 14;
+      for (const line of model.remarks.split(/\n/).map((item) => item.trim()).filter(Boolean)) paint(line, { size: 8 });
+    }
+  }
+
+  const foot = model.kind === "tds"
+    ? ["Aquifert Limited | 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom", "Tel: +44 (0)7401 608015 | mol@aquifert.com | www.aquifert.com | Company No. 14506592"]
+    : COA_FOOTER_LINES;
+  for (const item of pages) {
+    if (model.kind === "coa") {
+      item.drawSvgPath("M 0 0 L 92 0 L 92 -70 Z", { x: PAGE_W - 92, y: 0, color: rgb(0.55, 0.78, 0.48) });
+      item.drawSvgPath("M 0 0 L 54 0 L 54 -40 Z", { x: PAGE_W - 54, y: 0, color: rgb(0.18, 0.55, 0.32) });
+    }
+    foot.forEach((line, index) => {
+      item.drawText(line, {
+        x: left,
+        y: model.kind === "tds" ? 36 - index * 10 : 46 - index * 11,
+        size: model.kind === "tds" ? 7 : 8,
+        font: index === 0 && model.kind === "coa" ? bold : font,
+        color: index === 0 && model.kind === "coa" ? GREEN : MUTED,
+      });
     });
   }
-
-  y -= 8;
-  if (model.remarks) paint(model.remarks, { size: 8 });
-  if (model.format === "simple") {
-    y -= 6;
-    paint(CERTIFICATION, { size: 8, face: bold });
-    paint("ISSUED BY: AQUIFERT LTD", { size: 9, face: bold });
-    y -= 16;
-    page.drawLine({ start: { x: left, y }, end: { x: left + 180, y }, thickness: 0.6, color: RULE });
-    y -= 12;
-    paint("Authorised signatory", { size: 8 });
-  }
-
-  y -= 12;
-  room(36);
-  page.drawLine({ start: { x: left, y }, end: { x: left + width, y }, thickness: 0.4, color: RULE });
-  y -= 14;
-  paint(model.kind === "tds" ? TDS_FOOTER : COA_FOOTER, { size: 7, color: rgb(0.35, 0.35, 0.35) });
   return doc.save();
 }
