@@ -4,7 +4,7 @@ import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { getLatestBuyerRfq, getTradeBuyerByWhatsApp } from "@/lib/trade/store";
-import { deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
+import { deskHoldingReply, deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
 import { syncRfqIntake } from "@/lib/whatsapp/rfq-intake";
 
 export const runtime = "nodejs";
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       event: result.freshTrade && result.event !== "choose_trade" ? "chat" : "desk",
       phase: result.freshTrade && result.event !== "choose_trade" ? "rfq" : "waiting_indication",
-      reply: result.reply || "",
+      reply: result.reply || deskHoldingReply({ code: result.requestId || "" }),
       freshTrade: Boolean(result.freshTrade),
       dealId: result.dealId,
       requestId: result.freshTrade && result.event !== "choose_trade" ? "" : result.requestId,
@@ -74,12 +74,23 @@ export async function POST(req: NextRequest) {
     });
     const event = handedToFirmOffer && routed === "chat" ? "desk" : routed;
     const requestId = result.requestId || (event === "desk" ? String(latest?.code || "") : "");
+    const phase = event === "desk" ? "waiting_indication" : wake && openingNew && event === "chat" ? "rfq" : result.phase ?? deskPhase({ event });
     return NextResponse.json({
       ok: true,
       event,
-      phase: event === "desk" ? "waiting_indication" : wake && openingNew && event === "chat" ? "rfq" : result.phase ?? deskPhase({ event }),
+      phase,
       dealId: result.dealId,
       requestId,
+      ...(event === "desk"
+        ? {
+            reply: deskHoldingReply({
+              code: requestId,
+              product: latest ? String(latest.product_label || "") : "",
+              status: latestStatus,
+              firmOfferSent: latestStatus === "firm_offer_sent" || latestStatus === "firm_interest",
+            }),
+          }
+        : {}),
       ...echo,
     });
   }
@@ -118,6 +129,17 @@ export async function POST(req: NextRequest) {
     status: result.status,
     event,
     phase,
+    ...(event === "desk"
+      ? {
+          reply: deskHoldingReply({
+            code: result.requestId,
+            product: result.product,
+            status: result.status,
+            firmOfferSent: result.firmOffer?.status === "sent",
+            piSent: result.pi?.status === "sent",
+          }),
+        }
+      : {}),
     collectingTerms,
     buyerPhone: result.buyerPhone,
     buyerPrice: result.buyerPrice,

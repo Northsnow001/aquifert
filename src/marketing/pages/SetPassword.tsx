@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@/marketing/router";
 import { Loader2 } from "lucide-react";
+import { PasswordInput } from "@/marketing/components/PasswordInput";
 import { Button } from "@/marketing/components/ui/button";
 import { Logo } from "@/marketing/components/shared/Logo";
 import {
@@ -307,14 +308,13 @@ export default function SetPassword() {
             <label htmlFor="sp-password" className="text-[13px] font-semibold text-navy-900">
               Password *
             </label>
-            <input
+            <PasswordInput
               id="sp-password"
-              type="password"
               autoComplete="new-password"
               value={password}
-              onChange={(ev) => setPassword(ev.target.value)}
-              className={`${authInputCls} mt-1`}
-              aria-describedby="sp-pw-hint"
+              onChange={setPassword}
+              className={authInputCls}
+              describedBy="sp-pw-hint"
             />
             <div className="mt-2 flex gap-1" aria-hidden="true">
               {[1, 2, 3].map((n) => (
@@ -336,13 +336,13 @@ export default function SetPassword() {
             <label htmlFor="sp-confirm" className="text-[13px] font-semibold text-navy-900">
               Confirm password *
             </label>
-            <input
+            <PasswordInput
               id="sp-confirm"
-              type="password"
               autoComplete="new-password"
               value={confirm}
-              onChange={(ev) => setConfirm(ev.target.value)}
-              className={`${authInputCls} mt-1`}
+              onChange={setConfirm}
+              className={authInputCls}
+              label="confirm password"
             />
             {errors.confirm && <p className={errCls}>{errors.confirm}</p>}
           </div>

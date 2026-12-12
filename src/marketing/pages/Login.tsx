@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "@/marketing/router";
 import { Loader2 } from "lucide-react";
+import { PasswordInput } from "@/marketing/components/PasswordInput";
 import { Logo } from "@/marketing/components/shared/Logo";
 import { Button } from "@/marketing/components/ui/button";
 import { isAdminUser } from "@/lib/admin-access";
@@ -140,13 +141,12 @@ export default function Login({ subtitle = "Access your AQ ONE Fertiliser Portal
                     Forgot your password?
                   </Link>
                 </div>
-                <input
+                <PasswordInput
                   id="login-password"
-                  type="password"
                   autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={`${inputCls} mt-1`}
+                  onChange={setPassword}
+                  className={inputCls}
                   required
                 />
               </>

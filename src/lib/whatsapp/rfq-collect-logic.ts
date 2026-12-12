@@ -79,6 +79,24 @@ export function buyerPhaseFromStatus(status: string): BuyerDeskPhase {
   return "rfq";
 }
 
+/** A short reply when the desk already owns the trade, so a greeting is not left unanswered. */
+export function deskHoldingReply(input: { code?: string; product?: string; status?: string; firmOfferSent?: boolean; piSent?: boolean }) {
+  const id = displayRfqCode(String(input.code || "").trim()) || "this trade";
+  const product = String(input.product || "").trim();
+  const named = product ? `${id} (${product})` : id;
+  const status = String(input.status || "").trim();
+  if (input.piSent || status === "pi_sent") {
+    return `Hi — we're here. The proforma invoice for ${named} is with you. Reply here if you need anything on it.`;
+  }
+  if (input.firmOfferSent || status === "firm_offer_sent" || status === "firm_interest") {
+    return `Hi — we're here. The firm offer for ${named} is in your email. Reply here if you want anything changed.`;
+  }
+  if (status === "indication_sent" || status === "negotiating") {
+    return `Hi — we're here. ${named} is with the desk. Reply here if you want anything changed.`;
+  }
+  return `Hi — we're here. ${named} is with the desk. We'll come back to you shortly.`;
+}
+
 export function waitingIndicationReply(code: string, product = "") {
   const id = displayRfqCode(code.trim()) || "this request";
   const prod = product.trim();

@@ -5,6 +5,7 @@ import {
   buyerPhaseFromStatus,
   buyerIsStartingFresh,
   buyerTurnBelongsToRfqAgent,
+  deskHoldingReply,
   deskOwnsBuyerChat,
   looksLikeProductGrade,
   rfqIntakeIsOpen,
@@ -81,6 +82,8 @@ describe("bindInboundToTrade", () => {
     assert.equal(bind.startNew, false);
     assert.equal(bind.phase, "waiting_indication");
     assert.match(waitingIndicationReply("rfq#092", "Noni44"), /RFQ#092/);
+    assert.match(deskHoldingReply({ code: "rfq#123", product: "Potash", status: "firm_offer_sent" }), /firm offer/);
+    assert.match(deskHoldingReply({ code: "rfq#123", status: "awaiting_desk" }), /come back to you shortly/);
   });
 
   it("starts a new collecting RFQ only for a different product or new-order phrase", () => {
