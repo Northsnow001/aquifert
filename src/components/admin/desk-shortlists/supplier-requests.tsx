@@ -262,9 +262,12 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
 function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; note: string; photos: { filename: string; href: string; receivedAt?: string; fileId?: string }[]; dealId: string; offerId: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [gone, setGone] = useState<string[]>([]);
   const [openHref, setOpenHref] = useState<string | null>(null);
   const [confirmHref, setConfirmHref] = useState<string | null>(null);
-  const open = photos.find((item) => item.href === openHref) ?? null;
+  const visible = photos.filter((item) => !gone.includes(item.href));
+  const openIndex = visible.findIndex((item) => item.href === openHref);
+  const open = openIndex >= 0 ? visible[openIndex] : null;
   useEffect(() => {
     if (!openHref) return;
     const onKey = (event: KeyboardEvent) => {
@@ -280,47 +283,53 @@ function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; n
         toast.error(result.message);
         return;
       }
-      if (openHref === photo.href) setOpenHref(null);
+      setGone((current) => [...current, photo.href]);
       setConfirmHref(null);
+      setOpenHref((current) => (current === photo.href ? null : current));
       toast.success("Photo removed.");
       router.refresh();
     });
   };
+  const deleteButton = (photo: { filename: string; href: string; fileId?: string }) => {
+    const confirming = confirmHref === photo.href;
+    return (
+      <button
+        type="button"
+        aria-label={confirming ? `Confirm delete ${photo.filename}` : `Delete ${photo.filename}`}
+        disabled={pending}
+        onClick={() => (confirming ? remove(photo) : setConfirmHref(photo.href))}
+        style={{ ...btn, borderColor: "#9b2c2c", background: confirming ? "#9b2c2c" : "#fff", color: confirming ? "#fff" : "#9b2c2c" }}
+      >
+        {confirming ? "Confirm delete" : "Delete photo"}
+      </button>
+    );
+  };
   return (
     <section>
       <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{title}</h3>
-      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{note} · {photos.length} photo{photos.length === 1 ? "" : "s"} · Click a photo to view it.</p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {photos.map((item) => (
-          <div key={item.href} style={{ position: "relative", width: 88, height: 88 }}>
-            <button type="button" aria-label={`View ${item.filename}`} onClick={() => { setConfirmHref(null); setOpenHref(item.href); }} style={{ padding: 0, width: 88, height: 88, borderRadius: 10, overflow: "hidden", border: "1px solid #e4e2d9", background: "#fff", cursor: "pointer" }}>
+      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{note} · {visible.length} photo{visible.length === 1 ? "" : "s"} · Click a photo to view it. Delete photo removes it from this trade.</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+        {visible.map((item) => (
+          <div key={item.href} style={{ width: 112 }}>
+            <button type="button" aria-label={`View ${item.filename}`} aria-pressed={item.href === openHref} onClick={() => { setConfirmHref(null); setOpenHref(item.href); }} style={{ padding: 0, width: 88, height: 88, borderRadius: 10, overflow: "hidden", border: item.href === openHref ? "2px solid #0E5B45" : "1px solid #e4e2d9", background: "#fff", cursor: "pointer" }}>
               <img src={item.href} alt="" style={{ display: "block", width: 88, height: 88, objectFit: "cover" }} />
             </button>
-            <button
-              type="button"
-              aria-label={confirmHref === item.href ? `Confirm delete ${item.filename}` : `Delete ${item.filename}`}
-              disabled={pending}
-              onClick={() => (confirmHref === item.href ? remove(item) : setConfirmHref(item.href))}
-              style={{ position: "absolute", top: 4, right: 4, zIndex: 1, minHeight: 22, border: 0, borderRadius: 6, background: confirmHref === item.href ? "#9b2c2c" : "rgba(22, 48, 73, 0.86)", color: "#fff", padding: "0 6px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
-            >
-              {confirmHref === item.href ? "Delete" : "×"}
-            </button>
+            <div style={{ marginTop: 6 }}>{deleteButton(item)}</div>
           </div>
         ))}
       </div>
       {open ? (
-        <div role="dialog" aria-modal="true" aria-label={open.filename} onClick={() => setOpenHref(null)} style={{ position: "fixed", inset: 0, zIndex: 80, display: "grid", placeItems: "center", padding: 24, background: "rgba(15, 23, 32, 0.72)" }}>
-          <div onClick={(event) => event.stopPropagation()} style={{ display: "grid", gap: 10, maxWidth: "min(92vw, 960px)" }}>
-            <img src={open.href} alt={open.filename} style={{ display: "block", maxWidth: "min(92vw, 960px)", maxHeight: "78vh", objectFit: "contain", borderRadius: 12, background: "#fff" }} />
-            <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontSize: 13, color: "#fff" }}>{open.filename}</span>
-              <span style={{ display: "flex", gap: 8 }}>
-                <button type="button" style={btn} disabled={pending} onClick={() => remove(open)}>Delete</button>
-                <button type="button" style={btn} onClick={() => setOpenHref(null)}>Close</button>
-              </span>
-            </div>
+        <figure style={{ margin: "12px 0 0" }}>
+          <img src={open.href} alt={open.filename} style={{ display: "block", width: "min(100%, 480px)", maxHeight: 420, objectFit: "contain", borderRadius: 12, border: "1px solid #e4e2d9", background: "#f7f6f2" }} />
+          <figcaption style={{ marginTop: 6, fontSize: 13, color: "#5c6b73" }}>{open.filename}</figcaption>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 8 }}>
+            {deleteButton(open)}
+            <button type="button" style={btn} disabled={openIndex <= 0} onClick={() => { setConfirmHref(null); setOpenHref(visible[openIndex - 1]?.href ?? null); }}>Previous</button>
+            <span style={{ fontSize: 13, color: "#5c6b73" }}>Page {openIndex + 1} of {visible.length}</span>
+            <button type="button" style={btn} disabled={openIndex >= visible.length - 1} onClick={() => { setConfirmHref(null); setOpenHref(visible[openIndex + 1]?.href ?? null); }}>Next</button>
+            <button type="button" style={btn} onClick={() => setOpenHref(null)}>Close</button>
           </div>
-        </div>
+        </figure>
       ) : null}
     </section>
   );
