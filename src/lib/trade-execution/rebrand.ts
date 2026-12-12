@@ -14,7 +14,7 @@ export type RebrandSwap = {
 };
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const PHONE = /(?:\+\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s-]?)?\d{3,4}[\s-]?\d{3,4}/g;
+const PHONE = /(?:\+\d{1,3}[\s.-]*)?(?:\(?\d{2,4}\)?[\s.-]+)\d{3,4}(?:[\s.-]*\d{2,4})+/g;
 
 function found(text: string, pattern: RegExp) {
   return text.match(pattern) ?? [];

@@ -66,7 +66,19 @@ const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 
 /** Bump when extraction changes, so a stored Aquifert copy is read from the supplier file again. */
-export const CERTIFICATE_PARSER = 4;
+export const CERTIFICATE_PARSER = 5;
+
+/** The commodity on the Aquifert copy is the product on this trade. The uploaded file fills the name only when the trade has none, or when it is the same product written out more fully. */
+export function commodityOnTrade(fromFile: string, fromTrade: string) {
+  const file = fromFile.trim();
+  const trade = fromTrade.trim();
+  if (!trade) return file;
+  if (!file) return trade;
+  const left = file.toLowerCase();
+  const right = trade.toLowerCase();
+  if (left.includes(right) || right.includes(left)) return file.length >= trade.length ? file : trade;
+  return trade;
+}
 
 const pdfSafe = (value: string) =>
   value
@@ -194,8 +206,19 @@ function rowFromLine(line: string): SpecRow | null {
   const text = withoutCjk(normalizeSpecLine(line));
   if (text.length < 3 || text.length > 180) return null;
   if (isIdentityLine(text) || isMetaLine(text) || isHeading(text) || isTableHeader(text)) return null;
-  const body = text.replace(/^\d{1,2}[.)]?\s+(?=[A-Za-z])/, "");
-  const paired = measuredPair(body);
+  let body = text.replace(/^\d{1,2}[.)]?\s+(?=[A-Za-z])/, "");
+  let stated = "";
+  const trailing = body.match(/^(.*\d.*)\s+((?:NY\/?T?|GB\/?T?|ISO|ASTM)[\w./-]*\d{2,}[\w./-]*)$/i);
+  if (trailing && trailing[1].trim().length > 2) {
+    stated = trailing[2];
+    body = trailing[1].trim();
+  }
+  const stamp = (row: SpecRow | null) => (row && stated && !row.method ? { ...row, method: stated } : row);
+  const ranged = body.match(/^(.+?)\s+([\d.]+\s*-\s*[\d.]+)\s+([\d.]+)$/i);
+  if (ranged && /[A-Za-z]/.test(ranged[1]) && ranged[1].length <= 60) {
+    return stamp({ item: cleanItem(ranged[1]), unit: "", standard: ranged[2].replace(/\s+/g, ""), analysis: ranged[3], method: "", mdl: "" });
+  }
+  const paired = stamp(measuredPair(body));
   if (paired) return paired;
   const qualitative = body.match(/^(appearance|colou?r|odou?r|form|physical state|solubility|clarity)\b[:\s-]+(.+)$/i);
   if (qualitative && qualitative[2].trim().length >= 2) {
@@ -209,7 +232,7 @@ function rowFromLine(line: string): SpecRow | null {
   const limit = `(?:${comparison}\\s*${num}(?:\\s*-\\s*${num})?|${num}\\s*-\\s*${num}|min\\.?\\s*${num}%?)`;
   let match = body.match(new RegExp(`^(.+?)\\s+(${limit})\\s+(${num}%?)$`, "i"));
   if (match) {
-    return { item: cleanItem(match[1]), unit: unitOf(match[1], body), standard: match[2].trim(), analysis: match[3], method: methodOf(body), mdl: "" };
+    return stamp({ item: cleanItem(match[1]), unit: unitOf(match[1], body), standard: match[2].trim(), analysis: match[3], method: methodOf(body), mdl: "" });
   }
   match = body.match(new RegExp(`^(.+?)\\s+(${comparison}\\s*${num}\\s*(?:ppm|%|mg\\/kg)?)$`, "i"));
   if (match) {
@@ -542,7 +565,9 @@ export function modelFromFields(kind: "coa" | "tds", fields: { label: string; va
     ["Report Number", field(fields, "Report number")],
     ["Testing Completed", field(fields, "Testing completed")],
     ["Issue Date", field(fields, "Issue date")],
-  ];
+    ["Batch number", field(fields, "Batch number")],
+    ["Sampling date", field(fields, "Sampling date")],
+  ].filter(([, value], index) => index < 3 || value);
   const rows = rowsFromText(field(fields, "Results"), "coa");
   const standards = rows
     .filter((row) => row.standard.trim() && row.analysis.trim())

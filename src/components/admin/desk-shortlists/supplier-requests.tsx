@@ -302,7 +302,7 @@ function removedLines(answer: SupplierAnswer, supplierName: string, supplierEmai
   return [
     ...(answer.review?.removed ?? []).map((line) => ({ removed: line.removed, replacement: line.replacement })),
     ...swaps.map((swap) => ({ removed: swap.removed, replacement: swap.replacement })),
-  ].filter((line, index, all) => all.findIndex((item) => item.removed === line.removed) === index);
+  ].filter((line, index, all) => all.findIndex((item) => item.removed === line.removed) === index && !/^\d{6,10}$/.test(line.removed.trim()));
 }
 
 const PRODUCT_LABELS = ["Commodity", "Origin", "Formula", "Molecular weight", "HS code", "CAS number", "EC number", "Shelf life", "Properties", "Format", "Batch number", "Sampling date", "Report number", "Testing completed", "Issue date"];

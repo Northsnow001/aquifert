@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseSupplierDocument, supplierIdentityLeft, templateCoverage } from "./certificate-template";
+import { commodityOnTrade, parseSupplierDocument, supplierIdentityLeft, templateCoverage } from "./certificate-template";
 
 const RISSO = `
 CERTIFICATE OF ANALYSIS
@@ -92,6 +92,28 @@ The quality of this batch of products meets the NY2670- e q u a l i t y o f t h 
   assert.match(value("Results"), /5\.5-7\.5 \| 5\.8 \| NY2670-2015/);
   assert.doesNotMatch(value("Results"), /quality of this batch|e q u a l i t y|王/);
   assert.equal(supplierIdentityLeft(value("Commodity") + value("Results") + value("Remarks")).length, 0);
+});
+
+test("an Aquifert template COA keeps every result on the copy", () => {
+  const parsed = parseSupplierDocument("coa", `
+Certificate of Analysis
+COMMODITY : UREA AMMONIUM NITRATE SOLUTION (UAN)
+BATCH NUMBER: 20250526
+SAMPLING DATE: 26 May 2026
+Item Standard Analysis Test Method
+Total Nitrogen % >=32.0 32.4 NY2670-2015
+pH (1:250 Dilution) 5.5 - 7.5 5.8 NY2670-2015
+`);
+  const results = parsed.fields.find((field) => field.label === "Results")?.value ?? "";
+  assert.match(results, /Total Nitrogen \| % \| >=32\.0 \| 32\.4 \| NY2670-2015/);
+  assert.match(results, /pH \(1:250 Dilution\) \| \| 5\.5-7\.5 \| 5\.8 \| NY2670-2015/);
+  assert.equal(parsed.fields.find((field) => field.label === "Batch number")?.value, "20250526");
+});
+
+test("the commodity on the copy is the product on the trade", () => {
+  assert.equal(commodityOnTrade("UREA AMMONIUM NITRATE SOLUTION (UAN)", "Potash"), "Potash");
+  assert.equal(commodityOnTrade("UREA AMMONIUM NITRATE SOLUTION (UAN)", "Urea ammonium nitrate"), "UREA AMMONIUM NITRATE SOLUTION (UAN)");
+  assert.equal(commodityOnTrade("", "Potash"), "Potash");
 });
 
 test("a supplier COA table is read when each cell is on its own line", () => {

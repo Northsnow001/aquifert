@@ -443,7 +443,7 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
       if (stored?.length) return new Uint8Array(stored);
     }
     const original = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename }).catch(() => null);
-    const built = await structuredCopy(slot, answer, original ? new Uint8Array(original) : null, liveOffer.supplierName, false);
+    const built = await structuredCopy(slot, answer, original ? new Uint8Array(original) : null, liveOffer.supplierName, answer.review?.saved === true, latest.product || liveOffer.product || "");
     if (!current) {
       const offers = patchOffer(latest, liveOffer.id, (item) => ({
         ...item,
@@ -459,11 +459,11 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
   }
 }
 
-async function structuredCopy(slot: "coa" | "tds", answer: SupplierAnswer, original: Uint8Array | null, supplierName: string, preferFields: boolean) {
+async function structuredCopy(slot: "coa" | "tds", answer: SupplierAnswer, original: Uint8Array | null, supplierName: string, preferFields: boolean, tradeProduct = "") {
   const { buildStructuredCertificate } = await import("@/lib/trade-execution/certificate-pdf");
-  const { CERTIFICATE_PARSER, modelFromFields, parseSupplierDocument, supplierPdfHasImage } = await import("@/lib/trade-execution/certificate-template");
+  const { CERTIFICATE_PARSER, commodityOnTrade, modelFromFields, parseSupplierDocument, supplierPdfHasImage } = await import("@/lib/trade-execution/certificate-template");
   let next = answer;
-  const useFields = preferFields || (answer.review?.parsed === true && (answer.review.saved === true || answer.review.parser === CERTIFICATE_PARSER));
+  const useFields = answer.review?.parser === CERTIFICATE_PARSER && (preferFields || answer.review.saved === true);
   if (!useFields) {
     const { extractPdfText } = await import("@/lib/trade-execution/certificate-pdf");
     const text = original?.length ? await extractPdfText(original.slice()) : "";
@@ -473,6 +473,15 @@ async function structuredCopy(slot: "coa" | "tds", answer: SupplierAnswer, origi
       removed.push({ removed: "An image embedded in the supplier document", replacement: "" });
     }
     next = { ...answer, fields: parsed.fields, review: { removed, parsed: true, parser: CERTIFICATE_PARSER } };
+  }
+  if (!useFields) {
+    const commodity = commodityOnTrade(next.fields.find((field) => field.label === "Commodity")?.value ?? "", tradeProduct);
+    next = {
+      ...next,
+      fields: next.fields.some((field) => field.label === "Commodity")
+        ? next.fields.map((field) => (field.label === "Commodity" ? { ...field, value: commodity } : field))
+        : [...next.fields, { label: "Commodity", value: commodity }],
+    };
   }
   const bytes = await buildStructuredCertificate(modelFromFields(slot, next.fields));
   return { answer: next, bytes };

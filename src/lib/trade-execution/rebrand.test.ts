@@ -20,3 +20,8 @@ test("a nutrient grade is not treated as a phone number", () => {
   const swaps = rebrandSwaps("MAP 12-61-00\nTotal Nutrients 49.0", { name: "Other Mill" });
   assert.equal(swaps.length, 0);
 });
+
+test("a batch number is not replaced with the Aquifert phone", () => {
+  const swaps = rebrandSwaps("BATCH NUMBER: 20250526\nTotal Nitrogen 32.4", { name: "Risso" });
+  assert.equal(swaps.find((swap) => swap.kind === "phone"), undefined);
+});
