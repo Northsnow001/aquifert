@@ -3,11 +3,11 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { handNegotiationToAgentAction, selectSupplierOfferAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
+import { handNegotiationToAgentAction, selectSupplierOfferAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
+import { InquiryChat } from "@/components/admin/desk-inquiries/inquiry-chat";
 import { NegotiationFirmOffer, PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
 import { buyerLabel, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
-import { BuyerThread } from "@/components/trade-design/features/close-trade/BuyerThread";
 import { CloseTradeHistory } from "@/components/trade-design/features/close-trade/CloseTradeHistory";
 import { DeskTradeHeader } from "@/components/trade-design/features/close-trade/DeskTradeHeader";
 import { HandOffCard } from "@/components/trade-design/features/close-trade/HandOffCard";
@@ -18,7 +18,7 @@ import { TradeTracker } from "@/components/trade-design/features/tracker/TradeTr
 import { Button } from "@/components/trade-design/ui/button";
 import { Input } from "@/components/trade-design/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/trade-design/ui/tabs";
-import type { Channel, DeskTrade, Incoterm, SupplierQuote, ThreadMessage, TrackerPosition } from "@/components/trade-design/types";
+import type { Channel, DeskTrade, Incoterm, SupplierQuote, TrackerPosition } from "@/components/trade-design/types";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal, OfferChannel } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -110,7 +110,7 @@ function deskTrade(deal: DeskDeal): DeskTrade {
   };
 }
 
-export function CloseTradeBoard({ deal, template, step, audits, focusThread = false }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[]; focusThread?: boolean }) {
+export function CloseTradeBoard({ deal, template, step, audits, focusThread = false, buyer = null }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[]; focusThread?: boolean; buyer?: { id: string; phone: string; email: string; name: string; company: string } | null }) {
   const router = useRouter();
   const [tab, setTab] = useState("details");
   const savedOfferId = deal.selectedOfferId ?? "";
@@ -160,12 +160,6 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
     ],
     messages: (item.messages ?? []).map((message) => ({ at: whenLondon(message.at), author: message.from, text: message.text })),
   }));
-  const thread: ThreadMessage[] = (deal.messages ?? []).map((message) => ({
-    id: message.id,
-    kind: message.from === "buyer" ? "buyer" : message.from === "system" ? "note" : "desk",
-    text: message.text,
-    at: whenLondon(message.at),
-  }));
   const download = () => {
     const header = ["time", "stage", "channel", "who", "what", "detail"];
     const fromDeal = deal.messages.map((message) => [message.at, "close_trade", message.channel, message.from, message.text, ""]);
@@ -178,16 +172,13 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
     link.click();
     URL.revokeObjectURL(url);
   };
-  const agentHasThread = deal.status === "firm_interest" || deal.status === "closed";
   const threadPanel = (
-    <div className="flex flex-col gap-3">
-      <BuyerThread buyerName={trade.buyer.name} messages={thread} locked={agentHasThread} onSend={agentHasThread ? undefined : (text) => start(async () => {
-        const result = await sendDeskReplyAction({ id: deal.id, text });
-        if (!result.ok) { toast.error(result.message); return; }
-        toast.success("Sent to the buyer.");
-        router.refresh();
-      })} />
-      <FirmOfferHandoff deal={deal} />
+    <div id="buyer-thread" className="flex flex-col gap-3">
+      {buyer ? (
+        <InquiryChat buyerId={buyer.id} phone={buyer.phone} email={buyer.email} name={buyer.name} company={buyer.company} />
+      ) : (
+        <FirmOfferHandoff deal={deal} />
+      )}
     </div>
   );
   return (
