@@ -185,6 +185,7 @@ export function ZeroRegisterDialog({
   onSaved,
   onClose,
   embedded = false,
+  only,
 }: {
   initial: ZeroProgrammeId;
   name: string;
@@ -196,6 +197,8 @@ export function ZeroRegisterDialog({
   onClose?: () => void;
   /** Renders the form in the page. The sales buttons link here so a saved address no longer 404s. */
   embedded?: boolean;
+  /** Limits the programme choices. One choice stays on that programme. */
+  only?: ZeroProgrammeId[];
 }) {
   const [selected, setSelected] = useState<ZeroProgrammeId>(initial);
   const [intent, setIntent] = useState<ZeroIntent>(last?.intent ?? "waitlist");
@@ -205,7 +208,8 @@ export function ZeroRegisterDialog({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const choices = initial === FLOW_PROGRAMME.id ? [...ZERO_PROGRAMMES, FLOW_PROGRAMME] : ZERO_PROGRAMMES;
+  const listed = initial === FLOW_PROGRAMME.id || only?.includes(FLOW_PROGRAMME.id) ? [...ZERO_PROGRAMMES, FLOW_PROGRAMME] : ZERO_PROGRAMMES;
+  const choices = (only?.length ? listed.filter((item) => only.includes(item.id)) : listed).filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index);
   const current = choices.find((item) => item.id === selected) ?? choices[0];
   const booking = step === "book";
 
@@ -338,26 +342,28 @@ export function ZeroRegisterDialog({
               <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute left-[-9999px] h-px w-px opacity-0" />
               <IntentChoice value={intent} onChange={setIntent} copy={copy} />
 
-              <fieldset>
-                <legend className={labelClass}>Programme</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {choices.map((item) => {
-                    const active = item.id === selected;
-                    return (
-                      <label
-                        key={item.id}
-                        className={`cursor-pointer rounded-xl border px-3 py-2.5 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue/40 ${
-                          active ? "border-teal-500 bg-teal-50 shadow-[0_0_0_1px_var(--color-teal-500)]" : "border-border hover:border-navy-300"
-                        }`}
-                      >
-                        <input type="radio" name="programme" value={item.id} checked={active} onChange={() => setSelected(item.id)} className="sr-only" />
-                        <span className="block text-[15px] font-semibold text-ink">{item.name}</span>
-                        <span className="block text-[12px] leading-snug text-dim">{item.tagline}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              {choices.length < 2 ? <input type="hidden" name="programme" value={selected} /> : (
+                <fieldset>
+                  <legend className={labelClass}>Programme</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {choices.map((item) => {
+                      const active = item.id === selected;
+                      return (
+                        <label
+                          key={item.id}
+                          className={`cursor-pointer rounded-xl border px-3 py-2.5 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue/40 ${
+                            active ? "border-teal-500 bg-teal-50 shadow-[0_0_0_1px_var(--color-teal-500)]" : "border-border hover:border-navy-300"
+                          }`}
+                        >
+                          <input type="radio" name="programme" value={item.id} checked={active} onChange={() => setSelected(item.id)} className="sr-only" />
+                          <span className="block text-[15px] font-semibold text-ink">{item.name}</span>
+                          <span className="block text-[12px] leading-snug text-dim">{item.tagline}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>

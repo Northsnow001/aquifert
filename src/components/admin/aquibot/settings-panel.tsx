@@ -31,7 +31,7 @@ function ModelSelect({ id, label: text, value, onChange, hint }: { id: string; l
 
 const PLANS = [
   { key: "limitCore", plan: "AQ ONE" },
-  { key: "limitGrowth", plan: "AQ Analytics" },
+  { key: "limitGrowth", plan: "AQ Flow" },
   { key: "limitEnterprise", plan: "AQ ZERO" },
 ] as const;
 

@@ -31,12 +31,12 @@ export const SORTS: { value: LibrarySort; label: string }[] = [
 
 export const ACCESS_OPTIONS: { value: TelexAccess; label: string }[] = [
   { value: "public", label: "Free" },
-  { value: "growth", label: "AQ Analytics" },
+  { value: "growth", label: "AQ Flow" },
   { value: "enterprise", label: "AQ ZERO" },
 ];
 
 const UNLOCK = {
-  growth: { plan: "growth", label: "AQ Analytics" },
+  growth: { plan: "growth", label: "AQ Flow" },
   enterprise: { plan: "enterprise", label: "AQ ZERO" },
 } as const;
 

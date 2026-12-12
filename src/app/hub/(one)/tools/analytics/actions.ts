@@ -9,7 +9,7 @@ import { getSession } from "@/lib/session";
 
 async function requirePreview() {
   const user = await getSession();
-  if (!user || !canPreviewAqAnalytics(user.email)) throw new Error("AQ Analytics is not on this account yet.");
+  if (!user || !canPreviewAqAnalytics(user.email)) throw new Error("AQ Flow is not on this account yet.");
   return user;
 }
 

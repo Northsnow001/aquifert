@@ -7,7 +7,7 @@ import { getHubAccess } from "@/lib/aq-modules/access";
 import { MODULES, PLAN_LABEL } from "@/lib/aq-modules/types";
 import { getSiteContent } from "@/lib/site-content/store";
 
-export const metadata: Metadata = { title: "AQ Analytics" };
+export const metadata: Metadata = { title: "AQ Flow" };
 export const dynamic = "force-dynamic";
 
 export default async function AnalyticsHome() {

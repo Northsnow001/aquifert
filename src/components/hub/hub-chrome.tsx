@@ -7,7 +7,7 @@ import type { ProductAccess } from "@/components/hub/nav";
 import type { SessionUser } from "@/lib/session-shared";
 import type { Theme } from "@/lib/theme";
 
-/** AQ ONE keeps the header alone. A paid AQ Analytics or AQ Zero page adds a left menu under that same header. */
+/** AQ ONE keeps the header alone. A paid AQ Flow or AQ Zero page adds a left menu under that same header. */
 export function HubChrome({
   user,
   admin,

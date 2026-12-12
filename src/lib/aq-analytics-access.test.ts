@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { canPreviewAqAnalytics } from "./aq-analytics-access";
 
-test("only the two preview addresses can open AQ Analytics", () => {
+test("only the two preview addresses can open AQ Flow", () => {
   assert.equal(canPreviewAqAnalytics("kaytoba49@gmail.com"), true);
   assert.equal(canPreviewAqAnalytics(" Ayodeji.Ogunmola09@gmail.com "), true);
   assert.equal(canPreviewAqAnalytics("deji.ogunmola09@gmail.com"), false);

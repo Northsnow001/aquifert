@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { emailSupplierRequestAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
+import { deleteProductPhotoAction, emailSupplierRequestAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
 import { answerFor, DOCX_MIME, fieldValue, fileHref, firmOfferGaps, formPath, missingLabels, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, templateCoverage } from "@/lib/trade-execution/certificate-template";
 import { rebrandSwaps } from "@/lib/trade-execution/rebrand";
@@ -188,7 +188,7 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
   const where = answer.destination === "trade_execution" ? `On Trade execution · ${displayRfqCode(deal.requestId)}` : "On this Trade Negotiation record";
   if (slot === "photos") {
     const photos = offer.documents?.photos?.length ? offer.documents.photos : [{ filename: answer.filename, href, receivedAt: answer.at }];
-    return <PhotoStrip title={SLOT_LABEL[slot]} note={where} photos={photos} />;
+    return <PhotoStrip title={SLOT_LABEL[slot]} note={where} photos={photos} dealId={deal.id} offerId={offer.id} />;
   }
   const branded = slot === "coa" || slot === "tds" ? `${href}?brand=aquifert` : "";
   const gaps = slot === "firm_offer" ? firmOfferGaps(deal, answer) : missingLabels(slot, answer);
@@ -259,30 +259,68 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
   );
 }
 
-function PhotoStrip({ title, note, photos }: { title: string; note: string; photos: { filename: string; href: string; receivedAt?: string }[] }) {
-  const [index, setIndex] = useState(0);
-  const photo = photos[Math.min(index, Math.max(photos.length - 1, 0))];
+function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; note: string; photos: { filename: string; href: string; receivedAt?: string; fileId?: string }[]; dealId: string; offerId: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [openHref, setOpenHref] = useState<string | null>(null);
+  const [confirmHref, setConfirmHref] = useState<string | null>(null);
+  const open = photos.find((item) => item.href === openHref) ?? null;
+  useEffect(() => {
+    if (!openHref) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenHref(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openHref]);
+  const remove = (photo: { filename: string; href: string; fileId?: string }) => {
+    start(async () => {
+      const result = await deleteProductPhotoAction({ id: dealId, offerId, fileId: photo.fileId, href: photo.href });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      if (openHref === photo.href) setOpenHref(null);
+      setConfirmHref(null);
+      toast.success("Photo removed.");
+      router.refresh();
+    });
+  };
   return (
     <section>
       <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{title}</h3>
-      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{note} · {photos.length} photo{photos.length === 1 ? "" : "s"}</p>
+      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{note} · {photos.length} photo{photos.length === 1 ? "" : "s"} · Click a photo to view it.</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {photos.map((item, itemIndex) => (
-          <button key={item.href} type="button" aria-label={item.filename} aria-pressed={itemIndex === index} onClick={() => setIndex(itemIndex)} style={{ padding: 0, borderRadius: 10, overflow: "hidden", border: itemIndex === index ? "2px solid #0E5B45" : "1px solid #e4e2d9", background: "#fff", cursor: "pointer" }}>
-            <img src={item.href} alt="" style={{ display: "block", width: 88, height: 88, objectFit: "cover" }} />
-          </button>
+        {photos.map((item) => (
+          <div key={item.href} style={{ position: "relative", width: 88, height: 88 }}>
+            <button type="button" aria-label={`View ${item.filename}`} onClick={() => { setConfirmHref(null); setOpenHref(item.href); }} style={{ padding: 0, width: 88, height: 88, borderRadius: 10, overflow: "hidden", border: "1px solid #e4e2d9", background: "#fff", cursor: "pointer" }}>
+              <img src={item.href} alt="" style={{ display: "block", width: 88, height: 88, objectFit: "cover" }} />
+            </button>
+            <button
+              type="button"
+              aria-label={confirmHref === item.href ? `Confirm delete ${item.filename}` : `Delete ${item.filename}`}
+              disabled={pending}
+              onClick={() => (confirmHref === item.href ? remove(item) : setConfirmHref(item.href))}
+              style={{ position: "absolute", top: 4, right: 4, zIndex: 1, minHeight: 22, border: 0, borderRadius: 6, background: confirmHref === item.href ? "#9b2c2c" : "rgba(22, 48, 73, 0.86)", color: "#fff", padding: "0 6px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+            >
+              {confirmHref === item.href ? "Delete" : "×"}
+            </button>
+          </div>
         ))}
       </div>
-      {photo ? (
-        <figure style={{ margin: "12px 0 0" }}>
-          <img src={photo.href} alt={photo.filename} style={{ display: "block", width: "min(100%, 480px)", maxHeight: 420, objectFit: "contain", borderRadius: 12, border: "1px solid #e4e2d9", background: "#f7f6f2" }} />
-          <figcaption style={{ marginTop: 6, fontSize: 13, color: "#5c6b73" }}>{photo.filename}</figcaption>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-            <button type="button" style={btn} disabled={index === 0} onClick={() => setIndex((current) => Math.max(0, current - 1))}>Previous</button>
-            <span style={{ fontSize: 13, color: "#5c6b73" }}>Page {index + 1} of {photos.length}</span>
-            <button type="button" style={btn} disabled={index >= photos.length - 1} onClick={() => setIndex((current) => Math.min(photos.length - 1, current + 1))}>Next</button>
+      {open ? (
+        <div role="dialog" aria-modal="true" aria-label={open.filename} onClick={() => setOpenHref(null)} style={{ position: "fixed", inset: 0, zIndex: 80, display: "grid", placeItems: "center", padding: 24, background: "rgba(15, 23, 32, 0.72)" }}>
+          <div onClick={(event) => event.stopPropagation()} style={{ display: "grid", gap: 10, maxWidth: "min(92vw, 960px)" }}>
+            <img src={open.href} alt={open.filename} style={{ display: "block", maxWidth: "min(92vw, 960px)", maxHeight: "78vh", objectFit: "contain", borderRadius: 12, background: "#fff" }} />
+            <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 13, color: "#fff" }}>{open.filename}</span>
+              <span style={{ display: "flex", gap: 8 }}>
+                <button type="button" style={btn} disabled={pending} onClick={() => remove(open)}>Delete</button>
+                <button type="button" style={btn} onClick={() => setOpenHref(null)}>Close</button>
+              </span>
+            </div>
           </div>
-        </figure>
+        </div>
       ) : null}
     </section>
   );

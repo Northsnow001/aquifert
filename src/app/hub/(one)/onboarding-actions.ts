@@ -9,11 +9,11 @@ import { getOnboardingQuestions } from "@/lib/onboarding/store";
 import { catalogFromDesk, checkedAnswers } from "@/lib/onboarding/validate";
 import { getSession } from "@/lib/session";
 
-/** Opens AQ Analytics on this admin account only. Members stay on the information page until Stripe is live. */
+/** Opens AQ Flow on this admin account only. Members stay on the information page until Stripe is live. */
 export async function startMockSubscription(form: FormData) {
   const user = await getSession();
   if (!user || !isAdminUser(user)) throw new Error("The demo subscription is for admin accounts.");
-  if (String(form.get("plan") ?? "") !== "growth") throw new Error("Choose AQ Analytics.");
+  if (String(form.get("plan") ?? "") !== "growth") throw new Error("Choose AQ Flow.");
   const paid = user.plan === "growth" || user.plan === "enterprise";
   if (!paid) {
     const prefs = await getPrefs(user);

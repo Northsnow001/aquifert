@@ -6,7 +6,7 @@ export type TelexAccess = "public" | "growth" | "enterprise";
 
 export const TELEX_ACCESS: { value: TelexAccess; label: string; hint: string }[] = [
   { value: "public", label: "Public", hint: "Every member" },
-  { value: "growth", label: "AQ Analytics", hint: "AQ Analytics and AQ ZERO" },
+  { value: "growth", label: "AQ Flow", hint: "AQ Flow and AQ ZERO" },
   { value: "enterprise", label: "AQ ZERO", hint: "AQ ZERO only" },
 ];
 
@@ -167,7 +167,7 @@ export type LibraryDocument = {
   storedName: string | null;
 };
 
-export const FILE_ACCESS_LABEL: Record<TelexAccess, string> = { public: "Free", growth: "AQ Analytics", enterprise: "AQ ZERO" };
+export const FILE_ACCESS_LABEL: Record<TelexAccess, string> = { public: "Free", growth: "AQ Flow", enterprise: "AQ ZERO" };
 
 export type FreightFixture = {
   id: string;

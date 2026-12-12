@@ -93,7 +93,7 @@ export function buyerLabel(deal: DeskDeal) {
 
 export function planLabel(deal: DeskDeal) {
   if (deal.buyerPlan === "aq_zero") return "AQ Zero";
-  if (deal.buyerPlan === "aq_analytics") return "AQ Analytics";
+  if (deal.buyerPlan === "aq_analytics") return "AQ Flow";
   return "AQ ONE";
 }
 

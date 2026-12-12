@@ -7,12 +7,12 @@ export function MockSubscribe({ subscribed }: { subscribed: boolean }) {
       <div>
         <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-amber-800">Admin demo</p>
         <p className="mt-1 max-w-xl text-[14px] leading-relaxed text-amber-950">
-          This opens AQ Analytics on your admin account only. Members cannot subscribe until Stripe is connected. The questions come first, then the dashboard.
+          This opens AQ Flow on your admin account only. Members cannot subscribe until Stripe is connected. The questions come first, then the dashboard.
         </p>
       </div>
       <input type="hidden" name="plan" value="growth" />
       <button type="submit" className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#0C1C2E] px-4 text-[13.5px] font-semibold text-white">
-        {subscribed ? "Open AQ Analytics" : "Demo subscribe to AQ Analytics"}
+        {subscribed ? "Open AQ Flow" : "Demo subscribe to AQ Flow"}
       </button>
     </form>
   );

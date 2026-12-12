@@ -14,7 +14,7 @@ export type GuideLimits = { label: string; core: number; growth: number; enterpr
 
 const PLANS: { key: Plan; label: string }[] = [
   { key: "core", label: "AQ ONE" },
-  { key: "growth", label: "AQ Analytics" },
+  { key: "growth", label: "AQ Flow" },
   { key: "enterprise", label: "AQ ZERO" },
 ];
 

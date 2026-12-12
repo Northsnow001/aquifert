@@ -126,7 +126,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             {subscription && subscription.amount != null
               ? `${formatMoney(subscription.amount, subscription.currency)}${every ? ` ${every}` : ""}${ends ? `. ${subscription.cancelAtPeriodEnd ? "Access runs until" : "Renews on"} ${ends}` : ""}.`
               : user.plan === "core"
-                ? "AQ ONE is free. AQ Analytics and AQ Zero are paid subscriptions."
+                ? "AQ ONE is free. AQ Flow and AQ Zero are paid subscriptions."
                 : "This plan is not on a Stripe subscription yet. The invoice and payment history appear after the first payment."}
           </p>
           {open ? (
@@ -239,7 +239,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 ? "The subscription invoice loads here once Stripe is connected on this server."
                 : paid
                   ? "The invoice appears here once Stripe has issued it for this subscription. It is also emailed to you."
-                  : "AQ ONE is free. A subscription invoice appears here after you start AQ Analytics or AQ Zero."
+                  : "AQ ONE is free. A subscription invoice appears here after you start AQ Flow or AQ Zero."
             }
             action={
               paid ? undefined : (
@@ -337,7 +337,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               body={
                 view.configured ? (
                   <>
-                    Invoices appear here after the first AQ Analytics or AQ Zero payment. Each one is also emailed to <strong className="font-semibold text-ink">{user.email}</strong>.
+                    Invoices appear here after the first AQ Flow or AQ Zero payment. Each one is also emailed to <strong className="font-semibold text-ink">{user.email}</strong>.
                   </>
                 ) : (
                   "Payment history loads from Stripe once this server is connected."

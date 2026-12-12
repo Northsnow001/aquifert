@@ -26,8 +26,8 @@ import {
 } from "@/lib/content-types";
 
 const ACCESS_AUDIENCE: Record<TelexAccess, string> = {
-  public: "AQ ONE, AQ Analytics and AQ ZERO members",
-  growth: "AQ Analytics and AQ ZERO members",
+  public: "AQ ONE, AQ Flow and AQ ZERO members",
+  growth: "AQ Flow and AQ ZERO members",
   enterprise: "AQ ZERO members only",
 };
 

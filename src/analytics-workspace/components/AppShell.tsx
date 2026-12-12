@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const profileError = !useMock && serverProfile.isError
 
   const analyticsContent = () => {
-    if (profileLoading) return <main className="grid min-h-[50dvh] place-items-center p-6"><div className="empty-state w-full max-w-lg" role="status">Loading your AQ Analytics profile…</div></main>
+    if (profileLoading) return <main className="grid min-h-[50dvh] place-items-center p-6"><div className="empty-state w-full max-w-lg" role="status">Loading your AQ Flow profile…</div></main>
     if (profileError) return <main className="grid min-h-[50dvh] place-items-center p-6"><div className="empty-state w-full max-w-lg" role="alert"><p className="font-semibold text-[var(--text)]">Your server profile could not be loaded</p><p className="mt-2">{serverProfile.error instanceof Error ? serverProfile.error.message : 'Check authentication and the AQ API connection.'}</p><p className="mt-2 text-xs">Live mode does not substitute browser storage for an authenticated server profile.</p><button type="button" className="button-secondary mt-4" onClick={() => void serverProfile.refetch()}>Retry profile</button></div></main>
     return <div className="flex min-h-[calc(100dvh-204px)] flex-col min-[700px]:flex-row">
       <aside className="z-30 w-full shrink-0 border-b border-[var(--border)] bg-[var(--surface)] min-[700px]:w-[210px] min-[700px]:border-b-0 min-[700px]:border-r">

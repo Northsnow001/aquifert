@@ -6,7 +6,7 @@ import { useFreightItems, useMeta, useTracker } from '@/analytics-workspace/api/
 import { fmtInteger } from '@/analytics-workspace/lib/format'
 import { useUiStore } from '@/analytics-workspace/store'
 
-const modules = ['Dashboard', 'Client Suite', 'AQ Analytics', 'AQ Zero', 'Nitrogen Report', 'Order Fertiliser', 'Market Call', 'Trades', 'Trade Desk']
+const modules = ['Dashboard', 'Client Suite', 'AQ Flow', 'AQ Zero', 'Nitrogen Report', 'Order Fertiliser', 'Market Call', 'Trades', 'Trade Desk']
 
 function AquifertMark({ className = 'h-10 w-10' }: { className?: string }) {
   return (
@@ -32,7 +32,7 @@ export function MarketTicker() {
     ...(profile.telexTags.includes('freight-enquiries') ? [{ label: 'TELEX · NITROGEN', text: freight.data ? `OPEN FREIGHT ENQUIRIES — ${freight.data.items.length} ENQUIRIES · ${fmtInteger(totalTonnes)} TONNES` : 'OPEN FREIGHT ENQUIRIES' }] : []),
     ...(profile.telexTags.includes('vessel-arrivals') || profile.newsCategories.includes('customs-imports') ? [{ label: 'TELEX · NITROGEN', text: tracker.data ? `TURKEY ${trackerYear} YTD IMPORTS — ${fmtInteger(trackerYtd)} TONNES THROUGH ${trackerMonth}` : 'TURKEY CUSTOMS TRACKER' }] : []),
     ...(profile.newsCategories.includes('benchmark-prices') ? [{ label: 'PRICES', text: 'LICENSED DATA · INTERNAL USE ONLY' }] : []),
-    { label: 'PERSONALISED SCOPE', text: `${profile.markets.slice(0, 3).join(' · ') || 'AQ ANALYTICS'}`.toUpperCase() },
+    { label: 'PERSONALISED SCOPE', text: `${profile.markets.slice(0, 3).join(' · ') || 'AQ FLOW'}`.toUpperCase() },
   ]
   const group = (hidden = false) => <div className="aq-ticker-group" aria-hidden={hidden || undefined}>{items.map((item, index) => <div className="aq-ticker-item" key={`${item.label}-${index}`}><span className="aq-ticker-dot" /><strong>{item.label}</strong><span>{item.text}</span></div>)}</div>
   return <div className="aq-ticker" aria-label="Market indicators"><div className="aq-ticker-track">{group()}{group(true)}</div></div>
@@ -72,12 +72,12 @@ export function AquifertHeader({ activeModule, onModuleChange, theme, onThemeCha
     if (!needle) { searchRef.current?.focus(); return }
     const match = meta.data?.countries.find((country) => country.iso3 && (`${country.displayName} ${country.name} ${country.iso3}`.toLowerCase().includes(needle)))
     if (!match?.iso3) { setSearchMessage('No matching country found.'); return }
-    onModuleChange('AQ Analytics'); setQuery(''); setSearchMessage(''); setMobileSearch(false)
+    onModuleChange('AQ Flow'); setQuery(''); setSearchMessage(''); setMobileSearch(false)
     navigate(`/country/${match.iso3}?countries=${match.iso3}`)
   }
 
   const openAquibot = () => {
-    onModuleChange('AQ Analytics')
+    onModuleChange('AQ Flow')
     window.setTimeout(() => document.getElementById('intelligence-brief')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180)
   }
   const today = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date())
@@ -85,7 +85,7 @@ export function AquifertHeader({ activeModule, onModuleChange, theme, onThemeCha
   return (
     <header className="aq-one-header">
       <div className="aq-one-utility">
-        <button type="button" className="aq-brand" onClick={() => { onModuleChange('AQ Analytics'); navigate('/') }} aria-label="Aquifert ONE analytics home">
+        <button type="button" className="aq-brand" onClick={() => { onModuleChange('AQ Flow'); navigate('/') }} aria-label="Aquifert ONE analytics home">
           <AquifertMark /><span>aquifert</span>
         </button>
         <div className="aq-one-actions">
@@ -108,7 +108,7 @@ export function AquifertHeader({ activeModule, onModuleChange, theme, onThemeCha
       </div>
       <div className="aq-one-context"><h2>Aquifert ONE</h2><div><span>BUYER PORTAL</span><time>{today}</time></div></div>
       <nav className="aq-module-nav" aria-label="Aquifert ONE modules">{modules.map((module) => <button type="button" key={module} className={activeModule === module ? 'active' : ''} aria-current={activeModule === module ? 'page' : undefined} onClick={() => onModuleChange(module)}>{module}{module === 'Client Suite' && <ChevronDown className="h-3.5 w-3.5" />}</button>)}</nav>
-      {activeModule === 'AQ Analytics' && <MarketTicker />}
+      {activeModule === 'AQ Flow' && <MarketTicker />}
     </header>
   )
 }

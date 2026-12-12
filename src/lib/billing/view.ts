@@ -71,7 +71,7 @@ export function unixIso(seconds: number) {
 }
 
 export function offerName(offer: BillingOffer | null, fallback = "Subscription") {
-  if (offer === "analytics") return "AQ Analytics";
+  if (offer === "analytics") return "AQ Flow";
   if (offer === "sprout" || offer === "harvest" || offer === "scale") return TIER_LABEL[offer];
   return fallback;
 }

@@ -264,7 +264,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
           </fieldset>
           <fieldset className="space-y-3" disabled={closed}>
             <legend className="text-[12px] font-semibold uppercase tracking-wide text-dim">Pack files (buyer only)</legend>
-            <p className="text-[12.5px] text-mid">Tick the Aquifert COA, the Aquifert TDS and the product photos that should go with the firm offer. A certificate is attached only while its tick is on. Extra files are PDF or image, 4 MB each. Do not upload supplier cost sheets.</p>
+            <p className="text-[12.5px] text-mid">Tick the Aquifert COA and the Aquifert TDS that should go with the firm offer. A certificate is attached only while its tick is on. The product photos on this trade are sent with it. Delete a photo if it should not be sent. Extra files are PDF or image, 4 MB each. Do not upload supplier cost sheets.</p>
             <PackPhotos deal={deal} pending={pending} closed={closed} />
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[8rem]">

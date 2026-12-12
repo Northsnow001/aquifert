@@ -13,7 +13,7 @@ import { DEFAULT_NETBACK_SETTINGS, type NetbackSettings } from "@/lib/netback-de
 
 const PLANS = [
   { key: "limitCore", plan: "AQ ONE" },
-  { key: "limitGrowth", plan: "AQ Analytics" },
+  { key: "limitGrowth", plan: "AQ Flow" },
   { key: "limitEnterprise", plan: "AQ ZERO" },
 ] as const;
 

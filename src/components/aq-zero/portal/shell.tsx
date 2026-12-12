@@ -9,7 +9,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--aqz-mono" });
 const NAV = [
   { href: "/hub", label: "Dashboard" },
   { href: "/hub/tools", label: "Client suite" },
-  { href: "/hub/tools/analytics", label: "AQ Analytics" },
+  { href: "/hub/tools/analytics", label: "AQ Flow" },
   { href: "/hub/aq-zero", label: "AQ Zero", current: true },
   { href: "/hub/nitrogen-report", label: "Nitrogen report" },
   { href: "/hub/aq-zero/catalogue", label: "Order fertiliser" },

@@ -48,7 +48,7 @@ export const ZERO_NAV = [
 ] as const;
 
 export const PORTAL_MENU = [
-  { label: 'Dashboard' }, { label: 'Client suite', hasMenu: true }, { label: 'AQ Analytics' }, { label: 'AQ Zero', to: '/aq-zero' },
+  { label: 'Dashboard' }, { label: 'Client suite', hasMenu: true }, { label: 'AQ Flow' }, { label: 'AQ Zero', to: '/aq-zero' },
   { label: 'Nitrogen report' }, { label: 'Order fertiliser' }, { label: 'Market call' }, { label: 'Trades' }, { label: 'Trade desk' },
 ];
 

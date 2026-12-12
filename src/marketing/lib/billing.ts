@@ -41,7 +41,7 @@ export const PLANS: Plan[] = [
   {
     planId: "aq_analytics",
     planKey: "aq_analytics",
-    displayName: "AQ Analytics",
+    displayName: "AQ Flow",
     family: "analytics",
     priceMonthlyMinor: 14900,
     annualDiscountPct: 20,

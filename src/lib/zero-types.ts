@@ -3,11 +3,11 @@ import { CALENDLY_URL } from "@/lib/calendly";
 
 export type ZeroProgrammeId = MembershipOffer["id"] | "flow";
 
-/** Freight derivatives inside AQ Analytics. It is a waitlist choice, not a membership card. */
+/** Freight derivatives inside AQ Flow. It is a waitlist choice, not a membership card. */
 export const FLOW_PROGRAMME = {
   id: "flow" as const,
   name: "AQ Flow",
-  tagline: "Freight derivatives (FFA) inside AQ Analytics",
+  tagline: "Freight derivatives (FFA) inside AQ Flow",
 };
 
 /** The membership offers shown on the Aquifert Zero tab. */

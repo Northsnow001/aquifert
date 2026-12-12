@@ -85,17 +85,17 @@ export function supplierWeChatInviteEmail(input: { name: string; company: string
 export function analyticsWaitlistEmail(input: { name: string; deskEmail?: string }): ComposedEmail {
   const desk = input.deskEmail?.trim() || DESK_EMAIL;
   const first = firstName(input.name);
-  return compose("You are on the AQ Analytics waitlist", {
-    title: "You are on the AQ Analytics waitlist",
-    preheader: "Thank you for joining the AQ Analytics waitlist. The trade desk will be in touch when we are live.",
+  return compose("You are on the AQ Flow waitlist", {
+    title: "You are on the AQ Flow waitlist",
+    preheader: "Thank you for joining the AQ Flow waitlist. The trade desk will be in touch when we are live.",
     tagline: "Advisory for the Global Market",
-    eyebrow: "AQ Analytics · Waitlist confirmed",
+    eyebrow: "AQ Flow · Waitlist confirmed",
     heading: first ? `You are on the list, ${first}` : "You are on the list",
     blocks: [
       {
         kind: "text",
         html: inline(
-          "Thank you for registering your interest in **AQ Analytics**, trader-level market analysis for the fertiliser market. PRA data, trade flows, port lineups, freight benchmarks and the daily brief, with no physical trading.",
+          "Thank you for registering your interest in **AQ Flow**, trader-level market analysis for the fertiliser market. PRA data, trade flows, port lineups, freight benchmarks and the daily brief, with no physical trading.",
         ),
       },
       {
@@ -103,14 +103,14 @@ export function analyticsWaitlistEmail(input: { name: string; deskEmail?: string
         title: "What happens next",
         items: [
           "Your place is held. Nothing else is needed from you today.",
-          "The trade desk will come back to you when AQ Analytics is live.",
+          "The trade desk will come back to you when AQ Flow is live.",
           "We will walk you through the modules and confirm pricing before anything is billed.",
         ].map(inline),
       },
-      { kind: "button", label: "Talk to the trade desk", href: mailto(desk, "AQ Analytics question") },
+      { kind: "button", label: "Talk to the trade desk", href: mailto(desk, "AQ Flow question") },
       { kind: "note", html: inline("Questions in the meantime? Reply to this email or write to the desk. We read everything.") },
     ],
-    footerNote: "You received this email because you joined the AQ Analytics waitlist.",
+    footerNote: "You received this email because you joined the AQ Flow waitlist.",
     deskEmail: desk,
   });
 }

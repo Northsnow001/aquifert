@@ -1798,6 +1798,17 @@ export async function addFoAttachment(
   return (await save(next))!;
 }
 
+export async function retitleFoAttachment(id: string, attachmentId: string, filename: string, contentType: string): Promise<DeskDeal | { error: string }> {
+  const deal = await getRecord(DESK_DEALS, id);
+  if (!deal) return { error: "That shortlist was not found." };
+  const pack = emptyFoPack(deal.foPack);
+  const hit = pack.attachments.find((row) => row.id === attachmentId);
+  if (!hit) return { error: "That file is not on this pack." };
+  if (hit.filename === filename && hit.contentType === contentType) return deal;
+  pack.attachments = pack.attachments.map((row) => (row.id === attachmentId ? { ...row, filename, contentType } : row));
+  return (await save({ ...deal, foPack: pack }))!;
+}
+
 export async function removeFoAttachment(id: string, attachmentId: string, actor: string): Promise<DeskDeal | { error: string }> {
   const deal = await getRecord(DESK_DEALS, id);
   if (!deal) return { error: "That shortlist was not found." };
@@ -2230,8 +2241,8 @@ export async function selectSupplierOffer(input: { id: string; offerId: string; 
 export async function setBuyerPlan(input: { id: string; plan: BuyerPlan; actor: string }) {
   const deal = await loadDeal(input.id);
   if (!deal) return { error: "That shortlist was not found." };
-  if (input.plan !== "aq_one" && input.plan !== "aq_zero" && input.plan !== "aq_analytics") return { error: "Choose AQ ONE, AQ Zero or AQ Analytics." };
-  const label = input.plan === "aq_one" ? "AQ ONE" : input.plan === "aq_zero" ? "AQ Zero" : "AQ Analytics";
+  if (input.plan !== "aq_one" && input.plan !== "aq_zero" && input.plan !== "aq_analytics") return { error: "Choose AQ ONE, AQ Zero or AQ Flow." };
+  const label = input.plan === "aq_one" ? "AQ ONE" : input.plan === "aq_zero" ? "AQ Zero" : "AQ Flow";
   const saved = await save({
     ...deal,
     buyerPlan: input.plan,

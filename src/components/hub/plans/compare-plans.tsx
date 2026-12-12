@@ -24,7 +24,7 @@ const DEFAULT_ROWS: CompareRows = {
   yourPlan: "Your plan",
   hubRow: "AQ ONE hub, Telex, analysis and library",
   costRow: "Cost-to-cost quotes (no margin)",
-  modules: "AQ Analytics modules",
+  modules: "AQ Flow modules",
   nitrogen: ALLOWANCE_LABEL.nitrogen,
   saved: ALLOWANCE_LABEL.saved,
   freight: ALLOWANCE_LABEL.freight,
@@ -39,7 +39,7 @@ const Excluded = () => <Lock className="mx-auto h-4 w-4 text-[#b8c3ce]" aria-lab
 const rowHead = "sticky left-0 z-[1] w-[42%] px-3 shadow-[1px_0_0_var(--color-border)] sm:w-auto sm:px-5 sm:shadow-none";
 const cell = "px-1.5 sm:px-4";
 
-/** Plan-by-plan table of allowances and AQ Analytics modules, read from the desk's current settings. */
+/** Plan-by-plan table of allowances and AQ Flow modules, read from the desk's current settings. */
 export function ComparePlans({
   plan,
   allowances,

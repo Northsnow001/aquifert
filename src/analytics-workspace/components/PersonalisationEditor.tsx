@@ -5,9 +5,9 @@ import { isProfileComplete, MARKET_OPTIONS, OBJECTIVE_OPTIONS, ROLE_OPTIONS } fr
 import { useUiStore } from '@/analytics-workspace/store'
 
 const steps = [
-  { title: 'Markets tracked', short: 'Markets', description: 'Select every shipping or commodity market you need Aquibot and AQ Analytics to prioritise.' },
+  { title: 'Markets tracked', short: 'Markets', description: 'Select every shipping or commodity market you need Aquibot and AQ Flow to prioritise.' },
   { title: 'Your roles', short: 'Roles', description: 'Select all roles that apply. Widgets, recommendations and reports will use this combined perspective.' },
-  { title: 'Primary objective', short: 'Objective', description: 'Choose the main outcome you want from AQ Analytics.' },
+  { title: 'Primary objective', short: 'Objective', description: 'Choose the main outcome you want from AQ Flow.' },
   { title: 'Countries', short: 'Countries', description: 'Choose priority countries from the live AQ country list. They appear first in country filters and reports.' },
   { title: 'Telex Tags', short: 'Telex', description: 'Subscribe to the system-published Telex topics that should shape your market ticker and intelligence scope.' },
   { title: 'Categories', short: 'Categories', description: 'Choose the published news categories used for intelligence, alerts, briefs and reports.' },
@@ -87,7 +87,7 @@ export function PersonalisationEditor({ options, initialProfile, mode, persisten
     try {
       await onSkip({ ...draft, completed: false, skipped: true, updatedAt: new Date().toISOString() })
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'AQ Analytics could not be opened without personalisation. Try again.')
+      setError(reason instanceof Error ? reason.message : 'AQ Flow could not be opened without personalisation. Try again.')
     } finally {
       setSkipping(false)
     }
@@ -96,7 +96,7 @@ export function PersonalisationEditor({ options, initialProfile, mode, persisten
   return (
     <form onSubmit={submit} className={mode === 'onboarding' ? 'grid min-h-full lg:grid-cols-[minmax(0,1fr)_300px]' : 'flex min-h-0 flex-col'}>
       <div className={mode === 'onboarding' ? 'px-5 py-7 sm:px-9 sm:py-10' : 'flex min-h-0 flex-col'}>
-        {mode === 'onboarding' && <div className="mb-7 max-w-2xl"><p className="section-title !text-[var(--accent)]">AQ ANALYTICS · PERSONALISATION WIZARD</p><h1 id="onboarding-title" className="mt-3 text-2xl font-semibold tracking-[-0.025em]">Personalise your intelligence workspace</h1><p className="mt-3 max-w-[65ch] text-sm leading-6 text-[var(--text2)]">Answer six questions to tailor country priority, market coverage, Aquibot recommendations, alerts and reports. Or skip for now to explore AQ Analytics without personalisation; you can complete this later in <strong className="text-[var(--text)]">Settings → Personalisation</strong>.</p></div>}
+        {mode === 'onboarding' && <div className="mb-7 max-w-2xl"><p className="section-title !text-[var(--accent)]">AQ FLOW · PERSONALISATION WIZARD</p><h1 id="onboarding-title" className="mt-3 text-2xl font-semibold tracking-[-0.025em]">Personalise your intelligence workspace</h1><p className="mt-3 max-w-[65ch] text-sm leading-6 text-[var(--text2)]">Answer six questions to tailor country priority, market coverage, Aquibot recommendations, alerts and reports. Or skip for now to explore AQ Flow without personalisation; you can complete this later in <strong className="text-[var(--text)]">Settings → Personalisation</strong>.</p></div>}
         {mode === 'settings' && <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4"><div className="flex items-center gap-2"><Settings className="h-4 w-4 text-[var(--accent)]" /><div><h2 id="preferences-title" className="font-semibold">Settings → Personalisation</h2><p className="mt-0.5 text-xs text-[var(--text2)]">{persistence === 'server' ? 'Saved to your authenticated user profile' : 'Browser-local mock profile · not synced across devices'}</p></div></div></div>}
 
         <div className={mode === 'settings' ? 'min-h-0 overflow-y-auto px-5 py-5' : ''}>
@@ -122,7 +122,7 @@ export function PersonalisationEditor({ options, initialProfile, mode, persisten
 
         <div className={`${mode === 'settings' ? 'border-t border-[var(--border)] px-5 py-4' : 'mt-8'} flex flex-wrap items-center justify-between gap-3`}>
           <div className="flex flex-wrap gap-2"><button type="button" className="button-secondary" disabled={step === 0 || busy} onClick={() => { setStep((current) => Math.max(0, current - 1)); setError(''); setQuery('') }}><ArrowLeft className="h-4 w-4" /> Back</button>{mode === 'onboarding' && <button type="button" className="button-secondary" onClick={skip} disabled={busy}>{skipping && <LoaderCircle className="h-4 w-4 animate-spin" />}{skipping ? 'Skipping…' : 'Skip for now'}</button>}</div>
-          <div className="flex flex-wrap gap-2">{mode === 'settings' && <button type="button" className="button-secondary" onClick={onCancel} disabled={busy}>Cancel</button>}{step < 5 ? <button key="next" type="button" className="button-primary" onClick={next} disabled={busy}>Continue <ArrowRight className="h-4 w-4" /></button> : <button key="save" type="submit" className="button-primary" disabled={busy}>{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{saving ? 'Saving…' : mode === 'onboarding' ? 'Save & open AQ Analytics' : 'Save personalisation'}</button>}{mode === 'settings' && step < 5 && <button type="submit" className="button-primary" disabled={busy || !complete}>Save changes</button>}</div>
+          <div className="flex flex-wrap gap-2">{mode === 'settings' && <button type="button" className="button-secondary" onClick={onCancel} disabled={busy}>Cancel</button>}{step < 5 ? <button key="next" type="button" className="button-primary" onClick={next} disabled={busy}>Continue <ArrowRight className="h-4 w-4" /></button> : <button key="save" type="submit" className="button-primary" disabled={busy}>{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{saving ? 'Saving…' : mode === 'onboarding' ? 'Save & open AQ Flow' : 'Save personalisation'}</button>}{mode === 'settings' && step < 5 && <button type="submit" className="button-primary" disabled={busy || !complete}>Save changes</button>}</div>
         </div>
       </div>
 

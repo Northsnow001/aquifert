@@ -22,7 +22,7 @@ function current(pathname: string, href: string) {
 /** Left menu for a paid product. The Aquifert ONE header stays above it. */
 export function ProductRail({ product }: { product: "analytics" | "zero" }) {
   const pathname = usePathname();
-  const title = product === "analytics" ? "AQ Analytics" : "AQ Zero";
+  const title = product === "analytics" ? "AQ Flow" : "AQ Zero";
   const links =
     product === "analytics"
       ? HUB_NAV.filter((item) => item.analyticsTool).map((item) => ({

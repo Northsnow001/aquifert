@@ -67,7 +67,7 @@ export default async function AquibotAdminPage({ searchParams }: { searchParams:
     {
       label: "Monthly limits",
       value: `${limit(settings.limitCore)} · ${limit(settings.limitGrowth)} · ${limit(settings.limitEnterprise)}`,
-      meta: "AQ ONE · AQ Analytics · AQ ZERO",
+      meta: "AQ ONE · AQ Flow · AQ ZERO",
       href: "?tab=settings",
       tone: "text-ink",
     },

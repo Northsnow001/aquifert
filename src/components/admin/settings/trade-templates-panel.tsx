@@ -57,7 +57,7 @@ export function TradeTemplatesPanel({
           <input id="weekly-close" className={`${input} mt-1`} value={close} onChange={(event) => setClose(event.target.value)} />
         </div>
         <div>
-          <label className={label} htmlFor="market-inbox">AQ Analytics data inbox</label>
+          <label className={label} htmlFor="market-inbox">AQ Flow data inbox</label>
           <input id="market-inbox" className={`${input} mt-1`} value={inbox} onChange={(event) => setInbox(event.target.value)} placeholder="markets@aquifert.com" />
         </div>
       </div>

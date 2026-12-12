@@ -33,7 +33,7 @@ export default async function AqZeroLayout({ children }: { children: React.React
   const menu = [
     { href: "/hub", label: "Dashboard", exact: true },
     { href: "/hub/tools", label: "Client suite" },
-    { href: "/hub/tools/analytics", label: "AQ Analytics" },
+    { href: "/hub/tools/analytics", label: "AQ Flow" },
     { href: "/hub/aq-zero", label: "AQ Zero" },
     { href: "/hub/nitrogen-report", label: "Nitrogen report" },
     { href: "/hub/aq-zero/catalogue", label: "Order fertiliser" },

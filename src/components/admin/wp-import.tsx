@@ -15,7 +15,7 @@ type Ready = { summary: ExportSummary; options: ImportOptions; sections: Section
 
 const ACCESS_OPTIONS: { value: TelexAccess; label: string }[] = [
   { value: "public", label: "All members" },
-  { value: "growth", label: "AQ Analytics and AQ ZERO" },
+  { value: "growth", label: "AQ Flow and AQ ZERO" },
   { value: "enterprise", label: "AQ ZERO only" },
 ];
 

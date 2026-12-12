@@ -12,7 +12,7 @@ import { Panel, Switch } from "./shared";
 const AUDIENCES = [
   { value: "admin", label: "Admin (all content)" },
   { value: "enterprise", label: "AQ ZERO member" },
-  { value: "growth", label: "AQ Analytics member" },
+  { value: "growth", label: "AQ Flow member" },
   { value: "core", label: "AQ ONE member" },
 ] as const;
 

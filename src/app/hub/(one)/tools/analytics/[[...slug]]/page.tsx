@@ -58,7 +58,7 @@ export default async function AnalyticsPage() {
   if (home) headings["/"] = headingOf(content, home);
   sections["/"] = sectionOf(home ?? "hubReports");
   return (
-    <Suspense fallback={<p className="text-sm text-dim">Loading AQ Analytics…</p>}>
+    <Suspense fallback={<p className="text-sm text-dim">Loading AQ Flow…</p>}>
       <AnalyticsHost headings={headings} sections={sections} />
     </Suspense>
   );

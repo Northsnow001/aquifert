@@ -69,7 +69,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
         </ul>
       </section>
       <section className="mt-8">
-        <h2 className="text-[15px] font-semibold text-ink">AQ Analytics data</h2>
+        <h2 className="text-[15px] font-semibold text-ink">AQ Flow data</h2>
         <p className="mt-1 text-[13px] text-mid">
           Phil sends market data to {settings.marketInbox || "the address you set under Settings → Trade templates"}. Posted notes land here until the provider APIs are connected.
         </p>

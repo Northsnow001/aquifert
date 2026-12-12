@@ -23,14 +23,14 @@ test("hidden items stay out of the menu on every plan", () => {
   }
 });
 
-test("AQ Zero and AQ Analytics keep their own plan pages", () => {
+test("AQ Zero and AQ Flow keep their own plan pages", () => {
   const plans = navFor("core", false).filter((item) => item.section === "Plans");
   assert.deepEqual(plans.map((item) => item.key), ["zero", "aq-analytics"]);
   assert.deepEqual(plans.map((item) => item.href), ["/hub/plans/aq-zero", "/hub/plans/aq-analytics"]);
   for (const item of plans) assert.ok(item.promo?.headline);
 });
 
-test("AQ Analytics sits between Client Suite and Nitrogen Report, with AQ Zero beside it, each as one link", () => {
+test("AQ Flow sits between Client Suite and Nitrogen Report, with AQ Zero beside it, each as one link", () => {
   for (const [plan, admin] of [["core", false], ["growth", false], ["enterprise", false], ["core", true]] as const) {
     const tabs = tabsFor(navFor(plan, admin), [], { plan, admin });
     const keys = tabs.map((tab) => tab.key);
@@ -42,20 +42,18 @@ test("AQ Analytics sits between Client Suite and Nitrogen Report, with AQ Zero b
   }
 });
 
-test("an active membership opens the product from the header instead of the subscription page", () => {
+test("AQ Zero and AQ Flow open their sales pages from the header", () => {
   const analytics = tabsFor(navFor("growth", false, true), [], { plan: "growth", admin: false, access: { analytics: true, zero: false } });
   const analyticsLink = analytics.find((tab) => tab.key === "aq-analytics")?.links[0];
-  assert.equal(analyticsLink?.href, "/hub/tools/analytics");
-  assert.equal(analyticsLink?.match, "/hub/tools/analytics");
+  assert.equal(analyticsLink?.href, "/hub/plans/aq-analytics");
   assert.equal(analytics.find((tab) => tab.key === "zero")?.links[0].href, "/hub/plans/aq-zero");
 
   const both = tabsFor(navFor("enterprise", false, true), [], { plan: "enterprise", admin: false, access: { analytics: true, zero: true } });
-  assert.equal(both.find((tab) => tab.key === "aq-analytics")?.links[0].href, "/hub/tools/analytics");
-  assert.equal(both.find((tab) => tab.key === "zero")?.links[0].href, "/hub/aq-zero");
-  assert.equal(both.find((tab) => tab.key === "zero")?.links[0].match, "/hub/aq-zero");
+  assert.equal(both.find((tab) => tab.key === "aq-analytics")?.links[0].href, "/hub/plans/aq-analytics");
+  assert.equal(both.find((tab) => tab.key === "zero")?.links[0].href, "/hub/plans/aq-zero");
 });
 
-test("AQ ONE does not see the AQ Analytics desk menus", () => {
+test("AQ ONE does not see the AQ Flow desk menus", () => {
   const keys = navFor("core", false).map((item) => item.key);
   for (const key of ANALYTICS_MENU_KEYS) assert.equal(keys.includes(key), false);
 });

@@ -30,7 +30,7 @@ export default async function AqAnalyticsMapPage({
       <PageHeader
         title="Global intelligence map"
         description="Import pace versus the five-year average, freight lanes from the enquiry pipeline, and AQ View. Click a coloured country to open My market."
-        crumbs={[{ href: "/admin/aq-analytics", label: "AQ Analytics" }]}
+        crumbs={[{ href: "/admin/aq-analytics", label: "AQ Flow" }]}
       />
       <FilterBar
         action="/admin/aq-analytics"

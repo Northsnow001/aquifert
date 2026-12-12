@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isBillingOffer, offerAccess, offerForPrice, priceIdFor } from "./catalog";
 
-test("AQ Analytics is the growth plan and each AQ Zero tier is enterprise", () => {
+test("AQ Flow is the growth plan and each AQ Zero tier is enterprise", () => {
   assert.deepEqual(offerAccess("analytics"), { plan: "growth", tier: null });
   assert.deepEqual(offerAccess("sprout"), { plan: "enterprise", tier: "sprout" });
   assert.deepEqual(offerAccess("harvest"), { plan: "enterprise", tier: "harvest" });

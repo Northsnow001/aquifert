@@ -119,7 +119,7 @@ export default function ArgusAdminPage() {
 
   return (
     <>
-      <PageIntro title="Argus document intake" description="Receive licensed Argus Nitrogen PDFs, inspect the original report, review coordinate-aware extraction and publish only validated evidence into AQ Analytics." actions={<>
+      <PageIntro title="Argus document intake" description="Receive licensed Argus Nitrogen PDFs, inspect the original report, review coordinate-aware extraction and publish only validated evidence into AQ Flow." actions={<>
         <input ref={fileInput} className="hidden" type="file" accept="application/pdf,.pdf" onChange={(event) => void upload(event.target.files?.[0])} />
         <button type="button" className="button-secondary" disabled={useMock || action !== null} title={useMock ? 'Live FastAPI backend required; mock mode never pretends to parse an arbitrary PDF' : 'Upload an Argus Nitrogen PDF'} onClick={() => fileInput.current?.click()}>{action === 'upload' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Upload PDF</button>
         <button type="button" className="button-primary" disabled={useMock || action !== null || !documents.data?.mailbox.configured} title={useMock ? 'Server-side IMAP credentials are required' : documents.data?.mailbox.configured ? 'Poll the configured mailbox now' : 'Configure the server-side mailbox and sender allowlist first'} onClick={() => void sync()}>{action === 'sync' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Inbox className="h-4 w-4" />} Sync mailbox</button>

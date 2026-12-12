@@ -97,7 +97,7 @@ export default async function PlanUsagePage() {
       <section>
         <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-ink">AQ Analytics on your plan</h2>
+            <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-ink">AQ Flow on your plan</h2>
             <p className="text-[14.5px] text-mid">
               {MODULES.filter((item) => can(item.key)).length} of {MODULES.length} modules unlocked. Each one opens from the plan shown.
             </p>

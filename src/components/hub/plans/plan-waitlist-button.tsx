@@ -19,6 +19,7 @@ export type WaitlistButtonProps = {
   copy: SiteContent["hubOrder"]["waitlist"];
   label?: string;
   className?: string;
+  only?: ZeroProgrammeId[];
 };
 
 /** Opens the registration form on this page. A saved link must not send the member to a missing page. */
@@ -31,6 +32,7 @@ export function PlanWaitlistButton({
   copy,
   label = "Join the waitlist",
   className = buttonClass,
+  only,
 }: WaitlistButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -47,6 +49,7 @@ export function PlanWaitlistButton({
           last={registered}
           success={success}
           copy={copy}
+          only={only}
           onSaved={() => router.refresh()}
           onClose={() => setOpen(false)}
         />

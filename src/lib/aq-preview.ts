@@ -17,7 +17,7 @@ export async function requireAqPreview(fallback: string) {
   return access.user;
 }
 
-/** The AQ Analytics desk. Only the two preview addresses can open it. Everyone else stays on the subscription page. */
+/** The AQ Flow desk. Only the two preview addresses can open it. Everyone else stays on the subscription page. */
 export async function requireAqAnalytics(fallback: string) {
   const user = await getSession();
   if (!user || !canPreviewAqAnalytics(user.email)) redirect(fallback);

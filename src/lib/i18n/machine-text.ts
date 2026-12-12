@@ -23,7 +23,7 @@ const PROTECTED_TERMS = [
   "Aquibot",
   "AQ ONE",
   "AQ Zero",
-  "AQ Analytics",
+  "AQ Flow",
   "AQ Signal",
   "AQ TELEX",
   "AQ View",

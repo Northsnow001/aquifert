@@ -9,7 +9,7 @@ import { FILE_ACCESS_LABEL, formatBytes, type Collection, type LibraryDocument, 
 
 type Upload = { file: File; progress: number; state: "waiting" | "sending" | "done" | "error"; message?: string };
 
-const ACCESS_HINT: Record<TelexAccess, string> = { public: "Every member", growth: "AQ Analytics and AQ ZERO", enterprise: "AQ ZERO only" };
+const ACCESS_HINT: Record<TelexAccess, string> = { public: "Every member", growth: "AQ Flow and AQ ZERO", enterprise: "AQ ZERO only" };
 
 export function LibraryFileForm({
   file,

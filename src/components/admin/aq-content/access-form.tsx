@@ -20,7 +20,7 @@ type Status = "idle" | "pending" | "saving" | "saved" | "error";
 
 function audience(plan: Plan) {
   const plans = PLANS.filter((item) => PLAN_RANK[item] >= PLAN_RANK[plan]).map((item) => PLAN_LABEL[item]);
-  if (plans.length === 3) return "Every member: AQ ONE, AQ Analytics and AQ ZERO";
+  if (plans.length === 3) return "Every member: AQ ONE, AQ Flow and AQ ZERO";
   if (plans.length === 2) return `${plans[0]} and ${plans[1]} members`;
   return `${plans[0]} members only`;
 }
@@ -121,7 +121,7 @@ export function AccessForm({ access: initialAccess, limits: initialLimits, updat
       </div>
 
       <section className="overflow-hidden aq-card">
-        <CardHeader title="AQ Analytics modules" meta="Members below the chosen plan see the module locked, with an upgrade prompt." />
+        <CardHeader title="AQ Flow modules" meta="Members below the chosen plan see the module locked, with an upgrade prompt." />
         <ul>
           {MODULES.map((item) => {
             const plan = access[item.key];

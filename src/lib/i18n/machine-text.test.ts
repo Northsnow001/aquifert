@@ -3,10 +3,10 @@ import test from "node:test";
 import { acceptTranslations, batchTexts, fillTemplate, parseTranslationArray, protectTerms, restoreTerms, toTemplate } from "./machine-text";
 
 test("brand names and trade codes are shielded from the translator and put back", () => {
-  const shielded = protectTerms("Ask Aquibot about MAP CFR Brazil at USD {0}/t, or open AQ Analytics.");
+  const shielded = protectTerms("Ask Aquibot about MAP CFR Brazil at USD {0}/t, or open AQ Flow.");
   assert.equal(shielded.text, "Ask {500} about {501} {502} Brazil at {503} {0}/t, or open {504}.");
-  assert.deepEqual(shielded.terms, ["Aquibot", "MAP", "CFR", "USD", "AQ Analytics"]);
-  assert.equal(restoreTerms("Demandez à {500} : {501} {502} Brésil à {0} {503}/t, ou ouvrez {504}.", shielded.terms), "Demandez à Aquibot : MAP CFR Brésil à {0} USD/t, ou ouvrez AQ Analytics.");
+  assert.deepEqual(shielded.terms, ["Aquibot", "MAP", "CFR", "USD", "AQ Flow"]);
+  assert.equal(restoreTerms("Demandez à {500} : {501} {502} Brésil à {0} {503}/t, ou ouvrez {504}.", shielded.terms), "Demandez à Aquibot : MAP CFR Brésil à {0} USD/t, ou ouvrez AQ Flow.");
   assert.deepEqual(protectTerms("Mapping the desk").terms, []);
   assert.deepEqual(protectTerms("Price in USD/t").terms, ["USD/t"]);
 });

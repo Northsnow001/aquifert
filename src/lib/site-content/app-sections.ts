@@ -305,7 +305,7 @@ export const EXTRA_SCHEMAS = {
     },
   },
   hubAnalytics: {
-    description: "The AQ Analytics module list. Which modules are open stays the member's plan. The module names stay Access and allowances.",
+    description: "The AQ Flow module list. Which modules are open stays the member's plan. The module names stay Access and allowances.",
     sections: {
       cards: block("Module cards", "The badge and the link on each module.", {
         included: text("Included badge", 20, true),
@@ -949,7 +949,7 @@ export const EXTRA_DEFAULTS = {
     form: { first: "First name", last: "Last name", email: "Email", line1: "Address line 1", line2: "Address line 2 (optional)", city: "City", save: "Save profile", saving: "Saving…" },
     remove: {
       title: "Delete account",
-      body: "This removes your login, profile, saved preferences and AQ Analytics or AQ Zero subscription. It cannot be undone. Trade records the desk must keep stay on file without your login.",
+      body: "This removes your login, profile, saved preferences and AQ Flow or AQ Zero subscription. It cannot be undone. Trade records the desk must keep stay on file without your login.",
       confirm: "Type {email} to confirm",
       button: "Delete my account",
     },
@@ -970,7 +970,7 @@ export const EXTRA_DEFAULTS = {
   hubBilling: {
     explain: {
       invoiceTitle: "Invoiced by Stripe",
-      invoiceBody: "AQ Analytics and AQ Zero are billed by Stripe. Each invoice is emailed, and the same invoice is listed here.",
+      invoiceBody: "AQ Flow and AQ Zero are billed by Stripe. Each invoice is emailed, and the same invoice is listed here.",
       payTitle: "Ways to pay",
       payBody: "Pay by card on the Stripe checkout page. The membership opens as soon as the payment succeeds.",
       cardTitle: "Card details stay with Stripe",
@@ -979,8 +979,8 @@ export const EXTRA_DEFAULTS = {
       vatBody: "Tell billing your registered company name, address and VAT number and they appear on every invoice.",
     },
     plan: { change: "Change plan", see: "See paid plans" },
-    invoice: { title: "Subscription invoice", sub: "AQ Analytics and AQ Zero", none: "No subscription invoice yet", free: "No subscription invoice", disconnected: "Invoices are not connected" },
-    history: { title: "Billing history", sub: "Every invoice for AQ Analytics and AQ Zero", empty: "No payments yet" },
+    invoice: { title: "Subscription invoice", sub: "AQ Flow and AQ Zero", none: "No subscription invoice yet", free: "No subscription invoice", disconnected: "Invoices are not connected" },
+    history: { title: "Billing history", sub: "Every invoice for AQ Flow and AQ Zero", empty: "No payments yet" },
   },
   hubUsage: {
     plan: { compare: "Compare plans", membership: "View membership" },

@@ -46,13 +46,13 @@ export const MEMBERSHIP_OFFERS: MembershipOffer[] = [
   },
   {
     id: "analytics",
-    name: "AQ Analytics",
+    name: "AQ Flow",
     plan: "growth",
     tier: null,
     tagline: "Analytics & licensed market data · no physical trading",
     features: [
       "Everything in the free AQ ONE plan",
-      "AQ Analytics dashboard: PRA data, trade flows, port lineups",
+      "AQ Flow dashboard: PRA data, trade flows, port lineups",
       "Freight benchmarks & fixtures",
       "Unlimited Aquibot assistant",
       "Daily brief & tailored price alerts",
@@ -64,7 +64,7 @@ export const MEMBERSHIP_OFFERS: MembershipOffer[] = [
 
 export type OfferState = "current" | "included" | "open";
 
-/** AQ ZERO includes every AQ Analytics module, and admins have every module unlocked. */
+/** AQ ZERO includes every AQ Flow module, and admins have every module unlocked. */
 export function offerState(offer: MembershipOffer, viewer: { plan: Plan; admin?: boolean; currentTier?: MembershipTier | null }): OfferState {
   if (!offer.tier) return viewer.plan === offer.plan ? "current" : viewer.plan === "enterprise" || viewer.admin ? "included" : "open";
   return viewer.plan === "enterprise" && viewer.currentTier === offer.tier ? "current" : "open";

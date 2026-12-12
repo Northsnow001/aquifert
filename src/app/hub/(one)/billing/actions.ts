@@ -11,7 +11,7 @@ function redirectError(error: unknown) {
   return typeof error === "object" && error !== null && "digest" in error && String((error as { digest?: unknown }).digest).startsWith("NEXT_REDIRECT");
 }
 
-/** Sends the member to Stripe Checkout for AQ Analytics or an AQ Zero tier. */
+/** Sends the member to Stripe Checkout for AQ Flow or an AQ Zero tier. */
 export async function startCheckout(form: FormData) {
   const raw = String(form.get("offer") ?? "");
   const offer = isBillingOffer(raw) ? raw : null;

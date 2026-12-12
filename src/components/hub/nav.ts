@@ -33,7 +33,7 @@ import { canSeeAqAnalytics } from "@/lib/aq-analytics-access";
 import type { ModuleKey } from "@/lib/aq-modules/types";
 import type { Plan } from "@/lib/session-shared";
 
-export type HubSection = "Main" | "AQ ONE" | "Plans" | "AQ Analytics" | "Help" | "You";
+export type HubSection = "Main" | "AQ ONE" | "Plans" | "AQ Flow" | "Help" | "You";
 
 export type HubNavItem = {
   key: string;
@@ -52,7 +52,7 @@ export type HubNavItem = {
   hidden?: boolean;
   /** Menu and page are for admin accounts only. */
   adminOnly?: boolean;
-  /** Shown to admins and to AQ Analytics and AQ ZERO members. */
+  /** Shown to admins and to AQ Flow and AQ ZERO members. */
   analyticsTool?: boolean;
   /** Plan entry: hovering the row opens a card with this pitch instead of the ⓘ tip. */
   promo?: { headline: string; line?: string };
@@ -183,7 +183,7 @@ export const HUB_NAV: HubNavItem[] = [
   {
     key: "aq-analytics",
     href: "/hub/plans/aq-analytics",
-    label: "AQ Analytics",
+    label: "AQ Flow",
     short: "Analytics",
     icon: ChartLine,
     section: "Plans",
@@ -196,7 +196,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Overview",
     short: "Overview",
     icon: LayoutDashboard,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     analyticsTool: true,
     tip: "World urea supply, demand, vessel flow and the seaborne position. Official statistics stay separate from vessel-tracked estimates.",
   },
@@ -206,7 +206,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Exporters",
     short: "Exporters",
     icon: Globe,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     analyticsTool: true,
     tip: "Export rankings from IFA statistics and Signal vessel-tracked estimates.",
   },
@@ -216,7 +216,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Importers",
     short: "Importers",
     icon: Globe,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     analyticsTool: true,
     tip: "Import rankings from IFA statistics and Signal vessel-tracked estimates.",
   },
@@ -226,7 +226,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Seasonal Trends",
     short: "Seasonal",
     icon: CalendarRange,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     analyticsTool: true,
     tip: "Expected monthly imports against the arrivals you can actually see.",
   },
@@ -236,7 +236,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Country Report",
     short: "Country",
     icon: BarChart3,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     analyticsTool: true,
     tip: "One country's supply, demand, origins and vessel flow.",
   },
@@ -246,7 +246,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Freight",
     short: "Freight",
     icon: Ship,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     analyticsTool: true,
     tip: "Open enquiries, port lineups and confirmed voyages. A confirmed voyage is not a bill of lading.",
   },
@@ -256,7 +256,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Market Tracker",
     short: "Tracker",
     icon: TrendingUp,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     analyticsTool: true,
     tip: "Official customs against vessel-tracked nowcasts. Pipeline tonnes are not added to customs.",
   },
@@ -266,7 +266,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Prices",
     short: "Prices",
     icon: CircleDollarSign,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     analyticsTool: true,
     tip: "Licensed annual price benchmarks. Missing years stay blank.",
   },
@@ -290,7 +290,7 @@ export const HUB_NAV: HubNavItem[] = [
     section: "AQ ONE",
     module: "freight-analytics",
     hidden: true,
-    tip: "Fixtures, lane benchmarks and freight commentary from AQ Analytics. Upgrade to unlock, or talk to the desk.",
+    tip: "Fixtures, lane benchmarks and freight commentary from AQ Flow. Upgrade to unlock, or talk to the desk.",
   },
 
   {
@@ -299,7 +299,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "AQ TELEX",
     short: "AQ Telex",
     icon: RadioTower,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     module: "aq-telex",
     hidden: true,
     tip: "The full desk wire: every flash for every plan tier, searchable, with the complete archive.",
@@ -310,7 +310,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Market Data",
     short: "Data",
     icon: ChartLine,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     module: "market-data",
     hidden: true,
     tip: "Benchmark price series for nitrogen, phosphate, potash and freight, charted and downloadable as CSV.",
@@ -321,7 +321,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "AQ Signal",
     short: "Signal",
     icon: Activity,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     module: "aq-signal-pro",
     hidden: true,
     tip: "Signal windows up to 180 days on every tracked series, with momentum, range position and the drivers behind each move.",
@@ -332,7 +332,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Freight Analytics",
     short: "Freight",
     icon: Ship,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     module: "freight-analytics",
     hidden: true,
     tip: "Recent fertiliser fixtures, lane benchmarks and desk commentary on freight and vessel supply.",
@@ -343,7 +343,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Supply & Demand",
     short: "S&D",
     icon: Scale,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     module: "supply-demand",
     hidden: true,
     tip: "Balance sheets for the major nutrients: production, consumption, trade, stocks and the direction of travel.",
@@ -354,7 +354,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "The Briefing",
     short: "Briefing",
     icon: FileText,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     module: "briefing",
     hidden: true,
     tip: "The desk's weekly written briefing: what happened, why it matters and what to watch, with the full back catalogue.",
@@ -365,7 +365,7 @@ export const HUB_NAV: HubNavItem[] = [
     label: "Alerts & Brief",
     short: "Alerts",
     icon: Bell,
-    section: "AQ Analytics",
+    section: "AQ Flow",
     module: "alerts",
     hidden: true,
     tip: "Set price alerts on the series you follow. Triggered alerts show on your dashboard every time the desk updates prices.",
@@ -415,22 +415,20 @@ export const ADMIN_LINK = { href: "/admin", label: "Admin console", icon: Shield
 export type HubTabLink = { key: string; href: string; match?: string; icon: HubNavItem["icon"]; locked: boolean; promo?: string };
 export type HubTab = { key: string; tour?: string; links: HubTabLink[] };
 
-/** Desk pages that live under AQ Analytics, in menu order. They stay in the product's left menu, not the header. */
+/** Desk pages that live under AQ Flow, in menu order. They stay in the product's left menu, not the header. */
 export const ANALYTICS_MENU_KEYS = ["aa-map", "aa-board", "aa-market", "aa-producers", "aa-reports", "aa-alerts", "aa-plans"] as const;
 
-/** Which paid products this member can open. False sends the header straight to that product's subscription page. */
+/** Which paid products this member can open. The header still opens the sales page. */
 export type ProductAccess = { analytics: boolean; zero: boolean };
 
 export const CLOSED_ACCESS: ProductAccess = { analytics: false, zero: false };
 
-/** Header and drawer destination. A single link: subscription until payment, then the product home. */
-export function hubHref(key: string, href: string, access: ProductAccess): { href: string; match?: string } {
-  if (key === "aq-analytics" && access.analytics) return { href: "/hub/tools/analytics", match: "/hub/tools/analytics" };
-  if (key === "zero" && access.zero) return { href: "/hub/aq-zero", match: "/hub/aq-zero" };
+/** Header and drawer destination. AQ Zero and AQ Flow open their sales pages. */
+export function hubHref(_key: string, href: string, _access: ProductAccess): { href: string; match?: string } {
   return { href };
 }
 
-/** Desktop tab row, left to right. AQ Analytics and AQ Zero are each one link, never a dropdown. */
+/** Desktop tab row, left to right. AQ Flow and AQ Zero are each one link, never a dropdown. */
 function tabGroups(): { key: string; items: string[] }[] {
   return [
     { key: "dashboard", items: ["dashboard"] },
@@ -460,7 +458,7 @@ export function tabsFor(nav: HubNavItem[], unlocked: string[], viewer: { plan: P
   }).filter((tab) => tab.links.length > 0);
 }
 
-export const SECTIONS: HubSection[] = ["Main", "AQ ONE", "Plans", "AQ Analytics", "Help", "You"];
+export const SECTIONS: HubSection[] = ["Main", "AQ ONE", "Plans", "AQ Flow", "Help", "You"];
 
 export const hasPaidPages = (plan: Plan, admin: boolean) => admin || plan !== "core";
 
@@ -477,7 +475,7 @@ export function tabKeysFor(plan: Plan, admin: boolean) {
 /** Keys that live under Client Suite on desktop and in the phone drawer. */
 export const SUITE_KEYS = ["home", "telex", "analysis", "library", "freight", "netback", "tools"] as const;
 
-/** Phone drawer groups. AQ Analytics and AQ Zero are each one link, beside Client Suite. */
+/** Phone drawer groups. AQ Flow and AQ Zero are each one link, beside Client Suite. */
 export function drawerGroupsFor(_plan: Plan, _admin: boolean): { key: string; labelKey: string | null; noteKey?: string; items: string[] }[] {
   return [
     { key: "main", labelKey: null, items: ["dashboard"] },
@@ -498,9 +496,9 @@ export const TOUR_STOPS: { key: string; title: string; body: string; anchor?: fa
   { key: "welcome", anchor: false, title: "Welcome to Aquifert ONE", body: "A one-minute walk through the menu, so you know where everything lives. Use the arrow keys or the buttons, and skip whenever you like." },
   { key: "dashboard", title: "Dashboard", body: "Your day at a glance: usage, recent requests, the latest Telex and a briefing tuned to you." },
   { key: "home", title: "Client Suite", body: "Your workspace dropdown: Hub, Telex, AQ View, Library, Calculators and AQ Trader Tools." },
-  { key: "aq-analytics", title: "AQ Analytics", body: "Opens the AQ Analytics subscription. Once that membership is active, it opens the product: its pages sit in the left menu, and this header stays so you can move around Aquifert ONE." },
-  { key: "aa-map", title: "AQ Analytics", body: "Overview, exporters, importers, seasonal trends, country reports, freight, the market tracker and licensed prices." },
-  { key: "zero", title: "AQ Zero", body: "Opens the AQ Zero subscription. Once that membership is active, it opens AQ Zero with its own left menu, and this header stays so you can move around Aquifert ONE." },
+  { key: "aq-analytics", title: "AQ Flow", body: "Opens the AQ Flow page. Join the waitlist there. The header stays so you can move around Aquifert ONE." },
+  { key: "aa-map", title: "AQ Flow", body: "Overview, exporters, importers, seasonal trends, country reports, freight, the market tracker and licensed prices." },
+  { key: "zero", title: "AQ Zero", body: "Opens the AQ Zero page. Join the waitlist there. The header stays so you can move around Aquifert ONE." },
   { key: "nitrogen", title: "Nitrogen Report", body: "Answer six questions on one page and get an AQ View nitrogen brief tailored to your market, yours to keep." },
   { key: "order", title: "Order Fertiliser", body: "Send the trading desk an enquiry for the products, quantity and months you need." },
   { key: "call", title: "Market Call", body: "Join the desk's weekly market call, or catch up on the last one." },
@@ -521,7 +519,7 @@ const EXTRA_TITLES: [string, string][] = [
   ["/hub/voyage", "Voyage"],
 ];
 
-const EXACT_TITLES: Record<string, string> = { "/hub/analytics": "AQ Analytics" };
+const EXACT_TITLES: Record<string, string> = { "/hub/analytics": "AQ Flow" };
 
 export function isActive(pathname: string, href: string) {
   if (href === "/hub" || href === "/hub/tools" || href === "/hub/tools/analytics") return pathname === href;

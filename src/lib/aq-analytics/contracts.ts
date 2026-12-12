@@ -1,5 +1,5 @@
 // ============================================================================
-// AQ ZERO — shared domain contract for the buyer platform + AQ Analytics.
+// AQ ZERO — shared domain contract for the buyer platform + AQ Flow.
 // Pure TypeScript: runs in the browser and on the server so both agree.
 // Numbers are only ever computed from the freight database or the seeded
 // reference tables — never invented per-page.

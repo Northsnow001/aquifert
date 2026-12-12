@@ -9,7 +9,7 @@ export function productPlan(user: { plan: Plan }, _prefs?: Pick<MemberPrefs, "mo
   return null;
 }
 
-/** AQ Analytics and AQ Zero stay closed until the questionnaire from the admin console is submitted. */
+/** AQ Flow and AQ Zero stay closed until the questionnaire from the admin console is submitted. */
 export function needsProductOnboarding(user: { plan: Plan }, prefs: Pick<MemberPrefs, "mockPlan" | "onboardingDone">) {
   return Boolean(productPlan(user, prefs)) && !prefs.onboardingDone;
 }

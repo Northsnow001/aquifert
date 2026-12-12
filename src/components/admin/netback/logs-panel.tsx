@@ -78,7 +78,7 @@ export function NetbackLogsPanel({ rows, total, page, pages, filters, months }: 
         <select name="plan" aria-label="Plan" defaultValue={filters.plan} className={`${field} h-9`}>
           <option value="">All plans</option>
           <option value="core">AQ ONE</option>
-          <option value="growth">AQ Analytics</option>
+          <option value="growth">AQ Flow</option>
           <option value="enterprise">AQ ZERO</option>
           <option value="admin">Admins</option>
         </select>

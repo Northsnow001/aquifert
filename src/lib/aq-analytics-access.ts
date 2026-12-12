@@ -1,6 +1,6 @@
 import type { Plan } from "@/lib/session-shared";
 
-/** The new AQ Analytics workspace. Everyone else keeps the subscription page. */
+/** The new AQ Flow workspace. Everyone else keeps the subscription page. */
 const AQ_ANALYTICS_PREVIEW_EMAILS = new Set(["ayodeji.ogunmola09@gmail.com", "kaytoba49@gmail.com"]);
 
 export function canPreviewAqAnalytics(email: string | null | undefined) {
@@ -19,7 +19,7 @@ export function hasActiveSubscription(viewer: { plan: Plan } | null, product: "a
   return viewer.plan === "growth" || viewer.plan === "enterprise";
 }
 
-/** AQ Analytics tools: admins, AQ Analytics members (growth) and AQ ZERO (enterprise, which includes them). */
+/** AQ Flow tools: admins, AQ Flow members (growth) and AQ ZERO (enterprise, which includes them). */
 export function canSeeAqAnalytics(viewer: { plan: Plan; admin?: boolean } | null) {
   if (!viewer) return false;
   return Boolean(viewer.admin) || viewer.plan === "growth" || viewer.plan === "enterprise";
@@ -31,7 +31,7 @@ export function hasAqAnalytics(viewer: { plan: Plan; admin?: boolean; mockPlan?:
   return Boolean(viewer.admin) && (viewer.mockPlan === "growth" || viewer.mockPlan === "enterprise");
 }
 
-/** AQ Zero opens once that membership is active. AQ Analytics alone does not include it. */
+/** AQ Zero opens once that membership is active. AQ Flow alone does not include it. */
 export function hasAqZero(viewer: { plan: Plan; mockPlan?: MockProductPlan }) {
   return hasActiveSubscription(viewer, "aq_zero");
 }

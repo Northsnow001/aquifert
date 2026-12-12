@@ -213,7 +213,7 @@ export default async function SignalPage({ searchParams }: { searchParams: Promi
                 {pro ? <LockOpen className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
               </span>
               <div className="min-w-0">
-                <p className="text-[16px] font-semibold text-ink">AQ Signal in AQ Analytics</p>
+                <p className="text-[16px] font-semibold text-ink">AQ Signal in AQ Flow</p>
                 <p className="mt-0.5 text-[14.5px] leading-relaxed text-mid">180-day windows and every series, with momentum and the drivers behind each move.</p>
                 <span className="mt-2 inline-flex items-center gap-1 text-[13.5px] font-semibold text-blue">
                   {pro ? "Open it now" : `Included from ${PLAN_LABEL[modules.access["aq-signal-pro"]]}. See what it adds`} <ArrowRight className="h-3.5 w-3.5" />

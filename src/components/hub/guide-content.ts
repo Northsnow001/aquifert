@@ -45,12 +45,12 @@ const ALL_SECTIONS: GuideSection[] = [
     summary: "Where everything lives and the fastest ways to reach it.",
     aliases: ["guide"],
     body: [
-      "AQ ONE in the sidebar holds everything included with every account: Hub, Library - Reports & Analysis, Aquibot Trader AI, AQ View, TELEX, Nitrogen Report, Freight Calculator, Netback, AQ Trader Tools, Buy Fertiliser and Weekly Market Call. On AQ Analytics and AQ ZERO your Dashboard sits above them. Help holds the User Guide and Contact Us, and You holds your account. Hover any item and tap the small ⓘ for a one-line explanation.",
+      "AQ ONE in the sidebar holds everything included with every account: Hub, Library - Reports & Analysis, Aquibot Trader AI, AQ View, TELEX, Nitrogen Report, Freight Calculator, Netback, AQ Trader Tools, Buy Fertiliser and Weekly Market Call. On AQ Flow and AQ ZERO your Dashboard sits above them. Help holds the User Guide and Contact Us, and You holds your account. Hover any item and tap the small ⓘ for a one-line explanation.",
     ],
     points: [
       { term: "Search", text: "Press Ctrl K (⌘ K on Mac) or tap the search pill to jump to any page or ask Aquibot directly." },
       { term: "Ask Aquibot", text: "The gradient pill in the top bar opens Aquibot from anywhere." },
-      { term: "On a phone", text: "The tab bar holds Hub, Telex and Aquibot, plus Dashboard on AQ Analytics and AQ ZERO or Library on the free plan. More opens the full menu." },
+      { term: "On a phone", text: "The tab bar holds Hub, Telex and Aquibot, plus Dashboard on AQ Flow and AQ ZERO or Library on the free plan. More opens the full menu." },
     ],
     tip: "New here? Take the tour. It walks through the places that matter in under a minute.",
   },
@@ -58,7 +58,7 @@ const ALL_SECTIONS: GuideSection[] = [
     id: "dashboard",
     title: "Dashboard",
     icon: LayoutDashboard,
-    summary: "Your day at a glance: usage, requests, the latest Telex and a briefing tuned to you. Included with AQ Analytics and AQ ZERO.",
+    summary: "Your day at a glance: usage, requests, the latest Telex and a briefing tuned to you. Included with AQ Flow and AQ ZERO.",
     href: "/hub/dashboard",
     body: [
       "The Dashboard opens with a prompt bar for Aquibot and four counters: your order requests, Nitrogen Reports this month against your allowance, calculator runs and active price alerts. Recent requests lists the enquiries you have sent the desk and their status.",
@@ -79,7 +79,7 @@ const ALL_SECTIONS: GuideSection[] = [
     href: "/hub",
     body: [
       "The Hub is your morning read. The market ticker under the menu scrolls the desk's direction for Nitrogen, Phosphate and Potassium, then the latest TELEX headlines. Hover it to pause, and click a headline to open it.",
-      "The TELEX card comes first: the desk's running log of market events, such as tenders, price moves, plant outages, policy changes and cargoes on the move. Below it, the five newest flashes sit in picture boxes, the newest in the large box. Click any flash to read it in full. Use the product chips to filter, and save the filter as your default. Posts are marked Public, AQ Analytics or AQ ZERO and appear according to your plan. Treat Telex as preliminary intel and verify figures before trading.",
+      "The TELEX card comes first: the desk's running log of market events, such as tenders, price moves, plant outages, policy changes and cargoes on the move. Below it, the five newest flashes sit in picture boxes, the newest in the large box. Click any flash to read it in full. Use the product chips to filter, and save the filter as your default. Posts are marked Public, AQ Flow or AQ ZERO and appear according to your plan. Treat Telex as preliminary intel and verify figures before trading.",
       "Further down, ask Aquibot anything, then read AQ View - Market Analysis (the desk's newest analysis notes), Direct Hedge | Paper Forward Curves (the latest bid and ask prices in USD/t by month, International Urea & Amsul first, with arrows for whether each price moved higher, lower or held) and the Aquibot briefing, which restates the latest flashes for how you buy.",
     ],
     points: [
@@ -95,7 +95,7 @@ const ALL_SECTIONS: GuideSection[] = [
     summary: "Every report and research note the desk has published.",
     href: "/hub/library",
     body: [
-      "Search by title, summary or collection, then narrow by collection, year and access. Each file carries an access badge: Free, AQ Analytics or AQ ZERO. Open a card to read the summary, view the PDF in your browser or download it.",
+      "Search by title, summary or collection, then narrow by collection, year and access. Each file carries an access badge: Free, AQ Flow or AQ ZERO. Open a card to read the summary, view the PDF in your browser or download it.",
       "Files above your plan show a lock and an unlock panel that takes you to your plan options or the desk.",
     ],
   },
@@ -188,7 +188,7 @@ const ALL_SECTIONS: GuideSection[] = [
     summary: "Register for Aquifert Zero, or send the trading desk an enquiry and get a quote back.",
     href: "/hub/order-desk",
     body: [
-      "Where Aquifert Zero is open, the page opens on its tab. It shows the AQ Zero Sprout, AQ Zero Harvest, AQ Zero Scale and AQ Analytics programmes and a plan comparison. Pick the one that fits and register interest for a pilot slot; the desk confirms pricing with you. You can update your details at any time.",
+      "Where Aquifert Zero is open, the page opens on its tab. It shows the AQ Zero Sprout, AQ Zero Harvest, AQ Zero Scale and AQ Flow programmes and a plan comparison. Pick the one that fits and register interest for a pilot slot; the desk confirms pricing with you. You can update your details at any time.",
       "On the Trading Desk tab, tell the desk what you need: product and grade, quantity, packaging, origin preference, destination, Incoterms, shipping window, target price, prepayment and payment terms. Your enquiry goes straight to the Aquifert trading desk and you see a confirmation straight away. It also appears under Recent requests on your Dashboard.",
     ],
     tip: "The more specific the grade, window and destination, the faster and sharper the quote.",
@@ -221,7 +221,7 @@ const ALL_SECTIONS: GuideSection[] = [
     aliases: ["plan-usage"],
     body: [
       "Plan & Usage shows every allowance in one place: what you have used this month, your limit and the date it resets. Calculations, Aquibot questions and Nitrogen Reports are counted per calendar month.",
-      "Reading is included on every plan: AQ ONE sees Public Telex and Free library files, AQ Analytics adds the AQ Analytics items, and AQ ZERO sees everything.",
+      "Reading is included on every plan: AQ ONE sees Public Telex and Free library files, AQ Flow adds the AQ Flow items, and AQ ZERO sees everything.",
     ],
   },
   {
@@ -232,8 +232,8 @@ const ALL_SECTIONS: GuideSection[] = [
     href: "/hub/account/membership",
     aliases: ["billing"],
     body: [
-      "AQ ONE is the free plan. Membership shows the paid options as cards: AQ Zero Sprout (up to 200 tonnes a month), AQ Zero Harvest (201 to 600 tonnes) and AQ Zero Scale (unlimited) are AQ ZERO memberships that replace the margin on every quote, and AQ Analytics adds licensed market data without physical trading. Select a card and send the request; the desk confirms pricing, moves your account, and you can follow the request's status on the same page. A table below compares the modules and allowances of each plan.",
-      "Billing shows the current subscription invoice, the payment history, and cancellation for AQ Analytics or AQ Zero. Cancellation takes effect at the end of the period already paid. The desk is still there for a billing email, VAT details or a question about an invoice.",
+      "AQ ONE is the free plan. Membership shows the paid options as cards: AQ Zero Sprout (up to 200 tonnes a month), AQ Zero Harvest (201 to 600 tonnes) and AQ Zero Scale (unlimited) are AQ ZERO memberships that replace the margin on every quote, and AQ Flow adds licensed market data without physical trading. Select a card and send the request; the desk confirms pricing, moves your account, and you can follow the request's status on the same page. A table below compares the modules and allowances of each plan.",
+      "Billing shows the current subscription invoice, the payment history, and cancellation for AQ Flow or AQ Zero. Cancellation takes effect at the end of the period already paid. The desk is still there for a billing email, VAT details or a question about an invoice.",
     ],
   },
   {
@@ -255,12 +255,12 @@ const ALL_SECTIONS: GuideSection[] = [
     href: "/hub/signal",
     body: [
       "Pick a 7, 30, 60 or 90-day window. Each card compares the first and latest price in the window, with the change, the high and the low and a one-line summary. The bar shows where today's price sits between the window's low and high. A move under half a percent counts as flat.",
-      "The window you pick is remembered. AQ Analytics extends Signal to 180 days on every tracked series.",
+      "The window you pick is remembered. AQ Flow extends Signal to 180 days on every tracked series.",
     ],
   },
   {
     id: "analytics",
-    title: "AQ Analytics",
+    title: "AQ Flow",
     icon: ChartLine,
     hidden: true,
     summary: "Deeper data unlocked by plan: the full wire, price series, signal, freight and the briefing.",

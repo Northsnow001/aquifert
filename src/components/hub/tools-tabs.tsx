@@ -70,7 +70,7 @@ export function ToolsTabs({ labels }: { labels?: SiteContent["hubTools"]["tabs"]
   return <TabRow items={items} current={pathname.startsWith("/hub/tools/analytics") ? "" : current} />;
 }
 
-/** Secondary destinations inside AQ Analytics. The workspace sidebar is the one shown on those pages. */
+/** Secondary destinations inside AQ Flow. The workspace sidebar is the one shown on those pages. */
 export function AnalyticsTabs() {
   const pathname = usePathname();
   return <TabRow items={ANALYTICS} current={analyticsId(pathname)} />;

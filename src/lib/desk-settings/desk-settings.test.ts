@@ -165,9 +165,9 @@ test("the Zero confirmation says what happens next for waitlist and call request
   assert.ok(desk.text.includes("Preferred call day: Tuesday, 6 October 2026"));
 });
 
-test("the AQ Analytics waitlist and contact receipt use the shared design", () => {
+test("the AQ Flow waitlist and contact receipt use the shared design", () => {
   const analytics = analyticsWaitlistEmail({ name: "Amara Okafor", deskEmail: "desk@aquifert.com" });
-  assert.equal(analytics.subject, "You are on the AQ Analytics waitlist");
+  assert.equal(analytics.subject, "You are on the AQ Flow waitlist");
   assert.ok(analytics.html.includes("You are on the list, Amara"));
   assert.ok(analytics.html.includes("mailto:desk@aquifert.com?subject=AQ%20Analytics%20question"));
 

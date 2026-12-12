@@ -43,7 +43,7 @@ function limiter(limit: number) {
 }
 const ACCESS_HINT: Record<TelexAccess, string> = {
   public: "Used for every member's answers and reports.",
-  growth: "Used only for AQ Analytics and AQ ZERO members.",
+  growth: "Used only for AQ Flow and AQ ZERO members.",
   enterprise: "Used only for AQ ZERO members.",
 };
 

@@ -3,7 +3,7 @@ import "server-only";
 import { randomBytes } from "crypto";
 import { getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
-import { putLibraryFile, readLibraryFile } from "@/lib/data/files";
+import { putLibraryFile, readLibraryFile, removeLibraryFiles } from "@/lib/data/files";
 import type { DeskDeal, DeskMessage, DeskOffer, SupplierAnswer, SupplierRequestLink } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { brandedHtml, brandedText, type EmailBlock } from "@/lib/email/brand";
@@ -410,6 +410,73 @@ async function rememberOnSupplier(deal: DeskDeal, offer: DeskOffer, slot: Qualit
     const current = Array.isArray(extras.library) ? extras.library : [];
     const entry = { kind: slot, fileId, filename, requestId: deal.requestId, at: now() };
     extras.library = [...current.filter((item) => !item || typeof item !== "object" || (item as { fileId?: string }).fileId !== fileId), entry];
+    const saved = await db.from("trade_suppliers").update({ extras }).eq("id", row.id);
+    if (saved.error) throw databaseError("save supplier documents", saved.error);
+  } catch (error) {
+    console.error("[desk] supplier library", error);
+  }
+}
+
+/** Takes one uploaded product photo off the trade, the firm-offer pack, and storage. */
+export async function removeProductPhoto(dealId: string, offerId: string, target: { fileId?: string; href?: string }) {
+  const latest = (await getRecord(DESK_DEALS, dealId));
+  if (!latest) return { error: "That trade was not found." };
+  const offer = latest.offers.find((item) => item.id === offerId);
+  if (!offer) return { error: "That supplier was not found." };
+  const fileId = target.fileId?.trim() ?? "";
+  const href = target.href?.trim() ?? "";
+  const photos = offer.documents?.photos ?? [];
+  const hit = photos.find((photo) => (fileId && photo.fileId === fileId) || (href && photo.href === href));
+  if (!hit) return { error: "That photo is not on this trade." };
+  const remaining = photos.filter((photo) => photo !== hit);
+  const current = offer.qualityAnswers?.photos ?? null;
+  const photosAnswer = remaining.length === 0
+    ? null
+    : current
+      ? { ...current, filename: remaining[remaining.length - 1]?.filename || current.filename }
+      : current;
+  const attachmentId = hit.fileId ? `photo-${hit.fileId}` : "";
+  const pack = latest.foPack;
+  const dropAttachment = Boolean(attachmentId && pack?.attachments.some((file) => file.id === attachmentId));
+  const offers = patchOffer(latest, offer.id, (item) => ({
+    ...item,
+    documents: { ...(item.documents ?? {}), photos: remaining },
+    qualityAnswers: { ...(item.qualityAnswers ?? {}), photos: photosAnswer },
+  }));
+  const saved = await save({
+    ...latest,
+    offers,
+    foPack: pack && dropAttachment ? { ...pack, attachments: pack.attachments.filter((file) => file.id !== attachmentId) } : pack,
+    messages: [...latest.messages, { id: idOf("msg"), at: now(), from: "system", channel: "app", text: `Product photo ${hit.filename} was removed.` }],
+  });
+  if (!saved) return { error: "The photo could not be removed." };
+  if (hit.fileId) {
+    await removeLibraryFiles(hit.fileId).catch((error) => console.error("[desk] photo file", error));
+    if (dropAttachment) {
+      const { deleteFoAttachmentFile } = await import("@/lib/desk-hitl/fo-pack");
+      await deleteFoAttachmentFile(attachmentId).catch((error) => console.error("[desk] photo pack", error));
+    }
+    await forgetOnSupplier(offer, hit.fileId);
+  }
+  return { ok: true as const };
+}
+
+async function forgetOnSupplier(offer: DeskOffer, fileId: string) {
+  try {
+    const { listTradeSuppliers } = await import("@/lib/trade/store");
+    const { dataClient, databaseError } = await import("@/lib/data/db");
+    const email = offer.supplierEmail?.trim().toLowerCase() || "";
+    const name = offer.supplierName.trim().toLowerCase();
+    const rows = await listTradeSuppliers();
+    const row = rows.find((item) => email && item.email.trim().toLowerCase() === email) ?? rows.find((item) => name && item.companyName.trim().toLowerCase() === name);
+    if (!row?.id) return;
+    const db = dataClient();
+    if (!db) return;
+    const { data, error } = await db.from("trade_suppliers").select("extras").eq("id", row.id).maybeSingle();
+    if (error) throw databaseError("read supplier documents", error);
+    const extras = { ...((data?.extras as Record<string, unknown> | null) ?? {}) };
+    const current = Array.isArray(extras.library) ? extras.library : [];
+    extras.library = current.filter((item) => !item || typeof item !== "object" || (item as { fileId?: string }).fileId !== fileId);
     const saved = await db.from("trade_suppliers").update({ extras }).eq("id", row.id);
     if (saved.error) throw databaseError("save supplier documents", saved.error);
   } catch (error) {

@@ -6,7 +6,7 @@ import { Check, Search } from "lucide-react";
 import { completeOnboarding } from "@/app/hub/(one)/onboarding-actions";
 import type { OnboardingQuestion } from "@/lib/onboarding/questions";
 
-const PLAN_NAME = { growth: "AQ Analytics", enterprise: "AQ Zero" } as const;
+const PLAN_NAME = { growth: "AQ Flow", enterprise: "AQ Zero" } as const;
 
 const STEP_LABEL: Record<string, string> = {
   products: "Products",

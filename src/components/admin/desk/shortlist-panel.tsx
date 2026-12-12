@@ -141,7 +141,7 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
             >
               <option value="aq_one">AQ ONE</option>
               <option value="aq_zero">AQ Zero</option>
-              <option value="aq_analytics">AQ Analytics</option>
+              <option value="aq_analytics">AQ Flow</option>
             </select>
           </label>
         </div>

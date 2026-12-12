@@ -16,7 +16,7 @@ export function AnalyticsFilterBar() {
   const countryLabel = filters.countries.length === 0 ? (copy.allCountries || 'All countries') : filters.countries.length === 1 ? countries.find((country) => country.iso3 === filters.countries[0])?.displayName ?? filters.countries[0] : `${filters.countries.length} countries`
 
   return (
-    <section className="panel relative z-30 mb-5 p-3" aria-label="AQ Analytics page filters">
+    <section className="panel relative z-30 mb-5 p-3" aria-label="AQ Flow page filters">
       <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(190px,0.8fr)_minmax(190px,0.8fr)_minmax(240px,1.2fr)_auto]">
         <label className="form-label">{copy.date || 'Date range'}<span className="relative mt-1.5 block"><CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text2)]" /><select aria-label={copy.date || 'Date range'} className="form-control pl-9" value={filters.range} onChange={(event) => setRange(event.target.value)}>{DATE_RANGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></span></label>
         <label className="form-label">{copy.region || 'Region'}<span className="relative mt-1.5 block"><Globe2 className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text2)]" /><select aria-label={copy.region || 'Region'} className="form-control pl-9" value={filters.region ?? ''} onChange={(event) => setRegion(event.target.value || undefined)}><option value="">{copy.allRegions || 'All regions'}</option>{meta.data?.regions.map((region) => <option key={region} value={region}>{region}</option>)}</select></span></label>

@@ -136,7 +136,7 @@ function tierCard<T extends string>(tier: T, word: string) {
   } as Record<`${T}Name` | `${T}Tagline`, TextField> & Record<`${T}Blurb`, LongTextField> & Record<`${T}Features` | `${T}Missing`, LinesField>;
 }
 
-/** Field prefixes for the AQ Analytics module cards; the page maps each module onto one. */
+/** Field prefixes for the AQ Flow module cards; the page maps each module onto one. */
 export const MODULE_CARD_FIELDS = {
   telex: "AQ TELEX",
   marketData: "Market Data",
@@ -311,9 +311,9 @@ const HUB_HOME_SCHEMA = {
         callRegistered: text("Button once registered", { max: 40 }),
         callLink: link("Call button link", { required: true }),
         depthTitle: text("More-depth heading", { max: 60, required: true }),
-        analyticsLabel: text("AQ Analytics link", { max: 40, required: true }),
-        analyticsBody: text("AQ Analytics line", { max: 120 }),
-        analyticsLink: link("AQ Analytics link destination", { required: true }),
+        analyticsLabel: text("AQ Flow link", { max: 40, required: true }),
+        analyticsBody: text("AQ Flow line", { max: 120 }),
+        analyticsLink: link("AQ Flow link destination", { required: true }),
         zeroLabel: text("AQ Zero link", { max: 40, required: true }),
         zeroBody: text("AQ Zero line", { max: 160 }),
         zeroLink: link("AQ Zero link destination", { required: true }),
@@ -331,7 +331,7 @@ const HUB_DASHBOARD_SCHEMA = {
     plan: section("Plan line", "The line under the greeting. {plan} is the plan name.", {
       personal: text("When their interests are saved", { max: 200, required: true }),
       core: text("On AQ ONE", { max: 200, required: true }),
-      analytics: text("When AQ Analytics is included", { max: 200, required: true }),
+      analytics: text("When AQ Flow is included", { max: 200, required: true }),
     }, { hideable: false }),
     actions: section("Actions", "The heading, the two buttons, and the first shortcut under Ask Aquibot.", {
       title: text("Heading", { max: 40, required: true }),
@@ -408,7 +408,7 @@ const HUB_LIBRARY_SCHEMA = {
       accessLabel: text("Access label", { max: 40, required: true }),
       allAccess: text("All access option", { max: 40, required: true }),
       accessFree: text("Free option", { max: 40, required: true }),
-      accessAnalytics: text("AQ Analytics option", { max: 40, required: true }),
+      accessAnalytics: text("AQ Flow option", { max: 40, required: true }),
       accessZero: text("AQ Zero option", { max: 40, required: true }),
       sortLabel: text("Sort label", { max: 40, required: true }),
       sortNewest: text("Newest option", { max: 40, required: true }),
@@ -478,7 +478,7 @@ const HUB_ORDER_SCHEMA = {
       badge: text("Badge", { max: 40, hint: "Leave empty to show the card without a badge." }),
     }, { hideable: false }),
     scale: section("AQ Zero Scale", "The third programme card.", planCard(), { hideable: false }),
-    analytics: section("AQ Analytics", "The fourth programme card.", planCard(), { hideable: false }),
+    analytics: section("AQ Flow", "The fourth programme card.", planCard(), { hideable: false }),
     waitlist: section("Join the waitlist", "The Aquifert Zero tab. The programme cards are the sections above. The calendar stays fixed.", {
       badge: text("Badge", { max: 30, required: true }),
       intro: text("Line beside the badge", { max: 240, required: true }),
@@ -663,7 +663,7 @@ export const SITE_SCHEMA = {
   membership: {
     label: "Membership",
     path: "/membership",
-    description: "AQ ZERO tiers and AQ Analytics.",
+    description: "AQ ZERO tiers and AQ Flow.",
     sections: {
       seo: seo(),
       hero: section("Hero", "The video at the top of the page.", {
@@ -686,7 +686,7 @@ export const SITE_SCHEMA = {
         ...planCard(),
         features: lines("Included", { hint: "One per line. Leave empty to list the plan's built-in features." }),
       }),
-      analytics: section("AQ Analytics card", "Plan card wording.", {
+      analytics: section("AQ Flow card", "Plan card wording.", {
         ...planCard(),
         features: lines("Included", { hint: "One per line. Leave empty to list the plan's built-in features." }),
       }),
@@ -888,9 +888,9 @@ export const SITE_SCHEMA = {
     },
   },
   aqAnalytics: {
-    label: "AQ Analytics",
+    label: "AQ Flow",
     path: "/hub/plans/aq-analytics",
-    description: "The AQ Analytics plan page members open from Plans in the hub.",
+    description: "The AQ Flow plan page members open from Plans in the hub.",
     area: "hub",
     reorderable: true,
     sections: {
@@ -953,7 +953,7 @@ export const SITE_SCHEMA = {
       sprout: section("AQ Zero Sprout", "The first plan card.", planCard(), { hideable: false }),
       harvest: section("AQ Zero Harvest", "Shown with the most popular badge.", planCard(), { hideable: false }),
       scale: section("AQ Zero Scale", "The third plan card.", planCard(), { hideable: false }),
-      analytics: section("AQ Analytics", "The analytics plan card.", planCard(), { hideable: false }),
+      analytics: section("AQ Flow", "The analytics plan card.", planCard(), { hideable: false }),
       badges: section("Card badges and buttons", "Shared labels. {name} becomes the short plan name, such as Sprout.", {
         popular: text("Most popular badge", { max: 40, required: true }),
         current: text("Current plan badge and button", { max: 40, required: true }),

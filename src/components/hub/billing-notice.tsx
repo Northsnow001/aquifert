@@ -5,8 +5,8 @@ const COPY: Record<string, string> = {
   forbidden: "That payment belongs to a different account.",
   incomplete: "The payment is not complete yet.",
   portal: "The billing portal could not be opened. Enable the Stripe customer portal, then try again.",
-  invalid: "Choose AQ Analytics or an AQ Zero tier.",
-  closed: "AQ Analytics checkout is not open for member accounts yet.",
+  invalid: "Choose AQ Flow or an AQ Zero tier.",
+  closed: "AQ Flow checkout is not open for member accounts yet.",
   confirm: "Tick the confirmation box before cancelling the subscription.",
   rate: "Too many cancellation attempts. Wait an hour, then try again.",
 };

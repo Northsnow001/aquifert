@@ -47,7 +47,7 @@ export default async function ReportsPage({
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2 print:col-span-3">
           <div className="px-6 py-5">
-            <p className="text-[11px] uppercase tracking-[0.1em] text-dim">Aquifert AQ Analytics</p>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-dim">Aquifert AQ Flow</p>
             <h2 className="mt-1 text-[22px] font-semibold">{market} market brief</h2>
             <p className="text-[13px] text-mid">
               {report.period} · data to {fmtDayYear(now)}

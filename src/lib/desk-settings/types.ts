@@ -48,7 +48,7 @@ export type DeskSettings = {
   firmOfferTerms: string;
   /** When AQ Zero firm bids close each week, in plain language. */
   zeroWeeklyClose: string;
-  /** Inbox address Phil uses for AQ Analytics market data. */
+  /** Inbox address Phil uses for AQ Flow market data. */
   marketInbox: string;
   updatedAt: string | null;
 };

@@ -35,7 +35,7 @@ export function LockedScreen({ module, required, plan }: { module: ModuleKey; re
               <span className="aq-chip aq-chip-blue flex h-10 w-10 items-center justify-center rounded-xl text-white">
                 <Lock className="h-[18px] w-[18px]" strokeWidth={2.4} />
               </span>
-              <span className="rounded-full bg-blue-light px-2.5 py-1 text-[12px] font-bold uppercase tracking-[0.1em] text-blue">AQ Analytics</span>
+              <span className="rounded-full bg-blue-light px-2.5 py-1 text-[12px] font-bold uppercase tracking-[0.1em] text-blue">AQ Flow</span>
               <span className="rounded-full bg-s3 px-2.5 py-1 text-[12px] font-semibold text-mid">Included from {PLAN_LABEL[required]}</span>
             </div>
             <h1 className="mt-4 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink md:text-[34px]">Unlock {info.label}</h1>

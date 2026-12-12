@@ -29,7 +29,7 @@ export async function sendDeskAlert(input: { kind: MailKind; subject: string; he
   }
 }
 
-/** Confirms an AQ Analytics waitlist sign-up. Never throws, so a mail problem cannot undo the request. */
+/** Confirms an AQ Flow waitlist sign-up. Never throws, so a mail problem cannot undo the request. */
 export async function sendAnalyticsWaitlistEmail(input: { name: string; email: string }) {
   if (!EMAIL_PATTERN.test(input.email)) return null;
   try {

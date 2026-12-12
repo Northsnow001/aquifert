@@ -24,6 +24,7 @@ import {
   handNegotiationToAgent,
   issueSupplierPack,
   markFirmOfferSent,
+  retitleFoAttachment,
   markPiSent,
   markSalesContractSent,
   noteQualitySentToBuyer,
@@ -44,7 +45,7 @@ import { getDeskSettings } from "@/lib/desk-settings/store";
 import { buyerQualityDocsEmail } from "@/lib/email/templates";
 import { firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
-import { emailSupplierRequest, intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
+import { emailSupplierRequest, intakeFileId, removeProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
 import { getSession } from "@/lib/session";
 
@@ -351,15 +352,32 @@ async function firmOfferMail(id: string, values: PiEditorValues, subject: string
       if (blocked.length) return { error: `The Aquifert ${file.kind.toUpperCase()} still contains supplier identity (${blocked.join(", ")}). Clean it and save before sending.` };
     }
     const attachments = [];
+    const sentCertificate = new Set<"coa" | "tds">();
     const { ensureAquifertCertificate } = await import("@/lib/desk-hitl/supplier-intake-store");
     for (const file of withFiles.foPack?.attachments ?? []) {
-      let content = await readFoAttachmentFile(file);
-      if ((file.kind === "coa" || file.kind === "tds") && chosen) {
+      if (file.kind === "coa" || file.kind === "tds") {
+        if (sentCertificate.has(file.kind)) continue;
+        sentCertificate.add(file.kind);
+        if (!chosen) return { error: "Choose the supplier before sending a certificate." };
         const designed = await ensureAquifertCertificate(withFiles, chosen, file.kind);
-        if (designed) content = Buffer.from(designed);
+        const label = file.kind === "coa" ? "COA" : "TDS";
+        if (!designed) return { error: `The Aquifert ${label} could not be prepared. Save the Aquifert copy, then send again.` };
+        attachments.push({ filename: `aquifert-${label}.pdf`, content: Buffer.from(designed), contentType: "application/pdf" });
+        continue;
       }
+      const content = await readFoAttachmentFile(file);
       if (!content) return { error: `Could not read ${file.filename}. Upload it again.` };
       attachments.push({ filename: `${FO_ATTACHMENT_LABEL[file.kind]}-${file.filename}`, content, contentType: file.contentType });
+    }
+    const packedNames = new Set(attachments.map((file) => file.filename));
+    for (const photo of chosen?.documents?.photos ?? []) {
+      if (!photo.fileId || packedNames.has(photo.filename) || packedNames.has(`Photo-${photo.filename}`)) continue;
+      const bytes = await readLibraryFile({ id: photo.fileId, storedName: photo.filename });
+      if (!bytes) continue;
+      const lower = photo.filename.toLowerCase();
+      const contentType = lower.endsWith(".png") ? "image/png" : lower.endsWith(".webp") ? "image/webp" : lower.endsWith(".gif") ? "image/gif" : lower.endsWith(".pdf") ? "application/pdf" : "image/jpeg";
+      attachments.push({ filename: photo.filename, content: bytes, contentType });
+      packedNames.add(photo.filename);
     }
     return { saved, order, settings, text: letter.text, html: letter.html, subject: subject.trim(), attachments };
   } catch (error) {
@@ -478,6 +496,9 @@ export async function uploadFoAttachmentAction(formData: FormData): Promise<{ ok
   if (!(file instanceof File)) return { ok: false, message: "Choose a file." };
   const parsed = parseFoUpload(file, kind);
   if ("error" in parsed) return { ok: false, message: parsed.error };
+  if (parsed.kind === "coa" || parsed.kind === "tds") {
+    return setPackCertificateAction({ id, kind: parsed.kind, attached: true });
+  }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const deal = await addFoAttachment(
     id,
@@ -519,6 +540,19 @@ export async function addPackPhotoAction(input: { id: string; offerId: string; f
   return { ok: true };
 }
 
+export async function deleteProductPhotoAction(input: { id: string; offerId: string; fileId?: string; href?: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+  await requireAdmin();
+  const result = await removeProductPhoto(String(input.id ?? "").trim(), String(input.offerId ?? "").trim(), {
+    fileId: String(input.fileId ?? "").trim(),
+    href: String(input.href ?? "").trim(),
+  });
+  if ("error" in result) return { ok: false, message: result.error || "The photo could not be removed." };
+  const id = String(input.id ?? "").trim();
+  revalidatePath("/admin/desk");
+  revalidatePath(`/admin/desk/${id}`);
+  return { ok: true };
+}
+
 export async function setPackCertificateAction(input: { id: string; kind: "coa" | "tds"; attached: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
   const user = await requireAdmin();
   const id = String(input.id ?? "").trim();
@@ -551,6 +585,8 @@ export async function setPackCertificateAction(input: { id: string; kind: "coa" 
   if (fresh.foPack?.attachments.some((file) => file.id === attachmentId)) {
     const { storeFoAttachmentFile } = await import("@/lib/desk-hitl/fo-pack");
     await storeFoAttachmentFile(attachmentId, filename, copy, "application/pdf");
+    const titled = await retitleFoAttachment(id, attachmentId, filename, "application/pdf");
+    if ("error" in titled) return { ok: false, message: titled.error };
     revalidatePath("/admin/desk");
     revalidatePath(`/admin/desk/${id}`);
     return { ok: true };

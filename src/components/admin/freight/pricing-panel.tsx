@@ -11,7 +11,7 @@ import { DEFAULT_FREIGHT_SETTINGS, type FreightSettings } from "@/lib/freight-de
 
 const PLANS = [
   { key: "limitCore", plan: "AQ ONE" },
-  { key: "limitGrowth", plan: "AQ Analytics" },
+  { key: "limitGrowth", plan: "AQ Flow" },
   { key: "limitEnterprise", plan: "AQ ZERO" },
 ] as const;
 

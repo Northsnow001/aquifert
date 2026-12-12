@@ -102,12 +102,12 @@ export const GUIDE: GuideSection[] = [
     icon: "website",
     href: "/admin/site-content",
     summary:
-      "The wording, pictures, videos, links and menus on the public website (Home, Platform, Why Aquifert, Membership, Contact, Help, and the header and footer), the hub's AQ Zero and AQ Analytics plan pages, and the heading on every page inside the app. Any section can be hidden and shown again, and hub page sections can be reordered. A save shows straight away.",
+      "The wording, pictures, videos, links and menus on the public website (Home, Platform, Why Aquifert, Membership, Contact, Help, and the header and footer), the hub's AQ Zero and AQ Flow plan pages, and the heading on every page inside the app. Any section can be hidden and shown again, and hub page sections can be reordered. A save shows straight away.",
     tasks: [
       {
-        title: "Change the AQ Zero or AQ Analytics page",
+        title: "Change the AQ Zero or AQ Flow page",
         steps: [
-          "Pick AQ Zero or AQ Analytics under Hub plan pages in the tabs at the top. These are the pages members open from Plans in the hub.",
+          "Pick AQ Zero or AQ Flow under Hub plan pages in the tabs at the top. These are the pages members open from Plans in the hub.",
           "Edit the hero, the notice strip, the programme cards (names, taglines, what is and is not included), the steps, the card pointing to the other plan and the closing banner.",
           "Use the up and down arrows on a section to move it up or down the page. The hero always stays first.",
           "Which modules and allowances show, and the plans in the Compare plans table, come from Access & allowances. Registration and current-plan badges are set by each member's account.",
@@ -176,7 +176,7 @@ export const GUIDE: GuideSection[] = [
           "Press New Telex, from the Telex page or the dashboard.",
           "Write the headline and the message. Leave the headline empty to use the first words of the message.",
           "Format it like a Word document with the ribbon above the page: headings, bold, italic, underline, colour, highlight, bullet, numbered and a) b) c) lists, alignment, quotes, links, images from an https address, tables and dividers. Pasting from Word, WPS or Google Docs keeps the formatting; Ctrl+Shift+V pastes plain text. Typing # , - , 1. or a) at the start of a line formats it too. Preview shows exactly how members read it; the Markdown tab shows the source.",
-          "Choose who can read it: AQ ONE, AQ Analytics and AQ ZERO members; AQ Analytics and AQ ZERO; or AQ ZERO only.",
+          "Choose who can read it: AQ ONE, AQ Flow and AQ ZERO members; AQ Flow and AQ ZERO; or AQ ZERO only.",
           "Add tags. Suggestions come from tags you have used before, which keeps them consistent.",
           "Add a thumbnail: upload or drop an image (large photos are resized for you), or paste an https image link. Without one, members see the product picture. The newest flashes show beside AQ View on the hub, the Telex Feed shows the opening lines of each with Read more, and every flash opens on its own page with the picture and full message.",
           "Attach documents under the message: drop or pick up to 6 files (PDF, Word, Excel, PowerPoint, CSV, text or images, 50 MB each) and rename each one as members should see it. Members on the flash's access level read PDFs and images inside the app under the write-up and can download any file; the feed marks flashes that carry documents. Save once uploads finish; removed documents are deleted when you save.",

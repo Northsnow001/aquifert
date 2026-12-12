@@ -71,7 +71,7 @@ export function contextualBrief(request: {
   const countryScope = filters?.countries.length ? filters.countries.join(', ') : 'all countries'
 
   paragraphs.push(
-    `Scope check: ${page?.pageTitle ?? 'AQ Analytics'} at the selected capture point, covering ${dateScope}, ${regionScope} and ${countryScope}. ` +
+    `Scope check: ${page?.pageTitle ?? 'AQ Flow'} at the selected capture point, covering ${dateScope}, ${regionScope} and ${countryScope}. ` +
     `The visible workspace contains ${metrics.length} KPI${metrics.length === 1 ? '' : 's'}, ${series.length} chart series and ${tables.reduce((total, table) => total + table.rows.length, 0)} captured table rows. ` +
     'This brief interprets only that captured workspace; unavailable observations are not treated as zero.',
   )

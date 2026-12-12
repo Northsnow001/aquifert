@@ -51,7 +51,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
 
   let initialOffer: MembershipOffer["id"] | null = null;
   if (isPlan(planParam) && !open) {
-    // Waitlist sales surface: always open register interest for AQ Analytics / AQ Zero deep links.
+    // Waitlist sales surface: always open register interest for AQ Flow / AQ Zero deep links.
     if (planParam === "growth") initialOffer = "analytics";
     if (planParam === "enterprise") initialOffer = isTier(tierParam) ? tierParam : "harvest";
   }

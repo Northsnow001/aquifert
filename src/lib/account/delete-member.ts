@@ -41,7 +41,7 @@ export async function deleteMemberAccount(userId: string, email: string) {
     to: address,
     kind: "billing-deleted",
     subject: "Your Aquifert account has been deleted",
-    text: "Your Aquifert login has been deleted and any AQ Analytics or AQ Zero subscription was cancelled immediately. Invoice records are kept for tax without your profile. You cannot sign in with this account again.",
+    text: "Your Aquifert login has been deleted and any AQ Flow or AQ Zero subscription was cancelled immediately. Invoice records are kept for tax without your profile. You cannot sign in with this account again.",
   });
   await recordBillingAudit({ userId, email: address, action: "account.deleted", detail: "Subscriptions cancelled, then the login was removed." });
   await Promise.all([...BY_USER.map((table) => drop(table, "user_id", userId)), ...BY_EMAIL.map((table) => drop(table, "email", address))]);

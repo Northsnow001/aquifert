@@ -11,7 +11,7 @@ test("subscription money uses major units and keeps zero-decimal currencies whol
 });
 
 test("plan names stay the member-facing AQ names", () => {
-  assert.equal(offerName("analytics"), "AQ Analytics");
+  assert.equal(offerName("analytics"), "AQ Flow");
   assert.equal(offerName("harvest"), "AQ Zero Harvest");
   assert.equal(offerName(null, "Subscription"), "Subscription");
   assert.equal(intervalLabel("month"), "per month");
