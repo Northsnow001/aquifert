@@ -159,13 +159,15 @@ export function SupplierReplyBoard({ deal, offer, onlyExecution = false }: { dea
   );
 }
 
-function DocumentView({ href, answer }: { href: string; answer: SupplierAnswer }) {
+const PREVIEW_HEIGHT = 640;
+
+function DocumentView({ href, answer, height = 480 }: { href: string; answer: SupplierAnswer; height?: number }) {
   const name = answer.filename.toLowerCase();
   const pdf = answer.contentType === "application/pdf" || name.endsWith(".pdf");
   const image = answer.contentType.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(name);
   const docx = answer.contentType === DOCX_MIME || name.endsWith(".docx");
   if (pdf) {
-    return <iframe title={answer.filename} src={href} style={{ width: "100%", height: 480, border: "1px solid #e4e2d9", borderRadius: 12, background: "#fff" }} />;
+    return <iframe title={answer.filename} src={href} style={{ width: "100%", height, border: "1px solid #e4e2d9", borderRadius: 12, background: "#fff" }} />;
   }
   if (image) {
     return <img src={href} alt={answer.filename} style={{ display: "block", maxHeight: 420, width: "100%", objectFit: "contain", borderRadius: 12, border: "1px solid #e4e2d9", background: "#fff" }} />;
@@ -201,14 +203,14 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
       {branded && (slot === "coa" || slot === "tds") ? (
         <div style={{ display: "grid", gap: 16 }}>
           <DocumentCheck slot={slot} answer={answer} supplierName={offer.supplierName} supplierEmail={offer.supplierEmail} />
-          <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "start" }}>
+          <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "stretch" }}>
             <div>
               <p style={eyebrow}>Supplier original</p>
-              <DocumentView href={href} answer={answer} />
+              <DocumentView href={href} answer={answer} height={PREVIEW_HEIGHT} />
             </div>
             <div>
               <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
-              <iframe title="Aquifert copy" src={`${branded}&v=7`} style={{ width: "100%", height: 640, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
+              <iframe title="Aquifert copy" src={`${branded}&v=7`} style={{ width: "100%", height: PREVIEW_HEIGHT, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
             </div>
           </div>
           <CertificateEdit key={`${answer.at}:${answer.fields.map((field) => field.value).join("\n")}`} deal={deal} slot={slot} answer={answer} />
