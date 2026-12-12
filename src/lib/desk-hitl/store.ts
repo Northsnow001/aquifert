@@ -6,13 +6,14 @@ import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/rec
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
 import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
-import { applyBuyerTermAnswer, applyMargin, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, contractAlreadySent, editedIndicationPrice, emptyExecution, firmOfferNextAsk, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, parseTradeForkChoice, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, tradeForkQuestion, type DeskPhase } from "@/lib/desk-hitl/logic";
+import { applyBuyerTermAnswer, applyMargin, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, contractAlreadySent, editedIndicationPrice, emptyExecution, firmOfferNextAsk, fromEmailAddress, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, parseTradeForkChoice, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, tradeForkQuestion, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
 import { ensureAquifertCertificate } from "@/lib/desk-hitl/supplier-intake-store";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
-import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, DeskPi, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
+import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, DeskPi, DeskReplyFile, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
+import { storeReplyFiles } from "@/lib/trade/inbound-files";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { tradeFlags } from "@/lib/trade-execution/flags";
 
@@ -783,6 +784,10 @@ export async function recordBuyerInbound(input: {
     const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
     const rfqStatus = latest ? String(latest.status || "") : "";
     const code = latest ? String(latest.code || "") : "";
+    const { asksForNewOrder } = await import("@/lib/desk-hitl/logic");
+    if (asksForNewOrder(text)) {
+      return { event: "chat", phase: "rfq", freshTrade: true, requestId: "" };
+    }
     if (deskOwnsBuyerChat(rfqStatus)) {
       return { event: "choose_trade", requestId: code, reply: "" };
     }
@@ -1472,6 +1477,7 @@ async function parkProformaForReview(
   buyerText: string,
   email: string,
   channel: "email" | "whatsapp",
+  files?: DeskReplyFile[],
 ): Promise<DeskDeal | { error: string }> {
   const generated = buyerDocumentFromDeal(deal, "proforma");
   if (!generated) return { error: "Need a buyer price on this deal before the proforma." };
@@ -1494,7 +1500,7 @@ async function parkProformaForReview(
     },
     messages: [
       ...withMail.messages,
-      message({ from: "buyer", channel, text: buyerText }),
+      message({ from: "buyer", channel, text: buyerText, ...(files?.length ? { files } : {}) }),
       message({
         from: "system",
         channel: "app",
@@ -1681,11 +1687,20 @@ export async function ingestDeskPiInbound(
   const deal = findDealForPi(deals, mail.requestId, "", mail.from);
   if (!deal) return { error: `No desk deal for ${mail.requestId || mail.from}.` };
 
+  const raw = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const files = await storeReplyFiles(deal.id, raw.attachments ?? raw.files);
+  const address = fromEmailAddress(mail.from);
+  const buyer = (deal.buyerEmail || deal.firmOffer?.order.buyer.email || "").trim().toLowerCase();
+  const offer = deal.offers.find((item) => item.supplierEmail && fromEmailAddress(item.supplierEmail) === address);
+  const fromBuyer = Boolean(address && buyer && address === buyer);
+  const fromSupplier = Boolean(offer || (address && buyer && address !== buyer));
+  const party = fromBuyer ? "buyer" : fromSupplier ? "supplier" : "buyer";
+  const letter = mail.text || mail.subject;
   const foSent = deal.firmOffer?.status === "sent" && deal.pi?.status !== "sent";
-  if (mail.kind === "agree" && foSent) {
-    return parkProformaForReview(deal, mail.text || mail.subject, mail.from, "email");
+  if (party === "buyer" && mail.kind === "agree" && foSent) {
+    return parkProformaForReview(deal, letter, mail.from, "email", files);
   }
-  if (mail.kind === "negotiate") {
+  if (party === "buyer" && mail.kind === "negotiate") {
     const saved = (await save({
       ...applyBuyerEmail(deal, mail.from),
       status: "negotiating",
@@ -1693,22 +1708,39 @@ export async function ingestDeskPiInbound(
       mattNotifiedAt: now(),
       messages: [
         ...deal.messages,
-        message({ from: "buyer", channel: "email", text: mail.text || mail.subject }),
+        message({ from: "buyer", channel: "email", text: letter, ...(files.length ? { files } : {}) }),
         message({ from: "system", channel: "app", text: "Buyer replied on email. Matt has the thread." }),
       ],
     }))!;
-    await emailMattAboutNegotiation(saved, mail.text || mail.subject);
+    await emailMattAboutNegotiation(saved, letter);
     await syncRfqStatus(saved.requestId, "negotiating");
     return { event: "negotiating", dealId: saved.id, requestId: saved.requestId };
   }
-  if (foSent) {
+  if (party === "buyer" && foSent) {
     const saved = (await save({
       ...applyBuyerEmail(deal, mail.from),
-      messages: [...deal.messages, message({ from: "buyer", channel: "email", text: mail.text || mail.subject })],
+      messages: [...deal.messages, message({ from: "buyer", channel: "email", text: letter, ...(files.length ? { files } : {}) })],
     }))!;
     return saved;
   }
-  return { event: "ignored" };
+  const supplierText = `Supplier email from ${mail.from}: ${mail.subject}\n\n${mail.text || ""}`.trim();
+  const supplierLetter = [mail.subject, mail.text].filter(Boolean).join("\n\n");
+  const loggedText = party === "supplier" && offer ? supplierLetter : party === "buyer" ? letter : supplierText;
+  const already = [...deal.messages, ...(offer?.messages ?? [])].some((row) => row.text.trim() === loggedText.trim() && Date.now() - Date.parse(row.at) < 15 * 60 * 1000);
+  if (already) return { event: "ignored", dealId: deal.id, requestId: deal.requestId };
+  const logged = party === "supplier" && offer
+    ? {
+        ...deal,
+        offers: deal.offers.map((item) => (item.id === offer.id ? { ...item, messages: [...(item.messages ?? []), { id: idOf("sup"), at: now(), from: "supplier" as const, channel: "email" as const, text: supplierLetter, ...(files.length ? { files } : {}) }] } : item)),
+      }
+    : {
+        ...deal,
+        messages: [...deal.messages, party === "buyer"
+          ? message({ from: "buyer", channel: "email", text: letter, ...(files.length ? { files } : {}) })
+          : message({ from: "system", channel: "email", text: supplierText, ...(files.length ? { files } : {}) })],
+      };
+  await save(logged);
+  return { event: "ignored", dealId: deal.id, requestId: deal.requestId };
 }
 
 export async function savePiDraft(

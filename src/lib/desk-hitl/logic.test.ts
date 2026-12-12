@@ -613,6 +613,8 @@ describe("routeWhatsAppToDeal", () => {
 describe("trade fork", () => {
   it("asks before a new trade replaces one that has no sales contract", () => {
     assert.equal(buyerIsOpeningAnotherTrade("new order"), true);
+    assert.equal(buyerIsOpeningAnotherTrade("I want a new order"), true);
+    assert.equal(buyerIsOpeningAnotherTrade("No I want a new order"), true);
     assert.equal(buyerIsOpeningAnotherTrade("urea", "DAP7"), true);
     assert.equal(buyerIsOpeningAnotherTrade("hi", "DAP7"), false);
     assert.equal(buyerIsOpeningAnotherTrade("yes pls", "DAP7"), false);

@@ -3,23 +3,14 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { requestTradeDocumentAction, sendTradeDocumentAction, uploadTradeDocumentAction } from "@/app/admin/(console)/desk/actions";
-import { auditRows, peopleOnTrade, tradeFiles, whenLondon, type TradeFile } from "@/components/admin/desk-shortlists/present";
+import { convertTradeDocumentAction, requestTradeDocumentAction, sendTradeDocumentAction, uploadTradeDocumentAction } from "@/app/admin/(console)/desk/actions";
+import { auditRows, peopleOnTrade, tradeFiles, whenLondon, withDeskActivity, type TradeFile } from "@/components/admin/desk-shortlists/present";
+import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
-
-function withDeskFile(deal: DeskDeal, file: TradeFile): TradeFile {
-  const manual = deal.manualFiles?.find((item) => item.docId === file.id);
-  const mail = deal.docMail?.find((item) => item.docId === file.id);
-  return {
-    ...file,
-    href: manual ? `/admin/desk/${deal.id}/manual-file/${encodeURIComponent(file.id)}` : file.href,
-    status: mail ? `${mail.kind === "request" ? "Requested from" : "Sent to"} ${mail.party}` : manual ? "Uploaded" : file.status,
-    at: mail?.at ?? manual?.uploadedAt ?? file.at,
-  };
-}
+import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 export function DocumentsTab({ deal }: { deal: DeskDeal }) {
-  const files = tradeFiles(deal).map((file) => withDeskFile(deal, file));
+  const files = tradeFiles(deal).map((file) => withDeskActivity(deal, file));
   const [filter, setFilter] = useState<"All" | "Buyer" | "Supplier" | "Certificates">("All");
   const rows = files.filter((file) => filter === "All" || file.group === filter);
   const downloadable = files.filter((file) => file.href);
@@ -36,7 +27,7 @@ export function DocumentsTab({ deal }: { deal: DeskDeal }) {
         <table>
           <thead><tr><th>DOCUMENT</th><th>REFERENCE</th><th>PARTY</th><th>DIRECTION</th><th>STATUS</th><th>LAST ACTIVITY</th><th /></tr></thead>
           <tbody>
-            {rows.map((file) => <FileRow key={file.id} dealId={deal.id} file={file} />)}
+            {rows.map((file) => <FileRow key={file.id} deal={deal} file={file} />)}
           </tbody>
         </table>
       </div>
@@ -44,28 +35,89 @@ export function DocumentsTab({ deal }: { deal: DeskDeal }) {
   );
 }
 
-function FileRow({ dealId, file }: { dealId: string; file: TradeFile }) {
+const BUYER_PRICE = new Set(["firm_offer", "proforma", "sales_contract", "commercial_invoice"]);
+const SUPPLIER_COST = new Set(["purchase_order", "purchase_contract", "documentary_instructions"]);
+const CONVERTIBLE = new Set(["coa", "tds", "coo", "sgs", "bl", "sales_contract", "commercial_invoice", "documentary_instructions"]);
+
+function canConvert(deal: DeskDeal, file: TradeFile) {
+  if (!CONVERTIBLE.has(file.id)) return false;
+  if (deal.manualFiles?.some((item) => item.docId === file.id)) return true;
+  if (file.id !== "coa" && file.id !== "tds") return false;
+  const offer = selectedOffer(deal);
+  return Boolean(offer?.documents?.[file.id] || offer?.qualityAnswers?.[file.id]);
+}
+
+function partyOf(deal: DeskDeal, party: "buyer" | "supplier") {
+  if (party === "buyer") {
+    return { email: deal.buyerEmail?.trim() || "", name: deal.buyerName || deal.buyerCompany || "Buyer" };
+  }
+  const offer = selectedOffer(deal);
+  return { email: offer?.supplierEmail?.trim() || "", name: offer?.supplierName || "Supplier" };
+}
+
+function letterFor(deal: DeskDeal, file: TradeFile, kind: "request" | "send") {
+  const reference = displayRfqCode(deal.requestId);
+  const product = deal.product || "this trade";
+  if (kind === "request") {
+    return {
+      subject: `Please send ${file.title} · ${reference}`,
+      body: `Please send the ${file.title} for ${product} (${reference}). Use the upload page in this email.`,
+    };
+  }
+  return {
+    subject: `${file.title} · ${reference}`,
+    body: `Please find the ${file.title} for ${product} (${reference}).`,
+  };
+}
+
+function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const run = (work: () => Promise<{ ok: boolean; message?: string }>, success?: string) => {
-    start(async () => {
-      const result = await work();
-      if (!result.ok) {
-        toast.error(result.message || "That did not send.");
-        return;
-      }
-      toast.success(result.message || success || "Done.");
-      router.refresh();
-    });
-  };
+  const [draft, setDraft] = useState<{ kind: "request" | "send"; party: "buyer" | "supplier"; subject: string; body: string; step: "edit" | "warn" } | null>(null);
   const upload = (chosen: File | undefined) => {
     if (!chosen) return;
     const body = new FormData();
-    body.set("id", dealId);
+    body.set("id", deal.id);
     body.set("docId", file.id);
     body.set("file", chosen);
-    run(() => uploadTradeDocumentAction(body), "Document uploaded.");
+    start(async () => {
+      const result = await uploadTradeDocumentAction(body);
+      if (!result.ok) { toast.error(result.message); return; }
+      toast.success("Document uploaded.");
+      router.refresh();
+    });
   };
+  const openMail = (kind: "request" | "send", party: "buyer" | "supplier") => {
+    if (kind === "send" && party === "supplier" && BUYER_PRICE.has(file.id)) {
+      toast.error("That document shows the buyer price, so it stays with the buyer.");
+      return;
+    }
+    if (kind === "send" && party === "buyer" && SUPPLIER_COST.has(file.id)) {
+      toast.error("That document shows the supplier cost, so it stays with the supplier.");
+      return;
+    }
+    const who = partyOf(deal, party);
+    if (!who.email.includes("@")) {
+      toast.error(party === "buyer" ? "Add the buyer email on this trade first." : "Add the supplier email on the chosen quote first.");
+      return;
+    }
+    const letter = letterFor(deal, file, kind);
+    setDraft({ kind, party, subject: letter.subject, body: letter.body, step: "edit" });
+  };
+  const sendDraft = () => {
+    if (!draft) return;
+    const current = draft;
+    start(async () => {
+      const result = current.kind === "request"
+        ? await requestTradeDocumentAction({ id: deal.id, docId: file.id, title: file.title, party: current.party, subject: current.subject, body: current.body })
+        : await sendTradeDocumentAction({ id: deal.id, docId: file.id, title: file.title, party: current.party, subject: current.subject, body: current.body });
+      if (!result.ok) { toast.error(result.message); return; }
+      setDraft(null);
+      toast.success(result.message);
+      router.refresh();
+    });
+  };
+  const who = draft ? partyOf(deal, draft.party) : null;
   return (
     <tr>
       <td><strong>{file.title}</strong><div style={{ fontSize: 12, color: "var(--ds-muted)" }}>{file.group}</div></td>
@@ -75,43 +127,94 @@ function FileRow({ dealId, file }: { dealId: string; file: TradeFile }) {
       <td>{file.status}</td>
       <td>{file.at ? whenLondon(file.at) : "—"}</td>
       <td>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-          {file.href ? <a href={file.href} target="_blank" rel="noreferrer">View</a> : null}
-          <label className="ds-btn ds-btn-ghost" style={{ cursor: pending ? "wait" : "pointer" }}>
+        <div className="ds-doc-actions">
+          {file.href ? <a className="ds-doc-chip" href={file.href} target="_blank" rel="noreferrer">View</a> : null}
+          {deal.aquifertCopies?.some((item) => item.docId === file.id) ? <a className="ds-doc-chip" href={`/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer">Aquifert copy</a> : null}
+          {canConvert(deal, file) ? <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => start(async () => {
+            const result = await convertTradeDocumentAction({ id: deal.id, docId: file.id });
+            if (!result.ok) { toast.error(result.message); return; }
+            toast.success(result.message);
+            router.refresh();
+          })}>{pending ? "Converting…" : "Convert"}</button> : null}
+          <label className="ds-doc-chip" style={{ cursor: pending ? "wait" : "pointer" }}>
             Upload
-            <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" disabled={pending} style={{ display: "none" }} onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ""; }} />
+            <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" disabled={pending} hidden onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ""; }} />
           </label>
-          <select aria-label={`Request ${file.title}`} disabled={pending} value="" onChange={(event) => {
-            const party = event.target.value === "supplier" ? "supplier" : event.target.value === "buyer" ? "buyer" : "";
-            if (!party) return;
-            run(() => requestTradeDocumentAction({ id: dealId, docId: file.id, title: file.title, party }));
-          }} className="ds-btn ds-btn-ghost">
-            <option value="">Request</option>
-            <option value="buyer">From buyer</option>
-            <option value="supplier">From supplier</option>
-          </select>
-          <select aria-label={`Send ${file.title}`} disabled={pending} value="" onChange={(event) => {
-            const party = event.target.value === "supplier" ? "supplier" : event.target.value === "buyer" ? "buyer" : "";
-            if (!party) return;
-            run(() => sendTradeDocumentAction({ id: dealId, docId: file.id, title: file.title, party }));
-          }} className="ds-btn ds-btn-ghost">
-            <option value="">Send</option>
-            <option value="buyer">To buyer</option>
-            <option value="supplier">To supplier</option>
-          </select>
+          <div className="ds-doc-mail">
+            <span>Request</span>
+            <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("request", "buyer")}>Buyer</button>
+            <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("request", "supplier")}>Supplier</button>
+          </div>
+          <div className="ds-doc-mail">
+            <span>Send</span>
+            <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("send", "buyer")}>Buyer</button>
+            <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("send", "supplier")}>Supplier</button>
+          </div>
         </div>
+        {draft && who ? (
+          <div className="ds-mail-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setDraft(null); }}>
+            <section className="ds-mail-card" role="dialog" aria-modal="true" aria-labelledby={`mail-${file.id}`}>
+              <h2 id={`mail-${file.id}`}>{draft.kind === "request" ? "Request" : "Send"} {file.title}</h2>
+              <p className="ds-mail-to">To the {draft.party}: {who.name} · {who.email}</p>
+              {draft.step === "edit" ? (
+                <>
+                  <label className="ds-field">Subject<input value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} /></label>
+                  <label className="ds-field">Message<textarea rows={7} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} /></label>
+                  {draft.kind === "send" ? <p className="ds-mail-note">The document is attached to this email.</p> : <p className="ds-mail-note">This email includes an upload page. The file they send appears on this document row.</p>}
+                  <div className="ds-mail-actions">
+                    <button type="button" className="ds-btn ds-btn-ghost" onClick={() => setDraft(null)}>Cancel</button>
+                    <button type="button" className="ds-btn" disabled={!draft.subject.trim() || !draft.body.trim()} onClick={() => setDraft({ ...draft, step: "warn" })}>Review before sending</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="ds-mail-preview">
+                    <strong>{draft.subject}</strong>
+                    <p>{draft.body}</p>
+                  </div>
+                  {draft.kind === "request" ? <p className="ds-mail-note">An upload button is added to this email. Their file shows on this row.</p> : null}
+                  <p className="ds-mail-warn">This email will be sent to {who.email}. Accept to send it now. It cannot be taken back.</p>
+                  <div className="ds-mail-actions">
+                    <button type="button" className="ds-btn ds-btn-ghost" disabled={pending} onClick={() => setDraft({ ...draft, step: "edit" })}>Go back</button>
+                    <button type="button" className="ds-btn" disabled={pending} onClick={sendDraft}>{pending ? "Sending…" : `Send to ${draft.party}`}</button>
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+        ) : null}
       </td>
     </tr>
   );
 }
 
+const PHASE_LABEL = { 1: "Enquiry", 2: "Firm offer", 3: "Execution" } as const;
+
+function londonDay(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }).format(date);
+}
+
+function londonClock(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).format(date);
+}
+
 export function HistoryTab({ deal }: { deal: DeskDeal }) {
   const rows = auditRows(deal);
   const people = peopleOnTrade(deal);
-  const phases = [1, 2, 3] as const;
+  const days: { label: string; items: typeof rows }[] = [];
+  for (const row of rows) {
+    const label = londonDay(row.at);
+    const last = days[days.length - 1];
+    if (last?.label === label) last.items.push(row);
+    else days.push({ label, items: [row] });
+  }
   const download = () => {
     const header = ["time", "phase", "channel", "who", "what", "detail"];
-    const body = rows.map((row) => [row.at, `Phase ${row.phase}`, row.channel, row.actor, row.what, row.detail]);
+    const body = rows.map((row) => [row.at, PHASE_LABEL[row.phase], row.channel, row.actor, row.what, row.detail]);
     const csv = [header, ...body].map((line) => line.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const link = document.createElement("a");
@@ -120,32 +223,56 @@ export function HistoryTab({ deal }: { deal: DeskDeal }) {
     link.click();
     URL.revokeObjectURL(url);
   };
+  let seenPhase = 0;
   return (
     <div className="ds-split">
-      <section className="ds-card" style={{ padding: 16 }}>
-        <h2>History</h2>
-        {rows.length === 0 ? <p style={{ marginTop: 12, color: "var(--ds-muted)" }}>No history on this trade yet.</p> : null}
-        {phases.map((phase) => {
-          const items = rows.filter((row) => row.phase === phase);
-          if (!items.length) return null;
-          return (
-            <div key={phase} style={{ marginTop: 16 }}>
-              <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--ds-muted)" }}>PHASE {phase}</p>
-              {items.map((row) => (
-                <article key={row.id} style={{ padding: "10px 0", borderTop: "1px solid var(--ds-line-soft)" }}>
-                  <p style={{ fontSize: 13, color: "var(--ds-muted)" }}>{whenLondon(row.at)} · {row.channel} · {row.actor}</p>
-                  <p style={{ fontWeight: 700 }}>{row.what}</p>
-                  <p style={{ whiteSpace: "pre-wrap" }}>{row.detail}</p>
-                </article>
-              ))}
-            </div>
-          );
-        })}
+      <section className="ds-card ds-audit">
+        <div className="ds-head">
+          <div>
+            <h2>History</h2>
+            <p className="ds-audit-lead">Oldest first, in London time.</p>
+          </div>
+          <p className="ds-audit-count">{rows.length === 1 ? "1 event" : `${rows.length} events`}</p>
+        </div>
+        {rows.length === 0 ? <p className="ds-audit-empty">No history on this trade yet.</p> : days.map((day) => (
+          <section key={day.label} className="ds-audit-day">
+            <h3>{day.label}</h3>
+            <ol className="ds-timeline">
+              {day.items.map((row) => {
+                const phase = seenPhase === row.phase ? null : PHASE_LABEL[row.phase];
+                seenPhase = row.phase;
+                const titled = row.what !== "Message" && row.what !== "System note" && row.what !== "Supplier message";
+                return (
+                  <li key={row.id} data-channel={row.channel}>
+                    <time dateTime={row.at}>{londonClock(row.at)}</time>
+                    <div className="ds-timeline-rail" aria-hidden="true"><i /></div>
+                    <article className="ds-timeline-card">
+                      {phase ? <p className="ds-audit-phase">{phase}</p> : null}
+                      <p className="ds-timeline-meta">
+                        <span className="ds-audit-chip">{row.channel}</span>
+                        <span>{row.actor}</span>
+                        {titled ? <span className="ds-audit-what">{row.what}</span> : null}
+                      </p>
+                      <p className="ds-timeline-body">{row.detail}</p>
+                    </article>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
       </section>
-      <aside className="ds-card" style={{ padding: 16, alignSelf: "start" }}>
+      <aside className="ds-card ds-people">
         <h2>People</h2>
-        {people.map((person) => <p key={`${person.role}-${person.name}`} style={{ marginTop: 10 }}><strong>{person.name}</strong><br /><span style={{ color: "var(--ds-muted)" }}>{person.role}</span></p>)}
-        <button type="button" className="ds-btn" style={{ marginTop: 16 }} onClick={download}>Download audit log</button>
+        <ul>
+          {people.map((person) => (
+            <li key={`${person.role}-${person.name}`}>
+              <strong>{person.name}</strong>
+              <span>{person.role}</span>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="ds-btn" onClick={download}>Download audit log</button>
       </aside>
     </div>
   );

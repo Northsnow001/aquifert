@@ -5,7 +5,7 @@ import { getDeskSettings } from "@/lib/desk-settings/store";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { listDeskDeals, recordDealSend, saveDeskFollowUp } from "@/lib/desk-hitl/store";
 import type { CadenceFrequency, DeskCadence, DeskDeal, DeskFollowUp } from "@/lib/desk-hitl/types";
-import { sendEmail } from "@/lib/mailer";
+import { sendEmail, type MailAttachment } from "@/lib/mailer";
 
 export { fillCadence };
 
@@ -32,18 +32,44 @@ function due(cadence: DeskCadence | undefined, now: number) {
   return Boolean(cadence?.enabled && cadence.nextRunAt && Date.parse(cadence.nextRunAt) <= now);
 }
 
-async function mail(deal: DeskDeal, audience: "supplier" | "buyer", actor: string, letter?: { subject: string; body: string }) {
+function copyList(to: string, copies: string[] | undefined) {
+  const own = to.trim().toLowerCase();
+  const seen = new Set<string>();
+  const emails: string[] = [];
+  for (const value of copies ?? []) {
+    const email = value.trim().toLowerCase();
+    if (!email || email === own || seen.has(email)) continue;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: `${value.trim()} is not an email address.` };
+    seen.add(email);
+    emails.push(email);
+  }
+  if (emails.length > 10) return { error: "Add up to 10 copy addresses." };
+  return { emails };
+}
+
+async function mail(deal: DeskDeal, audience: "supplier" | "buyer", actor: string, letter?: { subject: string; body: string; cc?: string[]; attachments?: MailAttachment[] }) {
   const follow = blankFollowUp(deal.followUp);
   const cadence = audience === "supplier" ? follow.supplierCadence : follow.buyerCadence;
   const offer = selectedOffer(deal);
   const to = audience === "supplier" ? offer?.supplierEmail?.trim() || "" : deal.buyerEmail?.trim() || deal.firmOffer?.order.buyer.email?.trim() || "";
   if (!to.includes("@")) return { error: audience === "supplier" ? "The chosen supplier has no email." : "The buyer has no email." };
+  const copies = copyList(to, letter?.cc);
+  if ("error" in copies) return copies;
   const settings = await getDeskSettings();
   const subject = fillCadence(letter?.subject ?? cadence.subject, deal).trim();
   const text = fillCadence(letter?.body ?? cadence.body, deal).trim();
   if (!subject || !text) return { error: "Write a subject and a message before sending." };
+  const safe = text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br/>");
   const mailed = await sendEmail(
-    { kind: "desk-cadence", to, subject, text, html: `<p>${text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll("\n", "<br/>")}</p>` },
+    {
+      kind: "desk-cadence",
+      to,
+      cc: copies.emails,
+      subject,
+      text,
+      html: `<p style="font-family:'Segoe UI',sans-serif;font-size:11pt;">${safe}</p>`,
+      attachments: letter?.attachments,
+    },
     settings.delivery,
   );
   if (mailed.status === "failed") return { error: mailed.error || "The email could not be sent." };
@@ -57,13 +83,17 @@ async function mail(deal: DeskDeal, audience: "supplier" | "buyer", actor: strin
       nextRunAt: cadence.enabled ? nextCadenceAt(cadence.frequency, new Date(sentAt)) : cadence.nextRunAt,
     },
   };
-  const saved = await saveDeskFollowUp({ id: deal.id, followUp: next, actor, note: `emailed the ${audience} update to ${to}.` });
+  const attachment = letter?.attachments?.[0]?.filename;
+  const copied = copies.emails.length ? `, copied to ${copies.emails.join(", ")}` : "";
+  const attached = attachment ? `, with ${attachment}` : "";
+  const saved = await saveDeskFollowUp({ id: deal.id, followUp: next, actor, note: `emailed the ${audience} update to ${to}${copied}${attached}.` });
   if (saved && "error" in saved) return saved;
-  await recordDealSend({ id: deal.id, actor, channel: "email", to, subject, body: text });
+  const extra = [copies.emails.length ? `Copied to: ${copies.emails.join(", ")}` : "", attachment ? `Attachment: ${attachment}` : ""].filter(Boolean).join("\n");
+  await recordDealSend({ id: deal.id, actor, channel: "email", to, subject, body: extra ? `${text}\n\n${extra}` : text });
   return { ok: true as const };
 }
 
-export async function sendCadenceNow(id: string, audience: "supplier" | "buyer", actor: string, letter?: { subject: string; body: string }) {
+export async function sendCadenceNow(id: string, audience: "supplier" | "buyer", actor: string, letter?: { subject: string; body: string; cc?: string[]; attachments?: MailAttachment[] }) {
   const deal = (await listDeskDeals()).find((item) => item.id === id);
   if (!deal) return { error: "That shortlist was not found." };
   return mail({ ...deal, followUp: blankFollowUp(deal.followUp) }, audience, actor, letter);

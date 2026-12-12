@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buyerIsOpeningAnotherTrade, deskPhase, inboundAgentEvent } from "@/lib/desk-hitl/logic";
+import { asksForNewOrder, buyerIsOpeningAnotherTrade, deskPhase, inboundAgentEvent } from "@/lib/desk-hitl/logic";
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal } from "@/lib/firm-order/from-deal";
@@ -43,6 +43,19 @@ export async function POST(req: NextRequest) {
   await logBuyerLine(phone, text);
   const echo = { phone, text, body: text, email: email || "" };
   const openingNew = buyerIsOpeningAnotherTrade(text);
+  if (asksForNewOrder(text)) {
+    return NextResponse.json({
+      ok: true,
+      event: "chat",
+      phase: "rfq",
+      freshTrade: true,
+      dealId: "id" in result ? result.id : result.dealId,
+      requestId: "",
+      reply: "",
+      ...echo,
+      body: `${text}\n\nNEW TRADE. Ignore every earlier Trade ID, product, price, and indication. Collect this enquiry on its own.`,
+    });
+  }
   if (!("status" in result) && (result.event === "choose_trade" || result.freshTrade)) {
     return NextResponse.json({
       ok: true,

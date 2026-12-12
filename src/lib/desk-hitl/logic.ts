@@ -206,6 +206,11 @@ export function contractAlreadySent(deal: { salesContract?: { status?: string } 
 }
 
 /** A deliberate new enquiry. A greeting, or a yes to the desk, stays on the trade already in this chat. */
+/** An explicit new enquiry, such as "I want a new order". A greeting does not count. */
+export function asksForNewOrder(text: string) {
+  return NEW_RFQ_PHRASE.test(text.trim());
+}
+
 export function buyerIsOpeningAnotherTrade(text: string, currentProduct = "") {
   const t = text.trim();
   if (!t || t.length > 160) return false;

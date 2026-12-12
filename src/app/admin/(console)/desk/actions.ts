@@ -42,12 +42,13 @@ import { putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import { parseFoUpload, readFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { answerFor, SLOT_LABEL } from "@/lib/desk-hitl/supplier-intake";
-import { FO_ATTACHMENT_LABEL, type DeskDeal, type DeskDocMail, type DeskManualFile } from "@/lib/desk-hitl/types";
+import { FO_ATTACHMENT_LABEL, type DeskAquifertCopy, type DeskDeal, type DeskDocMail, type DeskManualFile } from "@/lib/desk-hitl/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { buyerQualityDocsEmail } from "@/lib/email/templates";
 import { fillBlankOfferLines, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
+import { attachUploadLink, uploadMail } from "@/lib/desk-hitl/doc-upload";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { emailSupplierRequest, ensureAquifertCertificate, intakeFileId, removeProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
@@ -768,6 +769,7 @@ export async function issueSupplierPackAction(input: {
 
 const BUYER_PRICE_DOCS = new Set(["firm_offer", "proforma", "sales_contract", "commercial_invoice"]);
 const SUPPLIER_COST_DOCS = new Set(["purchase_order", "purchase_contract", "documentary_instructions"]);
+const CONVERTIBLE_DOCS = new Set(["coa", "tds", "coo", "sgs", "bl", "sales_contract", "commercial_invoice", "documentary_instructions"]);
 
 async function partyAddress(deal: DeskDeal, party: "buyer" | "supplier"): Promise<{ email: string; name: string } | { error: string }> {
   if (party === "buyer") {
@@ -789,8 +791,18 @@ function guardParty(docId: string, party: "buyer" | "supplier") {
 }
 
 async function bytesForDocument(deal: DeskDeal, docId: string, party: "buyer" | "supplier"): Promise<{ filename: string; content: Buffer; contentType: string } | { error: string }> {
+  if (party === "buyer" && CONVERTIBLE_DOCS.has(docId)) {
+    const copy = deal.aquifertCopies?.find((item) => item.docId === docId);
+    if (copy) {
+      const bytes = await readLibraryFile({ id: copy.fileId, storedName: copy.filename });
+      if (bytes) return { filename: copy.filename, content: bytes, contentType: copy.contentType };
+    }
+    if (docId !== "coa" && docId !== "tds" && deal.manualFiles?.some((item) => item.docId === docId)) {
+      return { error: "Convert this document to an Aquifert copy before sending it to the buyer." };
+    }
+  }
   const manual = deal.manualFiles?.find((file) => file.docId === docId);
-  if (manual) {
+  if (manual && !(party === "buyer" && (docId === "coa" || docId === "tds"))) {
     const bytes = await readLibraryFile({ id: manual.fileId, storedName: manual.filename });
     if (!bytes) return { error: "That upload is missing. Upload it again." };
     return { filename: manual.filename, content: bytes, contentType: manual.contentType };
@@ -866,7 +878,62 @@ export async function uploadTradeDocumentAction(formData: FormData): Promise<{ o
   return { ok: true };
 }
 
-export async function requestTradeDocumentAction(input: { id: string; docId: string; title: string; party: "buyer" | "supplier" }): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+const CONVERT_TITLE: Record<string, string> = {
+  coa: "Certificate of analysis",
+  tds: "Technical data sheet",
+  coo: "Certificate of origin",
+  sgs: "SGS inspection",
+  bl: "Bill of lading",
+  sales_contract: "Sales contract",
+  commercial_invoice: "Commercial invoice",
+  documentary_instructions: "Documentary instructions",
+};
+
+export async function convertTradeDocumentAction(input: { id: string; docId: string }): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+  await requireAdmin();
+  const id = String(input.id ?? "").trim();
+  const docId = String(input.docId ?? "").trim();
+  if (!CONVERTIBLE_DOCS.has(docId)) return { ok: false, message: "That document is not converted." };
+  const deal = await getDeskDeal(id);
+  if (!deal) return { ok: false, message: "That trade was not found." };
+  const { selectedOffer } = await import("@/lib/desk-hitl/logic");
+  const offer = selectedOffer(deal);
+  let bytes: Uint8Array | null = null;
+  if (docId === "coa" || docId === "tds") {
+    if (!offer) return { ok: false, message: "Choose the supplier quote first." };
+    bytes = await ensureAquifertCertificate(deal, offer, docId);
+    if (!bytes) return { ok: false, message: "Upload the supplier file before converting it." };
+  } else {
+    const manual = deal.manualFiles?.find((item) => item.docId === docId);
+    if (!manual) return { ok: false, message: "Upload the supplier PDF first." };
+    if (manual.contentType !== "application/pdf" && !manual.filename.toLowerCase().endsWith(".pdf")) return { ok: false, message: "Convert works on a PDF." };
+    const raw = await readLibraryFile({ id: manual.fileId, storedName: manual.filename });
+    if (!raw) return { ok: false, message: "That upload is missing. Upload it again." };
+    const { extractPdfText } = await import("@/lib/trade-execution/certificate-pdf");
+    const { buildRebrandedPdf, rebrandSupplierText } = await import("@/lib/trade-execution/document-convert");
+    const text = rebrandSupplierText(await extractPdfText(new Uint8Array(raw)), { name: offer?.supplierName, email: offer?.supplierEmail });
+    if (text.length < 20) return { ok: false, message: "Could not read enough text from that PDF to build an Aquifert copy." };
+    bytes = await buildRebrandedPdf({ title: CONVERT_TITLE[docId] || "Document", reference: displayRfqCode(deal.requestId), text });
+  }
+  const filename = `aquifert-${docId.replace(/[^\w.-]+/g, "_")}.pdf`;
+  const fileId = `aquifert-doc-${id}-${docId.replace(/[^\w.-]+/g, "_").slice(0, 40)}`;
+  await putLibraryFile(fileId, filename, bytes, "application/pdf");
+  const converted: DeskAquifertCopy = { docId, fileId, filename, contentType: "application/pdf", convertedAt: new Date().toISOString() };
+  const fresh = (await getDeskDeal(id)) ?? deal;
+  await putRecords(DESK_DEALS, [{ ...fresh, updatedAt: converted.convertedAt, aquifertCopies: [converted, ...(fresh.aquifertCopies ?? []).filter((item) => item.docId !== docId)] }]);
+  refreshDeal(id);
+  return { ok: true, message: "Aquifert copy ready. The supplier name, logo and contact details are off it." };
+}
+
+function editedLetter(input: { subject?: string; body?: string }, fallbackSubject: string, fallbackBody: string): { subject: string; text: string; html: string } | { error: string } {
+  const subject = String(input.subject ?? fallbackSubject).trim().slice(0, 180);
+  const text = String(input.body ?? fallbackBody).trim().slice(0, 4000);
+  if (!subject || !text) return { error: "Write a subject and a message before sending." };
+  const safe = text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br/>");
+  return { subject, text, html: `<p style="font-family:'Segoe UI',sans-serif;font-size:11pt;">${safe}</p>` };
+}
+
+export async function requestTradeDocumentAction(input: { id: string; docId: string; title: string; party: "buyer" | "supplier"; subject?: string; body?: string }): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
   await requireAdmin();
   const id = String(input.id ?? "").trim();
   const docId = String(input.docId ?? "").trim().slice(0, 120);
@@ -877,19 +944,21 @@ export async function requestTradeDocumentAction(input: { id: string; docId: str
   const who = await partyAddress(deal, party);
   if ("error" in who) return { ok: false, message: who.error };
   const reference = displayRfqCode(deal.requestId);
-  const subject = `Please send ${title} · ${reference}`;
-  const text = `Please send the ${title} for ${deal.product || "this trade"} (${reference}). Reply to this email with the file.`;
+  const letter = editedLetter(input, `Please send ${title} · ${reference}`, `Please send the ${title} for ${deal.product || "this trade"} (${reference}). Use the upload page in this email.`);
+  if ("error" in letter) return { ok: false, message: letter.error };
+  const linked = attachUploadLink(deal, { docId, title, party, email: who.email });
+  const page = uploadMail(title, linked.url);
   const settings = await getDeskSettings();
-  const mailed = await sendEmail({ kind: "desk-cadence", to: who.email, subject, text, html: `<p style="font-family:'Segoe UI',sans-serif;font-size:11pt;">${text}</p>` }, settings.delivery);
+  const mailed = await sendEmail({ kind: "desk-cadence", to: who.email, subject: letter.subject, text: `${letter.text}\n\n${page.text}`, html: `${letter.html}${page.html}` }, settings.delivery);
   if (mailed.status === "failed") return { ok: false, message: mailed.error || "The request could not be sent." };
   if (mailed.status === "held") return { ok: false, message: "Email is not connected. Nothing was sent." };
   const at = new Date().toISOString();
-  await putRecords(DESK_DEALS, [noteMail(deal, { docId, at, kind: "request", party, to: who.email }, `Requested ${title} from the ${party} (${who.email}).`)]);
+  await putRecords(DESK_DEALS, [noteMail(linked.deal, { docId, at, kind: "request", party, to: who.email }, `Requested ${title} from the ${party} (${who.email}).\n${letter.subject}\n${letter.text}\n${linked.url}`)]);
   refreshDeal(id);
   return { ok: true, message: `Requested ${title} from ${who.email}.` };
 }
 
-export async function sendTradeDocumentAction(input: { id: string; docId: string; title: string; party: "buyer" | "supplier" }): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+export async function sendTradeDocumentAction(input: { id: string; docId: string; title: string; party: "buyer" | "supplier"; subject?: string; body?: string }): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
   await requireAdmin();
   const id = String(input.id ?? "").trim();
   const docId = String(input.docId ?? "").trim().slice(0, 120);
@@ -904,14 +973,14 @@ export async function sendTradeDocumentAction(input: { id: string; docId: string
   const file = await bytesForDocument(deal, docId, party);
   if ("error" in file) return { ok: false, message: file.error };
   const reference = displayRfqCode(deal.requestId);
-  const subject = `${title} · ${reference}`;
-  const text = `Please find the ${title} for ${deal.product || "this trade"} (${reference}).`;
+  const letter = editedLetter(input, `${title} · ${reference}`, `Please find the ${title} for ${deal.product || "this trade"} (${reference}).`);
+  if ("error" in letter) return { ok: false, message: letter.error };
   const settings = await getDeskSettings();
-  const mailed = await sendEmail({ kind: "desk-cadence", to: who.email, subject, text, html: `<p style="font-family:'Segoe UI',sans-serif;font-size:11pt;">${text}</p>`, attachments: [{ filename: file.filename, content: file.content, contentType: file.contentType }] }, settings.delivery);
+  const mailed = await sendEmail({ kind: "desk-cadence", to: who.email, subject: letter.subject, text: letter.text, html: letter.html, attachments: [{ filename: file.filename, content: file.content, contentType: file.contentType }] }, settings.delivery);
   if (mailed.status === "failed") return { ok: false, message: mailed.error || "The document could not be sent." };
   if (mailed.status === "held") return { ok: false, message: "Email is not connected. Nothing was sent." };
   const at = new Date().toISOString();
-  await putRecords(DESK_DEALS, [noteMail(deal, { docId, at, kind: "send", party, to: who.email }, `Sent ${title} to the ${party} (${who.email}).`)]);
+  await putRecords(DESK_DEALS, [noteMail(deal, { docId, at, kind: "send", party, to: who.email }, `Sent ${title} to the ${party} (${who.email}).\n${letter.subject}\n${letter.text}`)]);
   refreshDeal(id);
   return { ok: true, message: `Sent ${title} to ${who.email}.` };
 }

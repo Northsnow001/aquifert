@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { issueSupplierPackAction, savePiDraftAction, saveSalesContractDraftAction, sendPiToBuyerAction, sendSalesContractAndSupplierPackAction } from "@/app/admin/(console)/desk/actions";
-import { fileReady, money, tradeFiles, type TradeFile } from "@/components/admin/desk-shortlists/present";
+import { fileReady, money, tradeFiles, whenLondon, withDeskActivity, type TradeFile } from "@/components/admin/desk-shortlists/present";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import { AQUIFERT_BANK } from "@/lib/firm-order/types";
@@ -17,22 +17,22 @@ const BOARDS: { title: string; ids: string[] }[] = [
 ];
 
 export function PhaseTwo({ deal, onOpenOffer }: { deal: DeskDeal; onOpenOffer: () => void }) {
-  const files = tradeFiles(deal);
+  const files = tradeFiles(deal).map((file) => withDeskActivity(deal, file));
   const [openId, setOpenId] = useState<string | null>(null);
   const offer = selectedOffer(deal);
   return (
     <div className="ds-stack">
       {BOARDS.map((board) => {
-        const rows = board.ids.map((id) => files.find((file) => file.id === id)).filter((file): file is TradeFile => Boolean(file));
+        const rows = board.ids.map((id) => files.find((file) => file.id === id)).filter((file) => file != null);
         const done = rows.filter((file) => fileReady(file.status)).length;
         return (
           <section key={board.title} className="ds-card" style={{ padding: 16 }}>
             <div className="ds-head"><h2>{board.title}</h2><span style={{ color: "var(--ds-muted)" }}>{done} of {rows.length} done</span></div>
             <div className="ds-stack" style={{ marginTop: 12 }}>
               {rows.map((file) => (
-                <button key={file.id} type="button" className="ds-step" data-state={openId === file.id ? "now" : undefined} onClick={() => setOpenId(openId === file.id ? null : file.id)}>
+                <button key={file.id} type="button" className="ds-step" data-state={openId === file.id ? "now" : file.noted ? "event" : undefined} onClick={() => setOpenId(openId === file.id ? null : file.id)}>
                   <strong style={{ display: "block" }}>{file.title}</strong>
-                  <span style={{ color: "var(--ds-muted)", fontSize: 13 }}>{file.status}</span>
+                  <span className={file.noted ? "ds-event" : undefined} style={{ color: file.noted ? undefined : "var(--ds-muted)", fontSize: 13 }}>{file.status}{file.noted && file.at ? ` · ${whenLondon(file.at)}` : ""}</span>
                 </button>
               ))}
             </div>

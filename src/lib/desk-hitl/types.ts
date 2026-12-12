@@ -79,6 +79,12 @@ export type SupplierAnswer = {
   review?: { removed: { removed: string; replacement: string }[]; parsed?: boolean; saved?: boolean; parser?: number };
 };
 
+export type DeskReplyFile = {
+  id: string;
+  filename: string;
+  contentType: string;
+};
+
 export type SupplierMessage = {
   id: string;
   at: string;
@@ -86,6 +92,7 @@ export type SupplierMessage = {
   channel: OfferChannel;
   text: string;
   actor?: string;
+  files?: DeskReplyFile[];
 };
 
 export type DeskOffer = {
@@ -194,6 +201,7 @@ export type DeskMessage = {
   text: string;
   channel: "app" | "whatsapp" | "email";
   outboundStatus?: "queued" | "sent" | "failed";
+  files?: DeskReplyFile[];
 };
 
 export type DeskDeal = {
@@ -264,6 +272,10 @@ export type DeskDeal = {
   manualFiles?: DeskManualFile[];
   /** The latest request or send for a document row. */
   docMail?: DeskDocMail[];
+  /** Private pages where a buyer or supplier uploads one requested document. */
+  docUploads?: DeskDocUpload[];
+  /** Aquifert copies of supplier documents. The supplier original stays on the desk. */
+  aquifertCopies?: DeskAquifertCopy[];
 };
 
 export type DeskManualFile = {
@@ -280,6 +292,23 @@ export type DeskDocMail = {
   kind: "request" | "send";
   party: "buyer" | "supplier";
   to: string;
+};
+
+export type DeskDocUpload = {
+  token: string;
+  docId: string;
+  title: string;
+  party: "buyer" | "supplier";
+  email: string;
+  createdAt: string;
+};
+
+export type DeskAquifertCopy = {
+  docId: string;
+  fileId: string;
+  filename: string;
+  contentType: string;
+  convertedAt: string;
 };
 
 export type BuyerReplyKind = "agree" | "negotiate" | "chat";

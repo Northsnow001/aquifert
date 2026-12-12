@@ -1,7 +1,7 @@
 import { dealDocumentRows } from "@/lib/desk-hitl/documents";
 import { firmOfferMismatches } from "@/lib/desk-hitl/gates";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
-import type { DeskDeal, DeskMessage, DeskOffer } from "@/lib/desk-hitl/types";
+import type { DeskDeal, DeskMessage, DeskOffer, DeskReplyFile } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 export type ShortlistFilter = "all" | "matt" | "interest" | "fo" | "sent";
@@ -89,6 +89,53 @@ export function quantityLabel(deal: DeskDeal) {
 
 export function buyerLabel(deal: DeskDeal) {
   return deal.buyerName || deal.buyerCompany || deal.buyerPhone || "Buyer";
+}
+
+export type TrackingReply = {
+  id: string;
+  at: string;
+  side: "buyer" | "supplier";
+  who: string;
+  channel: string;
+  text: string;
+  files: DeskReplyFile[];
+  offerId?: string;
+};
+
+/** Inbound buyer and supplier replies, including supplier emails stored as a desk note. */
+export function trackingReplies(deal: DeskDeal): TrackingReply[] {
+  const rows: TrackingReply[] = [];
+  for (const offer of deal.offers) {
+    for (const message of offer.messages ?? []) {
+      if (message.from !== "supplier") continue;
+      rows.push({ id: message.id, at: message.at, side: "supplier", who: offer.supplierName || "Supplier", channel: message.channel, text: message.text, files: message.files ?? [], offerId: offer.id });
+    }
+  }
+  for (const message of deal.messages) {
+    if (message.from === "buyer") {
+      rows.push({ id: message.id, at: message.at, side: "buyer", who: buyerLabel(deal), channel: message.channel, text: message.text, files: message.files ?? [] });
+      continue;
+    }
+    if (message.from === "system" && message.channel === "email" && /^Supplier email (from|assigned)\b/.test(message.text)) {
+      const who = message.text.match(/\bfrom\s+([^:\n]+)/i)?.[1]?.trim() || "Supplier";
+      rows.push({ id: message.id, at: message.at, side: "supplier", who, channel: "email", text: message.text, files: message.files ?? [] });
+    }
+  }
+  return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+export function findReplyFile(deal: DeskDeal, fileId: string): DeskReplyFile | null {
+  for (const message of deal.messages) {
+    const file = message.files?.find((item) => item.id === fileId);
+    if (file) return file;
+  }
+  for (const offer of deal.offers) {
+    for (const message of offer.messages ?? []) {
+      const file = message.files?.find((item) => item.id === fileId);
+      if (file) return file;
+    }
+  }
+  return null;
 }
 
 export function planLabel(deal: DeskDeal) {
@@ -288,4 +335,18 @@ export function tradeFiles(deal: DeskDeal): TradeFile[] {
 
 export function fileReady(status: string) {
   return READY.test(status);
+}
+
+/** The latest upload, request, or send from the Documents tab, shown on the trade-execution list. */
+export function withDeskActivity(deal: DeskDeal, file: TradeFile): TradeFile & { noted: boolean } {
+  const manual = deal.manualFiles?.find((item) => item.docId === file.id);
+  const mail = deal.docMail?.find((item) => item.docId === file.id);
+  const noted = Boolean(mail || manual);
+  return {
+    ...file,
+    href: manual ? `/admin/desk/${deal.id}/manual-file/${encodeURIComponent(file.id)}` : file.href,
+    status: manual && mail?.kind === "request" && Date.parse(manual.uploadedAt) >= Date.parse(mail.at) ? `Received from ${mail.party}` : mail ? `${mail.kind === "request" ? "Requested from" : "Sent to"} ${mail.party}` : manual ? "Uploaded" : file.status,
+    at: manual && mail?.kind === "request" && Date.parse(manual.uploadedAt) >= Date.parse(mail.at) ? manual.uploadedAt : mail?.at ?? manual?.uploadedAt ?? file.at,
+    noted,
+  };
 }

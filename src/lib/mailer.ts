@@ -54,7 +54,7 @@ export type MailKind =
 
 export type MailAttachment = { filename: string; content: Uint8Array | Buffer; contentType?: string; cid?: string };
 
-type Message = { to: string; subject: string; html: string; text: string; attachments?: MailAttachment[] };
+type Message = { to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[] };
 
 export type OutboxEntry = {
   id: string;
@@ -109,6 +109,7 @@ async function sendWithSmtp(message: Message, delivery: DeliverySettings, from: 
     subject: message.subject,
     html: message.html,
     text: message.text,
+    ...(message.cc?.length ? { cc: message.cc } : {}),
     ...(replyAddress(delivery, message.to) ? { replyTo: replyAddress(delivery, message.to) } : {}),
     ...(message.attachments?.length
       ? {
@@ -136,6 +137,7 @@ async function sendWithResend(message: Message, delivery: DeliverySettings, from
     body: JSON.stringify({
       from: sender(delivery, from),
       to: [message.to],
+      ...(message.cc?.length ? { cc: message.cc } : {}),
       subject: message.subject,
       html: message.html,
       text: message.text,
@@ -162,7 +164,7 @@ async function sendWithResend(message: Message, delivery: DeliverySettings, from
 
 /** Sends one email and records it in the outbox. Never throws, so a mail failure cannot lose a submission. */
 export async function sendEmail(
-  message: { kind: MailKind; to: string; subject: string; html: string; text: string; attachments?: MailAttachment[] },
+  message: { kind: MailKind; to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[] },
   delivery: DeliverySettings,
 ): Promise<OutboxEntry & { providerId?: string }> {
   const status = deliveryStatus();

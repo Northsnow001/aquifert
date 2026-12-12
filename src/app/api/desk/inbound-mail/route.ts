@@ -14,6 +14,6 @@ export async function POST(req: NextRequest) {
   const text = typeof body?.text === "string" ? body.text : typeof body?.body === "string" ? body.body : "";
   if (!from.trim() || !text.trim()) return NextResponse.json({ ok: false, error: "Need from and text." }, { status: 400 });
   const kind = body?.kind === "market" ? "market" : "supplier";
-  const saved = kind === "market" ? await receiveMarketNote({ from, subject, body: text }) : await receiveSupplierMail({ from, subject, body: text });
+  const saved = kind === "market" ? await receiveMarketNote({ from, subject, body: text }) : await receiveSupplierMail({ from, subject, body: text, attachments: body?.attachments ?? body?.files });
   return NextResponse.json({ ok: true, kind, id: saved.id, status: "status" in saved ? saved.status : "stored" });
 }
