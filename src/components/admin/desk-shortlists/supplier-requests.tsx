@@ -2,11 +2,11 @@
 
 import { useEffect, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteProductPhotoAction, emailSupplierRequestAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
 import { answerFor, DOCX_MIME, fieldValue, fileHref, firmOfferGaps, formPath, missingLabels, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
-import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, templateCoverage } from "@/lib/trade-execution/certificate-template";
-import { rebrandSwaps } from "@/lib/trade-execution/rebrand";
+import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS } from "@/lib/trade-execution/certificate-template";
 import type { DeskDeal, DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
@@ -202,7 +202,6 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
       </p>
       {branded && (slot === "coa" || slot === "tds") ? (
         <div style={{ display: "grid", gap: 16 }}>
-          <DocumentCheck slot={slot} answer={answer} supplierName={offer.supplierName} supplierEmail={offer.supplierEmail} />
           <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "stretch" }}>
             <div>
               <p style={eyebrow}>Supplier original</p>
@@ -290,40 +289,62 @@ function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; n
       router.refresh();
     });
   };
-  const deleteButton = (photo: { filename: string; href: string; fileId?: string }) => {
+  const deleteIcon = (photo: { filename: string; href: string; fileId?: string }, placed: "tile" | "photo") => {
     const confirming = confirmHref === photo.href;
     return (
       <button
         type="button"
         aria-label={confirming ? `Confirm delete ${photo.filename}` : `Delete ${photo.filename}`}
+        title={confirming ? "Confirm delete" : "Delete photo"}
         disabled={pending}
-        onClick={() => (confirming ? remove(photo) : setConfirmHref(photo.href))}
-        style={{ ...btn, borderColor: "#9b2c2c", background: confirming ? "#9b2c2c" : "#fff", color: confirming ? "#fff" : "#9b2c2c" }}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (confirming) remove(photo);
+          else setConfirmHref(photo.href);
+        }}
+        style={{
+          position: "absolute",
+          top: placed === "tile" ? 4 : 8,
+          right: placed === "tile" ? 4 : 8,
+          zIndex: 2,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: placed === "tile" ? 28 : 36,
+          height: placed === "tile" ? 28 : 36,
+          border: 0,
+          borderRadius: 999,
+          background: confirming ? "#9b2c2c" : "rgba(22, 48, 73, 0.88)",
+          color: "#fff",
+          cursor: "pointer",
+        }}
       >
-        {confirming ? "Confirm delete" : "Delete photo"}
+        <Trash2 size={placed === "tile" ? 14 : 18} aria-hidden />
       </button>
     );
   };
   return (
     <section>
       <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{title}</h3>
-      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{note} · {visible.length} photo{visible.length === 1 ? "" : "s"} · Click a photo to view it. Delete photo removes it from this trade.</p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{visible.length} photo{visible.length === 1 ? "" : "s"}. The bin on a photo deletes it. Click the bin again to confirm.</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {visible.map((item) => (
-          <div key={item.href} style={{ width: 112 }}>
+          <div key={item.href} style={{ position: "relative", width: 88, height: 88 }}>
             <button type="button" aria-label={`View ${item.filename}`} aria-pressed={item.href === openHref} onClick={() => { setConfirmHref(null); setOpenHref(item.href); }} style={{ padding: 0, width: 88, height: 88, borderRadius: 10, overflow: "hidden", border: item.href === openHref ? "2px solid #0E5B45" : "1px solid #e4e2d9", background: "#fff", cursor: "pointer" }}>
               <img src={item.href} alt="" style={{ display: "block", width: 88, height: 88, objectFit: "cover" }} />
             </button>
-            <div style={{ marginTop: 6 }}>{deleteButton(item)}</div>
+            {deleteIcon(item, "tile")}
           </div>
         ))}
       </div>
       {open ? (
         <figure style={{ margin: "12px 0 0" }}>
-          <img src={open.href} alt={open.filename} style={{ display: "block", width: "min(100%, 480px)", maxHeight: 420, objectFit: "contain", borderRadius: 12, border: "1px solid #e4e2d9", background: "#f7f6f2" }} />
+          <div style={{ position: "relative", width: "fit-content", maxWidth: "100%" }}>
+            <img src={open.href} alt={open.filename} style={{ display: "block", width: "min(100%, 480px)", maxHeight: 420, objectFit: "contain", borderRadius: 12, border: "1px solid #e4e2d9", background: "#f7f6f2" }} />
+            {deleteIcon(open, "photo")}
+          </div>
           <figcaption style={{ marginTop: 6, fontSize: 13, color: "#5c6b73" }}>{open.filename}</figcaption>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 8 }}>
-            {deleteButton(open)}
             <button type="button" style={btn} disabled={openIndex <= 0} onClick={() => { setConfirmHref(null); setOpenHref(visible[openIndex - 1]?.href ?? null); }}>Previous</button>
             <span style={{ fontSize: 13, color: "#5c6b73" }}>Page {openIndex + 1} of {visible.length}</span>
             <button type="button" style={btn} disabled={openIndex >= visible.length - 1} onClick={() => { setConfirmHref(null); setOpenHref(visible[openIndex + 1]?.href ?? null); }}>Next</button>
@@ -345,178 +366,15 @@ function savedFields(deal: DeskDeal, slot: "coa" | "tds", answer: SupplierAnswer
   }));
 }
 
-function removedLines(answer: SupplierAnswer, supplierName: string, supplierEmail?: string) {
-  const report = answer.fields.map((field) => field.value).join("\n");
-  const swaps = rebrandSwaps(report, { name: supplierName, email: supplierEmail });
-  return [
-    ...(answer.review?.removed ?? []).map((line) => ({ removed: line.removed, replacement: line.replacement })),
-    ...swaps.map((swap) => ({ removed: swap.removed, replacement: swap.replacement })),
-  ].filter((line, index, all) => all.findIndex((item) => item.removed === line.removed) === index && !/^\d{6,10}$/.test(line.removed.trim()));
-}
-
-const PRODUCT_LABELS = ["Commodity", "Origin", "Formula", "Molecular weight", "HS code", "CAS number", "EC number", "Shelf life", "Properties", "Format", "Batch number", "Sampling date", "Report number", "Testing completed", "Issue date"];
-const ANALYSIS_LABELS = ["Specification", "Physical", "Results", "Remarks"];
-
-function pipeRows(value: string) {
-  const lines = value.split("\n").map((line) => line.trim()).filter(Boolean);
-  const parsed = lines.map((line) => line.split("|").map((part) => part.trim()));
-  if (!parsed.length || parsed.some((parts) => parts.length < 2)) return null;
-  return parsed;
-}
-
-function removalKind(text: string) {
-  if (/embedded image/i.test(text)) return "Image";
-  if (/@/.test(text)) return "Email";
-  if (/(?:\+\d|\b[TM]:)/i.test(text)) return "Phone";
-  if (/disclaimer/i.test(text)) return "Disclaimer";
-  if (/https?:\/\/|www\./i.test(text)) return "Website";
-  if (/hong\s?kong|tower|street|road|floor|\broom\b/i.test(text)) return "Address";
-  return "Supplier text";
-}
-
-function DocumentCheck({ slot, answer, supplierName, supplierEmail }: { slot: "coa" | "tds"; answer: SupplierAnswer; supplierName: string; supplierEmail?: string }) {
-  const rows = templateCoverage(slot, answer.fields);
-  const missing = rows.filter((row) => row.state === "missing");
-  const present = rows.filter((row) => row.state !== "missing");
-  const product = present.filter((row) => PRODUCT_LABELS.includes(row.label));
-  const analysis = present.filter((row) => ANALYSIS_LABELS.includes(row.label));
-  const handling = present.filter((row) => !PRODUCT_LABELS.includes(row.label) && !ANALYSIS_LABELS.includes(row.label));
-  const removed = removedLines(answer, supplierName, supplierEmail);
-  return (
-    <section style={{ ...paper, minHeight: 0, display: "grid", gap: 18 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
-        <p style={{ ...eyebrow, margin: 0 }}>Document check</p>
-        <p style={{ margin: 0, fontSize: 13, color: "#5c6b73" }}>
-          {present.length} on the Aquifert copy · {missing.length} not in the supplier file
-        </p>
-      </div>
-
-      {product.length ? (
-        <div>
-          <p style={eyebrow}>Product</p>
-          <dl style={factGrid}>
-            {product.map((row) => (
-              <div key={row.label} style={{ ...fact, gridColumn: row.value.length > 80 || row.value.includes("\n") ? "1 / -1" : undefined }}>
-                <dt style={dt}>{row.label}</dt>
-                <dd style={factValue}>{row.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ) : null}
-
-      {analysis.length ? (
-        <div style={{ display: "grid", gap: 14 }}>
-          <p style={{ ...eyebrow, margin: 0 }}>Analysis</p>
-          {analysis.map((row) => <AnalysisBlock key={row.label} label={row.label} value={row.value} />)}
-        </div>
-      ) : null}
-
-      {handling.length ? (
-        <div>
-          <p style={eyebrow}>Handling and wording</p>
-          <div style={{ display: "grid", gap: 10 }}>
-            {handling.map((row) => (
-              <div key={row.label}>
-                <p style={{ margin: "0 0 2px", fontSize: 11, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase", color: row.state === "template" ? "#0E5B45" : "#5c6b73" }}>{row.label}</p>
-                <p style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: 14, lineHeight: 1.45 }}>{row.value}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      <div>
-        <p style={eyebrow}>Not in the supplier file</p>
-        {missing.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: "#5c6b73" }}>The supplier file covers the template.</p> : (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {missing.map((row) => (
-              <span key={row.label} style={chip}>{row.label}</span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div>
-        <p style={eyebrow}>Taken off the supplier file</p>
-        {removed.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 13, color: "#5c6b73" }}>No supplier name, phone, email, address or other identifying text was read from this file.</p>
-        ) : (
-          <div style={{ display: "grid", gap: 8 }}>
-            {removed.map((line) => (
-              <article key={line.removed} style={removalCard}>
-                <p style={{ margin: 0, fontSize: 11, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase", color: "#8A4B2F" }}>{removalKind(line.removed)}</p>
-                <p style={{ margin: "4px 0 0", whiteSpace: "pre-wrap", fontSize: 13, lineHeight: 1.45 }}>{line.removed}</p>
-                <p style={{ margin: "8px 0 0", whiteSpace: "pre-wrap", fontSize: 13, lineHeight: 1.45, color: line.replacement ? "#0E5B45" : "#5c6b73" }}>
-                  {line.replacement ? `On the Aquifert copy: ${line.replacement}` : "Left off the Aquifert copy."}
-                </p>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function AnalysisBlock({ label, value }: { label: string; value: string }) {
-  const table = pipeRows(value);
-  const width = table ? Math.min(5, Math.max(...table.map((parts) => parts.length))) : 0;
-  const headings = ["Item", "Unit", "Standard", "Result", "Method"].slice(0, width);
-  return (
-    <div>
-      <p style={{ margin: "0 0 6px", fontSize: 13, fontWeight: 700 }}>{label}</p>
-      {table ? (
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-            <thead>
-              <tr>
-                {headings.map((heading) => (
-                  <th key={heading} style={th}>{heading}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.map((parts, rowIndex) => (
-                <tr key={`${parts[0]}-${rowIndex}`}>
-                  {headings.map((heading, index) => (
-                    <td key={`${heading}-${rowIndex}`} style={tdCell}>{parts[index] || "—"}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : <p style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: 14, lineHeight: 1.45 }}>{value}</p>}
-    </div>
-  );
-}
-
 function CertificateEdit({ deal, slot, answer }: { deal: DeskDeal; slot: "coa" | "tds"; answer: SupplierAnswer }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
   const [fields, setFields] = useState(() => savedFields(deal, slot, answer));
   if (!editing) {
-    const filled = fields.filter((field) => field.value.trim());
     return (
-      <div style={{ ...paper, minHeight: 0 }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: filled.length ? 12 : 0 }}>
-          <p style={{ ...eyebrow, color: "#0E5B45", margin: 0 }}>Aquifert copy</p>
-          <button type="button" style={btn} onClick={() => { setFields(savedFields(deal, slot, answer)); setEditing(true); }}>Edit Aquifert copy</button>
-        </div>
-        {filled.length ? (
-          <dl style={{ margin: 0, display: "grid", gap: 8 }}>
-            {filled.map((field) => (
-              <div key={field.label} style={{ display: "grid", gridTemplateColumns: "minmax(120px, 180px) 1fr", gap: 8 }}>
-                <dt style={dt}>{field.label}</dt>
-                <dd style={{ margin: 0, whiteSpace: "pre-wrap" }}>{field.value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p style={{ margin: 0, fontSize: 13, color: "#5c6b73" }}>No values saved on the Aquifert copy yet.</p>
-        )}
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" style={btn} onClick={() => { setFields(savedFields(deal, slot, answer)); setEditing(true); }}>Edit Aquifert copy</button>
       </div>
     );
   }
@@ -567,10 +425,3 @@ const paper: CSSProperties = { background: "#fff", border: "1px solid #e4e2d9", 
 const eyebrow: CSSProperties = { margin: "0 0 8px", fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "#5c6b73" };
 const row: CSSProperties = { display: "grid", gridTemplateColumns: "110px 1fr", gap: 8, padding: "3px 0" };
 const dt: CSSProperties = { fontSize: 11, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase", color: "#5c6b73" };
-const factGrid: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10, margin: 0 };
-const fact: CSSProperties = { margin: 0 };
-const factValue: CSSProperties = { margin: "2px 0 0", fontSize: 14, lineHeight: 1.4, whiteSpace: "pre-wrap" };
-const chip: CSSProperties = { display: "inline-flex", alignItems: "center", minHeight: 28, padding: "0 10px", borderRadius: 999, background: "#F8EFE6", border: "1px solid #E4CDB8", fontSize: 12, fontWeight: 700, color: "#6B3E24" };
-const removalCard: CSSProperties = { padding: "10px 12px", borderRadius: 10, background: "#FBF7F3", border: "1px solid #E4CDB8" };
-const th: CSSProperties = { textAlign: "left", fontSize: 11, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase", color: "#5c6b73", padding: "6px 8px", borderBottom: "1px solid #e4e2d9" };
-const tdCell: CSSProperties = { padding: "7px 8px", borderBottom: "1px solid #f0eee8", verticalAlign: "top" };

@@ -20,6 +20,7 @@ const SLOT_OF: Record<string, QualitySlot> = { COA: "coa", TDS: "tds", "Product 
 export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { quote: SupplierQuote; deal: DeskDeal; offer: DeskOffer; active?: boolean; onUse?: (offerId: string) => void }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
+  const [earlier, setEarlier] = useState(false);
   const [email, setEmail] = useState(offer.supplierEmail || "");
   const [pending, start] = useTransition();
   const inputId = `msg-${quote.id}`;
@@ -81,22 +82,38 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
       <div className="grid gap-5 lg:grid-cols-3">
         <div>
           <p className="text-eyebrow uppercase text-ink-muted">Documents</p>
-          {qualityBack.length ? (
-            <div className="mt-3">
-              <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => sendBuyer(["coa", "tds", "photos"])}>
-                Send all to buyer
-              </Button>
-              {qualityBack.length < 3 ? <p className="mt-2 text-xs text-ink-muted">This sends COA, TDS and product photos together. Use Send to buyer on a single file until all three are back.</p> : null}
-            </div>
-          ) : null}
-          <p className="mt-2 text-xs leading-relaxed text-ink-muted">COA, TDS and product photos go in one email. The firm offer is a separate email.</p>
-          <label className="mt-2 block text-xs font-bold text-ink-muted">
+          <label className="mt-3 block text-xs font-bold text-ink-muted">
             Supplier email
             <Input className="mt-1" type="text" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@mill.com" />
           </label>
           <div className="mt-3 rounded-xl border border-line bg-white p-3">
-            <p className="text-xs font-bold text-ink">One email for these three</p>
+            <ul className="flex flex-col gap-2">
+              {quote.documents.filter((d) => QUALITY.has(d.type)).map((d) => {
+                const slot = SLOT_OF[d.type];
+                const back = slot ? Boolean(answerFor(offer, slot)) : false;
+                return (
+                  <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="font-semibold">{d.type}</span>
+                    <span className="flex items-center gap-2">
+                      {back && slot && qualityBack.length < 3 ? (
+                        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => sendBuyer([slot])}>
+                          Send to buyer
+                        </Button>
+                      ) : null}
+                      <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
+                        {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
+                      </Badge>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
             <div className="mt-3 flex flex-wrap gap-2">
+              {qualityBack.length === 3 ? (
+                <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => sendBuyer(["coa", "tds", "photos"])}>
+                  Send to buyer
+                </Button>
+              ) : null}
               {qualitySent ? null : (
                 <Button type="button" variant="blue" size="sm" disabled={pending} onClick={() => request("quality")}>
                   Request these three
@@ -113,27 +130,6 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
                 </Button>
               ) : null}
             </div>
-            <ul className="mt-3 flex flex-col gap-2">
-              {quote.documents.filter((d) => QUALITY.has(d.type)).map((d) => {
-                const slot = SLOT_OF[d.type];
-                const back = slot ? Boolean(answerFor(offer, slot)) : false;
-                return (
-                  <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="font-semibold">{d.type}</span>
-                    <span className="flex items-center gap-2">
-                      {back && slot ? (
-                        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => sendBuyer([slot])}>
-                          Send to buyer
-                        </Button>
-                      ) : null}
-                      <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
-                        {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
-                      </Badge>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
           </div>
           <div className="mt-3 rounded-xl border border-line bg-white p-3">
             <div className="flex flex-wrap gap-2">
@@ -202,7 +198,7 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
           </form>
           {quote.messages.length === 0 ? <p className="mt-3 text-sm text-ink-muted">No messages yet.</p> : null}
           <ul className="mt-3 flex flex-col gap-2">
-            {quote.messages.map((m) => (
+            {(earlier ? quote.messages : quote.messages.slice(0, 1)).map((m) => (
               <li key={m.at + m.author} className="rounded-xl border border-line bg-white p-3 text-sm">
                 <p className="text-xs text-ink-muted">
                   {m.at} · {m.author}
@@ -211,6 +207,11 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
               </li>
             ))}
           </ul>
+          {quote.messages.length > 1 ? (
+            <button type="button" className="mt-2 text-xs font-semibold text-ink-muted" onClick={() => setEarlier((open) => !open)}>
+              {earlier ? "Show the latest only" : `Earlier messages (${quote.messages.length - 1})`}
+            </button>
+          ) : null}
         </div>
       </div>
       <div className="mt-5">
