@@ -31,7 +31,7 @@ import { indicationDraftText, firmOfferSubject } from "@/lib/desk-hitl/gates";
 import { applyMargin, recommendedOffer } from "@/lib/desk-hitl/logic";
 import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
-import { firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
+import { fillBlankOfferLines, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type BuyerPlan, type DeskDeal, type DeskOffer, type FoAttachmentKind, type OfferChannel } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
@@ -400,7 +400,14 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
     return <section className="ds-card" style={{ padding: 16 }}><h2>Firm offer</h2><p style={{ color: "var(--ds-muted)", marginTop: 6 }}>The firm offer is prepared after a supplier is chosen.</p></section>;
   }
   const closed = deal.status === "closed";
-  const set = (id: keyof PiEditorValues, value: string) => setValues((prev) => ({ ...prev, [id]: value }));
+  const set = (id: keyof PiEditorValues, value: string) => {
+    setValues((prev) => {
+      const next = { ...prev, [id]: value };
+      const drafted = applyFirmOfferEditor(order, next);
+      if (!("error" in drafted)) setBody((current) => fillBlankOfferLines(current, drafted));
+      return next;
+    });
+  };
   const wrap = (before: string, after: string) => {
     const field = letter.current;
     if (!field) return;

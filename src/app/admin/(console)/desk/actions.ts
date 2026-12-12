@@ -43,7 +43,7 @@ import { answerFor, SLOT_LABEL } from "@/lib/desk-hitl/supplier-intake";
 import { FO_ATTACHMENT_LABEL } from "@/lib/desk-hitl/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { buyerQualityDocsEmail } from "@/lib/email/templates";
-import { firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
+import { fillBlankOfferLines, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
 import { emailSupplierRequest, intakeFileId, removeProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
@@ -335,14 +335,15 @@ async function firmOfferMail(id: string, values: PiEditorValues, subject: string
     } catch (error) {
       console.error("[firm-offer] quality files", error);
     }
-    const drafted = await saveFirmEmail({ id, subject, note, body, actor });
-    if (drafted && "error" in drafted) return drafted;
     const order = withFiles.firmOffer?.order;
     if (!order) return { error: "No firm offer on this deal yet." };
-    const missing = firmOfferMissing(order, body);
+    const letterBody = body.trim() ? fillBlankOfferLines(body, order) : "";
+    const drafted = await saveFirmEmail({ id, subject, note, body: letterBody, actor });
+    if (drafted && "error" in drafted) return drafted;
+    const missing = firmOfferMissing(order, letterBody);
     if (missing.length) return { error: `These firm-offer fields have no value yet: ${missing.join(", ")}.` };
     const settings = await getDeskSettings();
-    const letter = body.trim() ? firmOfferEmailFromMarkdown(body) : firmOfferEmailDocument({ order, note });
+    const letter = letterBody.trim() ? firmOfferEmailFromMarkdown(letterBody) : firmOfferEmailDocument({ order, note });
     const { selectedOffer } = await import("@/lib/desk-hitl/logic");
     const { supplierIdentityLeft } = await import("@/lib/trade-execution/certificate-template");
     const chosen = selectedOffer(withFiles);
@@ -578,7 +579,6 @@ export async function setPackCertificateAction(input: { id: string; kind: "coa" 
   if (!copy) return { ok: false, message: "The Aquifert copy could not be prepared." };
   const fresh = (await getDeskDeal(id)) ?? deal;
   const answer = fresh.offers.find((item) => item.id === offer.id)?.qualityAnswers?.[kind];
-  if (!answer?.review?.saved) return { ok: false, message: "Save the Aquifert copy before attaching it." };
   const blocked = supplierIdentityLeft((answer?.fields ?? []).map((field) => field.value).join("\n"));
   if (blocked.length) return { ok: false, message: `The Aquifert ${kind.toUpperCase()} still contains supplier identity (${blocked.join(", ")}). Clean it and save before attaching.` };
   const filename = `aquifert-${kind === "coa" ? "COA" : "TDS"}.pdf`;

@@ -43,10 +43,10 @@ const chips = [
   ["RM", "Key raw materials"],
 ];
 
-const prices = [
-  { name: "Market Access", price: "$3,200", note: "The market view for your products and destinations." },
-  { name: "Professional", price: "$9,000", note: "The view, the weekly update, and the weekly call." },
-  { name: "Strategic", price: "$80,000", note: "A working relationship for organisations that commit capital at scale." },
+const plans = [
+  { name: "Market Access", note: "The market view for your products and destinations." },
+  { name: "Professional", note: "The view, the weekly update, and the weekly call." },
+  { name: "Strategic", note: "A working relationship for organisations that commit capital at scale." },
 ];
 
 const vessels = [
@@ -198,15 +198,13 @@ export function FlowSalesPage({ waitlist }: { waitlist: WaitlistButtonProps }) {
 
       <section className="bg-white">
         <div className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8">
-          <h2 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">AQ FLOW pricing</h2>
-          <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-[#5C6E7C]">A 12-month commitment, with cancellation available after six months. Joining the waitlist does not start a payment.</p>
+          <h2 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">AQ FLOW plans</h2>
+          <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-[#5C6E7C]">Joining the waitlist does not start a payment.</p>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
-            {prices.map((tier) => (
+            {plans.map((tier) => (
               <article key={tier.name} className="rounded-2xl border border-[#E3EAEF] p-6">
                 <h3 className="text-[18px] font-semibold">{tier.name}</h3>
-                <p className="mt-3 text-[36px] font-semibold tracking-tight">{tier.price}</p>
-                <p className="text-[14px] text-[#5C6E7C]">per year</p>
-                <p className="mt-4 text-[14px] leading-relaxed text-[#5C6E7C]">{tier.note}</p>
+                <p className="mt-3 text-[14px] leading-relaxed text-[#5C6E7C]">{tier.note}</p>
               </article>
             ))}
           </div>

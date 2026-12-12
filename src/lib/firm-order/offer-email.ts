@@ -79,9 +79,21 @@ function firmOfferFields(order: FirmOrderDraft): OfferLine[] {
 
 /** Labels that still have no captured value. A sent email must not invent them or leave them blank. */
 export function firmOfferMissing(order: FirmOrderDraft, body = ""): string[] {
-  const parsed = body.trim() ? parseAlignedFields(body) : null;
+  const written = body.trim() ? fillBlankOfferLines(body, order) : "";
+  const parsed = written ? parseAlignedFields(written) : null;
   const fields = parsed ?? firmOfferFields(order);
   return fields.filter((field) => !field.value.trim()).map((field) => field.label.replace(/:$/, ""));
+}
+
+/** Blank lines in the letter take the value typed on the form. A line the desk already wrote is left as it is. */
+export function fillBlankOfferLines(body: string, order: FirmOrderDraft): string {
+  const fromOrder = new Map(firmOfferFields(order).map((field) => [field.label, field.value.trim()]));
+  return body.replace(/\r\n/g, "\n").split("\n").map((line) => {
+    const label = OFFER_LABELS.find((item) => line.startsWith(item) && (line.length === item.length || line[item.length] === " "));
+    if (!label || line.slice(label.length).trim()) return line;
+    const value = fromOrder.get(label) ?? "";
+    return value ? `${label.padEnd(18, " ")}${value}` : line;
+  }).join("\n");
 }
 
 function opening(order: FirmOrderDraft, note: string) {

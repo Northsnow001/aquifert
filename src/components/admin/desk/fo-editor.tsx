@@ -22,7 +22,7 @@ import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/d
 import { firmOfferMismatches, firmOfferSubject } from "@/lib/desk-hitl/gates";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
-import { firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
+import { fillBlankOfferLines, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type DeskDeal, type FoAttachmentKind } from "@/lib/desk-hitl/types";
 
 const emptyValues: PiEditorValues = {
@@ -103,7 +103,14 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
   const fo = deal.firmOffer;
   const previewStamp = fo?.updatedAt || deal.execution?.confirmedAt || deal.updatedAt;
   const preview = `/admin/desk/${deal.id}/firm-offer?t=${encodeURIComponent(previewStamp)}`;
-  const set = (id: keyof PiEditorValues, value: string) => setValues((prev) => ({ ...prev, [id]: value }));
+  const set = (id: keyof PiEditorValues, value: string) => {
+    setValues((prev) => {
+      const next = { ...prev, [id]: value };
+      const drafted = applyFirmOfferEditor(order, next);
+      if (!("error" in drafted)) setBody((current) => fillBlankOfferLines(current, drafted));
+      return next;
+    });
+  };
 
   const save = () => {
     start(async () => {

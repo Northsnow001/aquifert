@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown } from "@/lib/firm-order/offer-email";
+import { fillBlankOfferLines, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
 import { parseFirmOrder } from "@/lib/firm-order/types";
 
 describe("firmOfferEmailDocument", () => {
@@ -62,5 +62,15 @@ describe("firmOfferEmailDocument", () => {
     assert.match(edited.text, /Product:          DAP/);
     assert.doesNotMatch(edited.html, /logo-v2\.png/);
     assert.match(edited.text, /USD 840 \/MT/);
+    const filled = { ...order, free_days: "14", law: "English law", validity: "7 days" };
+    const merged = fillBlankOfferLines(letter, filled);
+    assert.match(merged, /Free Days:\s+14/);
+    assert.match(merged, /Law:\s+English law/);
+    assert.match(merged, /Validity:\s+7 days/);
+    const missing = firmOfferMissing(filled, letter);
+    assert.equal(missing.includes("Free Days"), false);
+    assert.equal(missing.includes("Law"), false);
+    assert.equal(missing.includes("Validity"), false);
+    assert.equal(firmOfferMissing({ ...filled, validity: "" }, letter).includes("Validity"), true);
   });
 });

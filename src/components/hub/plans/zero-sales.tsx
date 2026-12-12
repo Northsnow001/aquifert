@@ -48,10 +48,10 @@ const who = [
   { title: "Traders and procurement", body: "Pricing, sourcing, and committing capital with a clear process." },
 ];
 
-const prices = [
-  { name: "Sprout", price: "$2,800", note: "Up to 200 tonnes / month" },
-  { name: "Harvest", price: "$3,700", note: "201–600 tonnes / month" },
-  { name: "Scale", price: "$7,000", note: "Unlimited tonnes / month" },
+const plans = [
+  { name: "Sprout", note: "Up to 200 tonnes / month" },
+  { name: "Harvest", note: "201–600 tonnes / month" },
+  { name: "Scale", note: "Unlimited tonnes / month" },
 ];
 
 const promise = [
@@ -191,15 +191,13 @@ export function ZeroSalesPage({ waitlist }: { waitlist: WaitlistButtonProps }) {
 
       <section className="bg-white">
         <div className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8">
-          <h2 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">AQ ZERO pricing</h2>
-          <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-[#5C6E7C]">Annual figures for a 12-month commitment. Joining the waitlist does not start a payment.</p>
+          <h2 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">AQ ZERO plans</h2>
+          <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-[#5C6E7C]">Joining the waitlist does not start a payment.</p>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
-            {prices.map((tier) => (
+            {plans.map((tier) => (
               <article key={tier.name} className="rounded-2xl border border-[#E3EAEF] p-6">
                 <h3 className="text-[18px] font-semibold">{tier.name}</h3>
-                <p className="mt-3 text-[36px] font-semibold tracking-tight">{tier.price}</p>
-                <p className="text-[14px] text-[#5C6E7C]">per year</p>
-                <p className="mt-4 text-[14px] leading-relaxed text-[#5C6E7C]">{tier.note}</p>
+                <p className="mt-3 text-[14px] leading-relaxed text-[#5C6E7C]">{tier.note}</p>
               </article>
             ))}
           </div>
