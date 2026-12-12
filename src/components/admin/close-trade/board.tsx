@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { handNegotiationToAgentAction, selectSupplierOfferAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
-import { InquiryChat } from "@/components/admin/desk-inquiries/inquiry-chat";
 import { NegotiationFirmOffer, PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
 import { buyerLabel, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { CloseTradeHistory } from "@/components/trade-design/features/close-trade/CloseTradeHistory";
@@ -110,7 +109,7 @@ function deskTrade(deal: DeskDeal): DeskTrade {
   };
 }
 
-export function CloseTradeBoard({ deal, template, step, audits, focusThread = false, buyer = null }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[]; focusThread?: boolean; buyer?: { id: string; phone: string; email: string; name: string; company: string } | null }) {
+export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[] }) {
   const router = useRouter();
   const [tab, setTab] = useState("details");
   const savedOfferId = deal.selectedOfferId ?? "";
@@ -118,10 +117,6 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
   useEffect(() => {
     setOfferId(savedOfferId);
   }, [savedOfferId]);
-  useEffect(() => {
-    if (!focusThread) return;
-    document.getElementById("buyer-thread")?.scrollIntoView({ block: "start" });
-  }, [focusThread]);
   const [pending, start] = useTransition();
   const chooseSupplier = (id: string) => {
     if (!id || id === offerId) return;
@@ -172,20 +167,10 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
     link.click();
     URL.revokeObjectURL(url);
   };
-  const threadPanel = (
-    <div id="buyer-thread" className="flex flex-col gap-3">
-      {buyer ? (
-        <InquiryChat buyerId={buyer.id} phone={buyer.phone} email={buyer.email} name={buyer.name} company={buyer.company} />
-      ) : (
-        <FirmOfferHandoff deal={deal} />
-      )}
-    </div>
-  );
   return (
     <div className="aq-trade flex flex-col gap-5">
       <Breadcrumb items={[{ label: "Trade Negotiation", to: "/admin/desk" }, { label: trade.reference, mono: true }]} />
       <DeskTradeHeader trade={trade} />
-      {focusThread ? threadPanel : null}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Trade Negotiation sections">
           <TabsTrigger value="details">Details</TabsTrigger>
@@ -196,7 +181,7 @@ export function CloseTradeBoard({ deal, template, step, audits, focusThread = fa
           <PhaseOne deal={deal} template={template} showQuotes={false} showThread={false} showFirmOffer={false} offerId={offerId} onOfferId={chooseSupplier} />
           <TradeTracker current={position(step)} title="Where this trade is" description="Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts." place={position(step) === 0 ? view.label : undefined} placeDetail={position(step) === 0 ? view.next : undefined} />
           <StageStepper current={1} />
-          {focusThread ? null : threadPanel}
+          <FirmOfferHandoff deal={deal} />
           <HandOffCard tradeId={deal.id} reference={trade.reference} buyerName={trade.buyer.name} />
           <NegotiationFirmOffer deal={deal} />
           <Button disabled={pending} onClick={() => start(async () => {

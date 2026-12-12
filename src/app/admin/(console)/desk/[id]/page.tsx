@@ -5,7 +5,6 @@ import { CloseTradeBoard } from "@/components/admin/close-trade/board";
 import { DeskShortlistsShell } from "@/components/admin/desk-shortlists/shell";
 import { TradeBoard } from "@/components/admin/desk-shortlists/trade-board";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
-import { getTradeBuyerByEmail, getTradeBuyerByWhatsApp } from "@/lib/trade/store";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { tradeFlags } from "@/lib/trade-execution/flags";
@@ -51,21 +50,9 @@ export default async function DeskDealPage({ params, searchParams }: { params: P
     );
   }
   if (tradeFlags().closeTrade || messagingBuyer) {
-    const linked =
-      (deal.buyerPhone ? await getTradeBuyerByWhatsApp(deal.buyerPhone).catch(() => null) : null) ??
-      (deal.buyerEmail ? await getTradeBuyerByEmail(deal.buyerEmail).catch(() => null) : null);
-    const buyer = linked
-      ? {
-          id: linked.id,
-          phone: linked.whatsappE164 || deal.buyerPhone,
-          email: linked.email || deal.buyerEmail,
-          name: linked.contactName || deal.buyerName,
-          company: linked.companyName || deal.buyerCompany,
-        }
-      : null;
     return (
       <DeskShortlistsShell>
-        <CloseTradeBoard deal={deal} template={settings.indicationTemplate} step={effectiveStep(snapshot.steps, snapshot.ids.has(deal.id) || dealInExecution(deal))} audits={snapshot.audits} focusThread={messagingBuyer} buyer={buyer} />
+        <CloseTradeBoard deal={deal} template={settings.indicationTemplate} step={effectiveStep(snapshot.steps, snapshot.ids.has(deal.id) || dealInExecution(deal))} audits={snapshot.audits} />
       </DeskShortlistsShell>
     );
   }
