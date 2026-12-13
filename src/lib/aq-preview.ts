@@ -2,7 +2,7 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
-import { canPreviewAqAnalytics } from "@/lib/aq-analytics-access";
+import { canPreviewAqAnalytics, hasActiveSubscription } from "@/lib/aq-analytics-access";
 import { getSession } from "@/lib/session";
 
 /** Admin-only gate for previews that are still closed. Trades is open to every member and shows that member's own records. */
@@ -17,9 +17,10 @@ export async function requireAqPreview(fallback: string) {
   return access.user;
 }
 
-/** The AQ Flow desk. Only the two preview addresses can open it. Everyone else stays on the subscription page. */
+/** The AQ Flow desk. Preview addresses, admins, and members on AQ Flow or AQ ZERO can open it. */
 export async function requireAqAnalytics(fallback: string) {
   const user = await getSession();
-  if (!user || !canPreviewAqAnalytics(user.email)) redirect(fallback);
-  return user;
+  if (!user) redirect(fallback);
+  if (canPreviewAqAnalytics(user.email) || isAdminUser(user) || hasActiveSubscription(user, "aq_analytics")) return user;
+  redirect(fallback);
 }

@@ -3,6 +3,8 @@ import type { User } from "@supabase/supabase-js";
 import { isAdminUser, isAllowlistedAdminEmail } from "@/lib/admin-access";
 import { classifyEmail, type EmailClass } from "@/lib/desk-settings/email-rules";
 import { listBans } from "@/lib/member-access";
+import { ASSIGNED_PLAN } from "@/lib/billing/assigned-plan";
+import { isTier } from "@/lib/aq-modules/membership";
 import type { Plan } from "@/lib/session-shared";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -122,6 +124,41 @@ export async function setMemberAdmin(input: { userId: string; admin: boolean; ac
   }
 
   return { ok: true };
+}
+
+export type MemberPlanResult = { ok: true; email: string } | { ok: false; message: string };
+
+/** Sets the member's plan from the admin console. Stripe later keeps this choice. */
+export async function setMemberPlan(input: { userId: string; plan: Plan }): Promise<MemberPlanResult> {
+  const db = createAdminClient();
+  if (!db) return { ok: false, message: "Plan changes need the Supabase service key on the server." };
+  const userId = input.userId.trim();
+  if (!userId) return { ok: false, message: "Choose a member." };
+
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  const target = data.user;
+  if (error || !target?.email) return { ok: false, message: error?.message || "That account was not found." };
+
+  const { data: current } = await db.from("profiles").select("membership_tier").eq("id", userId).maybeSingle();
+  const tier = input.plan === "enterprise" && isTier(current?.membership_tier) ? current.membership_tier : null;
+  let { error: profileError } = await db.from("profiles").upsert({ id: userId, plan: input.plan, membership_tier: tier });
+  if (profileError && /membership_tier|schema cache|column/i.test(profileError.message)) {
+    ({ error: profileError } = await db.from("profiles").upsert({ id: userId, plan: input.plan }));
+  }
+  if (profileError) return { ok: false, message: profileError.message };
+
+  const { error: metaError } = await db.auth.admin.updateUserById(userId, {
+    user_metadata: { ...(target.user_metadata ?? {}), [ASSIGNED_PLAN]: input.plan },
+  });
+  if (metaError) return { ok: false, message: metaError.message };
+
+  const { rememberAqZeroBilling } = await import("@/lib/aq-zero/billing-sync");
+  await rememberAqZeroBilling(userId, input.plan === "enterprise" ? "active" : "none", null);
+  if (input.plan === "enterprise") {
+    await db.from("profiles").update({ aqz_access_suspended: false }).eq("id", userId);
+  }
+
+  return { ok: true, email: target.email.toLowerCase() };
 }
 
 export type InviteMemberInput = {

@@ -2,21 +2,22 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, Building2, Download, GraduationCap, Landmark, Mail, Search, ShieldBan, ShieldCheck, Trash2, Wifi } from "lucide-react";
+import { Building2, Download, GraduationCap, Landmark, Mail, Search, ShieldBan, ShieldCheck, Trash2, Wifi } from "lucide-react";
 import { toast } from "sonner";
-import { setMemberAdminAction } from "@/app/admin/(console)/members/actions";
+import { setMemberAdminAction, setMemberPlanAction } from "@/app/admin/(console)/members/actions";
 import { btnGhost, btnSecondary, input } from "@/components/admin/ui";
-import { planName } from "@/lib/aq-modules/types";
-import { EMAIL_GROUP_LABEL, EMAIL_TYPE_LABEL, type EmailGroup, type EmailType } from "@/lib/desk-settings/email-rules";
+import { PLAN_LABEL } from "@/lib/aq-modules/types";
+import type { Plan } from "@/lib/session-shared";
+import { EMAIL_GROUP_LABEL, type EmailGroup, type EmailType } from "@/lib/desk-settings/email-rules";
 import type { MemberRow } from "@/lib/members";
 
 type Filter = "all" | EmailType | "admin";
 
 const GROUPS: Record<EmailType, EmailGroup[]> = { work: ["company", "education", "government"], personal: ["webmail", "isp", "disposable"] };
 const GROUP_ICON: Record<EmailGroup, typeof Mail> = { company: Building2, education: GraduationCap, government: Landmark, webmail: Mail, isp: Wifi, disposable: Trash2 };
-const TYPE_TONE: Record<EmailType, { chip: string; bar: string; ring: string; icon: typeof Mail }> = {
-  work: { chip: "border-[#c9dcf2] bg-[#eef5fd] text-[#1d4f8a]", bar: "bg-[#2f6fb3]", ring: "ring-[#2f6fb3]", icon: Briefcase },
-  personal: { chip: "border-[#f2dcae] bg-[#fff8eb] text-[#8a5a00]", bar: "bg-[#d99a2b]", ring: "ring-[#d99a2b]", icon: Mail },
+const TYPE_TONE: Record<EmailType, { chip: string }> = {
+  work: { chip: "border-[#c9dcf2] bg-[#eef5fd] text-[#1d4f8a]" },
+  personal: { chip: "border-[#f2dcae] bg-[#fff8eb] text-[#8a5a00]" },
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -25,7 +26,6 @@ const day = (iso: string | null) => {
   const [y, m, d] = iso.slice(0, 10).split("-");
   return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`;
 };
-const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
 const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 const PAGE = 100;
 
@@ -39,14 +39,11 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
   const counts = useMemo(() => {
     const byType: Record<EmailType, number> = { work: 0, personal: 0 };
     const byGroup = Object.fromEntries(Object.keys(EMAIL_GROUP_LABEL).map((key) => [key, 0])) as Record<EmailGroup, number>;
-    const month = new Date().toISOString().slice(0, 7);
-    const fresh: Record<EmailType, number> = { work: 0, personal: 0 };
     for (const member of members) {
       byType[member.kind.type] += 1;
       byGroup[member.kind.group] += 1;
-      if (member.createdAt.startsWith(month)) fresh[member.kind.type] += 1;
     }
-    return { byType, byGroup, fresh };
+    return { byType, byGroup };
   }, [members]);
 
   /** Work domains with their member count, and a lookup to spot personal-address members whose company already has colleagues here. */
@@ -92,59 +89,10 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
   const total = members.length;
   const exportType = filter;
 
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-4 lg:grid-cols-2">
-        {(["work", "personal"] as const).map((type) => {
-          const tone = TYPE_TONE[type];
-          const Icon = tone.icon;
-          const active = filter === type;
-          return (
-            <div
-              key={type}
-              className={`rounded-2xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(26,58,92,0.05)] transition ${active ? `ring-2 ${tone.ring}` : ""}`}
-            >
-              <button type="button" onClick={() => pick(active ? "all" : type)} className="flex w-full items-start gap-3 text-left" aria-pressed={active}>
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tone.chip}`}>
-                  <Icon className="h-5 w-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-semibold text-mid">{EMAIL_TYPE_LABEL[type]}</span>
-                  <span className="mt-0.5 flex items-baseline gap-2">
-                    <span className="text-[26px] font-bold tracking-tight text-ink">{counts.byType[type].toLocaleString()}</span>
-                    <span className="text-[13px] font-semibold text-mid">{share(counts.byType[type], total)}% of members</span>
-                  </span>
-                  <span className="mt-0.5 block text-[12px] text-dim">{counts.fresh[type] ? `${counts.fresh[type]} joined this month` : "None joined this month"}</span>
-                </span>
-              </button>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-s2">
-                <div className={`h-full rounded-full ${tone.bar}`} style={{ width: `${share(counts.byType[type], total)}%` }} />
-              </div>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {GROUPS[type].map((key) => {
-                  const GroupIcon = GROUP_ICON[key];
-                  const on = group === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => (on ? pick(type) : pick(type, key))}
-                      aria-pressed={on}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition ${on ? tone.chip : "border-border bg-white text-mid hover:text-ink"}`}
-                    >
-                      <GroupIcon className="h-3.5 w-3.5" />
-                      {EMAIL_GROUP_LABEL[key]}
-                      <span className="font-mono text-[11px] opacity-70">{counts.byGroup[key]}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+  const subgroup = filter === "work" || filter === "personal" ? filter : null;
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
         <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgba(26,58,92,0.05)]">
           <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
             <div className="grid grid-cols-4 rounded-lg border border-border bg-s2/60 p-0.5" role="tablist" aria-label="Member view">
@@ -185,12 +133,26 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
               CSV
             </a>
           </div>
-          {group ? (
-            <div className="flex items-center gap-2 border-b border-border bg-s2/40 px-4 py-2 text-[12.5px] text-mid">
-              Showing {EMAIL_GROUP_LABEL[group].toLowerCase()} only.
-              <button type="button" onClick={() => pick(filter)} className="font-semibold text-blue hover:underline">
-                Clear
-              </button>
+          {subgroup ? (
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5">
+              {GROUPS[subgroup].map((key) => {
+                const GroupIcon = GROUP_ICON[key];
+                const on = group === key;
+                const tone = TYPE_TONE[subgroup];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => (on ? pick(subgroup) : pick(subgroup, key))}
+                    aria-pressed={on}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition ${on ? tone.chip : "border-border bg-white text-mid hover:text-ink"}`}
+                  >
+                    <GroupIcon className="h-3.5 w-3.5" />
+                    {EMAIL_GROUP_LABEL[key]}
+                    <span className="font-mono text-[11px] opacity-70">{counts.byGroup[key]}</span>
+                  </button>
+                );
+              })}
             </div>
           ) : null}
 
@@ -247,7 +209,7 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
                           {member.country ? <p className="text-[12px] text-mid">{member.country}</p> : null}
                           {colleague ? <p className="mt-0.5 text-[11.5px] text-[#1d4f8a]">Colleagues sign in with @{colleague}</p> : null}
                         </td>
-                        <td className="px-3 py-2.5 text-ink">{planName(member.plan)}</td>
+                        <td className="px-3 py-2.5 text-ink"><MemberPlan member={member} /></td>
                         <td className="px-3 py-2.5 whitespace-nowrap text-mid">{day(member.createdAt)}</td>
                         <td className="px-3 py-2.5 whitespace-nowrap text-mid">{day(member.lastSignIn)}</td>
                         <td className="px-3 py-2.5">
@@ -293,8 +255,52 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
             }}
           />
         </aside>
-      </div>
     </div>
+  );
+}
+
+function MemberPlan({ member }: { member: MemberRow }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [plan, setPlan] = useState(member.plan);
+  const [seen, setSeen] = useState(member.plan);
+  if (member.plan !== seen) {
+    setSeen(member.plan);
+    setPlan(member.plan);
+  }
+  const label = member.name || member.email;
+
+  const choose = (next: Plan) => {
+    if (next === plan || pending) return;
+    if (!window.confirm(`Switch ${label} to ${PLAN_LABEL[next]}? They will see that plan's pages and benefits the next time they open the hub. This does not start or cancel a card payment.`)) return;
+    const previous = plan;
+    setPlan(next);
+    start(async () => {
+      const result = await setMemberPlanAction({ userId: member.id, plan: next });
+      if (!result.ok) {
+        setPlan(previous);
+        toast.error(result.message);
+        return;
+      }
+      toast.success(`${label} is now on ${PLAN_LABEL[next]}.`);
+      router.refresh();
+    });
+  };
+
+  return (
+    <label className="block min-w-[128px]">
+      <span className="sr-only">Plan for {label}</span>
+      <select
+        className={`${input} h-9 py-1 text-[13px]`}
+        value={plan}
+        disabled={pending}
+        onChange={(event) => choose(event.target.value as Plan)}
+      >
+        {(Object.keys(PLAN_LABEL) as Plan[]).map((item) => (
+          <option key={item} value={item}>{PLAN_LABEL[item]}</option>
+        ))}
+      </select>
+    </label>
   );
 }
 

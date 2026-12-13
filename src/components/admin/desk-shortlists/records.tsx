@@ -128,27 +128,33 @@ function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile }) {
       <td>{file.at ? whenLondon(file.at) : "—"}</td>
       <td>
         <div className="ds-doc-actions">
-          {file.href ? <a className="ds-doc-chip" href={file.href} target="_blank" rel="noreferrer">View</a> : null}
-          {deal.aquifertCopies?.some((item) => item.docId === file.id) ? <a className="ds-doc-chip" href={`/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer">Aquifert copy</a> : null}
-          {canConvert(deal, file) ? <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => start(async () => {
-            const result = await convertTradeDocumentAction({ id: deal.id, docId: file.id });
-            if (!result.ok) { toast.error(result.message); return; }
-            toast.success(result.message);
-            router.refresh();
-          })}>{pending ? "Converting…" : "Convert"}</button> : null}
-          <label className="ds-doc-chip" style={{ cursor: pending ? "wait" : "pointer" }}>
-            Upload
-            <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" disabled={pending} hidden onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ""; }} />
-          </label>
+          <div className="ds-doc-tools">
+            {file.href ? <a className="ds-doc-chip" href={file.href} target="_blank" rel="noreferrer">View</a> : null}
+            {deal.aquifertCopies?.some((item) => item.docId === file.id) ? <a className="ds-doc-chip" href={`/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer">Aquifert copy</a> : null}
+            {canConvert(deal, file) ? <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => start(async () => {
+              const result = await convertTradeDocumentAction({ id: deal.id, docId: file.id });
+              if (!result.ok) { toast.error(result.message); return; }
+              toast.success(result.message);
+              router.refresh();
+            })}>{pending ? "Converting…" : "Convert"}</button> : null}
+            <label className="ds-doc-chip" style={{ cursor: pending ? "wait" : "pointer" }}>
+              Upload
+              <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" disabled={pending} hidden onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ""; }} />
+            </label>
+          </div>
           <div className="ds-doc-mail">
             <span>Request</span>
-            <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("request", "buyer")}>Buyer</button>
-            <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("request", "supplier")}>Supplier</button>
+            <div className="ds-doc-pair">
+              <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("request", "buyer")}>Buyer</button>
+              <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("request", "supplier")}>Supplier</button>
+            </div>
           </div>
           <div className="ds-doc-mail">
             <span>Send</span>
-            <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("send", "buyer")}>Buyer</button>
-            <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("send", "supplier")}>Supplier</button>
+            <div className="ds-doc-pair">
+              <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("send", "buyer")}>Buyer</button>
+              <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => openMail("send", "supplier")}>Supplier</button>
+            </div>
           </div>
         </div>
         {draft && who ? (

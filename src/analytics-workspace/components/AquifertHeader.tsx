@@ -102,11 +102,11 @@ export function AquifertHeader({ activeModule, onModuleChange, theme, onThemeCha
           <span className="aq-one-language hidden md:inline-flex"><span>ENG</span><ChevronDown className="h-3 w-3" /></span>
           <div className="relative">
             <button type="button" className="aq-account" onClick={() => setAccountOpen((open) => !open)} aria-expanded={accountOpen} aria-haspopup="menu"><span>AO</span><ChevronDown className="hidden h-3 w-3 sm:block" /></button>
-            {accountOpen && <div className="aq-account-menu" role="menu"><p>Buyer portal</p><span>INTERNAL RESEARCH</span><button type="button" role="menuitem" onClick={() => { setAccountOpen(false); setPreferencesOpen(true) }}><Settings className="h-4 w-4" /> Settings → Personalisation</button></div>}
+            {accountOpen && <div className="aq-account-menu" role="menu"><span>INTERNAL RESEARCH</span><button type="button" role="menuitem" onClick={() => { setAccountOpen(false); setPreferencesOpen(true) }}><Settings className="h-4 w-4" /> Settings → Personalisation</button></div>}
           </div>
         </div>
       </div>
-      <div className="aq-one-context"><h2>Aquifert ONE</h2><div><span>BUYER PORTAL</span><time>{today}</time></div></div>
+      <div className="aq-one-context"><h2>AQ Flow</h2><div><time>{today}</time></div></div>
       <nav className="aq-module-nav" aria-label="Aquifert ONE modules">{modules.map((module) => <button type="button" key={module} className={activeModule === module ? 'active' : ''} aria-current={activeModule === module ? 'page' : undefined} onClick={() => onModuleChange(module)}>{module}{module === 'Client Suite' && <ChevronDown className="h-3.5 w-3.5" />}</button>)}</nav>
       {activeModule === 'AQ Flow' && <MarketTicker />}
     </header>

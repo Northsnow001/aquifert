@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { inviteMemberAction } from "@/app/admin/(console)/members/actions";
-import { btnPrimary, Card, CardHeader, input, label } from "@/components/admin/ui";
+import { btnPrimary, btnSecondary, Card, CardHeader, input, label } from "@/components/admin/ui";
 import { PLAN_LABEL } from "@/lib/aq-modules/types";
 import type { Plan } from "@/lib/session-shared";
 
@@ -18,10 +18,15 @@ const empty = {
   admin: false,
 };
 
-export function CreateMemberForm() {
+export function CreateMemberForm({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const emailRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState(empty);
   const [pending, start] = useTransition();
+
+  useEffect(() => {
+    emailRef.current?.focus();
+  }, []);
 
   const save = () => {
     start(async () => {
@@ -40,13 +45,14 @@ export function CreateMemberForm() {
       }
       toast.success(`Invitation sent to ${result.email}. They set a password from the email, then sign in with it.`);
       setForm(empty);
+      onClose();
       router.refresh();
     });
   };
 
   return (
     <Card className="mb-6">
-      <CardHeader title="Create account" meta="Saves the profile and emails a Supabase invitation. They set a password from that email, then sign in with it." />
+      <CardHeader title="Create account" meta="They receive an email, set a password, then sign in." />
       <form
         className="grid gap-4 px-5 py-4 sm:grid-cols-2"
         onSubmit={(event) => {
@@ -60,6 +66,7 @@ export function CreateMemberForm() {
           </label>
           <input
             id="invite-email"
+            ref={emailRef}
             type="email"
             required
             autoComplete="off"
@@ -147,10 +154,11 @@ export function CreateMemberForm() {
             </label>
           </div>
         </fieldset>
-        <div className="sm:col-span-2">
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
           <button type="submit" disabled={pending} className={btnPrimary}>
-            {pending ? "Sending invitation…" : "Save and send invitation"}
+            {pending ? "Sending invitation…" : "Send invitation"}
           </button>
+          <button type="button" className={btnSecondary} disabled={pending} onClick={onClose}>Cancel</button>
         </div>
       </form>
     </Card>

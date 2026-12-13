@@ -42,15 +42,15 @@ test("AQ Flow sits between Client Suite and Nitrogen Report, with AQ Zero beside
   }
 });
 
-test("AQ Zero and AQ Flow open their sales pages from the header", () => {
+test("a member on the plan opens the product from the header", () => {
   const analytics = tabsFor(navFor("growth", false, true), [], { plan: "growth", admin: false, access: { analytics: true, zero: false } });
   const analyticsLink = analytics.find((tab) => tab.key === "aq-analytics")?.links[0];
-  assert.equal(analyticsLink?.href, "/hub/plans/aq-analytics");
+  assert.equal(analyticsLink?.href, "/hub/tools/analytics");
   assert.equal(analytics.find((tab) => tab.key === "zero")?.links[0].href, "/hub/plans/aq-zero");
 
   const both = tabsFor(navFor("enterprise", false, true), [], { plan: "enterprise", admin: false, access: { analytics: true, zero: true } });
-  assert.equal(both.find((tab) => tab.key === "aq-analytics")?.links[0].href, "/hub/plans/aq-analytics");
-  assert.equal(both.find((tab) => tab.key === "zero")?.links[0].href, "/hub/plans/aq-zero");
+  assert.equal(both.find((tab) => tab.key === "aq-analytics")?.links[0].href, "/hub/tools/analytics");
+  assert.equal(both.find((tab) => tab.key === "zero")?.links[0].href, "/hub/aq-zero");
 });
 
 test("AQ ONE does not see the AQ Flow desk menus", () => {

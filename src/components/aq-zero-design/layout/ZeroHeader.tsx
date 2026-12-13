@@ -37,9 +37,8 @@ export function ZeroHeader({
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-2 px-4 py-4 md:px-10">
-          <p className="text-2xl font-extrabold md:text-[30px]">Aquifert ONE</p>
+          <p className="text-2xl font-extrabold md:text-[30px]">AQ Zero</p>
           <p className="flex items-center gap-3">
-            <span className="rounded-full bg-white/10 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-white/70">Buyer portal</span>
             <span className="hidden text-sm text-white/80 sm:inline">{dateLabel}</span>
           </p>
         </div>

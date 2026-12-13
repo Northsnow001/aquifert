@@ -59,7 +59,6 @@ export function AqZeroShell({
           <div className="aqz-title-row">
             <h1>AQ Zero</h1>
             <div className="aqz-title-meta">
-              <span className="aqz-pill">BUYER PORTAL</span>
               <span className="aqz-date">{dateLabel}</span>
             </div>
           </div>

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SessionUser } from "@/lib/session-shared";
+import { assignedPlanFromMetadata, planKeptByAdmin } from "@/lib/billing/assigned-plan";
 import { checkoutCancelPath, isBillingOffer, offerAccess, offerForPrice, priceIdFor, productHome, type BillingOffer } from "@/lib/billing/catalog";
 import { BILLING_EMPTY, offerName, reasonLabel, unixIso, type BillingView, type InvoiceStatus, type InvoiceView, type SubscriptionView } from "@/lib/billing/view";
 
@@ -75,8 +76,15 @@ export async function syncCustomerAccess(customerId: string, periodEnd: string |
   const offers = active.data.map(offerOf).filter((offer): offer is BillingOffer => Boolean(offer));
   const zero = offers.find((offer) => offer !== "analytics") ?? null;
   const analytics = offers.includes("analytics");
-  const plan = zero ? "enterprise" : analytics ? "growth" : "core";
-  const tier = zero ? offerAccess(zero).tier : null;
+  const stripePlan = zero ? "enterprise" : analytics ? "growth" : "core";
+  const { data: holder } = await db.from("profiles").select("id").eq("stripe_customer_id", customerId).maybeSingle();
+  let assigned = null as ReturnType<typeof assignedPlanFromMetadata>;
+  if (holder?.id) {
+    const { data: account } = await db.auth.admin.getUserById(holder.id);
+    assigned = assignedPlanFromMetadata(account.user?.user_metadata);
+  }
+  const plan = planKeptByAdmin(stripePlan, assigned);
+  const tier = plan === "enterprise" && zero ? offerAccess(zero).tier : null;
   const { data: profile, error } = await db
     .from("profiles")
     .update({ plan, membership_tier: tier, stripe_subscription_id: active.data[0]?.id ?? null })
@@ -86,7 +94,8 @@ export async function syncCustomerAccess(customerId: string, periodEnd: string |
   if (error) throw new BillingError("stripe");
   if (profile?.id) {
     const { rememberAqZeroBilling } = await import("@/lib/aq-zero/billing-sync");
-    await rememberAqZeroBilling(profile.id, zero ? "active" : "canceled", zero ? periodEnd : null);
+    const status = assigned ? (plan === "enterprise" ? "active" : "none") : zero ? "active" : "canceled";
+    await rememberAqZeroBilling(profile.id, status, plan === "enterprise" ? periodEnd : null);
   }
 }
 

@@ -225,18 +225,16 @@ function AccountMenu({ user, admin, paid }: { user: SessionUser; admin: boolean;
   );
 }
 
-function Masthead({ t }: { t: (key: string) => string }) {
+function Masthead({ plan }: { plan: SessionUser["plan"] }) {
+  const title = plan === "growth" ? "AQ Flow" : plan === "enterprise" ? "AQ Zero" : "Aquifert ONE";
   return (
     <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-8 lg:py-4">
       <Link href="/hub" className="block text-white no-underline transition-opacity hover:opacity-85">
-        <span className="block text-[20px] font-bold leading-tight tracking-tight lg:text-[26px]">Aquifert ONE</span>
+        <span className="block text-[20px] font-bold leading-tight tracking-tight lg:text-[26px]">{title}</span>
       </Link>
-      <div className="hidden items-center gap-3 text-right md:flex">
-        <span className="rounded-full bg-white/10 px-3 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-teal-300">{t("top.portal")}</span>
-        <span className="text-[13px] text-slate-300" suppressHydrationWarning>
-          {new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-        </span>
-      </div>
+      <span className="hidden text-[13px] text-slate-300 md:inline" suppressHydrationWarning>
+        {new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+      </span>
     </div>
   );
 }
@@ -371,7 +369,7 @@ export function AppShell({
             </div>
           </header>
           <div className={NAVY}>
-            <Masthead t={t} />
+            <Masthead plan={user.plan} />
             <HubTabs tabs={hubTabs} pathname={pathname} />
           </div>
           {ticker}

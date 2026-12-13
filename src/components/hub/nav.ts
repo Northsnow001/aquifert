@@ -418,13 +418,15 @@ export type HubTab = { key: string; tour?: string; links: HubTabLink[] };
 /** Desk pages that live under AQ Flow, in menu order. They stay in the product's left menu, not the header. */
 export const ANALYTICS_MENU_KEYS = ["aa-map", "aa-board", "aa-market", "aa-producers", "aa-reports", "aa-alerts", "aa-plans"] as const;
 
-/** Which paid products this member can open. The header still opens the sales page. */
+/** Which paid products this member can open. */
 export type ProductAccess = { analytics: boolean; zero: boolean };
 
 export const CLOSED_ACCESS: ProductAccess = { analytics: false, zero: false };
 
-/** Header and drawer destination. AQ Zero and AQ Flow open their sales pages. */
-export function hubHref(_key: string, href: string, _access: ProductAccess): { href: string; match?: string } {
+/** Header and drawer destination. A member on the plan opens the product. Everyone else opens the sales page. */
+export function hubHref(key: string, href: string, access: ProductAccess): { href: string; match?: string } {
+  if (key === "aq-analytics" && access.analytics) return { href: "/hub/tools/analytics", match: "/hub/tools/analytics" };
+  if (key === "zero" && access.zero) return { href: "/hub/aq-zero", match: "/hub/aq-zero" };
   return { href };
 }
 

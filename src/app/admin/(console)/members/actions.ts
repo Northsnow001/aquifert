@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
 import { EMAIL_PATTERN } from "@/lib/desk-settings/email-rules";
-import { inviteMember, setMemberAdmin } from "@/lib/members";
+import { inviteMember, setMemberAdmin, setMemberPlan } from "@/lib/members";
 import type { Plan } from "@/lib/session-shared";
 import { getSession } from "@/lib/session";
 
@@ -27,6 +27,26 @@ export async function setMemberAdminAction(input: { userId: string; admin: boole
 }
 
 const PLANS: Plan[] = ["core", "growth", "enterprise"];
+
+export async function setMemberPlanAction(input: { userId: string; plan: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+  await requireAdmin();
+  const userId = String(input.userId ?? "").trim();
+  const plan = PLANS.includes(input.plan as Plan) ? (input.plan as Plan) : null;
+  if (!plan) return { ok: false, message: "Choose AQ ONE, AQ Flow or AQ ZERO." };
+  const result = await setMemberPlan({ userId, plan });
+  if (!result.ok) return result;
+  if (plan !== "core") {
+    try {
+      const { savePrefs } = await import("@/lib/aq-modules/members");
+      await savePrefs({ id: userId, email: result.email }, { onboardingDone: true });
+    } catch {
+      // The plan is already on the account. The questionnaire can be skipped on the next save.
+    }
+  }
+  revalidatePath("/admin/members");
+  revalidatePath("/hub", "layout");
+  return { ok: true };
+}
 
 export async function inviteMemberAction(input: {
   email: string;
