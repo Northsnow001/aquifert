@@ -137,7 +137,7 @@ describe("routeBuyerWhatsApp", () => {
     assert.equal(price.nextIntake, null);
   });
 
-  it("asks which trade when a line could belong to either", () => {
+  it("greets the latest trade and does not read out the whole book", () => {
     const urea = {
       id: "124",
       code: "rfq#124",
@@ -145,9 +145,17 @@ describe("routeBuyerWhatsApp", () => {
       product: "Urea",
       createdAt: "2026-12-13T18:00:00.000Z",
     };
-    const asked = routeBuyerWhatsApp({ text: "Hi", trades: [potash, urea], intake: null });
-    assert.equal(asked.route.kind, "choose");
-    if (asked.route.kind === "choose") assert.match(chooseTradeReply(asked.route.trades), /RFQ#121/);
+    const hello = routeBuyerWhatsApp({ text: "Hi", trades: [potash, urea], intake: null });
+    assert.equal(hello.route.kind, "desk");
+    if (hello.route.kind === "desk") assert.equal(hello.route.trade.code, "rfq#124");
+    const vague = routeBuyerWhatsApp({ text: "can you do 390", trades: [potash, urea], intake: null });
+    assert.equal(vague.route.kind, "choose");
+    if (vague.route.kind === "choose") {
+      const reply = chooseTradeReply(vague.route.trades);
+      assert.match(reply, /RFQ#124/);
+      assert.match(reply, /list them/);
+      assert.doesNotMatch(reply, /RFQ#121/);
+    }
     const named = routeBuyerWhatsApp({ text: "can you do 390 on RFQ#121", trades: [potash, urea], intake: null });
     assert.equal(named.route.kind, "desk");
     if (named.route.kind === "desk") assert.equal(named.route.trade.code, "rfq#121");

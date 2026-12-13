@@ -441,7 +441,7 @@ export async function listBuyerOpenRfqs(buyerId: string) {
   if (!db || !buyerId.trim()) return [];
   const { data, error } = await db
     .from("trade_rfqs")
-    .select("id, code, product_label, quantity_mt, destination_port, destination_country, status, buyer_unit_price, created_at")
+    .select("id, code, product_label, quantity_mt, destination_port, destination_country, status, buyer_unit_price, created_at, updated_at")
     .eq("buyer_id", buyerId)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -456,6 +456,7 @@ export async function listBuyerOpenRfqs(buyerId: string) {
         product: text(record.product_label),
         status: text(record.status),
         createdAt: text(record.created_at),
+        updatedAt: text(record.updated_at),
         quantityMt: num(record.quantity_mt),
         destination: [text(record.destination_port), text(record.destination_country)].filter(Boolean).join(", "),
         buyerPrice: num(record.buyer_unit_price),

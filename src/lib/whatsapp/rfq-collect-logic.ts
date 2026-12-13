@@ -106,6 +106,7 @@ export type OpenTrade = {
   status: string;
   product: string;
   createdAt?: string;
+  updatedAt?: string;
   quantityMt?: number | null;
   destination?: string;
   buyerPrice?: number | null;
@@ -184,6 +185,16 @@ function productMentioned(text: string, product: string) {
   return normProduct(text).includes(name);
 }
 
+function activityStamp(trade: OpenTrade) {
+  const updated = Date.parse(trade.updatedAt || "");
+  const created = Date.parse(trade.createdAt || "");
+  return Math.max(Number.isFinite(updated) ? updated : 0, Number.isFinite(created) ? created : 0);
+}
+
+function byRecent(trades: OpenTrade[]) {
+  return [...trades].sort((a, b) => activityStamp(b) - activityStamp(a));
+}
+
 function rememberLine(lines: string[], text: string) {
   const next = text.trim();
   if (!next) return lines.slice(-12);
@@ -215,7 +226,7 @@ export function routeBuyerWhatsApp(input: {
   const visible = trades.filter((trade) => trade.product.trim() || trade.status.trim() !== "collecting");
 
   if (asksForTradeList(text)) {
-    return { route: { kind: "list", trades: visible }, nextIntake: intake };
+    return { route: { kind: "list", trades: byRecent(visible) }, nextIntake: intake };
   }
   if (named && (looksLikeDeskNegotiation(text) || isBuyerCounter(text)) && !looksLikeTradeQuestion(text)) {
     return { route: { kind: "desk", trade: named }, nextIntake: null };
@@ -226,16 +237,19 @@ export function routeBuyerWhatsApp(input: {
   if (looksLikeTradeQuestion(text) && !intake) {
     const matched = visible.filter((trade) => productMentioned(text, trade.product));
     if (matched.length === 1) return { route: { kind: "about", trade: matched[0] }, nextIntake: null };
-    if (matched.length > 1) return { route: { kind: "list", trades: matched }, nextIntake: null };
+    if (matched.length > 1) return { route: { kind: "choose", trades: byRecent(matched) }, nextIntake: null };
     if (visible.length === 1) return { route: { kind: "about", trade: visible[0] }, nextIntake: null };
-    if (visible.length > 1) return { route: { kind: "list", trades: visible }, nextIntake: null };
+    if (visible.length > 1) return { route: { kind: "choose", trades: byRecent(visible) }, nextIntake: null };
   }
   if (named && deskOwnsBuyerChat(named.status)) {
     return { route: { kind: "desk", trade: named }, nextIntake: null };
   }
   if (looksLikeDeskNegotiation(text) && !looksLikeTradeQuestion(text)) {
-    if (owned.length > 1) return { route: { kind: "choose", trades: owned }, nextIntake: null };
+    if (owned.length > 1) return { route: { kind: "choose", trades: byRecent(owned) }, nextIntake: null };
     if (owned.length === 1) return { route: { kind: "desk", trade: owned[0] }, nextIntake: null };
+  }
+  if (isCourtesyMessage(text) && !intake && visible.length) {
+    return { route: { kind: "desk", trade: byRecent(visible)[0] }, nextIntake: null };
   }
   if (intake && !NEW_TRADE_PHRASE.test(text)) {
     const lines = rememberLine(intake.lines, text);
@@ -262,7 +276,7 @@ export function routeBuyerWhatsApp(input: {
       nextIntake: next,
     };
   }
-  if (owned.length > 1) return { route: { kind: "choose", trades: owned }, nextIntake: null };
+  if (owned.length > 1) return { route: { kind: "choose", trades: byRecent(owned) }, nextIntake: null };
   if (owned.length === 1) return { route: { kind: "desk", trade: owned[0] }, nextIntake: null };
   const openedAt = new Date(now).toISOString();
   const intakeId = input.intakeId || `enq-${now.toString(36)}`;
@@ -291,11 +305,12 @@ export function enquiryAgentBody(input: { text: string; opening: boolean; lines:
 }
 
 export function chooseTradeReply(trades: OpenTrade[]) {
-  const lines = trades.map((trade) => {
-    const id = displayRfqCode(trade.code);
-    return trade.product.trim() ? `${id} (${trade.product.trim()})` : id;
-  });
-  return `You have more than one trade open: ${lines.join(", ")}. Reply with the Trade ID this message is about.`;
+  const latest = byRecent(trades)[0];
+  if (!latest) return "Name the Trade ID this message is about, or ask me to list your trades.";
+  const id = displayRfqCode(latest.code);
+  const named = latest.product.trim() ? `${id} (${latest.product.trim()})` : id;
+  if (trades.length < 2) return `${named} is the open trade. Reply here if you need anything on it.`;
+  return `You have ${trades.length} trades with the desk. The latest is ${named}. Name a Trade ID, or ask me to list them.`;
 }
 
 function formatMt(value: number | null | undefined) {
