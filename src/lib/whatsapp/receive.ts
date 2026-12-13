@@ -90,6 +90,10 @@ async function continueKnown(input: {
     await outbound(input.phone, buyer.id, reply, { event: "desk", requestId: intake.kind === "about" ? intake.trade.code : "" }, input.deliver);
     return { reply, buyerId: buyer.id, desk: true };
   }
+  if (intake.kind === "chat") {
+    await outbound(input.phone, buyer.id, intake.reply, { event: "desk" }, input.deliver);
+    return { reply: intake.reply, buyerId: buyer.id, desk: true };
+  }
   if (intake.kind === "choose") {
     const reply = chooseTradeReply(intake.trades);
     await outbound(input.phone, buyer.id, reply, { event: "desk" }, input.deliver);

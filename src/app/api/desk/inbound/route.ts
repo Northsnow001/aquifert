@@ -59,6 +59,18 @@ export async function POST(req: NextRequest) {
       ...echo,
     });
   }
+  if (synced.kind === "chat") {
+    return NextResponse.json({
+      ok: true,
+      event: "desk",
+      phase: "waiting_indication",
+      freshTrade: false,
+      memoryKey: "",
+      requestId: "",
+      reply: synced.reply,
+      ...echo,
+    });
+  }
   if (synced.kind === "choose") {
     return NextResponse.json({
       ok: true,

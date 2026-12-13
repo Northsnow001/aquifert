@@ -92,8 +92,8 @@ describe("routeBuyerWhatsApp", () => {
   it("keeps a new order off the trade already with the desk", () => {
     const now = Date.parse("2026-12-13T19:00:00.000Z");
     const hello = routeBuyerWhatsApp({ text: "Hi", trades: [potash], intake: null, now });
-    assert.equal(hello.route.kind, "desk");
-    if (hello.route.kind === "desk") assert.equal(hello.route.trade.code, "rfq#121");
+    assert.equal(hello.route.kind, "chat");
+    if (hello.route.kind === "chat") assert.doesNotMatch(hello.route.reply, /RFQ#/);
 
     const started = routeBuyerWhatsApp({
       text: "No I want to place a new order",
@@ -137,7 +137,7 @@ describe("routeBuyerWhatsApp", () => {
     assert.equal(price.nextIntake, null);
   });
 
-  it("greets the latest trade and does not read out the whole book", () => {
+  it("greets without pinning the hello to a trade", () => {
     const urea = {
       id: "124",
       code: "rfq#124",
@@ -146,8 +146,16 @@ describe("routeBuyerWhatsApp", () => {
       createdAt: "2026-12-13T18:00:00.000Z",
     };
     const hello = routeBuyerWhatsApp({ text: "Hi", trades: [potash, urea], intake: null });
-    assert.equal(hello.route.kind, "desk");
-    if (hello.route.kind === "desk") assert.equal(hello.route.trade.code, "rfq#124");
+    assert.equal(hello.route.kind, "chat");
+    if (hello.route.kind === "chat") {
+      assert.match(hello.route.reply, /How can I help/);
+      assert.doesNotMatch(hello.route.reply, /RFQ#/);
+    }
+    const fresh = routeBuyerWhatsApp({ text: "I want a new trade", trades: [potash, urea], intake: null });
+    assert.equal(fresh.route.kind, "enquiry");
+    if (fresh.route.kind === "enquiry") assert.equal(fresh.route.opening, true);
+    const again = routeBuyerWhatsApp({ text: "No, I want to start a new one", trades: [potash, urea], intake: null });
+    assert.equal(again.route.kind, "enquiry");
     const vague = routeBuyerWhatsApp({ text: "can you do 390", trades: [potash, urea], intake: null });
     assert.equal(vague.route.kind, "choose");
     if (vague.route.kind === "choose") {

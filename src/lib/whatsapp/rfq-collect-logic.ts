@@ -1,7 +1,7 @@
 import { displayRfqCode, extractRfqCode, normalizeRfqCode } from "@/lib/trade/rfq-code";
 
 const NEW_TRADE_PHRASE =
-  /\b(new (order|rfq|request|enquiry|inquiry|supply)|another (order|rfq|product|supply)|different product|start (over|again)|fresh (rfq|enquiry))\b/i;
+  /\b(?:new\s+(?:order|rfq|request|enquiry|inquiry|supply|trade)|another\s+(?:order|rfq|product|supply|trade|one)|different\s+product|start\s+(?:over|again|a\s+new)|fresh\s+(?:rfq|enquiry|trade|one)|a\s+new\s+one)\b/i;
 
 const COURTESY_RE =
   /^(hi+|hello|hey|yo|gm|good\s+(morning|afternoon|evening)|start|thanks|thank you|thx|ok|okay|okey|noted|cheers|great|perfect|cool|alright|all good)(([\s!,.]+(thanks|thank you|thx))*)?([\s!.]*)$/i;
@@ -132,7 +132,8 @@ export type BuyerTradeRoute =
   | { kind: "desk"; trade: OpenTrade }
   | { kind: "choose"; trades: OpenTrade[] }
   | { kind: "list"; trades: OpenTrade[] }
-  | { kind: "about"; trade: OpenTrade };
+  | { kind: "about"; trade: OpenTrade }
+  | { kind: "chat"; reply: string };
 
 const TRADE_LIST_PHRASE =
   /\b(active trades?|open trades?|my trades?|my orders?|my rfqs?|my enquiries|my inquiries|list(?:\s+\w+){0,6}\s+(?:trades?|orders?|rfqs?|enquiries|inquiries)|what (?:trades?|orders?|rfqs?)|which (?:trades?|orders?|rfqs?)|show me my)\b/i;
@@ -248,8 +249,8 @@ export function routeBuyerWhatsApp(input: {
     if (owned.length > 1) return { route: { kind: "choose", trades: byRecent(owned) }, nextIntake: null };
     if (owned.length === 1) return { route: { kind: "desk", trade: owned[0] }, nextIntake: null };
   }
-  if (isCourtesyMessage(text) && !intake && visible.length) {
-    return { route: { kind: "desk", trade: byRecent(visible)[0] }, nextIntake: null };
+  if (isBuyerSmallTalk(text) && !intake) {
+    return { route: { kind: "chat", reply: buyerChatReply(text) }, nextIntake: null };
   }
   if (intake && !NEW_TRADE_PHRASE.test(text)) {
     const lines = rememberLine(intake.lines, text);
@@ -259,7 +260,10 @@ export function routeBuyerWhatsApp(input: {
       nextIntake: next,
     };
   }
-  if (NEW_TRADE_PHRASE.test(text) || (!owned.length && !intake)) {
+  const startingEnquiry =
+    NEW_TRADE_PHRASE.test(text) ||
+    (!intake && !owned.length && (looksLikeFertiliserSku(text) || looksLikeProductGrade(text)));
+  if (startingEnquiry) {
     if (intake) {
       const lines = rememberLine(intake.lines, text);
       const next = { ...intake, lines };
@@ -276,15 +280,32 @@ export function routeBuyerWhatsApp(input: {
       nextIntake: next,
     };
   }
-  if (owned.length > 1) return { route: { kind: "choose", trades: byRecent(owned) }, nextIntake: null };
-  if (owned.length === 1) return { route: { kind: "desk", trade: owned[0] }, nextIntake: null };
-  const openedAt = new Date(now).toISOString();
-  const intakeId = input.intakeId || `enq-${now.toString(36)}`;
-  const next = { id: intakeId, openedAt, lines: text ? [text] : [] };
-  return {
-    route: { kind: "enquiry", intakeId, opening: true, lines: next.lines, openedAt },
-    nextIntake: next,
-  };
+  if (owned.length > 1 && (looksLikeDeskNegotiation(text) || looksLikeTradeQuestion(text))) {
+    return { route: { kind: "choose", trades: byRecent(owned) }, nextIntake: null };
+  }
+  if (owned.length === 1 && (looksLikeDeskNegotiation(text) || looksLikeTradeQuestion(text) || looksLikeFertiliserSku(text))) {
+    return { route: { kind: "desk", trade: owned[0] }, nextIntake: null };
+  }
+  return { route: { kind: "chat", reply: buyerChatReply(text) }, nextIntake: intake };
+}
+
+/** A hello, thanks, or other line that is not a request about a trade. */
+export function isBuyerSmallTalk(text: string) {
+  const t = text.trim();
+  if (!t || t.length > 160) return false;
+  if (asksForTradeList(t) || NEW_TRADE_PHRASE.test(t) || extractRfqCode(t)) return false;
+  if (looksLikeDeskNegotiation(t) || looksLikeTradeQuestion(t) || looksLikeFertiliserSku(t) || looksLikeProductGrade(t)) return false;
+  if (isCourtesyMessage(t)) return true;
+  if (/^(how are you|how'?s it going|how are things|i'?m (fine|good|well|ok)|im (fine|good)|just checking( in)?|not much|nothing much)[\s!.]*$/i.test(t)) return true;
+  return t.length <= 48 && !/\b(order|trade|rfq|price|status|quantity|port|buy|quote|urea|dap|npk|potash)\b/i.test(t);
+}
+
+export function buyerChatReply(text: string) {
+  const t = text.trim();
+  if (/\bhow are you\b|\bhow'?s it going\b|\bhow are things\b/i.test(t)) return "I'm well, thanks. What can I help you with?";
+  if (/^(thanks|thank you|thx|cheers)\b/i.test(t)) return "You're welcome. What would you like to do?";
+  if (FRESH_GREETING.test(t) || /^(hi+|hello|hey|good\s+(morning|afternoon|evening))\b/i.test(t)) return "Hi. How can I help?";
+  return "I'm here. What would you like to do?";
 }
 
 export function enquiryAgentBody(input: { text: string; opening: boolean; lines: string[] }) {

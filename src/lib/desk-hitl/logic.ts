@@ -184,7 +184,7 @@ export function isDeskGreetingReply(text: string) {
   return text.includes("is with the desk") && text.includes("separate enquiry");
 }
 const NEW_RFQ_PHRASE =
-  /\b(new (order|rfq|request|enquiry|inquiry|supply)|another (order|rfq|product|supply)|different product|start (over|again)|fresh (rfq|enquiry))\b/i;
+  /\b(?:new\s+(?:order|rfq|request|enquiry|inquiry|supply|trade)|another\s+(?:order|rfq|product|supply|trade|one)|different\s+product|start\s+(?:over|again|a\s+new)|fresh\s+(?:rfq|enquiry|trade|one)|a\s+new\s+one)\b/i;
 
 function normProduct(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
