@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { asksForNewOrder, buyerIsOpeningAnotherTrade, deskPhase, inboundAgentEvent } from "@/lib/desk-hitl/logic";
+import { buyerIsOpeningAnotherTrade, deskPhase, inboundAgentEvent } from "@/lib/desk-hitl/logic";
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { getLatestBuyerRfq, getTradeBuyerByWhatsApp } from "@/lib/trade/store";
-import { deskHoldingReply, deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
-import { syncRfqIntake } from "@/lib/whatsapp/rfq-intake";
+import { chooseTradeReply, deskHoldingReply, deskOwnsBuyerChat, enquiryAgentBody, tradeAboutReply, tradeListReply } from "@/lib/whatsapp/rfq-collect-logic";
+import { syncBuyerEnquiry } from "@/lib/whatsapp/rfq-intake";
 
 export const runtime = "nodejs";
 
@@ -30,7 +30,48 @@ export async function POST(req: NextRequest) {
   const phone = typeof body?.phone === "string" ? body.phone : typeof body?.from === "string" ? body.from : "";
   const text = typeof body?.text === "string" ? body.text : typeof body?.body === "string" ? body.body : "";
   const email = typeof body?.email === "string" ? body.email : typeof body?.buyerEmail === "string" ? body.buyerEmail : "";
-  const wake = await syncRfqIntake(phone, text);
+  const synced = await syncBuyerEnquiry(phone, text);
+  const wake = synced.kind === "enquiry";
+  await logBuyerLine(phone, text);
+  const echo = { phone, text, body: text, email: email || "" };
+  if (synced.kind === "enquiry") {
+    return NextResponse.json({
+      ok: true,
+      event: "chat",
+      phase: "rfq",
+      freshTrade: synced.opening,
+      memoryKey: synced.intakeId,
+      requestId: "",
+      reply: "",
+      ...echo,
+      body: enquiryAgentBody({ text, opening: synced.opening, lines: synced.lines }),
+    });
+  }
+  if (synced.kind === "list" || synced.kind === "about") {
+    return NextResponse.json({
+      ok: true,
+      event: "desk",
+      phase: "waiting_indication",
+      freshTrade: false,
+      memoryKey: "",
+      requestId: synced.kind === "about" ? synced.trade.code : "",
+      reply: synced.kind === "about" ? tradeAboutReply(synced.trade) : tradeListReply(synced.trades),
+      ...echo,
+    });
+  }
+  if (synced.kind === "choose") {
+    return NextResponse.json({
+      ok: true,
+      event: "desk",
+      phase: "waiting_indication",
+      freshTrade: false,
+      memoryKey: "",
+      requestId: "",
+      reply: chooseTradeReply(synced.trades),
+      ...echo,
+    });
+  }
+  const held = synced.kind === "desk" ? synced.trade : null;
   const result = await recordBuyerInbound({
     phone,
     requestId: typeof body?.requestId === "string" ? body.requestId : undefined,
@@ -40,22 +81,7 @@ export async function POST(req: NextRequest) {
     collectingNew: wake,
   });
   if ("error" in result) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
-  await logBuyerLine(phone, text);
-  const echo = { phone, text, body: text, email: email || "" };
   const openingNew = buyerIsOpeningAnotherTrade(text);
-  if (asksForNewOrder(text)) {
-    return NextResponse.json({
-      ok: true,
-      event: "chat",
-      phase: "rfq",
-      freshTrade: true,
-      dealId: "id" in result ? result.id : result.dealId,
-      requestId: "",
-      reply: "",
-      ...echo,
-      body: `${text}\n\nNEW TRADE. Ignore every earlier Trade ID, product, price, and indication. Collect this enquiry on its own.`,
-    });
-  }
   if (!("status" in result) && (result.event === "choose_trade" || result.freshTrade)) {
     return NextResponse.json({
       ok: true,
@@ -73,7 +99,7 @@ export async function POST(req: NextRequest) {
   }
   const buyer = phone ? await getTradeBuyerByWhatsApp(phone).catch(() => null) : null;
   const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
-  const latestStatus = latest ? String(latest.status || "") : "";
+  const latestStatus = held?.status || (latest ? String(latest.status || "") : "");
   const latestOwned = deskOwnsBuyerChat(latestStatus);
   if (!("status" in result)) {
     const handedToFirmOffer = latestStatus === "firm_interest" || latestStatus === "firm_offer_sent";
@@ -86,7 +112,7 @@ export async function POST(req: NextRequest) {
       latestRfqOwnedByDesk: latestOwned && !bookIsClear,
     });
     const event = handedToFirmOffer && routed === "chat" ? "desk" : routed;
-    const requestId = result.requestId || (event === "desk" ? String(latest?.code || "") : "");
+    const requestId = held?.code || result.requestId || (event === "desk" ? String(latest?.code || "") : "");
     const phase = event === "desk" ? "waiting_indication" : wake && openingNew && event === "chat" ? "rfq" : result.phase ?? deskPhase({ event });
     return NextResponse.json({
       ok: true,
@@ -97,10 +123,10 @@ export async function POST(req: NextRequest) {
       ...(event === "desk"
         ? {
             reply: deskHoldingReply({
-              code: requestId,
-              product: latest ? String(latest.product_label || "") : "",
-              status: latestStatus,
-              firmOfferSent: latestStatus === "firm_offer_sent" || latestStatus === "firm_interest",
+              code: held?.code || requestId,
+              product: held?.product || (latest ? String(latest.product_label || "") : ""),
+              status: held?.status || latestStatus,
+              firmOfferSent: (held?.status || latestStatus) === "firm_offer_sent" || (held?.status || latestStatus) === "firm_interest",
             }),
           }
         : {}),
@@ -138,16 +164,16 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     dealId: result.id,
-    requestId: result.requestId,
+    requestId: held?.code || result.requestId,
     status: result.status,
     event,
     phase,
     ...(event === "desk"
       ? {
           reply: deskHoldingReply({
-            code: result.requestId,
-            product: result.product,
-            status: result.status,
+            code: held?.code || result.requestId,
+            product: held?.product || result.product,
+            status: held?.status || result.status,
             firmOfferSent: result.firmOffer?.status === "sent",
             piSent: result.pi?.status === "sent",
           }),

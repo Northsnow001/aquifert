@@ -302,6 +302,7 @@ function deskUserPrompt(input: {
   text: string;
   messages: TradeMessage[];
   draft: Record<string, unknown> | null;
+  agentNote?: string;
 }) {
   const name = input.buyer.contactName || input.buyer.companyName;
   if (input.phase === "rfq") {
@@ -316,6 +317,7 @@ function deskUserPrompt(input: {
       `Phone: ${input.buyer.whatsappE164 || ""}`,
       `Country: ${input.buyer.country}`,
       rfqContext(input.draft, input.phase),
+      input.agentNote || "",
       `Chat History:\n${historyBlock(input.messages)}`,
       `Last WhatsApp: ${input.text}`,
       "Treat the last WhatsApp as the buyer's latest message. If it is thanks/okay/hi, route chat — that is not a product. If it is a fertiliser name (e.g. SplashFert, Merlin Fert, urea, DAP), that is the product — set rfq_extract.product, route rfq_collect, acknowledge it, ask quantity in MT next. Do not ask which product. Do not greet again.",
@@ -407,13 +409,22 @@ export async function runKnownBuyerTurn(input: {
   text: string;
   messages: TradeMessage[];
   phase?: string;
+  /** This line belongs to a new order, so it must not be written onto a Trade ID already with the desk. */
+  freshEnquiry?: boolean;
+  enquirySince?: string;
+  agentNote?: string;
 }) {
   const greet = `Hi ${firstName(input.buyer)} — what fertiliser are you looking to cover?`;
   const product = productLabelFrom(input.text);
   const recap = lastAgentText(input.messages);
   const recapShown = isRfqRecapMessage(recap);
   let latest = await getLatestBuyerRfq(input.buyer.id).catch(() => null);
-  if (recapShown && asString(latest?.status) !== "collecting") {
+  if (input.freshEnquiry) {
+    const collecting = await getLatestBuyerRfq(input.buyer.id, "collecting").catch(() => null);
+    const opened = Date.parse(input.enquirySince || "");
+    const created = Date.parse(asString(collecting?.created_at));
+    latest = collecting && Number.isFinite(opened) && Number.isFinite(created) && created >= opened - 5000 ? collecting : null;
+  } else if (recapShown && asString(latest?.status) !== "collecting") {
     latest = (await getLatestBuyerRfq(input.buyer.id, "collecting").catch(() => null)) || latest;
   }
   const recentInbound = input.messages.filter((row) => row.direction === "in").slice(-8).map((row) => row.body);
@@ -438,7 +449,7 @@ export async function runKnownBuyerTurn(input: {
     lastAgent: recap,
     geminiKind,
   });
-  const forceNew = recapYes ? false : bind.startNew;
+  const forceNew = input.freshEnquiry ? !latest : recapYes ? false : bind.startNew;
   const phase = recapShown || recapYes || forceNew ? "rfq" : bind.phase;
   const collecting = phase === "rfq";
   const productTurn = collecting && looksLikeProduct(input.text);
@@ -480,7 +491,7 @@ export async function runKnownBuyerTurn(input: {
     const agent = await getTradeAgent("whatsapp-buyer-desk");
     const data = await askGemini(
       agent.systemPrompt,
-      deskUserPrompt({ phase, buyer: input.buyer, text: input.text, messages: promptMessages, draft }),
+      deskUserPrompt({ phase, buyer: input.buyer, text: input.text, messages: promptMessages, draft, agentNote: input.agentNote }),
     );
     reply = asString(data.reply) || reply;
     route = asString(data.route) || route;

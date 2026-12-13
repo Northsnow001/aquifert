@@ -434,7 +434,51 @@ export async function getTradeRfqByCode(code: string) {
 }
 
 const RFQ_LATEST_COLS =
-  "id, code, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, shipment_window, status, extras";
+  "id, code, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, shipment_window, status, extras, created_at";
+
+export async function listBuyerOpenRfqs(buyerId: string) {
+  const db = dataClient();
+  if (!db || !buyerId.trim()) return [];
+  const { data, error } = await db
+    .from("trade_rfqs")
+    .select("id, code, product_label, quantity_mt, destination_port, destination_country, status, buyer_unit_price, created_at")
+    .eq("buyer_id", buyerId)
+    .order("created_at", { ascending: false })
+    .limit(30);
+  if (error) throw databaseError("list buyer RFQs", error);
+  const closed = new Set(["closed", "lost", "expired", "won"]);
+  return (data ?? [])
+    .map((row) => {
+      const record = row as Record<string, unknown>;
+      return {
+        id: text(record.id),
+        code: text(record.code),
+        product: text(record.product_label),
+        status: text(record.status),
+        createdAt: text(record.created_at),
+        quantityMt: num(record.quantity_mt),
+        destination: [text(record.destination_port), text(record.destination_country)].filter(Boolean).join(", "),
+        buyerPrice: num(record.buyer_unit_price),
+      };
+    })
+    .filter((row) => row.id && row.code && !closed.has(row.status));
+}
+
+export async function readBuyerExtras(buyerId: string) {
+  const db = dataClient();
+  if (!db || !buyerId.trim()) return {};
+  const { data, error } = await db.from("trade_buyers").select("extras").eq("id", buyerId).maybeSingle();
+  if (error) throw databaseError("read buyer extras", error);
+  const extras = data?.extras;
+  return extras && typeof extras === "object" && !Array.isArray(extras) ? { ...(extras as Record<string, unknown>) } : {};
+}
+
+export async function writeBuyerExtras(buyerId: string, extras: Record<string, unknown>) {
+  const db = dataClient();
+  if (!db || !buyerId.trim()) return;
+  const { error } = await db.from("trade_buyers").update({ extras }).eq("id", buyerId);
+  if (error) throw databaseError("save buyer extras", error);
+}
 
 export async function getLatestBuyerRfq(buyerId: string, onlyStatus?: string) {
   const db = dataClient();

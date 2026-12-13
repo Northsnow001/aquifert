@@ -1,8 +1,8 @@
 import "server-only";
 
 import { isIndicationAsk } from "@/lib/desk-hitl/logic";
-import { bindInboundToTrade, deskOwnsBuyerChat, isRfqRecapMessage, lastAgentText } from "@/lib/whatsapp/rfq-collect-logic";
-import { syncRfqIntake } from "@/lib/whatsapp/rfq-intake";
+import { bindInboundToTrade, chooseTradeReply, deskOwnsBuyerChat, enquiryAgentBody, isRfqRecapMessage, lastAgentText, tradeAboutReply, tradeListReply } from "@/lib/whatsapp/rfq-collect-logic";
+import { syncBuyerEnquiry } from "@/lib/whatsapp/rfq-intake";
 import { buyerHasLiveDeskThread, markWhatsAppSent, recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { isNewBuyerConversation } from "@/lib/trade/admin-alert-logic";
 import { notifyBuyerConversationStarted } from "@/lib/trade/admin-alerts";
@@ -83,7 +83,36 @@ async function continueKnown(input: {
     }
     return { reply: turn.reply, buyerId: buyer.id };
   }
-  const wake = await syncRfqIntake(input.phone, input.text);
+  const intake = await syncBuyerEnquiry(input.phone, input.text);
+  const wake = intake.kind === "enquiry";
+  if (intake.kind === "list" || intake.kind === "about") {
+    const reply = intake.kind === "about" ? tradeAboutReply(intake.trade) : tradeListReply(intake.trades);
+    await outbound(input.phone, buyer.id, reply, { event: "desk", requestId: intake.kind === "about" ? intake.trade.code : "" }, input.deliver);
+    return { reply, buyerId: buyer.id, desk: true };
+  }
+  if (intake.kind === "choose") {
+    const reply = chooseTradeReply(intake.trades);
+    await outbound(input.phone, buyer.id, reply, { event: "desk" }, input.deliver);
+    return { reply, buyerId: buyer.id, desk: true };
+  }
+  if (intake.kind === "enquiry") {
+    const turn = await runKnownBuyerTurn({
+      buyer,
+      text: input.text,
+      messages: intake.opening ? [] : messages,
+      phase: "rfq",
+      freshEnquiry: true,
+      enquirySince: intake.openedAt,
+      agentNote: enquiryAgentBody({ text: input.text, opening: intake.opening, lines: intake.lines }),
+    });
+    await outbound(input.phone, buyer.id, turn.reply, { agent: turn.agent, rfqCode: turn.rfqCode, route: turn.route, freshTrade: intake.opening, memoryKey: intake.intakeId }, input.deliver);
+    if (turn.fanout && turn.rfqId) {
+      await fanOutBuyerRfq(turn.rfqId).catch((error) => {
+        console.error("[rfq fan-out]", error instanceof Error ? error.message : error);
+      });
+    }
+    return { reply: turn.reply, buyerId: buyer.id };
+  }
   const desk = await recordBuyerInbound({
     phone: input.phone,
     text: input.text,

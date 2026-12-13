@@ -1,4 +1,4 @@
-import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { displayRfqCode, extractRfqCode, normalizeRfqCode } from "@/lib/trade/rfq-code";
 
 const NEW_TRADE_PHRASE =
   /\b(new (order|rfq|request|enquiry|inquiry|supply)|another (order|rfq|product|supply)|different product|start (over|again)|fresh (rfq|enquiry))\b/i;
@@ -61,6 +61,295 @@ export function buyerTurnBelongsToRfqAgent(text: string, extras?: unknown, now =
   if (looksLikeDeskNegotiation(text)) return false;
   if (buyerIsStartingFresh(text) || looksLikeProductGrade(text)) return true;
   return rfqIntakeIsOpen(extras, now);
+}
+
+export type IntakeDecision = {
+  wake: boolean;
+  /** This line belongs to a new enquiry, so it must not get the holding reply for the trade already with the desk. */
+  continueNewOrder: boolean;
+  openIntake: boolean;
+  closeIntake: boolean;
+};
+
+/**
+ * A desk-owned Trade ID only yields to an explicit new order, and then to the
+ * answers that follow it (the product, the quantity, the destination).
+ * A product name on its own stays with the trade already on the desk.
+ */
+export function intakeDecision(input: { text: string; deskOwns: boolean; extras?: unknown; now?: number }): IntakeDecision {
+  const text = input.text.trim();
+  const open = rfqIntakeIsOpen(input.extras, input.now);
+  if (looksLikeDeskNegotiation(text)) {
+    return { wake: false, continueNewOrder: false, openIntake: false, closeIntake: open };
+  }
+  if (NEW_TRADE_PHRASE.test(text)) {
+    return { wake: true, continueNewOrder: true, openIntake: true, closeIntake: false };
+  }
+  if (input.deskOwns && open && buyerTurnBelongsToRfqAgent(text, input.extras, input.now)) {
+    return { wake: true, continueNewOrder: true, openIntake: false, closeIntake: false };
+  }
+  if (input.deskOwns) {
+    return { wake: false, continueNewOrder: false, openIntake: false, closeIntake: false };
+  }
+  const wake = buyerTurnBelongsToRfqAgent(text, input.extras, input.now);
+  return {
+    wake,
+    continueNewOrder: false,
+    openIntake: (buyerIsStartingFresh(text) || looksLikeProductGrade(text)) && !open,
+    closeIntake: false,
+  };
+}
+
+export type OpenTrade = {
+  id: string;
+  code: string;
+  status: string;
+  product: string;
+  createdAt?: string;
+  quantityMt?: number | null;
+  destination?: string;
+  buyerPrice?: number | null;
+};
+
+/** The new order being collected in this chat, kept off every Trade ID already with the desk. */
+export type EnquiryIntake = {
+  id: string;
+  openedAt: string;
+  lines: string[];
+};
+
+export type EnquiryRoute = {
+  kind: "enquiry";
+  intakeId: string;
+  opening: boolean;
+  lines: string[];
+  openedAt: string;
+};
+
+export type BuyerTradeRoute =
+  | EnquiryRoute
+  | { kind: "desk"; trade: OpenTrade }
+  | { kind: "choose"; trades: OpenTrade[] }
+  | { kind: "list"; trades: OpenTrade[] }
+  | { kind: "about"; trade: OpenTrade };
+
+const TRADE_LIST_PHRASE =
+  /\b(active trades?|open trades?|my trades?|my orders?|my rfqs?|my enquiries|my inquiries|list(?:\s+\w+){0,6}\s+(?:trades?|orders?|rfqs?|enquiries|inquiries)|what (?:trades?|orders?|rfqs?)|which (?:trades?|orders?|rfqs?)|show me my)\b/i;
+
+const TRADE_QUESTION =
+  /\?|\b(status|update|where|what(?:'s|s| is)|how (?:much|many)|when|quantity|qty|destination|port|price|indication|happening|progress|tell me about|details)\b/i;
+
+const CLOSED_TRADE = new Set(["closed", "lost", "expired", "won"]);
+
+export function liveTrades(trades: OpenTrade[]) {
+  return trades.filter((trade) => trade.code.trim() && !CLOSED_TRADE.has(trade.status.trim()));
+}
+
+export function deskTrades(trades: OpenTrade[]) {
+  return liveTrades(trades).filter((trade) => deskOwnsBuyerChat(trade.status));
+}
+
+function sameTradeCode(code: string, named: string) {
+  return normalizeRfqCode(code) === normalizeRfqCode(named);
+}
+
+function issuedSince(trades: OpenTrade[], intake: EnquiryIntake) {
+  const opened = Date.parse(intake.openedAt);
+  if (!Number.isFinite(opened)) return null;
+  return (
+    deskTrades(trades).find((trade) => {
+      const created = Date.parse(trade.createdAt || "");
+      return Number.isFinite(created) && created >= opened - 5000;
+    }) || null
+  );
+}
+
+export function asksForTradeList(text: string) {
+  return TRADE_LIST_PHRASE.test(text.trim());
+}
+
+function isBuyerCounter(text: string) {
+  return /\b(can you do|cheaper|discount|too high|too expensive|lower the|counter)\b|\$/i.test(text);
+}
+
+export function looksLikeTradeQuestion(text: string) {
+  const t = text.trim();
+  if (!t || NEW_TRADE_PHRASE.test(t) || isBuyerCounter(t)) return false;
+  return TRADE_QUESTION.test(t);
+}
+
+function productMentioned(text: string, product: string) {
+  const name = normProduct(product);
+  if (!name || name.length < 3) return false;
+  return normProduct(text).includes(name);
+}
+
+function rememberLine(lines: string[], text: string) {
+  const next = text.trim();
+  if (!next) return lines.slice(-12);
+  if (lines[lines.length - 1] === next) return lines.slice(-12);
+  return [...lines, next].slice(-12);
+}
+
+/**
+ * One WhatsApp line belongs to one trade.
+ * A new order stays on its own enquiry until that enquiry receives a Trade ID.
+ * A line that names neither trade, when several are with the desk, asks which one.
+ */
+export function routeBuyerWhatsApp(input: {
+  text: string;
+  trades: OpenTrade[];
+  intake: EnquiryIntake | null;
+  now?: number;
+  intakeId?: string;
+}): { route: BuyerTradeRoute; nextIntake: EnquiryIntake | null } {
+  const now = input.now ?? Date.now();
+  const text = input.text.trim();
+  const trades = liveTrades(input.trades);
+  const owned = deskTrades(trades);
+  let intake = input.intake && rfqIntakeIsOpen({ new_intake_at: input.intake.openedAt }, now) ? input.intake : null;
+  const issued = intake ? issuedSince(trades, intake) : null;
+  if (issued) intake = null;
+  const namedCode = extractRfqCode(text);
+  const named = namedCode ? trades.find((trade) => sameTradeCode(trade.code, namedCode)) || null : null;
+  const visible = trades.filter((trade) => trade.product.trim() || trade.status.trim() !== "collecting");
+
+  if (asksForTradeList(text)) {
+    return { route: { kind: "list", trades: visible }, nextIntake: intake };
+  }
+  if (named && (looksLikeDeskNegotiation(text) || isBuyerCounter(text)) && !looksLikeTradeQuestion(text)) {
+    return { route: { kind: "desk", trade: named }, nextIntake: null };
+  }
+  if (named && (looksLikeTradeQuestion(text) || text.length < 48)) {
+    return { route: { kind: "about", trade: named }, nextIntake: intake };
+  }
+  if (looksLikeTradeQuestion(text) && !intake) {
+    const matched = visible.filter((trade) => productMentioned(text, trade.product));
+    if (matched.length === 1) return { route: { kind: "about", trade: matched[0] }, nextIntake: null };
+    if (matched.length > 1) return { route: { kind: "list", trades: matched }, nextIntake: null };
+    if (visible.length === 1) return { route: { kind: "about", trade: visible[0] }, nextIntake: null };
+    if (visible.length > 1) return { route: { kind: "list", trades: visible }, nextIntake: null };
+  }
+  if (named && deskOwnsBuyerChat(named.status)) {
+    return { route: { kind: "desk", trade: named }, nextIntake: null };
+  }
+  if (looksLikeDeskNegotiation(text) && !looksLikeTradeQuestion(text)) {
+    if (owned.length > 1) return { route: { kind: "choose", trades: owned }, nextIntake: null };
+    if (owned.length === 1) return { route: { kind: "desk", trade: owned[0] }, nextIntake: null };
+  }
+  if (intake && !NEW_TRADE_PHRASE.test(text)) {
+    const lines = rememberLine(intake.lines, text);
+    const next = { ...intake, lines };
+    return {
+      route: { kind: "enquiry", intakeId: intake.id, opening: false, lines, openedAt: intake.openedAt },
+      nextIntake: next,
+    };
+  }
+  if (NEW_TRADE_PHRASE.test(text) || (!owned.length && !intake)) {
+    if (intake) {
+      const lines = rememberLine(intake.lines, text);
+      const next = { ...intake, lines };
+      return {
+        route: { kind: "enquiry", intakeId: intake.id, opening: false, lines, openedAt: intake.openedAt },
+        nextIntake: next,
+      };
+    }
+    const openedAt = new Date(now).toISOString();
+    const intakeId = input.intakeId || `enq-${now.toString(36)}`;
+    const next = { id: intakeId, openedAt, lines: text ? [text] : [] };
+    return {
+      route: { kind: "enquiry", intakeId, opening: true, lines: next.lines, openedAt },
+      nextIntake: next,
+    };
+  }
+  if (owned.length > 1) return { route: { kind: "choose", trades: owned }, nextIntake: null };
+  if (owned.length === 1) return { route: { kind: "desk", trade: owned[0] }, nextIntake: null };
+  const openedAt = new Date(now).toISOString();
+  const intakeId = input.intakeId || `enq-${now.toString(36)}`;
+  const next = { id: intakeId, openedAt, lines: text ? [text] : [] };
+  return {
+    route: { kind: "enquiry", intakeId, opening: true, lines: next.lines, openedAt },
+    nextIntake: next,
+  };
+}
+
+export function enquiryAgentBody(input: { text: string; opening: boolean; lines: string[] }) {
+  const said = input.text.trim();
+  if (input.opening) {
+    const named = FERTILISER_SKU.test(said);
+    return [
+      said,
+      "",
+      named
+        ? "NEW TRADE. This is a separate enquiry. Ignore every earlier Trade ID, product, price, and indication. They already named the fertiliser in this message. Ask the quantity in MT next."
+        : "NEW TRADE. This is a separate enquiry. Ignore every earlier Trade ID, product, price, and indication. Ask which fertiliser this new order is for.",
+    ].join("\n");
+  }
+  const prior = input.lines.map((line) => line.trim()).filter((line) => line && line !== said).slice(-8);
+  const soFar = prior.length ? ` Answers already given on this enquiry: ${prior.join(" | ")}.` : "";
+  return `${said}\n\nTHIS ENQUIRY ONLY. Continue this new order. Do not mention any other Trade ID. Do not start over.${soFar}`;
+}
+
+export function chooseTradeReply(trades: OpenTrade[]) {
+  const lines = trades.map((trade) => {
+    const id = displayRfqCode(trade.code);
+    return trade.product.trim() ? `${id} (${trade.product.trim()})` : id;
+  });
+  return `You have more than one trade open: ${lines.join(", ")}. Reply with the Trade ID this message is about.`;
+}
+
+function formatMt(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "";
+  const rounded = Math.round(value * 1000) / 1000;
+  return `${rounded.toLocaleString("en-GB")} MT`;
+}
+
+function buyerMayHearPrice(status: string) {
+  return ["indication_sent", "negotiating", "firm_interest", "firm_offer_sent", "pi_sent"].includes(status.trim());
+}
+
+export function tradeStatusSentence(status: string) {
+  const s = status.trim();
+  if (s === "pi_sent") return "The proforma invoice is with you.";
+  if (s === "firm_offer_sent" || s === "firm_interest") return "The firm offer is in your email.";
+  if (s === "indication_sent" || s === "negotiating") return "The indication is with you.";
+  if (s === "collecting") return "We are still collecting the details.";
+  return "It is with the desk. We'll come back with an indication.";
+}
+
+export function tradeAboutReply(trade: OpenTrade) {
+  const id = displayRfqCode(trade.code);
+  const detail = [trade.product.trim(), formatMt(trade.quantityMt), trade.destination?.trim() ? `to ${trade.destination.trim()}` : ""]
+    .filter(Boolean)
+    .join(", ")
+    .replace(/, to /g, " to ");
+  const head = detail ? `${id} is ${detail}.` : `${id}.`;
+  const price =
+    trade.buyerPrice != null && trade.buyerPrice > 0 && buyerMayHearPrice(trade.status)
+      ? ` Indication: USD ${trade.buyerPrice.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / MT.`
+      : "";
+  return `${head} ${tradeStatusSentence(trade.status)}${price}`;
+}
+
+export function tradeListReply(trades: OpenTrade[]) {
+  if (!trades.length) return "You have no active trades. Which fertiliser would you like to order?";
+  const lines = trades.map((trade) => {
+    const id = displayRfqCode(trade.code);
+    const detail = [trade.product.trim(), formatMt(trade.quantityMt), trade.destination?.trim()].filter(Boolean).join(", ");
+    return detail ? `${id} — ${detail}. ${tradeStatusSentence(trade.status)}` : `${id}. ${tradeStatusSentence(trade.status)}`;
+  });
+  const noun = trades.length === 1 ? "trade" : "trades";
+  return [`You have ${trades.length} active ${noun}:`, ...lines, "Reply with a Trade ID to ask about one of them."].join("\n");
+}
+
+export function parseEnquiryIntake(value: unknown, now = Date.now()): EnquiryIntake | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const id = String(row.id || "").trim();
+  const openedAt = String(row.openedAt || "").trim();
+  if (!id || !rfqIntakeIsOpen({ new_intake_at: openedAt }, now)) return null;
+  const lines = Array.isArray(row.lines) ? row.lines.map((line) => String(line || "").trim()).filter(Boolean).slice(-12) : [];
+  return { id, openedAt, lines };
 }
 
 /** The desk owns WhatsApp from the moment a Trade ID exists until the firm-offer agent is handed the thread. */
