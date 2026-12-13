@@ -156,6 +156,17 @@ describe("routeBuyerWhatsApp", () => {
     if (fresh.route.kind === "enquiry") assert.equal(fresh.route.opening, true);
     const again = routeBuyerWhatsApp({ text: "No, I want to start a new one", trades: [potash, urea], intake: null });
     assert.equal(again.route.kind, "enquiry");
+    const order = routeBuyerWhatsApp({ text: "I would like to make an order", trades: [potash, urea], intake: null });
+    assert.equal(order.route.kind, "enquiry");
+    const buy = routeBuyerWhatsApp({ text: "I want to buy fertiliser", trades: [potash, urea], intake: null });
+    assert.equal(buy.route.kind, "enquiry");
+    assert.equal(routeBuyerWhatsApp({ text: "Buy fertiliser", trades: [potash, urea], intake: null }).route.kind, "enquiry");
+    assert.equal(routeBuyerWhatsApp({ text: "I need to order fertiliser", trades: [potash, urea], intake: null }).route.kind, "enquiry");
+    if (buy.route.kind === "enquiry") {
+      assert.doesNotMatch(enquiryAgentBody({ text: "I want to buy fertiliser", opening: true, lines: buy.route.lines }), /already named/);
+    }
+    const stuck = routeBuyerWhatsApp({ text: "Why are you repeating the questions", trades: [potash, urea], intake: null });
+    assert.equal(stuck.route.kind, "talk");
     const vague = routeBuyerWhatsApp({ text: "can you do 390", trades: [potash, urea], intake: null });
     assert.equal(vague.route.kind, "choose");
     if (vague.route.kind === "choose") {

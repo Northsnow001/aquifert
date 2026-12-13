@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isIndicationAsk } from "@/lib/desk-hitl/logic";
-import { bindInboundToTrade, chooseTradeReply, deskOwnsBuyerChat, enquiryAgentBody, isRfqRecapMessage, lastAgentText, tradeAboutReply, tradeListReply } from "@/lib/whatsapp/rfq-collect-logic";
+import { bindInboundToTrade, chooseTradeReply, conversationAgentBody, deskOwnsBuyerChat, enquiryAgentBody, isRfqRecapMessage, lastAgentText, tradeAboutReply, tradeListReply } from "@/lib/whatsapp/rfq-collect-logic";
 import { syncBuyerEnquiry } from "@/lib/whatsapp/rfq-intake";
 import { buyerHasLiveDeskThread, markWhatsAppSent, recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { isNewBuyerConversation } from "@/lib/trade/admin-alert-logic";
@@ -89,6 +89,17 @@ async function continueKnown(input: {
     const reply = intake.kind === "about" ? tradeAboutReply(intake.trade) : tradeListReply(intake.trades);
     await outbound(input.phone, buyer.id, reply, { event: "desk", requestId: intake.kind === "about" ? intake.trade.code : "" }, input.deliver);
     return { reply, buyerId: buyer.id, desk: true };
+  }
+  if (intake.kind === "talk") {
+    const turn = await runKnownBuyerTurn({
+      buyer,
+      text: input.text,
+      messages,
+      phase: "rfq",
+      agentNote: conversationAgentBody(input.text),
+    });
+    await outbound(input.phone, buyer.id, turn.reply, { agent: turn.agent, route: turn.route, memoryKey: "conversation" }, input.deliver);
+    return { reply: turn.reply, buyerId: buyer.id };
   }
   if (intake.kind === "chat") {
     await outbound(input.phone, buyer.id, intake.reply, { event: "desk" }, input.deliver);

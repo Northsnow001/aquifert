@@ -4,7 +4,7 @@ import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { getLatestBuyerRfq, getTradeBuyerByWhatsApp } from "@/lib/trade/store";
-import { chooseTradeReply, deskHoldingReply, deskOwnsBuyerChat, enquiryAgentBody, tradeAboutReply, tradeListReply } from "@/lib/whatsapp/rfq-collect-logic";
+import { chooseTradeReply, conversationAgentBody, deskHoldingReply, deskOwnsBuyerChat, enquiryAgentBody, tradeAboutReply, tradeListReply } from "@/lib/whatsapp/rfq-collect-logic";
 import { syncBuyerEnquiry } from "@/lib/whatsapp/rfq-intake";
 
 export const runtime = "nodejs";
@@ -57,6 +57,19 @@ export async function POST(req: NextRequest) {
       requestId: synced.kind === "about" ? synced.trade.code : "",
       reply: synced.kind === "about" ? tradeAboutReply(synced.trade) : tradeListReply(synced.trades),
       ...echo,
+    });
+  }
+  if (synced.kind === "talk") {
+    return NextResponse.json({
+      ok: true,
+      event: "chat",
+      phase: "rfq",
+      freshTrade: false,
+      memoryKey: "conversation",
+      requestId: "",
+      reply: "",
+      ...echo,
+      body: conversationAgentBody(text),
     });
   }
   if (synced.kind === "chat") {

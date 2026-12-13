@@ -3,6 +3,10 @@ import { displayRfqCode, extractRfqCode, normalizeRfqCode } from "@/lib/trade/rf
 const NEW_TRADE_PHRASE =
   /\b(?:new\s+(?:order|rfq|request|enquiry|inquiry|supply|trade)|another\s+(?:order|rfq|product|supply|trade|one)|different\s+product|start\s+(?:over|again|a\s+new)|fresh\s+(?:rfq|enquiry|trade|one)|a\s+new\s+one)\b/i;
 
+/** Natural ways of asking to buy, not only the words "new order". */
+const WANTS_TO_ORDER =
+  /\b(?:make|place|put|raise)\s+(?:an?\s+)?(?:new\s+)?(?:order|rfq|enquiry|inquiry|request)\b|\b(?:want|need|like|looking|wish)\s+to\s+(?:buy|order|purchase|place)\b|\b(?:buy|order|purchase)\s+(?:some\s+)?(?:fertilisers?|fertilizers?)\b|\b(?:need|want)\s+(?:to\s+)?(?:order|buy)\b|\blooking\s+for\s+(?:a\s+)?(?:fertilisers?|fertilizers?|product)\b/i;
+
 const COURTESY_RE =
   /^(hi+|hello|hey|yo|gm|good\s+(morning|afternoon|evening)|start|thanks|thank you|thx|ok|okay|okey|noted|cheers|great|perfect|cool|alright|all good)(([\s!,.]+(thanks|thank you|thx))*)?([\s!.]*)$/i;
 
@@ -133,10 +137,11 @@ export type BuyerTradeRoute =
   | { kind: "choose"; trades: OpenTrade[] }
   | { kind: "list"; trades: OpenTrade[] }
   | { kind: "about"; trade: OpenTrade }
-  | { kind: "chat"; reply: string };
+  | { kind: "chat"; reply: string }
+  | { kind: "talk" };
 
 const TRADE_LIST_PHRASE =
-  /\b(active trades?|open trades?|my trades?|my orders?|my rfqs?|my enquiries|my inquiries|list(?:\s+\w+){0,6}\s+(?:trades?|orders?|rfqs?|enquiries|inquiries)|what (?:trades?|orders?|rfqs?)|which (?:trades?|orders?|rfqs?)|show me my)\b/i;
+  /\b(active trades?|open trades?|existing trades?|my trades?|my orders?|my rfqs?|my enquiries|my inquiries|do i have(?:\s+\w+){0,4}\s+(?:trades?|orders?|rfqs?)|list(?:\s+\w+){0,6}\s+(?:trades?|orders?|rfqs?|enquiries|inquiries)|what (?:trades?|orders?|rfqs?)|which (?:trades?|orders?|rfqs?)|show me my)\b/i;
 
 const TRADE_QUESTION =
   /\?|\b(status|update|where|what(?:'s|s| is)|how (?:much|many)|when|quantity|qty|destination|port|price|indication|happening|progress|tell me about|details)\b/i;
@@ -262,6 +267,7 @@ export function routeBuyerWhatsApp(input: {
   }
   const startingEnquiry =
     NEW_TRADE_PHRASE.test(text) ||
+    WANTS_TO_ORDER.test(text) ||
     (!intake && !owned.length && (looksLikeFertiliserSku(text) || looksLikeProductGrade(text)));
   if (startingEnquiry) {
     if (intake) {
@@ -286,7 +292,7 @@ export function routeBuyerWhatsApp(input: {
   if (owned.length === 1 && (looksLikeDeskNegotiation(text) || looksLikeTradeQuestion(text) || looksLikeFertiliserSku(text))) {
     return { route: { kind: "desk", trade: owned[0] }, nextIntake: null };
   }
-  return { route: { kind: "chat", reply: buyerChatReply(text) }, nextIntake: intake };
+  return { route: { kind: "talk" }, nextIntake: intake };
 }
 
 /** A hello, thanks, or other line that is not a request about a trade. */
@@ -296,22 +302,39 @@ export function isBuyerSmallTalk(text: string) {
   if (asksForTradeList(t) || NEW_TRADE_PHRASE.test(t) || extractRfqCode(t)) return false;
   if (looksLikeDeskNegotiation(t) || looksLikeTradeQuestion(t) || looksLikeFertiliserSku(t) || looksLikeProductGrade(t)) return false;
   if (isCourtesyMessage(t)) return true;
-  if (/^(how are you|how'?s it going|how are things|i'?m (fine|good|well|ok)|im (fine|good)|just checking( in)?|not much|nothing much)[\s!.]*$/i.test(t)) return true;
-  return t.length <= 48 && !/\b(order|trade|rfq|price|status|quantity|port|buy|quote|urea|dap|npk|potash)\b/i.test(t);
+  return /^(how are you(?: doing(?: today)?)?|how'?s it going|how are things|i'?m (fine|good|well|ok)|im (fine|good)|just checking( in)?|not much|nothing much)[\s!.]*$/i.test(t);
 }
 
 export function buyerChatReply(text: string) {
   const t = text.trim();
   if (/\bhow are you\b|\bhow'?s it going\b|\bhow are things\b/i.test(t)) return "I'm well, thanks. What can I help you with?";
-  if (/^(thanks|thank you|thx|cheers)\b/i.test(t)) return "You're welcome. What would you like to do?";
+  if (/^(thanks|thank you|thx|cheers)\b/i.test(t)) return "You're welcome. How can I help?";
   if (FRESH_GREETING.test(t) || /^(hi+|hello|hey|good\s+(morning|afternoon|evening))\b/i.test(t)) return "Hi. How can I help?";
   return "I'm here. What would you like to do?";
+}
+
+function namesSpecificProduct(text: string) {
+  const specific = text.replace(/\bfertilisers?\b|\bfertilizers?\b/gi, " ").replace(/\s+/g, " ").trim();
+  if (!specific) return false;
+  return looksLikeFertiliserSku(specific) || looksLikeProductGrade(specific);
+}
+
+/** A line the buyer agent should answer in its own words, not with a fixed menu. */
+export function conversationAgentBody(text: string) {
+  return [
+    text.trim(),
+    "",
+    "CONVERSATION. Reply like a person on WhatsApp. Do not use a fixed line such as \"What would you like to do?\" and do not repeat a question they have already answered.",
+    "If they want to buy, order, or get fertiliser, ask which fertiliser, once.",
+    "If they say you are repeating yourself, apologise in one short line and ask only for the next missing detail. If you still have no fertiliser, ask which one.",
+    "Do not mention another Trade ID unless they asked about one.",
+  ].join("\n");
 }
 
 export function enquiryAgentBody(input: { text: string; opening: boolean; lines: string[] }) {
   const said = input.text.trim();
   if (input.opening) {
-    const named = FERTILISER_SKU.test(said);
+    const named = namesSpecificProduct(said);
     return [
       said,
       "",
