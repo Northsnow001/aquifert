@@ -137,6 +137,58 @@ describe("routeBuyerWhatsApp", () => {
     assert.equal(price.nextIntake, null);
   });
 
+  it("holds a collected order when they ask for another one", () => {
+    const now = Date.parse("2026-12-14T00:00:00.000Z");
+    const draft = {
+      id: "enq-npk",
+      openedAt: new Date(now - 60_000).toISOString(),
+      lines: ["I need a new order", "Npk", "600mt", "High quality"],
+    };
+    const hello = routeBuyerWhatsApp({ text: "hi", trades: [potash], intake: draft, now });
+    assert.equal(hello.route.kind, "enquiry");
+    if (hello.route.kind === "enquiry") assert.equal(hello.route.intakeId, "enq-npk");
+
+    const fresh = routeBuyerWhatsApp({ text: "i want a new order", trades: [potash], intake: draft, now: now + 60_000 });
+    assert.equal(fresh.route.kind, "enquiry");
+    if (fresh.route.kind !== "enquiry") return;
+    assert.equal(fresh.route.opening, true);
+    assert.notEqual(fresh.route.intakeId, "enq-npk");
+    assert.equal(fresh.route.savedNote, "600 MT of NPK");
+    assert.equal(fresh.nextParked?.[0]?.id, "enq-npk");
+    const body = enquiryAgentBody({
+      text: "i want a new order",
+      opening: true,
+      lines: fresh.route.lines,
+      savedNote: fresh.route.savedNote,
+    });
+    assert.match(body, /SAVED DRAFT: 600 MT of NPK/);
+    assert.match(body, /pick it up later/);
+    assert.doesNotMatch(body, /THIS ENQUIRY ONLY/);
+    assert.match(body, /which fertiliser/i);
+
+    const next = routeBuyerWhatsApp({
+      text: "Potash",
+      trades: [potash],
+      intake: fresh.nextIntake,
+      parked: fresh.nextParked,
+      now: now + 120_000,
+    });
+    if (next.route.kind === "enquiry") assert.equal(next.route.intakeId, fresh.route.intakeId);
+
+    const back = routeBuyerWhatsApp({
+      text: "continue the NPK order",
+      trades: [potash],
+      intake: next.nextIntake,
+      parked: fresh.nextParked,
+      now: now + 180_000,
+    });
+    assert.equal(back.route.kind, "enquiry");
+    if (back.route.kind === "enquiry") {
+      assert.equal(back.route.intakeId, "enq-npk");
+      assert.equal(back.route.resumed, true);
+    }
+  });
+
   it("greets without pinning the hello to a trade", () => {
     const urea = {
       id: "124",

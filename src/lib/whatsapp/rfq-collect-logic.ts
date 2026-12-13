@@ -129,7 +129,13 @@ export type EnquiryRoute = {
   opening: boolean;
   lines: string[];
   openedAt: string;
+  /** Product and quantity of the draft just set aside, when this turn starts another order. */
+  savedNote?: string;
+  /** They asked to pick up an enquiry that was set aside. */
+  resumed?: boolean;
 };
+
+export type ParkedEnquiry = EnquiryIntake & { parkedAt: string };
 
 export type BuyerTradeRoute =
   | EnquiryRoute
@@ -208,6 +214,70 @@ function rememberLine(lines: string[], text: string) {
   return [...lines, next].slice(-12);
 }
 
+const PARKED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+const DRAFT_PRODUCT =
+  /\b(urea|dap|mop|map|npk|sop|kcl|tsp|ssp|uan|ammonium|nitrate|phosphate|sulphate|sulfate|potash|compound)\b/i;
+
+function labelDraftProduct(word: string) {
+  if (/^(dap|mop|map|npk|sop|kcl|tsp|ssp)$/i.test(word)) return word.toUpperCase();
+  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+}
+
+/** Product and quantity already given on an unfinished enquiry, such as "600 MT of NPK". */
+export function enquirySummary(lines: string[]) {
+  let product = "";
+  let qty = "";
+  for (const line of lines) {
+    const amount = line.match(/(\d+(?:[.,]\d+)?)\s*mt\b/i);
+    if (amount) qty = `${amount[1].replace(/,/g, "")} MT`;
+    const sku = line.replace(/\bfertilisers?\b|\bfertilizers?\b/gi, " ").match(DRAFT_PRODUCT);
+    if (sku) product = labelDraftProduct(sku[1]);
+  }
+  if (product && qty) return `${qty} of ${product}`;
+  if (product) return product;
+  if (qty) return qty;
+  return "";
+}
+
+function parkDraft(intake: EnquiryIntake, now: number): ParkedEnquiry {
+  return { id: intake.id, openedAt: intake.openedAt, lines: intake.lines, parkedAt: new Date(now).toISOString() };
+}
+
+export function parseParkedEnquiries(value: unknown, now = Date.now()): ParkedEnquiry[] {
+  if (!Array.isArray(value)) return [];
+  const drafts: ParkedEnquiry[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const id = String(row.id || "").trim();
+    const openedAt = String(row.openedAt || "").trim();
+    const parkedAt = String(row.parkedAt || openedAt).trim();
+    const parkedMs = Date.parse(parkedAt);
+    if (!id || !openedAt || !Number.isFinite(parkedMs) || now - parkedMs < 0 || now - parkedMs >= PARKED_WINDOW_MS) continue;
+    const lines = Array.isArray(row.lines) ? row.lines.map((line) => String(line || "").trim()).filter(Boolean).slice(-12) : [];
+    if (!enquirySummary(lines).includes(" of ")) continue;
+    drafts.push({ id, openedAt, lines, parkedAt });
+  }
+  return drafts.slice(-3);
+}
+
+function openParked(value: ParkedEnquiry[] | undefined, now: number) {
+  return parseParkedEnquiries(value, now);
+}
+
+function intakeToResume(text: string, parked: ParkedEnquiry[], intake: EnquiryIntake | null) {
+  if (!parked.length || NEW_TRADE_PHRASE.test(text) || WANTS_TO_ORDER.test(text)) return null;
+  const named = parked.filter((draft) => {
+    const product = enquirySummary(draft.lines).replace(/^\d+(?:[.,]\d+)?\s*MT of\s+/i, "");
+    return productMentioned(text, product);
+  });
+  if (named.length === 1) return named[0];
+  const asksBack = /\b(saved|unfinished|paused|held|previous draft|pick it up|continue that|go back)\b/i.test(text);
+  if (parked.length === 1 && (asksBack || (!intake && /\b(continue|resume|pick up|carry on)\b/i.test(text)))) return parked[0];
+  return null;
+}
+
 /**
  * One WhatsApp line belongs to one trade.
  * A new order stays on its own enquiry until that enquiry receives a Trade ID.
@@ -217,14 +287,16 @@ export function routeBuyerWhatsApp(input: {
   text: string;
   trades: OpenTrade[];
   intake: EnquiryIntake | null;
+  parked?: ParkedEnquiry[];
   now?: number;
   intakeId?: string;
-}): { route: BuyerTradeRoute; nextIntake: EnquiryIntake | null } {
+}): { route: BuyerTradeRoute; nextIntake: EnquiryIntake | null; nextParked?: ParkedEnquiry[] } {
   const now = input.now ?? Date.now();
   const text = input.text.trim();
   const trades = liveTrades(input.trades);
   const owned = deskTrades(trades);
   let intake = input.intake && rfqIntakeIsOpen({ new_intake_at: input.intake.openedAt }, now) ? input.intake : null;
+  const parked = openParked(input.parked, now);
   const issued = intake ? issuedSince(trades, intake) : null;
   if (issued) intake = null;
   const namedCode = extractRfqCode(text);
@@ -256,6 +328,30 @@ export function routeBuyerWhatsApp(input: {
   }
   if (isBuyerSmallTalk(text) && !intake) {
     return { route: { kind: "chat", reply: buyerChatReply(text) }, nextIntake: null };
+  }
+  const resume = intakeToResume(text, parked, intake);
+  if (resume) {
+    const lines = rememberLine(resume.lines, text);
+    const openedAt = new Date(now).toISOString();
+    const beside = intake && intake.id !== resume.id && enquirySummary(intake.lines).includes(" of ") ? parkDraft(intake, now) : null;
+    return {
+      route: { kind: "enquiry", intakeId: resume.id, opening: false, lines, openedAt, resumed: true },
+      nextIntake: { id: resume.id, openedAt, lines },
+      nextParked: [...parked.filter((draft) => draft.id !== resume.id), ...(beside ? [beside] : [])].slice(-3),
+    };
+  }
+  if (intake && NEW_TRADE_PHRASE.test(text)) {
+    const savedNote = enquirySummary(intake.lines);
+    if (savedNote.includes(" of ")) {
+      const openedAt = new Date(now).toISOString();
+      const intakeId = input.intakeId && input.intakeId !== intake.id ? input.intakeId : `enq-${now.toString(36)}`;
+      const next = { id: intakeId, openedAt, lines: text ? [text] : [] };
+      return {
+        route: { kind: "enquiry", intakeId, opening: true, lines: next.lines, openedAt, savedNote },
+        nextIntake: next,
+        nextParked: [...parked.filter((draft) => draft.id !== intake.id), parkDraft(intake, now)].slice(-3),
+      };
+    }
   }
   if (intake && !NEW_TRADE_PHRASE.test(text)) {
     const lines = rememberLine(intake.lines, text);
@@ -331,8 +427,23 @@ export function conversationAgentBody(text: string) {
   ].join("\n");
 }
 
-export function enquiryAgentBody(input: { text: string; opening: boolean; lines: string[] }) {
+export function enquiryAgentBody(input: { text: string; opening: boolean; lines: string[]; savedNote?: string; resumed?: boolean }) {
   const said = input.text.trim();
+  const prior = input.lines.map((line) => line.trim()).filter((line) => line && line !== said).slice(-8);
+  const soFar = prior.length ? ` Answers already given on this enquiry: ${prior.join(" | ")}.` : "";
+  if (input.resumed) {
+    return `${said}\n\nTHIS ENQUIRY ONLY. They are picking this saved enquiry back up. Continue it from the answers already given. Ask only the next missing detail. Do not start a new order.${soFar}`;
+  }
+  if (input.opening && input.savedNote) {
+    return [
+      said,
+      "",
+      "NEW TRADE. This is a separate enquiry. Ignore every earlier Trade ID.",
+      `SAVED DRAFT: ${input.savedNote}. It stays on their account and they can pick it up later by asking to continue it.`,
+      "Tell them that in one short sentence, in your own words. Do not say database. Do not ask anything else about that draft.",
+      "Then ask which fertiliser this new order is for.",
+    ].join("\n");
+  }
   if (input.opening) {
     const named = namesSpecificProduct(said);
     return [
@@ -343,8 +454,6 @@ export function enquiryAgentBody(input: { text: string; opening: boolean; lines:
         : "NEW TRADE. This is a separate enquiry. Ignore every earlier Trade ID, product, price, and indication. Ask which fertiliser this new order is for.",
     ].join("\n");
   }
-  const prior = input.lines.map((line) => line.trim()).filter((line) => line && line !== said).slice(-8);
-  const soFar = prior.length ? ` Answers already given on this enquiry: ${prior.join(" | ")}.` : "";
   return `${said}\n\nTHIS ENQUIRY ONLY. Continue this new order. Do not mention any other Trade ID. Do not start over.${soFar}`;
 }
 

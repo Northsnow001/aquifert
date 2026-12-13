@@ -118,7 +118,13 @@ async function continueKnown(input: {
       phase: "rfq",
       freshEnquiry: true,
       enquirySince: intake.openedAt,
-      agentNote: enquiryAgentBody({ text: input.text, opening: intake.opening, lines: intake.lines }),
+      agentNote: enquiryAgentBody({
+        text: input.text,
+        opening: intake.opening,
+        lines: intake.lines,
+        savedNote: intake.savedNote,
+        resumed: intake.resumed,
+      }),
     });
     await outbound(input.phone, buyer.id, turn.reply, { agent: turn.agent, rfqCode: turn.rfqCode, route: turn.route, freshTrade: intake.opening, memoryKey: intake.intakeId }, input.deliver);
     if (turn.fanout && turn.rfqId) {

@@ -44,7 +44,13 @@ export async function POST(req: NextRequest) {
       requestId: "",
       reply: "",
       ...echo,
-      body: enquiryAgentBody({ text, opening: synced.opening, lines: synced.lines }),
+      body: enquiryAgentBody({
+        text,
+        opening: synced.opening,
+        lines: synced.lines,
+        savedNote: synced.savedNote,
+        resumed: synced.resumed,
+      }),
     });
   }
   if (synced.kind === "list" || synced.kind === "about") {

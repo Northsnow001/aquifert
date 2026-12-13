@@ -1,9 +1,10 @@
 import "server-only";
 
 import { getTradeBuyerByWhatsApp, listBuyerOpenRfqs, readBuyerExtras, writeBuyerExtras } from "@/lib/trade/store";
-import { parseEnquiryIntake, routeBuyerWhatsApp, type BuyerTradeRoute } from "@/lib/whatsapp/rfq-collect-logic";
+import { parseEnquiryIntake, parseParkedEnquiries, routeBuyerWhatsApp, type BuyerTradeRoute } from "@/lib/whatsapp/rfq-collect-logic";
 
 const INTAKE_KEY = "whatsapp_intake";
+const PARKED_KEY = "whatsapp_parked";
 
 export type SyncedBuyerTrade =
   | { kind: "none" }
@@ -18,10 +19,15 @@ export async function syncBuyerEnquiry(phone: string, text: string): Promise<Syn
     readBuyerExtras(buyer.id).catch(() => ({}) as Record<string, unknown>),
   ]);
   const intake = parseEnquiryIntake(extras[INTAKE_KEY]);
-  const decided = routeBuyerWhatsApp({ text, trades, intake });
+  const parked = parseParkedEnquiries(extras[PARKED_KEY]);
+  const decided = routeBuyerWhatsApp({ text, trades, intake, parked });
   const nextExtras = { ...extras };
   if (decided.nextIntake) nextExtras[INTAKE_KEY] = decided.nextIntake;
   else delete nextExtras[INTAKE_KEY];
+  if (decided.nextParked) {
+    if (decided.nextParked.length) nextExtras[PARKED_KEY] = decided.nextParked;
+    else delete nextExtras[PARKED_KEY];
+  }
   await writeBuyerExtras(buyer.id, nextExtras).catch(() => null);
   return { ...decided.route, buyerId: buyer.id };
 }
