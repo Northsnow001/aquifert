@@ -124,6 +124,7 @@ async function continueKnown(input: {
         lines: intake.lines,
         savedNote: intake.savedNote,
         resumed: intake.resumed,
+        tradeBrief: intake.tradeBrief,
       }),
     });
     await outbound(input.phone, buyer.id, turn.reply, { agent: turn.agent, rfqCode: turn.rfqCode, route: turn.route, freshTrade: intake.opening, memoryKey: intake.intakeId }, input.deliver);

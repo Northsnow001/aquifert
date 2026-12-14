@@ -267,6 +267,31 @@ describe("routeBuyerWhatsApp", () => {
     if (priced.route.kind === "about") assert.match(tradeAboutReply(priced.route.trade), /USD 450\.00/);
     const none = routeBuyerWhatsApp({ text: "my active trades", trades: [], intake: null });
     assert.equal(none.route.kind, "list");
+    const many = Array.from({ length: 8 }, (_, index) => ({
+      id: String(index),
+      code: `rfq#${200 + index}`,
+      status: "awaiting_desk",
+      product: `Grade ${index}`,
+      createdAt: new Date(Date.parse("2026-12-01T00:00:00.000Z") + index * 86_400_000).toISOString(),
+    }));
+    const book = tradeListReply(many);
+    assert.match(book, /8 active trades/);
+    assert.doesNotMatch(book, /RFQ#200/);
+    assert.ok(book.length < 1400);
+    const draft = {
+      id: "enq-open",
+      openedAt: new Date().toISOString(),
+      lines: ["I need a new order"],
+    };
+    const during = routeBuyerWhatsApp({ text: "Do you know if I have existing trades", trades: [potashFull, urea], intake: draft });
+    assert.equal(during.route.kind, "enquiry");
+    if (during.route.kind === "enquiry") {
+      assert.match(during.route.tradeBrief || "", /active trades/);
+      assert.match(
+        enquiryAgentBody({ text: "Do you know if I have existing trades", opening: false, lines: during.route.lines, tradeBrief: during.route.tradeBrief }),
+        /BUYER TRADES/,
+      );
+    }
     if (none.route.kind === "list") assert.match(tradeListReply(none.route.trades), /no active trades/);
   });
 });

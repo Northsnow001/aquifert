@@ -133,6 +133,8 @@ export type EnquiryRoute = {
   savedNote?: string;
   /** They asked to pick up an enquiry that was set aside. */
   resumed?: boolean;
+  /** Short desk record to answer "do I have trades?" without leaving this order. */
+  tradeBrief?: string;
 };
 
 export type ParkedEnquiry = EnquiryIntake & { parkedAt: string };
@@ -147,7 +149,7 @@ export type BuyerTradeRoute =
   | { kind: "talk" };
 
 const TRADE_LIST_PHRASE =
-  /\b(active trades?|open trades?|existing trades?|my trades?|my orders?|my rfqs?|my enquiries|my inquiries|do i have(?:\s+\w+){0,4}\s+(?:trades?|orders?|rfqs?)|list(?:\s+\w+){0,6}\s+(?:trades?|orders?|rfqs?|enquiries|inquiries)|what (?:trades?|orders?|rfqs?)|which (?:trades?|orders?|rfqs?)|show me my)\b/i;
+  /\b(active trades?|open trades?|existing trades?|my trades?|my orders?|my rfqs?|my enquiries|my inquiries|my deals?|anything open|have i (?:got|any)|do (?:you know if )?i have(?:\s+\w+){0,6}\s+(?:trades?|orders?|rfqs?|deals?)|list(?:\s+\w+){0,6}\s+(?:trades?|orders?|rfqs?|enquiries|inquiries)|what (?:trades?|orders?|rfqs?|deals?)|which (?:trades?|orders?|rfqs?)|show me my)\b/i;
 
 const TRADE_QUESTION =
   /\?|\b(status|update|where|what(?:'s|s| is)|how (?:much|many)|when|quantity|qty|destination|port|price|indication|happening|progress|tell me about|details)\b/i;
@@ -304,7 +306,16 @@ export function routeBuyerWhatsApp(input: {
   const visible = trades.filter((trade) => trade.product.trim() || trade.status.trim() !== "collecting");
 
   if (asksForTradeList(text)) {
-    return { route: { kind: "list", trades: byRecent(visible) }, nextIntake: intake };
+    const trades = byRecent(visible);
+    const brief = tradeListReply(trades);
+    if (intake) {
+      const lines = rememberLine(intake.lines, text);
+      return {
+        route: { kind: "enquiry", intakeId: intake.id, opening: false, lines, openedAt: intake.openedAt, tradeBrief: brief },
+        nextIntake: { ...intake, lines },
+      };
+    }
+    return { route: { kind: "list", trades }, nextIntake: null };
   }
   if (named && (looksLikeDeskNegotiation(text) || isBuyerCounter(text)) && !looksLikeTradeQuestion(text)) {
     return { route: { kind: "desk", trade: named }, nextIntake: null };
@@ -427,10 +438,29 @@ export function conversationAgentBody(text: string) {
   ].join("\n");
 }
 
-export function enquiryAgentBody(input: { text: string; opening: boolean; lines: string[]; savedNote?: string; resumed?: boolean }) {
+export function enquiryAgentBody(input: {
+  text: string;
+  opening: boolean;
+  lines: string[];
+  savedNote?: string;
+  resumed?: boolean;
+  tradeBrief?: string;
+}) {
   const said = input.text.trim();
   const prior = input.lines.map((line) => line.trim()).filter((line) => line && line !== said).slice(-8);
   const soFar = prior.length ? ` Answers already given on this enquiry: ${prior.join(" | ")}.` : "";
+  if (input.tradeBrief) {
+    return [
+      said,
+      "",
+      "THIS ENQUIRY ONLY. They asked about trades they already have.",
+      "Answer in one or two short sentences from BUYER TRADES below. Name at most three. If there are more, give the count and say they can name a Trade ID.",
+      "Then ask the next missing detail on this order. Do not start over. Never invent a trade. Never mention a supplier price.",
+      "",
+      "BUYER TRADES:",
+      input.tradeBrief,
+    ].join("\n");
+  }
   if (input.resumed) {
     return `${said}\n\nTHIS ENQUIRY ONLY. They are picking this saved enquiry back up. Continue it from the answers already given. Ask only the next missing detail. Do not start a new order.${soFar}`;
   }
@@ -454,7 +484,7 @@ export function enquiryAgentBody(input: { text: string; opening: boolean; lines:
         : "NEW TRADE. This is a separate enquiry. Ignore every earlier Trade ID, product, price, and indication. Ask which fertiliser this new order is for.",
     ].join("\n");
   }
-  return `${said}\n\nTHIS ENQUIRY ONLY. Continue this new order. Do not mention any other Trade ID. Do not start over.${soFar}`;
+  return `${said}\n\nTHIS ENQUIRY ONLY. Continue this new order. Do not mention any other Trade ID unless they asked whether they have trades. If they did, answer from BUYER TRADES or the Look up buyer trades tool, in one or two sentences, then return to the missing detail. Do not start over.${soFar}`;
 }
 
 export function chooseTradeReply(trades: OpenTrade[]) {
@@ -501,13 +531,20 @@ export function tradeAboutReply(trade: OpenTrade) {
 
 export function tradeListReply(trades: OpenTrade[]) {
   if (!trades.length) return "You have no active trades. Which fertiliser would you like to order?";
-  const lines = trades.map((trade) => {
+  const recent = byRecent(trades).slice(0, 3);
+  const lines = recent.map((trade) => {
     const id = displayRfqCode(trade.code);
     const detail = [trade.product.trim(), formatMt(trade.quantityMt), trade.destination?.trim()].filter(Boolean).join(", ");
     return detail ? `${id} — ${detail}. ${tradeStatusSentence(trade.status)}` : `${id}. ${tradeStatusSentence(trade.status)}`;
   });
   const noun = trades.length === 1 ? "trade" : "trades";
-  return [`You have ${trades.length} active ${noun}:`, ...lines, "Reply with a Trade ID to ask about one of them."].join("\n");
+  const rest = trades.length - recent.length;
+  const tail =
+    rest > 0
+      ? `${rest} more ${rest === 1 ? "is" : "are"} open. Name a Trade ID to ask about one.`
+      : "Name a Trade ID to ask about one of them.";
+  const reply = [`You have ${trades.length} active ${noun}.`, ...lines, tail].join("\n");
+  return reply.length > 1400 ? `${reply.slice(0, 1399)}…` : reply;
 }
 
 export function parseEnquiryIntake(value: unknown, now = Date.now()): EnquiryIntake | null {

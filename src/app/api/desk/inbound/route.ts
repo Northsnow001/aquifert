@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
         lines: synced.lines,
         savedNote: synced.savedNote,
         resumed: synced.resumed,
+        tradeBrief: synced.tradeBrief,
       }),
     });
   }
