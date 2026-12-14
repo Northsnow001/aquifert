@@ -100,17 +100,69 @@ export function supplierPdfHasImage(bytes: Uint8Array) {
   return /\/Subtype\s*\/Image/.test(new TextDecoder("latin1").decode(sample));
 }
 
+/** A supplier disclaimer stays off the Aquifert copy. Product facts on the same line are kept. */
+export function stripSupplierDisclaimer(text: string) {
+  return text
+    .split(/\n/)
+    .map((line) => line.replace(/\bdisclaimer\b\s*[:：.]?\s*.*$/i, "").trim())
+    .filter((line) => line && !/\bdisclaimer\b/i.test(line))
+    .join("\n")
+    .trim();
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function supplierEmailPattern() {
+  return /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+}
+
+function supplierPhonePattern() {
+  return /(?:\+\d[\d\s().-]{7,}\d)|(?:\b[TM]:\s*\+?\d[\d\s()-]{6,})/gi;
+}
+
+function supplierSitePattern() {
+  return /https?:\/\/(?!(?:[a-z0-9-]+\.)*aquifert\.com)\S+|www\.(?!aquifert\.com)\S+/gi;
+}
+
+/** Drop supplier contact lines from one certificate field. Product numbers and names stay. */
+export function cleanCertificateValue(value: string, supplierName = "") {
+  const name = supplierName.trim();
+  const kept: string[] = [];
+  for (const raw of stripSupplierDisclaimer(value).split("\n")) {
+    let line = raw.replace(supplierEmailPattern(), (email) => (/@aquifert\.com$/i.test(email) ? email : ""));
+    line = line.replace(supplierPhonePattern(), "");
+    line = line.replace(supplierSitePattern(), "");
+    if (name.length > 2) line = line.replace(new RegExp(escapeRegExp(name), "ig"), "");
+    line = line.replace(/\s{2,}/g, " ").replace(/\s+([,.:])/g, "$1").trim();
+    if (!line) continue;
+    if (/sampling personnel|sampling location/i.test(line)) continue;
+    if (/[\u3400-\u9fff]/.test(line) && !/[A-Za-z]{3,}/.test(line.replace(/[\u3400-\u9fff]/g, " "))) continue;
+    if (/^(supplier|company|manufacturer|address|tel|fax|email|e-mail|contact)\s*[:：]?$/i.test(line)) continue;
+    kept.push(line);
+  }
+  return kept.join("\n").trim();
+}
+
+export function cleanCertificateFields(fields: { label: string; value: string }[], supplierName = "") {
+  return fields.map((field) => ({ label: field.label, value: cleanCertificateValue(field.value, supplierName) }));
+}
+
 export function supplierIdentityLeft(text: string) {
   const found: string[] = [];
-  for (const email of text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) ?? []) {
+  const source = cleanCertificateValue(text);
+  for (const email of source.match(supplierEmailPattern()) ?? []) {
     const domain = email.split("@")[1] || "";
     if (!/^aquifert\.com$/i.test(domain)) found.push(email);
   }
-  if (/(?:\+\d[\d\s().-]{7,}\d)|(?:\b[TM]:\s*\+?\d[\d\s()-]{6,})/i.test(text)) found.push("a phone number");
-  if (/[\u3400-\u9fff]/.test(text)) found.push("non-English text");
-  if (/disclaimer/i.test(text)) found.push("a disclaimer");
-  if (/sampling personnel|sampling location/i.test(text)) found.push("sampling details");
-  if (/https?:\/\/(?!(?:[a-z0-9-]+\.)*aquifert\.com)/i.test(text) || /www\.(?!aquifert\.com)/i.test(text)) found.push("a website");
+  if (supplierPhonePattern().test(source)) found.push("a phone number");
+  for (const line of source.split("\n")) {
+    if (/[\u3400-\u9fff]/.test(line) && !/[A-Za-z]{3,}/.test(line.replace(/[\u3400-\u9fff]/g, " "))) found.push("non-English text");
+  }
+  if (/disclaimer/i.test(source)) found.push("a disclaimer");
+  if (/sampling personnel|sampling location/i.test(source)) found.push("sampling details");
+  if (supplierSitePattern().test(source)) found.push("a website");
   return [...new Set(found)];
 }
 
@@ -732,6 +784,11 @@ function readTdsSheet(lines: string[]) {
   for (const raw of lines) {
     const line = raw.trim();
     if (!line || /^technical data sheet$/i.test(line)) continue;
+    if (/\bdisclaimer\b/i.test(line)) {
+      current = "";
+      pending = [];
+      continue;
+    }
     if (/^specification$/i.test(line)) {
       spec = true;
       current = "";
@@ -835,7 +892,7 @@ export function parseSupplierDocument(kind: "coa" | "tds", source: string, optio
       };
 
   const labels = kind === "tds" ? TDS_TEMPLATE_FIELDS : COA_TEMPLATE_FIELDS;
-  const fields = labels.map((label) => ({ label, value: pdfSafe(values[label] || "") }));
+  const fields = labels.map((label) => ({ label, value: pdfSafe(stripSupplierDisclaimer(values[label] || "")) }));
   return { fields, removed, model: modelFromFields(kind, fields) };
 }
 

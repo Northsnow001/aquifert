@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { commodityOnTrade, modelFromFields, parseSupplierDocument, supplierIdentityLeft, templateCoverage } from "./certificate-template";
+import { cleanCertificateFields, commodityOnTrade, modelFromFields, parseSupplierDocument, stripSupplierDisclaimer, supplierIdentityLeft, templateCoverage } from "./certificate-template";
 
 const RISSO = `
 CERTIFICATE OF ANALYSIS
@@ -319,6 +319,39 @@ test("a supplier TDS keeps product facts and flags sections the upload did not c
   assert.equal(coverage.find((row) => row.label === "Origin")?.state, "missing");
   assert.equal(coverage.find((row) => row.label === "HS code")?.state, "missing");
   assert.equal(coverage.find((row) => row.label === "CAS number")?.state, "provided");
+});
+
+test("a supplier disclaimer is left off the Aquifert copy", () => {
+  const parsed = parseSupplierDocument(
+    "tds",
+    `${NITRIC}
+Storage: Keep sealed in a cool place.
+Disclaimer: The data are typical and are not a specification. Contact the mill for the original.
+`,
+  );
+  const joined = parsed.fields.map((field) => field.value).join("\n");
+  assert.doesNotMatch(joined, /disclaimer/i);
+  assert.match(parsed.fields.find((field) => field.label === "Storage")?.value ?? "", /Keep sealed/);
+  assert.equal(supplierIdentityLeft(joined).length, 0);
+  const edited = stripSupplierDisclaimer("Purity | % | >= 98\nDisclaimer: issued by the supplier, not a warranty.");
+  assert.equal(supplierIdentityLeft(edited).length, 0);
+  assert.match(edited, /Purity/);
+});
+
+test("ticking a stored TDS drops supplier contact details and keeps the product", () => {
+  const raw = ["Purity | % | >= 98", "Disclaimer: typical values. Email mill@example.cn T:0551-65616308", "Northsnow Chemicals", "Sampling location factory"].join("\n");
+  const cleaned = cleanCertificateFields(
+    [
+      { label: "Specification", value: raw },
+      { label: "Storage", value: "Keep sealed in a cool place." },
+    ],
+    "Northsnow Chemicals",
+  );
+  const joined = cleaned.map((field) => field.value).join("\n");
+  assert.match(joined, /Purity/);
+  assert.match(joined, /Keep sealed/);
+  assert.doesNotMatch(joined, /disclaimer|example\.cn|0551|Northsnow|sampling location/i);
+  assert.equal(supplierIdentityLeft(raw).length, 0);
 });
 
 test("edited TDS fields are what the Aquifert copy is built from", () => {

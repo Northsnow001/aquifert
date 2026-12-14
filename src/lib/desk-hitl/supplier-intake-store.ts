@@ -292,11 +292,12 @@ export async function reviseCertificate(input: { id: string; slot: "coa" | "tds"
   const offer = deal.offers.find((item) => answerFor(item, input.slot));
   const current = offer ? answerFor(offer, input.slot) : null;
   if (!offer || !current) return { error: "Upload the supplier file before editing the Aquifert copy." };
-  const { supplierIdentityLeft } = await import("@/lib/trade-execution/certificate-template");
-  const blocked = supplierIdentityLeft(input.fields.map((field) => field.value).join("\n"));
+  const { cleanCertificateFields, supplierIdentityLeft } = await import("@/lib/trade-execution/certificate-template");
+  const fields = cleanCertificateFields(input.fields, offer.supplierName);
+  const blocked = supplierIdentityLeft(fields.map((field) => field.value).join("\n"));
   if (blocked.length) return { error: `Supplier identity is still in the Aquifert copy (${blocked.join(", ")}). Remove it, then save.` };
   const { CERTIFICATE_PARSER } = await import("@/lib/trade-execution/certificate-template");
-  const answer = { ...current, fields: cleanFields(input.fields), review: { ...(current.review ?? { removed: [] }), saved: true, parsed: true, parser: CERTIFICATE_PARSER } };
+  const answer = { ...current, fields: cleanFields(fields), review: { ...(current.review ?? { removed: [] }), saved: true, parsed: true, parser: CERTIFICATE_PARSER } };
   const offers = patchOffer(deal, offer.id, (item) => ({
     ...item,
     qualityAnswers: { ...(item.qualityAnswers ?? {}), [input.slot]: answer },
@@ -503,16 +504,18 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
   const storageId = `cert-copy-${deal.id}-${type}`;
   const filename = `aquifert-${type}.pdf`;
   try {
-    const { CERTIFICATE_PARSER } = await import("@/lib/trade-execution/certificate-template");
+    const { CERTIFICATE_PARSER, cleanCertificateFields } = await import("@/lib/trade-execution/certificate-template");
     const current = answer.review?.parsed === true && answer.review.parser === CERTIFICATE_PARSER;
     const saved = answer.review?.saved === true;
-    if (current && !saved) {
+    const cleaned = cleanCertificateFields(answer.fields, liveOffer.supplierName);
+    const dirty = cleaned.length !== answer.fields.length || cleaned.some((field, index) => field.value !== (answer.fields[index]?.value ?? ""));
+    if (current && !saved && !dirty) {
       const stored = await readLibraryFile({ id: storageId, storedName: filename }).catch(() => null);
       if (stored?.length) return new Uint8Array(stored);
     }
     const original = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename }).catch(() => null);
     const built = await structuredCopy(slot, answer, original ? new Uint8Array(original) : null, liveOffer.supplierName, saved, latest.product || liveOffer.product || "");
-    if (!current) {
+    if (!current || dirty) {
       const offers = patchOffer(latest, liveOffer.id, (item) => ({
         ...item,
         qualityAnswers: { ...(item.qualityAnswers ?? {}), [slot]: built.answer },
@@ -529,7 +532,7 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
 
 async function structuredCopy(slot: "coa" | "tds", answer: SupplierAnswer, original: Uint8Array | null, supplierName: string, preferFields: boolean, tradeProduct = "") {
   const { buildStructuredCertificate } = await import("@/lib/trade-execution/certificate-pdf");
-  const { CERTIFICATE_PARSER, commodityOnTrade, modelFromFields, parseSupplierDocument, supplierPdfHasImage } = await import("@/lib/trade-execution/certificate-template");
+  const { CERTIFICATE_PARSER, cleanCertificateFields, commodityOnTrade, modelFromFields, parseSupplierDocument, supplierPdfHasImage } = await import("@/lib/trade-execution/certificate-template");
   let next = answer;
   const hasRows = answer.fields.some((field) => (field.label === "Results" || field.label === "Specification") && field.value.trim());
   const useFields = answer.review?.parsed === true && (answer.review.parser === CERTIFICATE_PARSER ? preferFields || answer.review.saved === true : hasRows);
@@ -554,6 +557,7 @@ async function structuredCopy(slot: "coa" | "tds", answer: SupplierAnswer, origi
         : [...next.fields, { label: "Commodity", value: commodity }],
     };
   }
+  next = { ...next, fields: cleanCertificateFields(next.fields, supplierName) };
   const bytes = await buildStructuredCertificate(modelFromFields(slot, next.fields));
   return { answer: next, bytes };
 }
