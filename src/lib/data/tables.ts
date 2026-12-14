@@ -9,7 +9,7 @@ import type { ZeroRegistration } from "@/lib/zero-types";
 export const DOCUMENT_KEYS = ["hub-content", "freight-desk", "netback-desk", "desk-settings", "aq-modules", "site-content", "nitrogen-template", "wp-import-state", "wp-import-export", "aq-analytics", "onboarding", "trade-inbox"] as const;
 /** Machine translations of hub text, one document per language. Kept out of DOCUMENT_KEYS so data status tools skip them. */
 export type TranslationDocumentKey = `ui-translations-${string}`;
-export type DocumentKey = (typeof DOCUMENT_KEYS)[number] | TranslationDocumentKey;
+export type DocumentKey = (typeof DOCUMENT_KEYS)[number] | TranslationDocumentKey | "analysis-reads";
 
 export const LIBRARY_BUCKET = "library";
 

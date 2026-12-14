@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Lock, Radio } from "lucide-react";
 import { AquibotAvatar } from "@/components/app/aquibot-avatar";
 import { btnPrimary } from "@/components/app/form";
+import { AnalysisReadBeacon } from "@/components/hub/analysis-read";
 import { Disclaimer, FeedThumb, ProductChip, StoryImage, Tag, ToneBadge } from "@/components/hub/kit";
 import { Markdown } from "@/components/hub/markdown";
 import { getHubAccess } from "@/lib/aq-modules/access";
@@ -47,6 +48,7 @@ export default async function AnalysisNotePage({ params }: Props) {
         <ArrowLeft className="h-4 w-4" /> All analysis
       </Link>
 
+      <AnalysisReadBeacon slug={note.slug} />
       <article className="aq-card aq-rise mt-3 overflow-hidden" data-analysis-page="note">
         <div className="relative aspect-[16/9] bg-s2 sm:aspect-[21/9]">
           <StoryImage product={product} pick={notePick(note.slug)} sizes="(min-width: 1024px) 900px, 100vw" priority />

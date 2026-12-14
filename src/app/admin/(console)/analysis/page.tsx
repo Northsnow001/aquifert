@@ -3,14 +3,19 @@ import { ExternalLink, PenLine } from "lucide-react";
 import { DeleteEntry } from "@/components/admin/aq-content/shared";
 import { CopyShareLink } from "@/components/admin/share-link";
 import { Card, EmptyState, PageHeader, Pill, StatusBadge, btnGhost, btnPrimary } from "@/components/admin/ui";
+import { listAnalysisReads } from "@/lib/analysis-reads/store";
+import { peopleCount, analysisReadCounts } from "@/lib/analysis-reads/stats";
 import { getAqModules } from "@/lib/aq-modules/store";
 import { formatStamp } from "@/lib/content-types";
 
 export const dynamic = "force-dynamic";
 
 export default async function AnalysisAdminPage() {
-  const notes = [...(await getAqModules()).analysis].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const [modules, reads] = await Promise.all([getAqModules(), listAnalysisReads().catch(() => [])]);
+  const notes = [...modules.analysis].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const published = notes.filter((note) => note.status === "published").length;
+  const counted = analysisReadCounts(reads);
+  const drafts = notes.length - published;
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -28,7 +33,9 @@ export default async function AnalysisAdminPage() {
       <Card>
         <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3">
           <p className="text-[12.5px] text-mid">
-            {published} published · {notes.length - published} {notes.length - published === 1 ? "draft" : "drafts"}
+            {published} published · {drafts} {drafts === 1 ? "draft" : "drafts"}
+            <span className="mx-1.5 text-dim">·</span>
+            {counted.people === 0 ? "No one has read AQ View yet" : `${peopleCount(counted.people)} ${counted.people === 1 ? "has" : "have"} read AQ View`}
           </p>
           <Link href="/hub/analysis" className="text-[12.5px] font-semibold text-blue no-underline">
             Open on the hub
@@ -51,6 +58,7 @@ export default async function AnalysisAdminPage() {
                 <tr className="border-b border-border font-mono text-[10.5px] uppercase tracking-[0.1em] text-dim">
                   <th className="px-5 py-2.5 font-medium">Title</th>
                   <th className="w-52 py-2.5 pr-4 font-medium">Products</th>
+                  <th className="w-28 py-2.5 pr-4 font-medium">Reads</th>
                   <th className="w-40 py-2.5 pr-4 font-medium">Status</th>
                   <th className="w-28 py-2.5 pr-4" />
                 </tr>
@@ -68,6 +76,11 @@ export default async function AnalysisAdminPage() {
                       <div className="flex flex-wrap gap-1">
                         {note.products.length ? note.products.map((product) => <Pill key={product} tone="blue">{product}</Pill>) : <span className="text-[12px] text-dim">—</span>}
                       </div>
+                    </td>
+                    <td className="py-3.5 pr-4">
+                      <span className="text-[13px] font-semibold text-ink" title="Each member is counted once. Desk visits are left out.">
+                        {peopleCount(counted.byNote.get(note.id) ?? 0)}
+                      </span>
                     </td>
                     <td className="py-3.5 pr-4">
                       <StatusBadge status={note.status} />

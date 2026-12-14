@@ -1,5 +1,6 @@
 import "server-only";
 
+import { forgetAnalysisReads } from "@/lib/analysis-reads/store";
 import { recordBillingAudit, sendBillingEmail } from "@/lib/billing/audit";
 import { cancelForAccountDeletion } from "@/lib/billing/stripe";
 import { isMissingTable } from "@/lib/data/db";
@@ -45,6 +46,7 @@ export async function deleteMemberAccount(userId: string, email: string) {
   });
   await recordBillingAudit({ userId, email: address, action: "account.deleted", detail: "Subscriptions cancelled, then the login was removed." });
   await Promise.all([...BY_USER.map((table) => drop(table, "user_id", userId)), ...BY_EMAIL.map((table) => drop(table, "email", address))]);
+  await forgetAnalysisReads(userId).catch((error) => console.error("[account] analysis reads", error instanceof Error ? error.message : error));
   await drop("notifications", "userId", userId);
   await drop("users", "id", userId);
   const { error } = await db.auth.admin.deleteUser(userId);
