@@ -3,29 +3,71 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { convertTradeDocumentAction, requestTradeDocumentAction, sendTradeDocumentAction, uploadTradeDocumentAction } from "@/app/admin/(console)/desk/actions";
+import { convertTradeDocumentAction, createTradeDocumentAction, requestTradeDocumentAction, sendTradeDocumentAction, setBuyerDocumentVisibleAction, uploadTradeDocumentAction } from "@/app/admin/(console)/desk/actions";
+import { buyerShareBlock, buyerShown } from "@/lib/desk-hitl/buyer-share";
+import { documentThread, threadLabel } from "@/lib/desk-hitl/doc-thread";
 import { auditRows, peopleOnTrade, tradeFiles, whenLondon, withDeskActivity, type TradeFile } from "@/components/admin/desk-shortlists/present";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 export function DocumentsTab({ deal }: { deal: DeskDeal }) {
+  const router = useRouter();
   const files = tradeFiles(deal).map((file) => withDeskActivity(deal, file));
   const [filter, setFilter] = useState<"All" | "Buyer" | "Supplier" | "Certificates">("All");
+  const [creating, setCreating] = useState(false);
+  const [title, setTitle] = useState("");
+  const [party, setParty] = useState<"buyer" | "supplier">("supplier");
+  const [pending, start] = useTransition();
   const rows = files.filter((file) => filter === "All" || file.group === filter);
   const downloadable = files.filter((file) => file.href);
+  const create = () => {
+    const name = title.trim();
+    if (name.length < 2) { toast.error("Name the document."); return; }
+    start(async () => {
+      const result = await createTradeDocumentAction({ id: deal.id, title: name, party });
+      if (!result.ok) { toast.error(result.message); return; }
+      setTitle("");
+      setCreating(false);
+      toast.success("Document added. Open it to request or send it.");
+      router.refresh();
+    });
+  };
   return (
     <section className="ds-card">
       <div className="ds-search">
         <div className="ds-tabs">{(["All", "Buyer", "Supplier", "Certificates"] as const).map((item) => <button key={item} type="button" className="ds-tab" aria-selected={filter === item} onClick={() => setFilter(item)}>{item}</button>)}</div>
-        <button type="button" className="ds-btn ds-btn-ghost" onClick={() => {
-          if (!downloadable.length) { toast.error("No files on this trade yet."); return; }
-          for (const file of downloadable) window.open(file.href!, "_blank", "noopener");
-        }}>Download all</button>
+        <div className="ds-doc-tools-end">
+          <button type="button" className="ds-btn ds-btn-ghost" onClick={() => {
+            if (!downloadable.length) { toast.error("No files on this trade yet."); return; }
+            for (const file of downloadable) window.open(file.href!, "_blank", "noopener");
+          }}>Download all</button>
+          <button type="button" className="ds-btn" onClick={() => setCreating(true)}>Create a document</button>
+        </div>
       </div>
+      {creating ? (
+        <div className="ds-mail-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setCreating(false); }}>
+          <section className="ds-mail-card" role="dialog" aria-modal="true" aria-labelledby="create-doc-title">
+            <h2 id="create-doc-title">Create a document</h2>
+            <p className="ds-mail-to">Name it, then request it from the buyer or the supplier. The email includes the upload page, and the file they send appears on this row.</p>
+            <label className="ds-field">Document name<input value={title} maxLength={80} onChange={(event) => setTitle(event.target.value)} placeholder="Phytosanitary certificate" /></label>
+            <div className="ds-doc-mail" style={{ marginTop: 14 }}>
+              <span>From</span>
+              <div className="ds-doc-pair">
+                <button type="button" className="ds-doc-chip" aria-pressed={party === "buyer"} onClick={() => setParty("buyer")}>Buyer</button>
+                <button type="button" className="ds-doc-chip" aria-pressed={party === "supplier"} onClick={() => setParty("supplier")}>Supplier</button>
+              </div>
+            </div>
+            <div className="ds-mail-actions">
+              <button type="button" className="ds-btn ds-btn-ghost" disabled={pending} onClick={() => setCreating(false)}>Cancel</button>
+              <button type="button" className="ds-btn" disabled={pending || title.trim().length < 2} onClick={create}>{pending ? "Adding…" : "Add document"}</button>
+            </div>
+          </section>
+        </div>
+      ) : null}
       <div className="ds-table-wrap">
         <table>
-          <thead><tr><th>DOCUMENT</th><th>REFERENCE</th><th>PARTY</th><th>DIRECTION</th><th>STATUS</th><th>LAST ACTIVITY</th><th /></tr></thead>
+          <thead><tr><th>DOCUMENT</th><th>REFERENCE</th><th>PARTY</th><th>DIRECTION</th><th>STATUS</th><th className="ds-show">SHOW</th><th>LAST ACTIVITY</th><th /></tr></thead>
           <tbody>
             {rows.map((file) => <FileRow key={file.id} deal={deal} file={file} />)}
           </tbody>
@@ -37,7 +79,8 @@ export function DocumentsTab({ deal }: { deal: DeskDeal }) {
 
 const BUYER_PRICE = new Set(["firm_offer", "proforma", "sales_contract", "commercial_invoice"]);
 const SUPPLIER_COST = new Set(["purchase_order", "purchase_contract", "documentary_instructions"]);
-const CONVERTIBLE = new Set(["coa", "tds", "coo", "sgs", "bl", "sales_contract", "commercial_invoice", "documentary_instructions"]);
+const CONVERTIBLE = new Set(["coa", "tds", "proforma", "purchase_order", "commercial_invoice", "packing_list", "coo", "sgs", "bl", "sales_contract", "documentary_instructions"]);
+const AQ_TEMPLATE = new Set(["coa", "tds", "proforma", "purchase_order", "commercial_invoice", "packing_list"]);
 
 function canConvert(deal: DeskDeal, file: TradeFile) {
   if (!CONVERTIBLE.has(file.id)) return false;
@@ -70,10 +113,12 @@ function letterFor(deal: DeskDeal, file: TradeFile, kind: "request" | "send") {
   };
 }
 
-function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile }) {
+function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile & { sentAt?: string | null } }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<{ kind: "request" | "send"; party: "buyer" | "supplier"; subject: string; body: string; step: "edit" | "warn" } | null>(null);
+  const thread = documentThread(deal, file.id);
   const upload = (chosen: File | undefined) => {
     if (!chosen) return;
     const body = new FormData();
@@ -119,14 +164,65 @@ function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile }) {
   };
   const who = draft ? partyOf(deal, draft.party) : null;
   return (
+    <>
     <tr>
-      <td><strong>{file.title}</strong><div style={{ fontSize: 12, color: "var(--ds-muted)" }}>{file.group}</div></td>
+      <td>
+        <button type="button" className="ds-doc-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+          <span><strong>{file.title}</strong><span>{file.group}</span></span>
+        </button>
+      </td>
       <td className="ds-mono">{file.reference}</td>
       <td>{file.party}</td>
       <td>{file.direction}</td>
       <td>{file.status}</td>
-      <td>{file.at ? whenLondon(file.at) : "—"}</td>
+      <td className="ds-show">
+        <input
+          type="checkbox"
+          checked={buyerShown(deal, file.id)}
+          disabled={pending}
+          aria-label={`Show ${file.title} to the buyer`}
+          title={buyerShareBlock(deal, file.id) || "Shown on the buyer's documents"}
+          onChange={() => {
+            const next = !buyerShown(deal, file.id);
+            const block = next ? buyerShareBlock(deal, file.id) : "";
+            if (block) { toast.error(block); return; }
+            start(async () => {
+              const result = await setBuyerDocumentVisibleAction({ id: deal.id, docId: file.id, visible: next });
+              if (!result.ok) { toast.error(result.message); return; }
+              toast.success(result.message);
+              router.refresh();
+            });
+          }}
+        />
+      </td>
       <td>
+        {file.at ? whenLondon(file.at) : "—"}
+        {file.sentAt && file.sentAt !== file.at ? <div className="ds-doc-sent">Sent {whenLondon(file.sentAt)}</div> : null}
+      </td>
+      <td>{open ? <span className="ds-doc-hint">Thread</span> : <button type="button" className="ds-doc-chip" onClick={() => setOpen(true)}>Open</button>}</td>
+    </tr>
+    {open ? (
+    <tr className="ds-doc-detail">
+      <td colSpan={8}>
+        <div className="ds-doc-panel">
+          {thread.length ? (
+            <ol className="ds-doc-thread">
+              {thread.map((line) => (
+                <li key={line.id}>
+                  <div>
+                    <strong>{threadLabel(line)}</strong>
+                    <time dateTime={line.at}>{whenLondon(line.at)}</time>
+                  </div>
+                  {line.to ? <p className="ds-doc-who">{line.kind === "reply" ? "From" : "To"} {line.to}</p> : null}
+                  {line.subject ? <p className="ds-doc-subject">{line.subject}</p> : null}
+                  {line.body ? <p className="ds-doc-body">{line.body}</p> : null}
+                </li>
+              ))}
+            </ol>
+          ) : <p className="ds-doc-empty">Nothing has been requested or sent yet. A reply from the buyer or supplier will appear here.</p>}
+          {AQ_TEMPLATE.has(file.id) && !canConvert(deal, file) ? <p className="ds-doc-empty">Request this from the supplier. When their upload is on this row, convert it to the Aquifert template.</p> : null}
+      <div>
         <div className="ds-doc-actions">
           <div className="ds-doc-tools">
             {file.href ? <a className="ds-doc-chip" href={file.href} target="_blank" rel="noreferrer">View</a> : null}
@@ -136,7 +232,7 @@ function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile }) {
               if (!result.ok) { toast.error(result.message); return; }
               toast.success(result.message);
               router.refresh();
-            })}>{pending ? "Converting…" : "Convert"}</button> : null}
+            })}>{pending ? "Converting…" : AQ_TEMPLATE.has(file.id) ? "AQ template" : "Convert"}</button> : null}
             <label className="ds-doc-chip" style={{ cursor: pending ? "wait" : "pointer" }}>
               Upload
               <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" disabled={pending} hidden onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ""; }} />
@@ -189,8 +285,12 @@ function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile }) {
             </section>
           </div>
         ) : null}
+      </div>
+        </div>
       </td>
     </tr>
+    ) : null}
+    </>
   );
 }
 

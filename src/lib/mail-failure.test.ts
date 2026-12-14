@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatSender, mailFailureMessage, resendFailureMessage } from "./mail-failure";
+import { formatSender, mailFailureMessage, normaliseSmtpSecret, resendFailureMessage } from "./mail-failure";
 
 const delivery = { fromName: "Aquifert", replyTo: "noreply@aquifert.com" };
 
@@ -15,7 +15,9 @@ test("a mail refusal keeps the provider reason and drops a timeout into a plain 
   const timeout = new Error("The operation was aborted due to timeout");
   timeout.name = "TimeoutError";
   assert.match(mailFailureMessage(timeout), /did not answer in time/);
-  assert.match(mailFailureMessage(new Error("535 password rejected for the mailbox")), /sender settings/);
+  assert.match(mailFailureMessage(new Error("Authentication failed: password rejected")), /sender settings/);
+  assert.match(mailFailureMessage(Object.assign(new Error("535 Incorrect authentication data"), { responseCode: 535 })), /rejected the mailbox login/);
+  assert.equal(normaliseSmtpSecret(' "abcd efgh ijkl" '), "abcdefghijkl");
   assert.equal(
     resendFailureMessage(JSON.stringify({ message: "Attachment content must be a base64-encoded string." })),
     "Attachment content must be a base64-encoded string.",

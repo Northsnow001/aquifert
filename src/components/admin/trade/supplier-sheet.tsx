@@ -146,7 +146,7 @@ export function SupplierSheet({
               <Field id="sup-country" title="Country">
                 <input id="sup-country" value={draft.country} onChange={(event) => set("country", event.target.value)} className={`${field} h-10 w-full`} placeholder="China" />
               </Field>
-              <Field id="sup-products" title="Products supplied">
+              <Field id="sup-products" title="Products supplied" hint="Only these products are sent when a buyer raises an RFQ.">
                 <input id="sup-products" value={draft.productsSupplied} onChange={(event) => set("productsSupplied", event.target.value)} className={`${field} h-10 w-full`} placeholder="Urea 46, DAP, AS" />
               </Field>
             </div>

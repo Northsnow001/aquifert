@@ -1,5 +1,6 @@
 import { dealDocumentRows } from "@/lib/desk-hitl/documents";
 import { firmOfferMismatches } from "@/lib/desk-hitl/gates";
+import { documentMailStatus, documentThread } from "@/lib/desk-hitl/doc-thread";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal, DeskMessage, DeskOffer, DeskReplyFile } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -286,6 +287,48 @@ export function tradeFiles(deal: DeskDeal): TradeFile[] {
       action: row.audience === "buyer" ? (READY.test(row.status) ? "Send again" : "Send") : "Email",
     };
   });
+  const bagDesign: TradeFile = {
+    id: "bag_design",
+    group: "Buyer",
+    title: "Bag design",
+    reference,
+    party: buyerLabel(deal),
+    direction: "Inbound",
+    status: "Not on file",
+    at: null,
+    href: null,
+    action: "Request",
+  };
+  const packingList: TradeFile = {
+    id: "packing_list",
+    group: "Supplier",
+    title: "Packing list",
+    reference,
+    party: offer?.supplierName || "Supplier",
+    direction: "Inbound",
+    status: "Not on file",
+    at: null,
+    href: null,
+    action: "Request",
+  };
+  const firstSupplier = files.findIndex((file) => file.group === "Supplier");
+  files.splice(firstSupplier < 0 ? files.length : firstSupplier, 0, bagDesign);
+  const lastSupplier = files.reduce((at, file, index) => (file.group === "Supplier" ? index : at), -1);
+  files.splice(lastSupplier + 1, 0, packingList);
+  for (const custom of deal.customDocuments ?? []) {
+    files.push({
+      id: custom.id,
+      group: custom.party === "buyer" ? "Buyer" : "Supplier",
+      title: custom.title,
+      reference,
+      party: custom.party === "buyer" ? buyerLabel(deal) : offer?.supplierName || "Supplier",
+      direction: "Inbound",
+      status: "Not on file",
+      at: null,
+      href: null,
+      action: "Request",
+    });
+  }
   files.push({
     id: "commercial_invoice",
     group: "Buyer",
@@ -337,16 +380,19 @@ export function fileReady(status: string) {
   return READY.test(status);
 }
 
-/** The latest upload, request, or send from the Documents tab, shown on the trade-execution list. */
-export function withDeskActivity(deal: DeskDeal, file: TradeFile): TradeFile & { noted: boolean } {
+/** The latest upload, request, send, or reply, shown on the trade-execution list. */
+export function withDeskActivity(deal: DeskDeal, file: TradeFile): TradeFile & { noted: boolean; sentAt: string | null } {
   const manual = deal.manualFiles?.find((item) => item.docId === file.id);
-  const mail = deal.docMail?.find((item) => item.docId === file.id);
-  const noted = Boolean(mail || manual);
+  const mail = documentMailStatus(documentThread(deal, file.id), file.status);
+  const request = [...(deal.docMail ?? [])].reverse().find((item) => item.docId === file.id && item.kind === "request");
+  const received = Boolean(manual && request && Date.parse(manual.uploadedAt) >= Date.parse(request.at));
+  const noted = Boolean(mail.at || manual);
   return {
     ...file,
     href: manual ? `/admin/desk/${deal.id}/manual-file/${encodeURIComponent(file.id)}` : file.href,
-    status: manual && mail?.kind === "request" && Date.parse(manual.uploadedAt) >= Date.parse(mail.at) ? `Received from ${mail.party}` : mail ? `${mail.kind === "request" ? "Requested from" : "Sent to"} ${mail.party}` : manual ? "Uploaded" : file.status,
-    at: manual && mail?.kind === "request" && Date.parse(manual.uploadedAt) >= Date.parse(mail.at) ? manual.uploadedAt : mail?.at ?? manual?.uploadedAt ?? file.at,
+    status: received ? `Received from ${request?.party}` : mail.at ? mail.status : manual ? "Uploaded" : file.status,
+    at: received ? manual?.uploadedAt ?? mail.at : mail.at ?? manual?.uploadedAt ?? file.at,
+    sentAt: mail.sentAt,
     noted,
   };
 }

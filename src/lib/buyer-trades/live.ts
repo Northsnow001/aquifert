@@ -8,6 +8,8 @@ import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { briefMessage } from "@/lib/buyer-trades/brief";
 import type { MemberDoc, MemberStage, MemberTrade } from "@/lib/buyer-trades/member";
 import type { SessionUser } from "@/lib/session-shared";
+import { buyerShown } from "@/lib/desk-hitl/buyer-share";
+import { tradeFiles } from "@/components/admin/desk-shortlists/present";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
 /** Stored ids stay `rfq#074`. The trades page shows `RFQ#074`. */
@@ -47,13 +49,15 @@ export function sentBuyerDocument(deal: DeskDeal, kind: string) {
 }
 
 function documentsFor(deal: DeskDeal): MemberDoc[] {
-  return SENT_DOCS.filter((doc) => doc.sent(deal)).map((doc) => ({
-    name: doc.name,
-    kind: doc.kind,
-    status: "Sent",
-    updated: when(doc.at(deal)) || when(deal.updatedAt),
-    href: `/hub/trade/${encodeURIComponent(deal.id)}/file/${doc.kind}`,
-  }));
+  return tradeFiles(deal)
+    .filter((file) => buyerShown(deal, file.id))
+    .map((file) => ({
+      name: file.title,
+      kind: file.id,
+      status: SENT_DOCS.some((doc) => doc.kind === file.id && doc.sent(deal)) ? "Sent" : "Shared",
+      updated: when(file.at) || when(deal.updatedAt),
+      href: `/hub/trade/${encodeURIComponent(deal.id)}/file/${encodeURIComponent(file.id)}`,
+    }));
 }
 
 function fromDeal(deal: DeskDeal): MemberTrade {

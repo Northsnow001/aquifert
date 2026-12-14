@@ -15,11 +15,22 @@ function providerLine(error: Error) {
   return raw.replace(/\s+/g, " ").trim();
 }
 
+/** Trim a mailbox secret and drop the spaces or quotes a host shows around an app password. */
+export function normaliseSmtpSecret(value: string | undefined) {
+  let text = (value ?? "").trim();
+  if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) text = text.slice(1, -1).trim();
+  if (/^(?:[A-Za-z0-9]{4} ){2,7}[A-Za-z0-9]{4}$/.test(text)) text = text.replace(/ /g, "");
+  return text;
+}
+
 /** A short reason for the desk. Passwords and keys stay out of the toast. */
 export function mailFailureMessage(error: unknown) {
   if (!(error instanceof Error)) return "The email could not be sent. Check the sender settings and try again.";
   if (error.name === "TimeoutError" || error.name === "AbortError" || /timeout|timed out|aborted|ETIMEDOUT|ESOCKET|ECONNECTION|Greeting never received/i.test(error.message)) {
     return "The mail service did not answer in time. Try again in a moment.";
+  }
+  if ((error as { responseCode?: number }).responseCode === 535 || /\b535\b/.test(error.message)) {
+    return "The mail host rejected the mailbox login. Nothing was sent. Check the mailbox address and password in the hosting settings, then try again.";
   }
   const line = providerLine(error);
   if (!line || line.length > 180 || /pass(word)?|secret|api[_-]?key|bearer\s/i.test(line)) {

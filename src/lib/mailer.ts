@@ -4,7 +4,7 @@ import nodemailer from "nodemailer";
 import { clearRecords, getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { OUTBOX } from "@/lib/data/tables";
 import type { DeliverySettings } from "@/lib/desk-settings/types";
-import { formatSender, mailFailureMessage, resendFailureMessage } from "@/lib/mail-failure";
+import { formatSender, mailFailureMessage, normaliseSmtpSecret, resendFailureMessage } from "@/lib/mail-failure";
 
 export type MailKind =
   | "order-applicant"
@@ -33,6 +33,7 @@ export type MailKind =
   | "buyer-whatsapp-invite"
   | "desk-shortlist-admin"
   | "buyer-chat-admin"
+  | "buyer-enquiry"
   | "rfq-opened-admin"
   | "rfq-fanout-admin"
   | "buyer-yes-admin"
@@ -83,22 +84,30 @@ function replyAddress(delivery: DeliverySettings, to: string) {
   return reply;
 }
 
-function smtpTransport() {
+function smtpTransport(authMethod?: "LOGIN") {
   const port = Number(process.env.SMTP_PORT) || 587;
-  const user = process.env.SMTP_USER?.trim();
+  const user = normaliseSmtpSecret(process.env.SMTP_USER);
+  const pass = normaliseSmtpSecret(process.env.SMTP_PASS);
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST?.trim(),
     port,
     secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE.trim().toLowerCase() === "true" : port === 465,
-    auth: user ? { user, pass: process.env.SMTP_PASS ?? "" } : undefined,
+    requireTLS: port === 587,
+    auth: user ? { user, pass } : undefined,
+    ...(authMethod ? { authMethod } : {}),
     connectionTimeout: 25_000,
     greetingTimeout: 20_000,
     socketTimeout: 30_000,
   });
 }
 
+function loginRejected(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  return (error as { responseCode?: number }).responseCode === 535 || /\b535\b/.test(error.message);
+}
+
 async function sendWithSmtp(message: Message, delivery: DeliverySettings, from: string) {
-  await smtpTransport().sendMail({
+  const letter = {
     from: formatSender(delivery, from),
     to: message.to,
     subject: message.subject,
@@ -116,7 +125,13 @@ async function sendWithSmtp(message: Message, delivery: DeliverySettings, from: 
           })),
         }
       : {}),
-  });
+  };
+  try {
+    await smtpTransport().sendMail(letter);
+  } catch (error) {
+    if (!loginRejected(error)) throw error;
+    await smtpTransport("LOGIN").sendMail(letter);
+  }
 }
 
 export const listOutbox = () => listRecords(OUTBOX) as Promise<OutboxEntry[]>;

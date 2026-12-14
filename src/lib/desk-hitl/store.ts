@@ -5,6 +5,7 @@ import { readLibraryFile } from "@/lib/data/files";
 import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
+import { replyOnDocument } from "@/lib/desk-hitl/doc-thread";
 import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
 import { applyBuyerTermAnswer, applyMargin, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, contractAlreadySent, editedIndicationPrice, emptyExecution, firmOfferNextAsk, fromEmailAddress, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, parseTradeForkChoice, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, tradeForkQuestion, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
@@ -20,6 +21,13 @@ import { tradeFlags } from "@/lib/trade-execution/flags";
 const now = () => new Date().toISOString();
 const idOf = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 const dealIdFor = (requestId: string) => `deal-${requestId.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(0, 80)}`;
+
+function noteDocSend(deal: DeskDeal, docId: string, party: "buyer" | "supplier", to: string, subject: string, at = now()): DeskDeal {
+  return {
+    ...deal,
+    docMail: [{ id: `mail-${at}-${docId}`, docId, at, kind: "send", party, to, subject }, ...(deal.docMail ?? [])],
+  };
+}
 
 function message(partial: Omit<DeskMessage, "id" | "at"> & { at?: string }): DeskMessage {
   return { id: idOf("msg"), at: partial.at ?? now(), ...partial };
@@ -1315,11 +1323,16 @@ export async function issueSupplierPack(input: { id: string; actor: string }): P
   const offer = selectedOffer(deal);
   if (!offer) return { error: "No selected supplier on this deal." };
 
+  const at = now();
+  const packed = ["purchase_order", "purchase_contract", "documentary_instructions"].reduce(
+    (current, docId) => noteDocSend(current, docId, "supplier", offer.supplierEmail || "", "Supplier pack", at),
+    deal,
+  );
   const next: DeskDeal = {
-    ...deal,
-    supplierPackSentAt: now(),
+    ...packed,
+    supplierPackSentAt: at,
     messages: [
-      ...deal.messages,
+      ...packed.messages,
       message({
         from: "system",
         channel: "app",
@@ -1696,18 +1709,20 @@ export async function ingestDeskPiInbound(
   const fromSupplier = Boolean(offer || (address && buyer && address !== buyer));
   const party = fromBuyer ? "buyer" : fromSupplier ? "supplier" : "buyer";
   const letter = mail.text || mail.subject;
-  const foSent = deal.firmOffer?.status === "sent" && deal.pi?.status !== "sent";
+  const reply = replyOnDocument(deal, { at: now(), party, from: mail.from, subject: mail.subject, text: letter });
+  const filed = reply ? { ...deal, docMail: [reply, ...(deal.docMail ?? [])] } : deal;
+  const foSent = filed.firmOffer?.status === "sent" && filed.pi?.status !== "sent";
   if (party === "buyer" && mail.kind === "agree" && foSent) {
-    return parkProformaForReview(deal, letter, mail.from, "email", files);
+    return parkProformaForReview(filed, letter, mail.from, "email", files);
   }
   if (party === "buyer" && mail.kind === "negotiate") {
     const saved = (await save({
-      ...applyBuyerEmail(deal, mail.from),
+      ...applyBuyerEmail(filed, mail.from),
       status: "negotiating",
       mattThread: true,
       mattNotifiedAt: now(),
       messages: [
-        ...deal.messages,
+        ...filed.messages,
         message({ from: "buyer", channel: "email", text: letter, ...(files.length ? { files } : {}) }),
         message({ from: "system", channel: "app", text: "Buyer replied on email. Matt has the thread." }),
       ],
@@ -1718,24 +1733,24 @@ export async function ingestDeskPiInbound(
   }
   if (party === "buyer" && foSent) {
     const saved = (await save({
-      ...applyBuyerEmail(deal, mail.from),
-      messages: [...deal.messages, message({ from: "buyer", channel: "email", text: letter, ...(files.length ? { files } : {}) })],
+      ...applyBuyerEmail(filed, mail.from),
+      messages: [...filed.messages, message({ from: "buyer", channel: "email", text: letter, ...(files.length ? { files } : {}) })],
     }))!;
     return saved;
   }
   const supplierText = `Supplier email from ${mail.from}: ${mail.subject}\n\n${mail.text || ""}`.trim();
   const supplierLetter = [mail.subject, mail.text].filter(Boolean).join("\n\n");
   const loggedText = party === "supplier" && offer ? supplierLetter : party === "buyer" ? letter : supplierText;
-  const already = [...deal.messages, ...(offer?.messages ?? [])].some((row) => row.text.trim() === loggedText.trim() && Date.now() - Date.parse(row.at) < 15 * 60 * 1000);
-  if (already) return { event: "ignored", dealId: deal.id, requestId: deal.requestId };
+  const already = [...filed.messages, ...(offer?.messages ?? [])].some((row) => row.text.trim() === loggedText.trim() && Date.now() - Date.parse(row.at) < 15 * 60 * 1000);
+  if (already) return { event: "ignored", dealId: filed.id, requestId: filed.requestId };
   const logged = party === "supplier" && offer
     ? {
-        ...deal,
-        offers: deal.offers.map((item) => (item.id === offer.id ? { ...item, messages: [...(item.messages ?? []), { id: idOf("sup"), at: now(), from: "supplier" as const, channel: "email" as const, text: supplierLetter, ...(files.length ? { files } : {}) }] } : item)),
+        ...filed,
+        offers: filed.offers.map((item) => (item.id === offer.id ? { ...item, messages: [...(item.messages ?? []), { id: idOf("sup"), at: now(), from: "supplier" as const, channel: "email" as const, text: supplierLetter, ...(files.length ? { files } : {}) }] } : item)),
       }
     : {
-        ...deal,
-        messages: [...deal.messages, party === "buyer"
+        ...filed,
+        messages: [...filed.messages, party === "buyer"
           ? message({ from: "buyer", channel: "email", text: letter, ...(files.length ? { files } : {}) })
           : message({ from: "system", channel: "email", text: supplierText, ...(files.length ? { files } : {}) })],
       };
@@ -1789,7 +1804,7 @@ export async function markSalesContractSent(id: string, to: string, actor: strin
   const order = salesContractDraftFromDeal(deal);
   if (!order) return { error: "No sales contract on this deal yet." };
   const at = now();
-  const next: DeskDeal = {
+  const next: DeskDeal = noteDocSend({
     ...deal,
     salesContract: {
       status: "sent",
@@ -1802,7 +1817,7 @@ export async function markSalesContractSent(id: string, to: string, actor: strin
       ...deal.messages,
       message({ from: "system", channel: "app", text: `${actor || "Desk"} emailed the sales contract to ${to}.` }),
     ],
-  };
+  }, "sales_contract", "buyer", to, "Sales contract", at);
   return (await save(next))!;
 }
 
@@ -1914,7 +1929,7 @@ export async function markFirmOfferSent(id: string, to: string, actor: string): 
   if (!deal?.firmOffer) return { error: "No firm offer on this deal yet." };
   if (deal.status === "closed") return { error: "This request is closed." };
   const at = now();
-  const next: DeskDeal = {
+  const next: DeskDeal = noteDocSend({
     ...deal,
     status: deal.status === "negotiating" ? "firm_interest" : deal.status,
     firmOffer: { ...deal.firmOffer, status: "sent", updatedAt: at, sentAt: at, sentTo: to },
@@ -1922,7 +1937,7 @@ export async function markFirmOfferSent(id: string, to: string, actor: string): 
       ...deal.messages,
       message({ from: "system", channel: "app", text: `${actor || "Desk"} sent the firm offer to ${to}. The buyer confirms within the validity period in that email.` }),
     ],
-  };
+  }, "firm_offer", "buyer", to, "Firm offer", at);
   const wa = message({
     from: "desk",
     channel: "whatsapp",
@@ -2123,14 +2138,14 @@ export async function markPiSent(id: string, to: string, actor: string): Promise
   const deal = await getRecord(DESK_DEALS, id);
   if (!deal?.pi) return { error: "No proforma on this deal yet." };
   const at = now();
-  const next: DeskDeal = {
+  const next: DeskDeal = noteDocSend({
     ...deal,
     pi: { ...deal.pi, status: "sent", updatedAt: at, sentAt: at, sentTo: to },
     messages: [
       ...deal.messages,
       message({ from: "system", channel: "app", text: `${actor || "Desk"} emailed the proforma invoice to ${to}.` }),
     ],
-  };
+  }, "proforma", "buyer", to, "Proforma invoice", at);
   const saved = (await save(next))!;
   await import("@/lib/trade/admin-alerts")
     .then(({ notifyPiSent }) =>

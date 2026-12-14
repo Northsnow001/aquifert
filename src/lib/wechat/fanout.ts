@@ -11,6 +11,7 @@ import {
   upsertRfqAsk,
 } from "@/lib/trade/store";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { supplierCoversProduct } from "@/lib/trade/product-line";
 import { sendWechatTemplate, sendWechatText } from "@/lib/wechat/send";
 
 function asText(value: unknown) {
@@ -78,6 +79,11 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
   for (const mill of suppliers) {
     const prev = prior[mill.id];
     const openid = mill.wechatOpenid?.trim() || "";
+    if (!supplierCoversProduct(mill.productsSupplied, copy.product)) {
+      await upsertRfqAsk({ rfqId, supplierId: mill.id, status: "skipped", error: copy.product ? "Not on this product" : "No product on the request" });
+      skipped += 1;
+      continue;
+    }
     if (!openid) {
       await upsertRfqAsk({ rfqId, supplierId: mill.id, status: "skipped", error: "No WeChat ID" });
       skipped += 1;

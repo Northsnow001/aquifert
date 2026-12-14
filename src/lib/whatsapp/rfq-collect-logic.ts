@@ -438,6 +438,38 @@ export function conversationAgentBody(text: string) {
   ].join("\n");
 }
 
+/** The buyer desk agent, told to write a letter instead of a WhatsApp line. */
+export function emailEnquiryNote(name: string, detail: string) {
+  return [
+    detail.trim(),
+    "",
+    "EMAIL. The reply is a professional trade email, not a chat message.",
+    `Open with "Dear ${name || "there"},". Use complete sentences and two or three short paragraphs.`,
+    "Collect the same enquiry: product, quantity in MT, packing, incoterm and port, and shipping window.",
+    "When those are filled, recap with lines that start Product:, Quantity:, Packing:, Incoterm:, Shipping: and ask them to confirm if the details are correct.",
+    "Do not use emoji. Do not mention WhatsApp. Sign off with Kind regards, then Aquifert.",
+  ].join("\n");
+}
+
+export function shapeBuyerEmail(name: string, reply: string) {
+  const body = reply.trim();
+  const greeted = /^dear\b/i.test(body) ? body : `Dear ${name || "there"},\n\n${body}`;
+  return /kind regards/i.test(greeted) ? greeted : `${greeted}\n\nKind regards,\nAquifert`;
+}
+
+const EMAIL_PRODUCT =
+  /\b(urea|dap|mop|map|npk|sop|kcl|tsp|ssp|uan|ammonium|nitrate|phosphate|sulphate|sulfate|potash)\b/i;
+
+/** A letter that asks for a product price, rather than a reply on a document already sent. */
+export function emailOpensEnquiry(text: string) {
+  const t = text.trim();
+  if (t.length < 12 || t.length > 4000) return false;
+  if (/\b(reject|rejected|decline|declined|do not accept|not accepted)\b/i.test(t)) return false;
+  if (/\b(received|receipt)\b/i.test(t) && !EMAIL_PRODUCT.test(t)) return false;
+  if (EMAIL_PRODUCT.test(t) && /\b(quote|quotation|price|enquiry|inquiry|rfq|\d[\d,]*\s*(?:mt|tons?|tonnes?))\b/i.test(t)) return true;
+  return /\b(want|need|looking)\b[\s\S]{0,48}\b(buy|order|quote|fertiliser|fertilizer)\b/i.test(t);
+}
+
 export function enquiryAgentBody(input: {
   text: string;
   opening: boolean;

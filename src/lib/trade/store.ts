@@ -161,6 +161,19 @@ export async function deleteTradeSuppliers(ids: string[]) {
   return unique.length;
 }
 
+export async function setSupplierProducts(id: string, productsSupplied: string) {
+  const db = dataClient();
+  if (!db) throw new Error(DATA_OFFLINE);
+  const { data, error } = await db
+    .from("trade_suppliers")
+    .update({ products_supplied: productsSupplied.trim() || null, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw databaseError("update supplier products", error);
+  return supplierFrom(data as Record<string, unknown>);
+}
+
 export async function updateTradeSupplier(id: string, input: TradeSupplierDraft) {
   const db = dataClient();
   if (!db) throw new Error(DATA_OFFLINE);
@@ -369,7 +382,7 @@ export async function listRecentBuyerWhatsApp(limit = 8) {
 }
 
 export async function listTradeThread(input: {
-  channel: "wechat" | "whatsapp";
+  channel: "wechat" | "whatsapp" | "email";
   supplierId?: string | null;
   buyerId?: string | null;
   address?: string | null;

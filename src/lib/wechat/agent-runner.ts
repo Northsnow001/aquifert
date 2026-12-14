@@ -10,7 +10,9 @@ import {
   linkSupplierWechatFollow,
   listWechatThread,
   saveSupplierChatState,
+  setSupplierProducts,
 } from "@/lib/trade/store";
+import { changeProductLine, lineupFromSpeech, productTokens } from "@/lib/trade/product-line";
 import type { TradeMessage, TradeSupplier, WechatChatState } from "@/lib/trade/types";
 import { MATT_GUARD } from "@/lib/wechat/agent-defs";
 import { getTradeAgent } from "@/lib/wechat/agent-store";
@@ -384,11 +386,21 @@ export async function runKnownSupplierTurn(input: { supplier: TradeSupplier; tex
         `Follow Up Count: ${state.followUpCount}`,
         `Captured So Far: ${JSON.stringify(state.captured && Object.keys(state.captured).length ? state.captured : {})}`,
         `Last RFQ Ref: ${input.supplier.lastRfqCode || ""}`,
+        `Product line: ${input.supplier.productsSupplied || ""}`,
         `Chat History:\n${historyBlock(input.messages)}`,
         `WeChat Text:\n${input.text}`,
       ].join("\n"),
     );
     data.rfq_id = asString(data.rfq_id) || rfqCode;
+    const named = (value: unknown) => (Array.isArray(value) ? value.map((item) => asString(item)).filter((item) => item.length >= 2) : []);
+    const spoken = looksLikeQuote(input.text) ? { add: [] as string[], remove: [] as string[] } : lineupFromSpeech(input.text);
+    const addProducts = named(data.lineup_add).length ? named(data.lineup_add) : spoken.add;
+    const removeProducts = named(data.lineup_remove).length ? named(data.lineup_remove) : spoken.remove;
+    if (addProducts.length || removeProducts.length) {
+      const nextLine = changeProductLine(input.supplier.productsSupplied, addProducts, removeProducts);
+      await setSupplierProducts(input.supplier.id, nextLine).catch(() => undefined);
+      input.supplier.productsSupplied = nextLine;
+    }
     const captured =
       Array.isArray(data.offers) && data.offers[0] && typeof data.offers[0] === "object"
         ? (data.offers[0] as Record<string, unknown>)
@@ -479,6 +491,15 @@ export async function runUnknownSupplierTurn(input: { openid: string; text: stri
     if (asString(data.action) === "register") {
       const email = asString(supplier.email).trim().toLowerCase();
       const company = asString(supplier.company).trim();
+      const products = asString(supplier.products).trim();
+      if (!products) {
+        return {
+          reply: "Please send the products you can supply, for example urea, DAP or MOP.\n\n请发送您可以供应的产品，例如尿素、DAP 或氯化钾。",
+          millId: null,
+          agent: "wechat-supplier-unknown" as const,
+          usedGemini: true,
+        };
+      }
       if (email.includes("@") && company) {
         const existing = await getTradeSupplierByWechatOpenid(input.openid);
         if (existing) millId = existing.id;
@@ -507,6 +528,10 @@ export async function runUnknownSupplierTurn(input: { openid: string; text: stri
               millId = null;
             }
           }
+        }
+        if (millId) {
+          const current = existing?.productsSupplied ?? (await getTradeSupplierByWechatOpenid(input.openid))?.productsSupplied ?? "";
+          await setSupplierProducts(millId, changeProductLine(current, productTokens(products), [])).catch(() => undefined);
         }
         const saved = millId ? await getTradeSupplierByWechatOpenid(input.openid) : null;
         if (saved && data.extract && typeof data.extract === "object") {

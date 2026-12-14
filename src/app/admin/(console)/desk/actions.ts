@@ -48,6 +48,7 @@ import { buyerQualityDocsEmail } from "@/lib/email/templates";
 import { fillBlankOfferLines, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
+import { buyerShareBlock } from "@/lib/desk-hitl/buyer-share";
 import { attachUploadLink, uploadMail } from "@/lib/desk-hitl/doc-upload";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { emailSupplierRequest, ensureAquifertCertificate, intakeFileId, removeProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
@@ -769,7 +770,8 @@ export async function issueSupplierPackAction(input: {
 
 const BUYER_PRICE_DOCS = new Set(["firm_offer", "proforma", "sales_contract", "commercial_invoice"]);
 const SUPPLIER_COST_DOCS = new Set(["purchase_order", "purchase_contract", "documentary_instructions"]);
-const CONVERTIBLE_DOCS = new Set(["coa", "tds", "coo", "sgs", "bl", "sales_contract", "commercial_invoice", "documentary_instructions"]);
+const CONVERTIBLE_DOCS = new Set(["coa", "tds", "proforma", "purchase_order", "commercial_invoice", "packing_list", "coo", "sgs", "bl", "sales_contract", "documentary_instructions"]);
+const AQ_TEMPLATE_DOCS = new Set(["coa", "tds", "proforma", "purchase_order", "commercial_invoice", "packing_list"]);
 
 async function partyAddress(deal: DeskDeal, party: "buyer" | "supplier"): Promise<{ email: string; name: string } | { error: string }> {
   if (party === "buyer") {
@@ -791,15 +793,13 @@ function guardParty(docId: string, party: "buyer" | "supplier") {
 }
 
 async function bytesForDocument(deal: DeskDeal, docId: string, party: "buyer" | "supplier"): Promise<{ filename: string; content: Buffer; contentType: string } | { error: string }> {
-  if (party === "buyer" && CONVERTIBLE_DOCS.has(docId)) {
-    const copy = deal.aquifertCopies?.find((item) => item.docId === docId);
-    if (copy) {
-      const bytes = await readLibraryFile({ id: copy.fileId, storedName: copy.filename });
-      if (bytes) return { filename: copy.filename, content: bytes, contentType: copy.contentType };
-    }
-    if (docId !== "coa" && docId !== "tds" && deal.manualFiles?.some((item) => item.docId === docId)) {
-      return { error: "Convert this document to an Aquifert copy before sending it to the buyer." };
-    }
+  const copy = deal.aquifertCopies?.find((item) => item.docId === docId);
+  if (copy && (party === "buyer" || AQ_TEMPLATE_DOCS.has(docId))) {
+    const bytes = await readLibraryFile({ id: copy.fileId, storedName: copy.filename });
+    if (bytes) return { filename: copy.filename, content: bytes, contentType: copy.contentType };
+  }
+  if (party === "buyer" && CONVERTIBLE_DOCS.has(docId) && docId !== "coa" && docId !== "tds" && deal.manualFiles?.some((item) => item.docId === docId)) {
+    return { error: "Convert this document to an Aquifert copy before sending it to the buyer." };
   }
   const manual = deal.manualFiles?.find((file) => file.docId === docId);
   if (manual && !(party === "buyer" && (docId === "coa" || docId === "tds"))) {
@@ -850,9 +850,48 @@ function noteMail(deal: DeskDeal, row: DeskDocMail, text: string): DeskDeal {
   return {
     ...deal,
     updatedAt: row.at,
-    docMail: [row, ...(deal.docMail ?? []).filter((item) => item.docId !== row.docId)],
+    docMail: [{ ...row, id: row.id || `mail-${row.at}-${row.docId}` }, ...(deal.docMail ?? [])],
     messages: [...deal.messages, { id: `msg-${Date.now().toString(36)}`, at: row.at, from: "system", channel: "app", text }],
   };
+}
+
+export async function setBuyerDocumentVisibleAction(input: { id: string; docId: string; visible: boolean }): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+  await requireAdmin();
+  const id = String(input.id ?? "").trim();
+  const docId = String(input.docId ?? "").trim().slice(0, 120);
+  if (!docId) return { ok: false, message: "That document was not found." };
+  const deal = await getDeskDeal(id);
+  if (!deal) return { ok: false, message: "That trade was not found." };
+  const visible = input.visible === true;
+  if (visible) {
+    const block = buyerShareBlock(deal, docId);
+    if (block) return { ok: false, message: block };
+  }
+  const at = new Date().toISOString();
+  await putRecords(DESK_DEALS, [{ ...deal, updatedAt: at, buyerVisible: { ...(deal.buyerVisible ?? {}), [docId]: visible } }]);
+  refreshDeal(id);
+  revalidatePath("/hub/trade");
+  revalidatePath("/hub/trade/documents");
+  return { ok: true, message: visible ? "The buyer can open this on their documents." : "Hidden from the buyer's documents." };
+}
+
+export async function createTradeDocumentAction(input: { id: string; title: string; party: "buyer" | "supplier" }): Promise<{ ok: true } | { ok: false; message: string }> {
+  await requireAdmin();
+  const id = String(input.id ?? "").trim();
+  const title = String(input.title ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
+  const party = input.party === "supplier" ? "supplier" : "buyer";
+  if (title.length < 2) return { ok: false, message: "Name the document." };
+  const deal = await getDeskDeal(id);
+  if (!deal) return { ok: false, message: "That trade was not found." };
+  const existing = deal.customDocuments ?? [];
+  if (existing.some((doc) => doc.title.toLowerCase() === title.toLowerCase())) return { ok: false, message: "A document with that name is already on this trade." };
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "document";
+  let docId = `custom-${slug}`;
+  if (existing.some((doc) => doc.id === docId)) docId = `custom-${slug}-${Date.now().toString(36)}`;
+  const createdAt = new Date().toISOString();
+  await putRecords(DESK_DEALS, [{ ...deal, updatedAt: createdAt, customDocuments: [...existing, { id: docId, title, party, createdAt }] }]);
+  refreshDeal(id);
+  return { ok: true };
 }
 
 export async function uploadTradeDocumentAction(formData: FormData): Promise<{ ok: true } | { ok: false; message: string }> {
@@ -885,9 +924,37 @@ const CONVERT_TITLE: Record<string, string> = {
   sgs: "SGS inspection",
   bl: "Bill of lading",
   sales_contract: "Sales contract",
+  proforma: "Proforma invoice",
+  purchase_order: "Purchase order",
   commercial_invoice: "Commercial invoice",
+  packing_list: "Packing list",
   documentary_instructions: "Documentary instructions",
 };
+
+async function uploadedPdf(deal: DeskDeal, docId: string): Promise<Uint8Array | { error: string } | null> {
+  const manual = deal.manualFiles?.find((item) => item.docId === docId);
+  if (!manual) return null;
+  if (manual.contentType !== "application/pdf" && !manual.filename.toLowerCase().endsWith(".pdf")) {
+    return { error: "Convert works on the PDF they uploaded." };
+  }
+  const raw = await readLibraryFile({ id: manual.fileId, storedName: manual.filename });
+  if (!raw) return { error: "That upload is missing. Ask them to upload it again." };
+  return new Uint8Array(raw);
+}
+
+async function certificateFromUpload(deal: DeskDeal, slot: "coa" | "tds", raw: Uint8Array, supplierName: string) {
+  const { extractPdfText, buildStructuredCertificate } = await import("@/lib/trade-execution/certificate-pdf");
+  const { cleanCertificateFields, commodityOnTrade, modelFromFields, parseSupplierDocument } = await import("@/lib/trade-execution/certificate-template");
+  const text = await extractPdfText(raw);
+  if (text.trim().length < 20) return null;
+  const parsed = parseSupplierDocument(slot, text, { supplierName });
+  const commodity = commodityOnTrade(parsed.fields.find((field) => field.label === "Commodity")?.value ?? "", deal.product || "");
+  const fields = cleanCertificateFields(
+    parsed.fields.map((field) => (field.label === "Commodity" ? { ...field, value: commodity } : field)),
+    supplierName,
+  );
+  return buildStructuredCertificate(modelFromFields(slot, fields));
+}
 
 export async function convertTradeDocumentAction(input: { id: string; docId: string }): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
   await requireAdmin();
@@ -898,20 +965,62 @@ export async function convertTradeDocumentAction(input: { id: string; docId: str
   if (!deal) return { ok: false, message: "That trade was not found." };
   const { selectedOffer } = await import("@/lib/desk-hitl/logic");
   const offer = selectedOffer(deal);
+  const collected = deal.manualFiles?.some((item) => item.docId === docId);
   let bytes: Uint8Array | null = null;
   if (docId === "coa" || docId === "tds") {
-    if (!offer) return { ok: false, message: "Choose the supplier quote first." };
-    bytes = await ensureAquifertCertificate(deal, offer, docId);
-    if (!bytes) return { ok: false, message: "Upload the supplier file before converting it." };
-  } else {
-    const manual = deal.manualFiles?.find((item) => item.docId === docId);
-    if (!manual) return { ok: false, message: "Upload the supplier PDF first." };
-    if (manual.contentType !== "application/pdf" && !manual.filename.toLowerCase().endsWith(".pdf")) return { ok: false, message: "Convert works on a PDF." };
-    const raw = await readLibraryFile({ id: manual.fileId, storedName: manual.filename });
-    if (!raw) return { ok: false, message: "That upload is missing. Upload it again." };
+    const uploaded = await uploadedPdf(deal, docId);
+    if (uploaded && "error" in uploaded) return { ok: false, message: uploaded.error };
+    if (uploaded) {
+      bytes = await certificateFromUpload(deal, docId, uploaded, offer?.supplierName || "");
+      if (!bytes) return { ok: false, message: "Could not read enough text from that PDF to build the Aquifert template." };
+    } else {
+      if (!offer) return { ok: false, message: "Choose the supplier quote first." };
+      bytes = await ensureAquifertCertificate(deal, offer, docId);
+      if (!bytes) return { ok: false, message: "Request the file from the supplier and wait for the upload, then convert it." };
+    }
+  } else if (docId === "proforma" || docId === "commercial_invoice") {
+    if (!collected) return { ok: false, message: "Request it from the supplier and wait for the upload, then convert it." };
+    const order = deal.pi?.order ?? buyerDocumentFromDeal(deal, "proforma");
+    if (!order) return { ok: false, message: "Need a buyer price on this trade before the Aquifert template." };
+    const buyerOrder = { ...order, document: "proforma" as const, supplier: { name: "", attention: "", address: "", city: "", country: "", wechat_open_id: "" } };
+    bytes = await buildFirmOrderPdf(buyerOrder, docId === "commercial_invoice" ? "COMMERCIAL INVOICE" : "PRO FORMA INVOICE");
+  } else if (docId === "purchase_order") {
+    if (!collected) return { ok: false, message: "Request it from the supplier and wait for the upload, then convert it." };
+    const order = supplierDocumentFromDeal(deal, "purchase_order");
+    if (!order) return { ok: false, message: "Choose the supplier quote first." };
+    bytes = await buildFirmOrderPdf(order, "PURCHASE ORDER");
+  } else if (docId === "packing_list") {
+    const uploaded = await uploadedPdf(deal, docId);
+    if (!uploaded) return { ok: false, message: "Request the packing list from the supplier and wait for the upload, then convert it." };
+    if ("error" in uploaded) return { ok: false, message: uploaded.error };
     const { extractPdfText } = await import("@/lib/trade-execution/certificate-pdf");
     const { buildRebrandedPdf, rebrandSupplierText } = await import("@/lib/trade-execution/document-convert");
-    const text = rebrandSupplierText(await extractPdfText(new Uint8Array(raw)), { name: offer?.supplierName, email: offer?.supplierEmail });
+    const prices = [offer?.unitPrice, deal.buyerPrice].filter((value): value is number => typeof value === "number" && value > 0);
+    let cargo = rebrandSupplierText(await extractPdfText(uploaded), { name: offer?.supplierName, email: offer?.supplierEmail });
+    for (const price of prices) {
+      const plain = price.toFixed(2);
+      const grouped = price.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      cargo = cargo.split(plain).join("").split(grouped).join("");
+    }
+    const source = deal.pi?.order ?? deal.firmOffer?.order;
+    const facts = [
+      deal.product ? `Product: ${deal.product}` : "",
+      deal.quantityMt ? `Quantity: ${deal.quantityMt} MT` : "",
+      (deal.execution?.packing || source?.packing) ? `Packing: ${deal.execution?.packing || source?.packing}` : "",
+      (deal.execution?.origin || source?.origin) ? `Origin: ${deal.execution?.origin || source?.origin}` : "",
+      (deal.execution?.destinationPort || source?.discharge_port) ? `Destination: ${deal.execution?.destinationPort || source?.discharge_port}` : "",
+      deal.execution?.shipmentWindow ? `Shipment: ${deal.execution.shipmentWindow}` : "",
+      cargo.length >= 20 ? cargo : "",
+    ].filter(Boolean).join("\n\n");
+    if (facts.length < 20) return { ok: false, message: "Could not read enough text from that PDF to build the Aquifert template." };
+    bytes = await buildRebrandedPdf({ title: "Packing list", reference: displayRfqCode(deal.requestId), text: facts });
+  } else {
+    const uploaded = await uploadedPdf(deal, docId);
+    if (!uploaded) return { ok: false, message: "Upload the supplier PDF first." };
+    if ("error" in uploaded) return { ok: false, message: uploaded.error };
+    const { extractPdfText } = await import("@/lib/trade-execution/certificate-pdf");
+    const { buildRebrandedPdf, rebrandSupplierText } = await import("@/lib/trade-execution/document-convert");
+    const text = rebrandSupplierText(await extractPdfText(uploaded), { name: offer?.supplierName, email: offer?.supplierEmail });
     if (text.length < 20) return { ok: false, message: "Could not read enough text from that PDF to build an Aquifert copy." };
     bytes = await buildRebrandedPdf({ title: CONVERT_TITLE[docId] || "Document", reference: displayRfqCode(deal.requestId), text });
   }
@@ -953,7 +1062,7 @@ export async function requestTradeDocumentAction(input: { id: string; docId: str
   if (mailed.status === "failed") return { ok: false, message: mailed.error || "The request could not be sent." };
   if (mailed.status === "held") return { ok: false, message: "Email is not connected. Nothing was sent." };
   const at = new Date().toISOString();
-  await putRecords(DESK_DEALS, [noteMail(linked.deal, { docId, at, kind: "request", party, to: who.email }, `Requested ${title} from the ${party} (${who.email}).\n${letter.subject}\n${letter.text}\n${linked.url}`)]);
+  await putRecords(DESK_DEALS, [noteMail(linked.deal, { docId, at, kind: "request", party, to: who.email, subject: letter.subject, body: letter.text }, `Requested ${title} from the ${party} (${who.email}).\n${letter.subject}\n${letter.text}\n${linked.url}`)]);
   refreshDeal(id);
   return { ok: true, message: `Requested ${title} from ${who.email}.` };
 }
@@ -980,7 +1089,7 @@ export async function sendTradeDocumentAction(input: { id: string; docId: string
   if (mailed.status === "failed") return { ok: false, message: mailed.error || "The document could not be sent." };
   if (mailed.status === "held") return { ok: false, message: "Email is not connected. Nothing was sent." };
   const at = new Date().toISOString();
-  await putRecords(DESK_DEALS, [noteMail(deal, { docId, at, kind: "send", party, to: who.email }, `Sent ${title} to the ${party} (${who.email}).\n${letter.subject}\n${letter.text}`)]);
+  await putRecords(DESK_DEALS, [noteMail(deal, { docId, at, kind: "send", party, to: who.email, subject: letter.subject, body: letter.text }, `Sent ${title} to the ${party} (${who.email}).\n${letter.subject}\n${letter.text}`)]);
   refreshDeal(id);
   return { ok: true, message: `Sent ${title} to ${who.email}.` };
 }

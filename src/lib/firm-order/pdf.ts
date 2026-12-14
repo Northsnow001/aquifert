@@ -43,7 +43,7 @@ function lineAmount(order: FirmOrderDraft) {
 }
 
 /** Commercial PDF. PO = supplier cost. Proforma / firm offer / sales contract = buyer price. Never mix. */
-export async function buildFirmOrderPdf(order: FirmOrderDraft): Promise<Uint8Array> {
+export async function buildFirmOrderPdf(order: FirmOrderDraft, heading?: string): Promise<Uint8Array> {
   if (order.document === "firm_offer") return buildLegalContractPdf(order, "sales", "FIRM OFFER");
   if (order.document === "sales_contract") return buildSalesContractPdf(order);
   if (order.document === "purchase_contract") return buildPurchaseContractPdf(order);
@@ -77,7 +77,7 @@ export async function buildFirmOrderPdf(order: FirmOrderDraft): Promise<Uint8Arr
   y = 92;
   color(INK);
   font(22, "bold");
-  doc.text(isPi ? "PRO FORMA INVOICE" : "PURCHASE ORDER", margin, y);
+  doc.text(heading || (isPi ? "PRO FORMA INVOICE" : "PURCHASE ORDER"), margin, y);
 
   y = 118;
   font(10, "bold");

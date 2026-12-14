@@ -17,6 +17,7 @@ import { getHubContent } from "@/lib/hub-content";
 import { isLang, LANG_COOKIE } from "@/lib/i18n/locales";
 import { getSessionAccess } from "@/lib/session";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { tradeFlags } from "@/lib/trade-execution/flags";
 
 export const metadata: Metadata = {
   title: "Aquifert ONE",
@@ -52,7 +53,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   ];
   return (
     <I18nProvider initial={isLang(saved) ? saved : "en"}>
-      <HubChrome user={user} admin={admin} unlocked={unlocked} theme={parseTheme(jar.get(THEME_COOKIE)?.value)} ticker={<MarketTicker items={ticker} />} access={access}>
+      <HubChrome user={user} admin={admin} unlocked={unlocked} theme={parseTheme(jar.get(THEME_COOKIE)?.value)} ticker={<MarketTicker items={ticker} />} access={access} buyerTrades={tradeFlags().buyerTrades}>
         {twoFactorReminderDue({ enabled: user.emailTwoFactor === true, remindedAt: user.twoFactorRemindedAt }) ? <TwoFactorReminder /> : null}
         {children}
       </HubChrome>

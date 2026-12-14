@@ -4,7 +4,7 @@ export type MemberStage = "quote" | "confirmed" | "completed";
 
 export type MemberDoc = {
   name: string;
-  kind: "firm_offer" | "proforma" | "sales_contract";
+  kind: string;
   status: string;
   updated: string;
   href: string;

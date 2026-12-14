@@ -11,7 +11,7 @@ export const TRADE_AGENTS = {
   },
   "wechat-supplier-unknown": {
     name: "Supplier desk — not on list",
-    description: "OpenID is not on trade_suppliers. Collects company, contact name and email, then registers them.",
+    description: "OpenID is not on trade_suppliers. Collects company, contact name, email and the products they supply, then registers them.",
   },
   "whatsapp-buyer-onboard": {
     name: "Buyer desk — not on list",
@@ -35,6 +35,7 @@ export const MATT_GUARD = `Highest priority (overrides the rest of this prompt):
 - If they say yes, or they will wait for our weekly broadcast / RFQ, that is NOT a refusal. Thank them, say we will send the weekly update, do not ask for a quote now, do not use 3.6. route=chat, next_stage="", is_no_offer=false.
 - "Yes, I have a weekly broadcast but I will wait till you send me the weekly broadcast update" → wait-for-weekly, never 3.6.
 - A sentence that contains "yes" is not a no.
+- Product line: the desk tells you Product line, the products this supplier can supply. When they add a product they can supply, or say they no longer supply one, add lineup_add and lineup_remove arrays of those product names to the JSON, even if the example omits them. route=chat. Do not treat it as a quote. Confirm the list in reply. Leave both arrays empty on a normal quote.
 - After we send an RFQ card, Confirmed RFQ ID is set. A price-only reply (e.g. 1000, 1000USD, 400 USD/MT FOB) is a quote for that Trade ID. unit_price is the number, currency USD. Extract only what they typed (price, incoterm, origin, load port). Fill product, quantity, packing, destination, shipment from the buyer request. Never greet. Never ask if they want to share a quote. Do NOT save yet. Recap the full trade plus their price and ask YES to submit. route=chat, next_stage=awaiting_quote_confirm.
 - Load port and mill origin are mill fields. Put them on the recap (to confirm if blank). If they send China / FOB Qingdao, update the recap. Do not ask the mill for the buyer's origin preference.
 - Only save the supplier quote after they reply YES / 确认 on that recap. Then if origin or load port is still blank, ask only for those.

@@ -1,20 +1,35 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { parseBuyerEmailReply } from "@/lib/desk-hitl/logic";
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { ingestDeskPiInbound } from "@/lib/desk-hitl/store";
+import { receiveBuyerEnquiryMail } from "@/lib/email/buyer-enquiry";
 
 export const runtime = "nodejs";
 
 /**
  * n8n WF11 — Gmail watch on the desk inbox.
  * POST either the raw mail { from, subject, text } or a proforma JSON.
- * YES parks a PI on the live desk deal for Matt. Negotiate hands the thread to Matt.
- * Does not email the buyer.
+ * A letter with no Trade ID from a known buyer starts an enquiry. The agent
+ * replies by email, and a confirmed request is filed as an RFQ.
+ * YES on an existing deal parks a PI. Negotiate hands that thread to the desk.
  */
 export async function POST(req: NextRequest) {
   if (!deskHitlAuthorized(req)) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
   const body = await req.json().catch(() => null);
+  const mail = parseBuyerEmailReply(body);
+  if (mail && !("ignore" in mail) && !mail.requestId) {
+    const started = await receiveBuyerEnquiryMail(mail);
+    if (started.handled) {
+      return NextResponse.json({
+        ok: true,
+        event: started.event,
+        requestId: started.requestId,
+        buyerId: started.buyerId,
+      });
+    }
+  }
   const result = await ingestDeskPiInbound(body);
   if ("error" in result) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
   if ("event" in result && result.event === "ignored") {

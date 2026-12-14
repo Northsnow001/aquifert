@@ -270,12 +270,23 @@ export type DeskDeal = {
   quoteAcceptedAt?: string | null;
   /** A file the desk uploaded onto one document row. */
   manualFiles?: DeskManualFile[];
-  /** The latest request or send for a document row. */
+  /** Requests, sends, and replies for a document row, newest first. */
   docMail?: DeskDocMail[];
   /** Private pages where a buyer or supplier uploads one requested document. */
   docUploads?: DeskDocUpload[];
   /** Aquifert copies of supplier documents. The supplier original stays on the desk. */
   aquifertCopies?: DeskAquifertCopy[];
+  /** Documents the desk added on this trade, then requested or sent. */
+  customDocuments?: DeskCustomDocument[];
+  /** Which document rows the buyer can open. Absent means a sent firm offer, proforma or sales contract stays visible. */
+  buyerVisible?: Record<string, boolean>;
+};
+
+export type DeskCustomDocument = {
+  id: string;
+  title: string;
+  party: "buyer" | "supplier";
+  createdAt: string;
 };
 
 export type DeskManualFile = {
@@ -287,11 +298,16 @@ export type DeskManualFile = {
 };
 
 export type DeskDocMail = {
+  id?: string;
   docId: string;
   at: string;
-  kind: "request" | "send";
+  kind: "request" | "send" | "reply";
   party: "buyer" | "supplier";
   to: string;
+  subject?: string;
+  body?: string;
+  /** Set on a reply: they confirmed receipt, asked for a change, or rejected the document. */
+  outcome?: "received" | "changes" | "rejected";
 };
 
 export type DeskDocUpload = {
