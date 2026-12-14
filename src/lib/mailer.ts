@@ -1,9 +1,10 @@
 import "server-only";
 
-import nodemailer, { type Transporter } from "nodemailer";
+import nodemailer from "nodemailer";
 import { clearRecords, getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { OUTBOX } from "@/lib/data/tables";
 import type { DeliverySettings } from "@/lib/desk-settings/types";
+import { formatSender, mailFailureMessage, resendFailureMessage } from "@/lib/mail-failure";
 
 export type MailKind =
   | "order-applicant"
@@ -75,8 +76,6 @@ export function deliveryStatus() {
   return { connected: provider !== null, provider, from };
 }
 
-const sender = (delivery: DeliverySettings, from: string) => (delivery.fromName.trim() ? `${delivery.fromName.trim()} <${from}>` : from);
-
 /** A reply address that is the recipient itself makes some mail hosts drop the message as a loop. */
 function replyAddress(delivery: DeliverySettings, to: string) {
   const reply = delivery.replyTo.trim();
@@ -84,27 +83,23 @@ function replyAddress(delivery: DeliverySettings, to: string) {
   return reply;
 }
 
-let smtp: Transporter | null = null;
-
 function smtpTransport() {
-  if (smtp) return smtp;
   const port = Number(process.env.SMTP_PORT) || 587;
   const user = process.env.SMTP_USER?.trim();
-  smtp = nodemailer.createTransport({
+  return nodemailer.createTransport({
     host: process.env.SMTP_HOST?.trim(),
     port,
     secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE.trim().toLowerCase() === "true" : port === 465,
     auth: user ? { user, pass: process.env.SMTP_PASS ?? "" } : undefined,
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
+    connectionTimeout: 25_000,
+    greetingTimeout: 20_000,
+    socketTimeout: 30_000,
   });
-  return smtp;
 }
 
 async function sendWithSmtp(message: Message, delivery: DeliverySettings, from: string) {
   await smtpTransport().sendMail({
-    from: sender(delivery, from),
+    from: formatSender(delivery, from),
     to: message.to,
     subject: message.subject,
     html: message.html,
@@ -135,7 +130,7 @@ async function sendWithResend(message: Message, delivery: DeliverySettings, from
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: sender(delivery, from),
+      from: formatSender(delivery, from),
       to: [message.to],
       ...(message.cc?.length ? { cc: message.cc } : {}),
       subject: message.subject,
@@ -151,12 +146,12 @@ async function sendWithResend(message: Message, delivery: DeliverySettings, from
           }
         : {}),
     }),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(25_000),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     console.error("[mail] resend", response.status, detail.slice(0, 200));
-    throw new Error("The email service refused the message. Check the sender address, then try again.");
+    throw new Error(resendFailureMessage(detail));
   }
   const body = (await response.json().catch(() => null)) as { id?: unknown } | null;
   return typeof body?.id === "string" ? body.id : undefined;
@@ -186,7 +181,7 @@ export async function sendEmail(
     } catch (error) {
       entry.status = "failed";
       console.error("[mail]", error);
-      entry.error = "The email could not be sent. Check the sender settings and try again.";
+      entry.error = mailFailureMessage(error);
     }
   }
   try {
