@@ -56,7 +56,7 @@ export type MailKind =
 
 export type MailAttachment = { filename: string; content: Uint8Array | Buffer; contentType?: string; cid?: string };
 
-type Message = { to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[] };
+type Message = { to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[]; inReplyTo?: string; references?: string };
 
 export type OutboxEntry = {
   id: string;
@@ -114,6 +114,7 @@ async function sendWithSmtp(message: Message, delivery: DeliverySettings, from: 
     html: message.html,
     text: message.text,
     ...(message.cc?.length ? { cc: message.cc } : {}),
+    ...(message.inReplyTo ? { inReplyTo: message.inReplyTo, references: message.references || message.inReplyTo } : {}),
     ...(replyAddress(delivery, message.to) ? { replyTo: replyAddress(delivery, message.to) } : {}),
     ...(message.attachments?.length
       ? {
@@ -148,6 +149,7 @@ async function sendWithResend(message: Message, delivery: DeliverySettings, from
       from: formatSender(delivery, from),
       to: [message.to],
       ...(message.cc?.length ? { cc: message.cc } : {}),
+      ...(message.inReplyTo ? { headers: { "In-Reply-To": message.inReplyTo, References: message.references || message.inReplyTo } } : {}),
       subject: message.subject,
       html: message.html,
       text: message.text,
@@ -174,7 +176,7 @@ async function sendWithResend(message: Message, delivery: DeliverySettings, from
 
 /** Sends one email and records it in the outbox. Never throws, so a mail failure cannot lose a submission. */
 export async function sendEmail(
-  message: { kind: MailKind; to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[] },
+  message: { kind: MailKind; to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[]; inReplyTo?: string; references?: string },
   delivery: DeliverySettings,
 ): Promise<OutboxEntry & { providerId?: string }> {
   const status = deliveryStatus();

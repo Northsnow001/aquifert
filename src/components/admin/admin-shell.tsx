@@ -107,6 +107,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
           icon: "inbox",
           badge: inbox.total + (trade?.openRfqs ?? 0) || undefined,
         },
+        { href: "/admin/desk/email", label: "Email enquiries", icon: "inbox" },
       ],
     },
     {
