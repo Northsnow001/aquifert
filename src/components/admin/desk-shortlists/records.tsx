@@ -200,43 +200,28 @@ function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile & { sentAt?: 
         {file.at ? whenLondon(file.at) : "—"}
         {file.sentAt && file.sentAt !== file.at ? <div className="ds-doc-sent">Sent {whenLondon(file.sentAt)}</div> : null}
       </td>
-      <td>{open ? <span className="ds-doc-hint">Thread</span> : <button type="button" className="ds-doc-chip" onClick={() => setOpen(true)}>Open</button>}</td>
-    </tr>
-    {open ? (
-    <tr className="ds-doc-detail">
-      <td colSpan={8}>
-        <div className="ds-doc-panel">
-          {thread.length ? (
-            <ol className="ds-doc-thread">
-              {thread.map((line) => (
-                <li key={line.id}>
-                  <div>
-                    <strong>{threadLabel(line)}</strong>
-                    <time dateTime={line.at}>{whenLondon(line.at)}</time>
-                  </div>
-                  {line.to ? <p className="ds-doc-who">{line.kind === "reply" ? "From" : "To"} {line.to}</p> : null}
-                  {line.subject ? <p className="ds-doc-subject">{line.subject}</p> : null}
-                  {line.body ? <p className="ds-doc-body">{line.body}</p> : null}
-                </li>
-              ))}
-            </ol>
-          ) : <p className="ds-doc-empty">Nothing has been requested or sent yet. A reply from the buyer or supplier will appear here.</p>}
-          {AQ_TEMPLATE.has(file.id) && !canConvert(deal, file) ? <p className="ds-doc-empty">Request this from the supplier. When their upload is on this row, convert it to the Aquifert template.</p> : null}
-      <div>
+      <td>
         <div className="ds-doc-actions">
           <div className="ds-doc-tools">
             {file.href ? <a className="ds-doc-chip" href={file.href} target="_blank" rel="noreferrer">View</a> : null}
             {deal.aquifertCopies?.some((item) => item.docId === file.id) ? <a className="ds-doc-chip" href={`/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer">Aquifert copy</a> : null}
-            {canConvert(deal, file) ? <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => start(async () => {
-              const result = await convertTradeDocumentAction({ id: deal.id, docId: file.id });
-              if (!result.ok) { toast.error(result.message); return; }
-              toast.success(result.message);
-              router.refresh();
-            })}>{pending ? "Converting…" : AQ_TEMPLATE.has(file.id) ? "AQ template" : "Convert"}</button> : null}
+            {AQ_TEMPLATE.has(file.id) || canConvert(deal, file) ? <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => {
+              if (!canConvert(deal, file)) {
+                toast.error("Request this from the supplier. When their upload is on this row, convert it to the Aquifert template.");
+                return;
+              }
+              start(async () => {
+                const result = await convertTradeDocumentAction({ id: deal.id, docId: file.id });
+                if (!result.ok) { toast.error(result.message); return; }
+                toast.success(result.message);
+                router.refresh();
+              });
+            }}>{pending ? "Converting…" : AQ_TEMPLATE.has(file.id) ? "AQ template" : "Convert"}</button> : null}
             <label className="ds-doc-chip" style={{ cursor: pending ? "wait" : "pointer" }}>
               Upload
               <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif" disabled={pending} hidden onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ""; }} />
             </label>
+            <button type="button" className="ds-doc-chip" onClick={() => setOpen((value) => !value)}>{open ? "Hide thread" : "Thread"}</button>
           </div>
           <div className="ds-doc-mail">
             <span>Request</span>
@@ -285,7 +270,28 @@ function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile & { sentAt?: 
             </section>
           </div>
         ) : null}
-      </div>
+      </td>
+    </tr>
+    {open ? (
+    <tr className="ds-doc-detail">
+      <td colSpan={8}>
+        <div className="ds-doc-panel">
+          {thread.length ? (
+            <ol className="ds-doc-thread">
+              {thread.map((line) => (
+                <li key={line.id}>
+                  <div>
+                    <strong>{threadLabel(line)}</strong>
+                    <time dateTime={line.at}>{whenLondon(line.at)}</time>
+                  </div>
+                  {line.to ? <p className="ds-doc-who">{line.kind === "reply" ? "From" : "To"} {line.to}</p> : null}
+                  {line.subject ? <p className="ds-doc-subject">{line.subject}</p> : null}
+                  {line.body ? <p className="ds-doc-body">{line.body}</p> : null}
+                </li>
+              ))}
+            </ol>
+          ) : <p className="ds-doc-empty">Nothing has been requested or sent yet. A reply from the buyer or supplier will appear here.</p>}
+          {AQ_TEMPLATE.has(file.id) && !canConvert(deal, file) ? <p className="ds-doc-empty">Request this from the supplier. When their upload is on this row, use AQ template.</p> : null}
         </div>
       </td>
     </tr>

@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Download, GraduationCap, Landmark, Mail, Search, ShieldBan, ShieldCheck, Trash2, Wifi } from "lucide-react";
 import { toast } from "sonner";
-import { setMemberAdminAction, setMemberPlanAction } from "@/app/admin/(console)/members/actions";
+import { deleteMemberAction, setMemberAdminAction, setMemberPlanAction } from "@/app/admin/(console)/members/actions";
 import { btnGhost, btnSecondary, input } from "@/components/admin/ui";
 import { PLAN_LABEL } from "@/lib/aq-modules/types";
 import type { Plan } from "@/lib/session-shared";
@@ -215,7 +215,10 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
                         <td className="px-3 py-2.5 whitespace-nowrap text-mid">{day(member.createdAt)}</td>
                         <td className="px-3 py-2.5 whitespace-nowrap text-mid">{day(member.lastSignIn)}</td>
                         <td className="px-3 py-2.5">
-                          <AdminAccess member={member} viewerId={viewerId} />
+                          <div className="flex flex-col items-start gap-1">
+                            <AdminAccess member={member} viewerId={viewerId} />
+                            <DeleteAccount member={member} viewerId={viewerId} />
+                          </div>
                         </td>
                       </tr>
                     );
@@ -345,6 +348,36 @@ function AdminAccess({ member, viewerId }: { member: MemberRow; viewerId: string
   return (
     <button type="button" className={btnGhost} disabled={pending} onClick={run}>
       {pending ? "Saving…" : grant ? "Make admin" : "Remove admin"}
+    </button>
+  );
+}
+
+function DeleteAccount({ member, viewerId }: { member: MemberRow; viewerId: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  if (member.id === viewerId || member.lockedAdmin) return null;
+
+  const run = () => {
+    const label = member.email;
+    if (member.admin) {
+      toast.error("Remove admin access before deleting this account.");
+      return;
+    }
+    if (!window.confirm(`Delete ${label}? Their login is removed and they cannot sign in. This cannot be undone.`)) return;
+    start(async () => {
+      const result = await deleteMemberAction({ userId: member.id });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success(`${label} has been deleted.`);
+      router.refresh();
+    });
+  };
+
+  return (
+    <button type="button" className={`${btnGhost} text-danger hover:text-danger`} disabled={pending} onClick={run}>
+      {pending ? "Deleting…" : "Delete"}
     </button>
   );
 }

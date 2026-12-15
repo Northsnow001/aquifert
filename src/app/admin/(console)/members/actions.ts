@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { isAdminUser } from "@/lib/admin-access";
+import { deleteMemberAccount } from "@/lib/account/delete-member";
+import { isAdminUser, isAllowlistedAdminEmail } from "@/lib/admin-access";
 import { EMAIL_PATTERN } from "@/lib/desk-settings/email-rules";
 import { inviteMember, setMemberAdmin, setMemberPlan } from "@/lib/members";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Plan } from "@/lib/session-shared";
 import { getSession } from "@/lib/session";
 
@@ -12,6 +14,32 @@ async function requireAdmin() {
   const user = await getSession();
   if (!user || !isAdminUser(user)) redirect("/login");
   return user;
+}
+
+export async function deleteMemberAction(input: { userId: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+  const actor = await requireAdmin();
+  const userId = String(input.userId ?? "").trim();
+  if (!userId) return { ok: false, message: "Choose a member." };
+  if (userId === actor.id) return { ok: false, message: "You cannot delete the account you are signed in with." };
+
+  const db = createAdminClient();
+  if (!db) return { ok: false, message: "Account deletion needs the Supabase service key on the server." };
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  const target = data.user;
+  if (error || !target?.email) return { ok: false, message: error?.message || "That account was not found." };
+  const email = target.email.toLowerCase();
+  if (isAllowlistedAdminEmail(email)) return { ok: false, message: "A built-in admin account cannot be deleted here." };
+  if (target.app_metadata?.role === "admin") return { ok: false, message: "Remove admin access before deleting this account." };
+
+  try {
+    await deleteMemberAccount(userId, email);
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "The account could not be deleted. Try again in a moment." };
+  }
+  revalidatePath("/admin/members");
+  revalidatePath("/admin/banned");
+  revalidatePath("/admin", "layout");
+  return { ok: true };
 }
 
 export async function setMemberAdminAction(input: { userId: string; admin: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
