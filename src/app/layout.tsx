@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
-import { SITE_SHARE_DESCRIPTION } from "@/lib/site-share";
+import { SITE_SHARE_DESCRIPTION, SITE_SHARE_TITLE } from "@/lib/site-share";
 import { CookieConsent } from "@/marketing/components/CookieConsent";
 import "./globals.css";
 
@@ -32,7 +32,7 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://aquifert.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: "Aquifert - Knowledge | Fertiliser | Delivered - Informing decisions with transparency on your fertiliser sourcing",
+  title: SITE_SHARE_TITLE,
   description: SITE_SHARE_DESCRIPTION,
   keywords:
     "fertiliser sourcing platform, B2B fertiliser marketplace, buy fertiliser UK, water-soluble fertiliser suppliers, fertiliser landed cost, urea DAP MOP MAP NPK prices, fertiliser container tracking, fertiliser invoice financing, agricultural supply chain platform",
@@ -44,14 +44,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Aquifert",
-    title: "Aquifert, Fertiliser Trading at True Landed Cost",
+    title: SITE_SHARE_TITLE,
     description: SITE_SHARE_DESCRIPTION,
     url: "/",
     images: ["/media/hero-ship-containers.jpg"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Aquifert, Fertiliser Trading at True Landed Cost",
+    title: SITE_SHARE_TITLE,
     description: SITE_SHARE_DESCRIPTION,
     images: ["/media/hero-ship-containers.jpg"],
   },

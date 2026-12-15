@@ -24,10 +24,11 @@ export async function GET(request: Request) {
     return true;
   });
   const csv = toCsv([
-    ["Email", "Name", "Email type", "Kind", "Domain or provider", "Company", "Country", "Plan", "Joined (UTC)", "Last sign-in (UTC)", "Verified", "Banned", "Admin"],
+    ["Email", "Name", "Phone", "Email type", "Kind", "Domain or provider", "Company", "Country", "Plan", "Joined (UTC)", "Last sign-in (UTC)", "Verified", "Banned", "Admin"],
     ...rows.map((member) => [
       member.email,
       member.name,
+      member.phone,
       EMAIL_TYPE_LABEL[member.kind.type],
       EMAIL_GROUP_LABEL[member.kind.group],
       member.kind.source,

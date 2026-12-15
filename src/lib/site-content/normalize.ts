@@ -1,4 +1,5 @@
 import { DEFAULT_SITE_CONTENT } from "@/lib/site-content/defaults";
+import { currentShareText } from "@/lib/site-share";
 import { SITE_PAGE_KEYS, SITE_SCHEMA, movableOrder, type Field, type LeafField, type PageSchema, type SiteContent, type SitePageKey } from "@/lib/site-content/schema";
 
 export const SITE_ICON_NAMES = [
@@ -75,6 +76,10 @@ export function normalizePage<K extends SitePageKey>(key: K, raw: unknown): Site
     if (isHidden(section, rawSection)) out[sectionKey].hidden = true;
   }
   if ((page as PageSchema).reorderable) (out as Record<string, unknown>)._order = movableOrder(key, stored._order);
+  if (key === "home" && out.seo) {
+    if (typeof out.seo.title === "string") out.seo.title = currentShareText("title", out.seo.title);
+    if (typeof out.seo.description === "string") out.seo.description = currentShareText("description", out.seo.description);
+  }
   return out as unknown as SiteContent[K];
 }
 

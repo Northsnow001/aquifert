@@ -14,6 +14,7 @@ export type MemberRow = {
   name: string;
   company: string;
   country: string;
+  phone: string;
   plan: Plan;
   createdAt: string;
   lastSignIn: string | null;
@@ -73,6 +74,7 @@ export async function listMembers(): Promise<MemberList> {
         name: fullName && fullName.toLowerCase() !== email ? fullName : "",
         company: text(meta.company),
         country: text(meta.country),
+        phone: text(user.phone) || text(meta.phone),
         plan: (profile?.plan as Plan | null) ?? "core",
         createdAt: user.created_at,
         lastSignIn: user.last_sign_in_at ?? null,

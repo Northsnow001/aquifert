@@ -76,7 +76,7 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
       if (filter !== "all" && filter !== "admin" && member.kind.type !== filter) return false;
       if (group && member.kind.group !== group) return false;
       if (!needle) return true;
-      return [member.email, member.name, member.company, member.country, member.kind.source].some((value) => value.toLowerCase().includes(needle));
+      return [member.email, member.name, member.company, member.country, member.phone, member.kind.source].some((value) => value.toLowerCase().includes(needle));
     });
   }, [members, filter, group, query]);
 
@@ -125,7 +125,7 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
                   setQuery(event.target.value);
                   setShown(PAGE);
                 }}
-                placeholder="Name, email, company, country or provider"
+                placeholder="Name, email, phone, company, country or provider"
               />
             </label>
             <a href={`/admin/members/export?type=${exportType}`} className={btnSecondary}>
@@ -158,11 +158,12 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
 
           {rows.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-left text-[13px]">
+              <table className="w-full min-w-[1120px] text-left text-[13px]">
                 <thead className="bg-s2/60 text-[11px] font-semibold uppercase tracking-wide text-dim">
                   <tr>
                     <th className="px-4 py-2.5">Member</th>
                     <th className="px-3 py-2.5">Email type</th>
+                    <th className="px-3 py-2.5">Phone</th>
                     <th className="px-3 py-2.5">Company</th>
                     <th className="px-3 py-2.5">Plan</th>
                     <th className="px-3 py-2.5">Joined</th>
@@ -204,6 +205,7 @@ export function MembersDirectory({ members, viewerId }: { members: MemberRow[]; 
                             {member.kind.group === "webmail" ? ` · ${member.kind.source}` : member.kind.type === "work" ? ` · ${member.kind.domain}` : ""}
                           </p>
                         </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-ink">{member.phone || <span className="text-dim">Not given</span>}</td>
                         <td className="px-3 py-2.5">
                           <p className="text-ink">{member.company || <span className="text-dim">Not given</span>}</p>
                           {member.country ? <p className="text-[12px] text-mid">{member.country}</p> : null}

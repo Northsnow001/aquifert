@@ -3,7 +3,7 @@ import { moduleInfo, type ModuleKey } from "@/lib/aq-modules/types";
 import { EXTRA_DEFAULTS } from "@/lib/site-content/app-sections";
 import { APP_PAGES, type AppPageKey } from "@/lib/site-content/app-pages";
 import type { SiteContent } from "@/lib/site-content/schema";
-import { SITE_SHARE_DESCRIPTION } from "@/lib/site-share";
+import { SITE_SHARE_DESCRIPTION, SITE_SHARE_TITLE } from "@/lib/site-share";
 
 const DESK_MAIL = "mailto:enquiry@aquifert.com";
 
@@ -51,7 +51,7 @@ const APP_PAGE_DEFAULTS = Object.fromEntries(
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   home: {
     seo: {
-      title: "Aquifert - Knowledge | Fertiliser | Delivered - Informing decisions with transparency on your fertiliser sourcing",
+      title: SITE_SHARE_TITLE,
       description: SITE_SHARE_DESCRIPTION,
     },
     hero: {

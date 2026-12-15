@@ -27,6 +27,17 @@ test("nothing saved means the launch wording", () => {
   assert.deepEqual(normalizeSiteContent({ home: "broken", meta: {} }), DEFAULT_SITE_CONTENT);
 });
 
+test("an older share card is replaced with the current wording", () => {
+  const home = normalizePage("home", {
+    seo: {
+      title: "Aquifert, B2B Fertilizer Trading Platform | True Landed Cost, Tracked to Your Gate",
+      description: "Aquifert is the UK-based B2B fertilizer trading platform where membership replaces margin.",
+    },
+  });
+  assert.equal(home.seo.title, DEFAULT_SITE_CONTENT.home.seo.title);
+  assert.equal(home.seo.description, DEFAULT_SITE_CONTENT.home.seo.description);
+});
+
 test("saved sections replace the defaults; missing ones keep them", () => {
   const home = normalizePage("home", { hero: { ...DEFAULT_SITE_CONTENT.home.hero, title: "  New headline  " } });
   assert.equal(home.hero.title, "New headline");

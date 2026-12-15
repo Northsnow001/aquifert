@@ -1,3 +1,14 @@
-/** The sentence WhatsApp, search and social cards show under the Aquifert link. */
-export const SITE_SHARE_DESCRIPTION =
-  "Aquifert offers world class speciality and standardised fertiliser sourcing coupled with market advisory services focused on quality outcomes and transparency.  This is achieved through our exemplary supplier network while drawing on 3 decades of fertiliser industry experience. Aquifert is focusing on expanding its capabilities through a high leverage dedicated technology development.  Aquifert aims to positively impact fertiliser sourcing by offering a dynamic value focused and unique approach for our clients.";
+/** Browser tab, WhatsApp and social cards for the public site. */
+export const SITE_SHARE_TITLE =
+  "Aquifert - Knowledge | Fertiliser | Delivered - Informing decision with transparency on your fertiliser sourcing";
+
+/** The line under the title on a WhatsApp or social card. */
+export const SITE_SHARE_DESCRIPTION = "Informing decision with transparency on your fertiliser sourcing";
+
+const RETIRED_SHARE = /true landed cost|b2b fertiliz|membership replaces margin|water-soluble fertiliz/i;
+
+/** Older saved share text, so a stored page still shows the current card. */
+export function currentShareText(kind: "title" | "description", value: string) {
+  if (!RETIRED_SHARE.test(value)) return value;
+  return kind === "title" ? SITE_SHARE_TITLE : SITE_SHARE_DESCRIPTION;
+}
