@@ -13,7 +13,7 @@ import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
 import { ensureAquifertCertificate } from "@/lib/desk-hitl/supplier-intake-store";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, DeskPi, DeskReplyFile, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
-import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
+import { buyerDocumentFromDeal, firmOfferDraftFromDeal, firmOfferFromNegotiation, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { storeReplyFiles } from "@/lib/trade/inbound-files";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { tradeFlags } from "@/lib/trade-execution/flags";
@@ -2100,6 +2100,7 @@ export async function rejectFirmOffer(id: string, actor: string): Promise<DeskDe
   const next: DeskDeal = {
     ...deal,
     status: "negotiating",
+    mattThread: true,
     firmOffer: deal.firmOffer ? { ...deal.firmOffer, status: "review", updatedAt: now() } : deal.firmOffer,
     messages: [
       ...deal.messages,
@@ -2107,6 +2108,38 @@ export async function rejectFirmOffer(id: string, actor: string): Promise<DeskDe
     ],
   };
   return (await save(next))!;
+}
+
+export async function returnNegotiationToFirmOffer(input: { id: string; actor: string; price: number }): Promise<DeskDeal | { error: string }> {
+  const deal = await getRecord(DESK_DEALS, input.id);
+  if (!deal) return { error: "That shortlist was not found." };
+  if (deal.status === "closed") return { error: "This request is closed." };
+  if (deal.status !== "negotiating") return { error: "Go back to negotiate before updating the firm offer." };
+  const price = Math.round(Number(input.price) * 100) / 100;
+  if (!Number.isFinite(price) || price <= 0 || price > 10000) return { error: "Enter the agreed price per MT." };
+  const order = firmOfferFromNegotiation(deal, price);
+  if (!order) return { error: "Choose a supplier and an agreed price before updating the firm offer." };
+  const actor = input.actor || "Desk";
+  const next: DeskDeal = {
+    ...deal,
+    buyerPrice: price,
+    status: "firm_interest",
+    mattThread: true,
+    firmInterestAt: deal.firmInterestAt || now(),
+    firmOffer: { status: "review", updatedAt: now(), sentAt: null, sentTo: null, order },
+    firmEmail: deal.firmEmail ? { ...deal.firmEmail, body: "" } : deal.firmEmail,
+    messages: [
+      ...deal.messages,
+      message({
+        from: "system",
+        channel: "app",
+        text: `${actor} closed the negotiation at ${deal.currency || "USD"} ${price} / MT and updated the firm offer.`,
+      }),
+    ],
+  };
+  const saved = (await save(next))!;
+  await syncRfqStatus(saved.requestId, "firm_interest");
+  return saved;
 }
 
 export async function closeAllOpenDeals(actor: string): Promise<{ closed: string[]; alreadyClosed: string[] }> {

@@ -139,6 +139,36 @@ function withDealBuyer(deal: DeskDeal, order: FirmOrderDraft): FirmOrderDraft {
   };
 }
 
+/** Firm offer after negotiation. The agreed price, the buyer's incoterm, and the selected quote replace the previous letter. Law, validity, and other lines the desk already typed stay. */
+export function firmOfferFromNegotiation(deal: DeskDeal, price: number): FirmOrderDraft | null {
+  const fresh = buyerDocumentFromDeal({ ...deal, buyerPrice: price }, "firm_offer");
+  if (!fresh) return null;
+  const prior = deal.firmOffer?.order?.document === "firm_offer" ? deal.firmOffer.order : null;
+  const incoterm = (deal.incoterm || fresh.incoterm || "").trim();
+  const packing = (deal.packing || prior?.packing || fresh.packing || "").trim();
+  return {
+    ...fresh,
+    unit_price_usd: price,
+    incoterm,
+    packing,
+    origin: prior?.origin || fresh.origin,
+    shipping: prior?.shipping || fresh.shipping,
+    payment_terms: prior?.payment_terms || fresh.payment_terms,
+    form_grade: prior?.form_grade || fresh.form_grade,
+    inspection: prior?.inspection || fresh.inspection,
+    free_days: prior?.free_days || fresh.free_days,
+    law: prior?.law || fresh.law,
+    validity: prior?.validity || fresh.validity,
+    additional_information: prior?.additional_information || fresh.additional_information,
+    buyer: {
+      ...fresh.buyer,
+      name: prior?.buyer.name || fresh.buyer.name,
+      email: prior?.buyer.email || fresh.buyer.email,
+      phone: prior?.buyer.phone || fresh.buyer.phone,
+    },
+  };
+}
+
 /** Saved FO draft if Matt edited it; otherwise built from the deal + WhatsApp terms. */
 export function firmOfferDraftFromDeal(deal: DeskDeal): FirmOrderDraft | null {
   const stored = deal.firmOffer?.order;

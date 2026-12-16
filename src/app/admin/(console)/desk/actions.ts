@@ -30,6 +30,7 @@ import {
   noteQualitySentToBuyer,
   preloadFirmOfferQuality,
   rejectFirmOffer,
+  returnNegotiationToFirmOffer,
   removeFoAttachment,
   saveFirmOfferDraft,
   savePiDraft,
@@ -620,6 +621,22 @@ export async function rejectFirmOfferAction(input: {
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const user = await requireAdmin();
   const deal = await rejectFirmOffer(String(input.id ?? "").trim(), user.name || user.email);
+  if ("error" in deal) return { ok: false, message: deal.error };
+  revalidatePath("/admin/desk");
+  revalidatePath(`/admin/desk/${deal.id}`);
+  return { ok: true };
+}
+
+export async function returnNegotiationToFirmOfferAction(input: {
+  id: string;
+  price: number;
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  const user = await requireAdmin();
+  const deal = await returnNegotiationToFirmOffer({
+    id: String(input.id ?? "").trim(),
+    actor: user.name || user.email,
+    price: Number(input.price),
+  });
   if ("error" in deal) return { ok: false, message: deal.error };
   revalidatePath("/admin/desk");
   revalidatePath(`/admin/desk/${deal.id}`);

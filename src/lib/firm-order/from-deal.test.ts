@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buyerDocumentFromDeal, firmOfferDraftFromDeal, firmOrderFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
+import { buyerDocumentFromDeal, firmOfferDraftFromDeal, firmOfferFromNegotiation, firmOrderFromDeal, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { parseFirmOrder } from "@/lib/firm-order/types";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 
@@ -148,6 +148,25 @@ describe("firmOrderFromDeal", () => {
     assert.equal(po.packing, "25kg bags in jumbo");
     assert.equal(po.unit_price_usd, 205);
     assert.equal(po.payment_terms, "BL + 90");
+  });
+
+  it("closing a negotiation writes the agreed price and keeps the law already typed", () => {
+    const previous = buyerDocumentFromDeal(deal, "firm_offer");
+    assert.ok(previous);
+    const negotiated = {
+      ...deal,
+      incoterm: "CFR",
+      packing: "Big bags",
+      firmOffer: { status: "review", updatedAt: "", sentAt: null, sentTo: null, order: { ...previous, law: "British", origin: "China", unit_price_usd: 221.4 } },
+    } as DeskDeal;
+    const next = firmOfferFromNegotiation(negotiated, 530);
+    assert.ok(next);
+    assert.equal(next.unit_price_usd, 530);
+    assert.equal(next.incoterm, "CFR");
+    assert.equal(next.packing, "Big bags");
+    assert.equal(next.law, "British");
+    assert.equal(next.origin, "China");
+    assert.equal(next.supplier.name, "");
   });
 });
 

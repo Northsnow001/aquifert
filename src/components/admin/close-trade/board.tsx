@@ -3,11 +3,12 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { handNegotiationToAgentAction, selectSupplierOfferAction } from "@/app/admin/(console)/desk/actions";
+import { handNegotiationToAgentAction, returnNegotiationToFirmOfferAction, selectSupplierOfferAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
 import { NegotiationFirmOffer, PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
-import { buyerLabel, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
+import { buyerLabel, buyerMessages, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { CloseTradeHistory } from "@/components/trade-design/features/close-trade/CloseTradeHistory";
+import { BuyerThread } from "@/components/trade-design/features/close-trade/BuyerThread";
 import { DeskTradeHeader } from "@/components/trade-design/features/close-trade/DeskTradeHeader";
 import { HandOffCard } from "@/components/trade-design/features/close-trade/HandOffCard";
 import { StageStepper } from "@/components/trade-design/features/close-trade/StageStepper";
@@ -33,13 +34,14 @@ function FirmOfferHandoff({ deal }: { deal: DeskDeal }) {
   const [price, setPrice] = useState(deal.buyerPrice != null ? String(deal.buyerPrice) : "");
   const [pending, start] = useTransition();
   if (deal.status === "firm_interest") {
+    if (deal.mattThread) return null;
     return (
       <p className="rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink-2">
         The firm offer agent has this thread. It continues the documents from the conversation so far.
       </p>
     );
   }
-  if (deal.status !== "waiting_desk" && deal.status !== "indication_sent" && deal.status !== "negotiating") return null;
+  if (deal.status === "negotiating" || (deal.status !== "waiting_desk" && deal.status !== "indication_sent")) return null;
   return (
     <form
       className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-white px-4 py-3"
@@ -177,13 +179,14 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
           <TabsTrigger value="history">History and audit</TabsTrigger>
         </TabsList>
         <TabsContent value="details" className="flex flex-col gap-5">
+          {deal.status === "negotiating" ? <NegotiatePanel deal={deal} /> : null}
           <SupplierQuotesTable deal={deal} quotes={quotes} activeId={offerId} onUse={chooseSupplier} />
           <PhaseOne deal={deal} template={template} showQuotes={false} showThread={false} showFirmOffer={false} offerId={offerId} onOfferId={chooseSupplier} />
           <TradeTracker current={position(step)} title="Where this trade is" description="Stage 1 of 2 is this page. Stage 2, Trade execution, starts when the buyer accepts." place={position(step) === 0 ? view.label : undefined} placeDetail={position(step) === 0 ? view.next : undefined} />
           <StageStepper current={1} />
           <FirmOfferHandoff deal={deal} />
           <HandOffCard tradeId={deal.id} reference={trade.reference} buyerName={trade.buyer.name} />
-          <NegotiationFirmOffer deal={deal} />
+          {deal.status === "negotiating" ? null : <NegotiationFirmOffer deal={deal} />}
           <Button disabled={pending} onClick={() => start(async () => {
             const result = await acceptExecutionAction(deal.id);
             if (!result.ok) { toast.error(result.message); return; }
@@ -204,5 +207,66 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+function NegotiatePanel({ deal }: { deal: DeskDeal }) {
+  const router = useRouter();
+  const [price, setPrice] = useState(deal.buyerPrice != null ? String(deal.buyerPrice) : "");
+  const [pending, start] = useTransition();
+  useEffect(() => {
+    document.getElementById("buyer-negotiation")?.scrollIntoView({ block: "start" });
+  }, []);
+  useEffect(() => {
+    if (deal.buyerPrice != null) setPrice(String(deal.buyerPrice));
+  }, [deal.buyerPrice]);
+  const messages = buyerMessages(deal).map((message) => ({
+    id: message.id,
+    kind: message.from === "buyer" ? "buyer" as const : message.from === "desk" ? "desk" as const : "note" as const,
+    text: message.text,
+    at: whenLondon(message.at),
+  }));
+  const agreed = Number(price);
+  const send = (text: string) => {
+    start(async () => {
+      const result = await sendDeskReplyAction({ id: deal.id, text });
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success("Sent to the buyer.");
+      router.refresh();
+    });
+  };
+  return (
+    <section id="buyer-negotiation" className="flex flex-col gap-4">
+      <div className="rounded-2xl border border-line bg-white px-4 py-3">
+        <p className="text-sm font-semibold text-ink">Negotiate with the buyer</p>
+        <p className="mt-0.5 text-[13px] text-ink-2">Reply on the thread below. When the price is agreed, close the negotiation. The firm offer is filled from this quote, and you can send it again.</p>
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="text-[12px] font-semibold text-ink-muted" htmlFor="negotiated-price">
+            Agreed USD / MT
+            <Input id="negotiated-price" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-1 w-32" />
+          </label>
+          <Button
+            type="button"
+            disabled={pending || !(agreed > 0)}
+            onClick={() => start(async () => {
+              const result = await returnNegotiationToFirmOfferAction({ id: deal.id, price: agreed });
+              if (!result.ok) {
+                toast.error(result.message);
+                return;
+              }
+              sessionStorage.setItem("aq-focus-firm-offer", deal.id);
+              toast.success("Firm offer updated. Send it again when the letter looks right.");
+              router.refresh();
+            })}
+          >
+            {pending ? "Updating…" : "Close negotiation and update the firm offer"}
+          </Button>
+        </div>
+      </div>
+      <BuyerThread buyerName={buyerLabel(deal)} messages={messages} onSend={send} />
+    </section>
   );
 }

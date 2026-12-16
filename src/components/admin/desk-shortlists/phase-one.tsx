@@ -384,6 +384,11 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
   });
   const sentOffer = deal.firmOffer?.status === "sent";
   useEffect(() => {
+    if (sessionStorage.getItem("aq-focus-firm-offer") !== deal.id) return;
+    sessionStorage.removeItem("aq-focus-firm-offer");
+    document.getElementById("firm-offer")?.scrollIntoView({ block: "start" });
+  }, [deal.id]);
+  useEffect(() => {
     if (deal.buyerPrice == null || sentOffer) return;
     const current = firmOfferDraftFromDeal(deal);
     if (!current) return;
@@ -429,7 +434,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
   };
 
   return (
-    <section className="ds-card" style={{ padding: 16 }}>
+    <section id="firm-offer" className="ds-card" style={{ padding: 16 }}>
       <h2>Firm offer</h2>
       <p style={{ color: "var(--ds-muted)", marginTop: 4 }}>Send this to the buyer. Supplier name and cost stay off it.</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
