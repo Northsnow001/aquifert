@@ -377,8 +377,8 @@ function QuoteRows({
             <div className="grid gap-4 lg:grid-cols-3">
               <div>
                 <p className="text-[12px] font-semibold uppercase tracking-wide text-dim">Quote</p>
-                <p className="mt-1 whitespace-pre-wrap text-[13px] text-ink">{item.notes || "No extra terms on this quote."}</p>
-                <p className="mt-2 text-[12.5px] text-mid">{[item.incoterm, item.loadPort, item.destination].filter(Boolean).join(" · ") || "No route on the quote."}</p>
+                <p className="mt-1 whitespace-pre-wrap text-[13px] text-ink">{(deal.incoterm || deal.execution?.incoterm || "").trim() || "The buyer has not chosen terms yet."}</p>
+                <p className="mt-2 text-[12.5px] text-mid">{[item.loadPort, item.destination].filter(Boolean).join(" · ") || "No route on the quote."}</p>
               </div>
               <div className="lg:col-span-3">
                 <p className="text-[12px] font-semibold uppercase tracking-wide text-dim">Documents</p>

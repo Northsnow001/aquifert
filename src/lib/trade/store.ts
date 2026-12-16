@@ -806,7 +806,7 @@ export async function listDeskCandidateQuotes(rfqId: string) {
         supplierName: text(mill.company_name) || "Supplier",
         unitPrice: num(row.unit_price) ?? 0,
         currency: text(row.currency) || "USD",
-        incoterm: text(row.incoterm) || "FOB",
+        incoterm: text(row.incoterm),
         quantityMt: num(row.quantity_mt),
         loadPort: text(row.load_port),
         destination: text(row.destination_port),

@@ -312,8 +312,8 @@ function QuoteDetail({ deal, item, onUse }: { deal: DeskDeal; item: DeskOffer; o
   return (
     <div style={{ padding: 16, borderTop: "1px solid var(--ds-line)", display: "grid", gap: 16 }}>
       <div>
-        <p style={{ fontWeight: 700 }}>{item.notes || "No extra terms on this quote."}</p>
-        <p style={{ color: "var(--ds-muted)", marginTop: 4 }}>{[item.incoterm, item.loadPort, item.destination].filter(Boolean).join(" · ") || "No route on the quote."}</p>
+        <p style={{ fontWeight: 700 }}>{(deal.incoterm || deal.execution?.incoterm || "").trim() || "The buyer has not chosen terms yet."}</p>
+        <p style={{ color: "var(--ds-muted)", marginTop: 4 }}>{[item.loadPort, item.destination].filter(Boolean).join(" · ") || "No route on the quote."}</p>
         {deal.status === "waiting_desk" && item.shortlisted !== false ? <button type="button" className="ds-btn" style={{ marginTop: 10 }} onClick={onUse}>Use this supplier</button> : null}
       </div>
       <SupplierRequests deal={deal} offer={item} />

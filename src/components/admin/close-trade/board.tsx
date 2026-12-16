@@ -144,7 +144,7 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
     quantityMT: item.quantityMt ?? deal.quantityMt ?? 0,
     channel: CHANNEL[item.channel || "email"],
     receivedAt: whenLondon(item.receivedAt),
-    terms: item.notes || [item.incoterm, item.loadPort, item.destination].filter(Boolean).join(" · "),
+    terms: (deal.incoterm || deal.execution?.incoterm || "").trim(),
     chosen: item.id === offer?.id,
     onShortlist: item.shortlisted !== false,
     documents: [

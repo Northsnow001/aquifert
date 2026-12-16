@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
 import { getDeskSettings } from "@/lib/desk-settings/store";
+import { ingestEnquiry } from "@/lib/email-enquiries/draft-reply";
 import { handThreadToTrade } from "@/lib/email-enquiries/handover";
-import { correctField, decideDraft, markDelivery, queueOutbound, retryQueued, setHandling, setKillSwitch, type HandlingMode } from "@/lib/email-enquiries/logic";
+import { correctField, decideDraft, markDelivery, queueOutbound, retryQueued, sendingAllowed, setHandling, setKillSwitch, setStage, type HandlingMode } from "@/lib/email-enquiries/logic";
 import { changeEmailBook, readEmailBook } from "@/lib/email-enquiries/store";
 import { sendEmail } from "@/lib/mailer";
 import { getSession } from "@/lib/session";
@@ -21,8 +22,13 @@ function refresh(threadId: string) {
   revalidatePath(`/admin/desk/email/${threadId}`);
 }
 
-async function deliver(threadId: string, messageId: string, subject: string, text: string, inReplyTo: string, references: string) {
+async function deliver(threadId: string, messageId: string, subject: string, text: string, inReplyTo: string, references: string, authorship: "ai" | "human") {
   const current = await readEmailBook();
+  if (!sendingAllowed(current, authorship)) {
+    const reason = current.stage === "shadow" ? "Shadow mode is on. Nothing was sent." : "AI replies are paused. Nothing was sent.";
+    await changeEmailBook((book) => ({ book, result: markDelivery(book, { messageId, status: "held", reason, at: new Date().toISOString() }) }));
+    return;
+  }
   const to = current.threads.find((item) => item.id === threadId)?.buyerEmail ?? "";
   const settings = await getDeskSettings();
   const mailed = to
@@ -61,7 +67,7 @@ export async function replyOnThread(formData: FormData) {
       at: new Date().toISOString(),
     }),
   }));
-  if (queued.ok && !queued.duplicate) await deliver(threadId, queued.messageId, subject, text, queued.inReplyTo, queued.references);
+  if (queued.ok && !queued.duplicate) await deliver(threadId, queued.messageId, subject, text, queued.inReplyTo, queued.references, "human");
   refresh(threadId);
 }
 
@@ -90,7 +96,7 @@ export async function approveDraft(formData: FormData) {
       at: new Date().toISOString(),
     }),
   }));
-  if (queued.ok && !queued.duplicate) await deliver(threadId, queued.messageId, draft.subject, draft.text, queued.inReplyTo, queued.references);
+  if (queued.ok && !queued.duplicate) await deliver(threadId, queued.messageId, draft.subject, draft.text, queued.inReplyTo, queued.references, "ai");
   refresh(threadId);
 }
 
@@ -109,6 +115,43 @@ export async function setEmailKill(formData: FormData) {
   const who = await actor();
   await changeEmailBook((book) => ({ book, result: setKillSwitch(book, formData.get("on") === "1", who, new Date().toISOString()) }));
   revalidatePath("/admin/desk/email");
+}
+
+export async function setEmailStage(formData: FormData) {
+  const who = await actor();
+  const stage = formData.get("stage") === "approval" ? "approval" : "shadow";
+  await changeEmailBook((book) => ({ book, result: setStage(book, stage, who, new Date().toISOString()) }));
+  revalidatePath("/admin/desk/email");
+}
+
+export async function recordTestEnquiry(formData: FormData) {
+  await actor();
+  const from = String(formData.get("from") ?? "").trim();
+  const fromName = String(formData.get("fromName") ?? "").trim();
+  const subject = String(formData.get("subject") ?? "").trim() || "Enquiry";
+  const text = String(formData.get("text") ?? "").trim();
+  if (!from.includes("@") || !text) return;
+  const stamp = Date.now().toString(36);
+  const result = await changeEmailBook((book) => ({
+    book,
+    result: ingestEnquiry(book, {
+      idempotencyKey: `desk-test-${stamp}`,
+      providerMessageId: `<desk-test-${stamp}@aquifert>`,
+      inReplyTo: "",
+      references: "",
+      from,
+      fromName,
+      company: "",
+      to: "enquiry@aquifert.com",
+      cc: "",
+      subject,
+      text,
+      html: "",
+      receivedAt: new Date().toISOString(),
+    }),
+  }));
+  revalidatePath("/admin/desk/email");
+  if (result.outcome !== "rejected") redirect(`/admin/desk/email/${result.threadId}`);
 }
 
 export async function setThreadHandling(formData: FormData) {
@@ -156,6 +199,6 @@ export async function retryThreadSend(formData: FormData) {
     retryQueued(book, messageId);
     return { book, result: book.messages.find((item) => item.id === messageId) ?? null };
   });
-  if (message && message.delivery === "queued") await deliver(threadId, message.id, message.subject, message.text, message.inReplyTo, message.references);
+  if (message && message.delivery === "queued") await deliver(threadId, message.id, message.subject, message.text, message.inReplyTo, message.references, message.authorship === "human" ? "human" : "ai");
   refresh(threadId);
 }

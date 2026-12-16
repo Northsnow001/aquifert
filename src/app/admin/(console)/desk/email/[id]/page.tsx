@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { approveDraft, correctThreadField, handThreadOver, rejectDraft, replyOnThread, retryThreadSend, setThreadHandling } from "@/app/admin/(console)/desk/email/actions";
-import { Card, CardHeader, PageHeader, btnGhost, btnPrimary, input } from "@/components/admin/ui";
+import { Card, CardHeader, PageHeader, btnGhost, btnPrimary, input, textarea } from "@/components/admin/ui";
 import { readEmailBook } from "@/lib/email-enquiries/store";
 
 export const dynamic = "force-dynamic";
@@ -48,13 +48,13 @@ export default async function EmailThreadPage({ params }: { params: Promise<{ id
           </Card>
           {drafts.map((draft) => (
             <Card key={draft.id}>
-              <CardHeader title="Waiting for approval" meta={draft.reason === "commercial" ? "This draft mentions a price or a commercial term." : "Nothing is sent until you approve it."} />
+              <CardHeader title="Waiting for approval" meta={book.stage === "shadow" ? "Shadow mode is on. Approving this keeps it here and does not send it." : draft.reason === "commercial" ? "This draft mentions a price or a commercial term." : "Nothing is sent until you approve it."} />
               <form action={approveDraft} className="space-y-3 px-5 py-4">
                 <input type="hidden" name="threadId" value={thread.id} />
                 <input type="hidden" name="draftId" value={draft.id} />
-                <textarea name="text" defaultValue={draft.text} rows={6} className={input} />
+                <textarea name="text" defaultValue={draft.text} rows={8} className={textarea} />
                 <div className="flex gap-2">
-                  <button className={btnPrimary} type="submit">Approve and send</button>
+                  <button className={btnPrimary} type="submit">{book.stage === "shadow" ? "Approve draft" : "Approve and send"}</button>
                 </div>
               </form>
               <form action={rejectDraft} className="flex gap-2 px-5 pb-4">
@@ -70,7 +70,7 @@ export default async function EmailThreadPage({ params }: { params: Promise<{ id
             <form action={replyOnThread} className="space-y-3 px-5 py-4">
               <input type="hidden" name="threadId" value={thread.id} />
               <input name="subject" defaultValue={`Re: ${thread.subject}`} className={input} />
-              <textarea name="text" rows={5} required className={input} placeholder="Write the reply" />
+              <textarea name="text" rows={5} required className={textarea} placeholder="Write the reply" />
               <button className={btnPrimary} type="submit">Send reply</button>
             </form>
           </Card>

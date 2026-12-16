@@ -1,7 +1,7 @@
 import "server-only";
 
 import { readDocument, updateDocument } from "@/lib/data/documents";
-import { emptyBook, type EmailBook } from "@/lib/email-enquiries/logic";
+import { emptyBook, type EmailBook, type EnquiryStage } from "@/lib/email-enquiries/logic";
 
 function bookOf(raw: unknown): EmailBook {
   const blank = emptyBook();
@@ -14,6 +14,7 @@ function bookOf(raw: unknown): EmailBook {
     audits: Array.isArray(book.audits) ? book.audits : [],
     keys: Array.isArray(book.keys) ? book.keys.filter((key) => typeof key === "string") : [],
     approvalMode: book.approvalMode === "auto" ? "auto" : "approve",
+    stage: book.stage === "approval" || book.stage === "auto_low_risk" ? (book.stage as EnquiryStage) : "shadow",
     killSwitch: book.killSwitch === true,
     seq: typeof book.seq === "number" ? book.seq : 0,
   };

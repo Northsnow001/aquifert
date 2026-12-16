@@ -166,7 +166,7 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
         </div>
         <div>
           <p className="text-eyebrow uppercase text-ink-muted">Terms</p>
-          <p className="mt-2 text-sm">{quote.terms || "No extra terms on this quote."}</p>
+          <p className="mt-2 text-sm">{quote.terms || "The buyer has not chosen terms yet."}</p>
         </div>
         <div>
           <p className="text-eyebrow uppercase text-ink-muted">Messages</p>

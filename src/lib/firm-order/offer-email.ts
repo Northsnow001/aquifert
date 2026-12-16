@@ -85,15 +85,35 @@ export function firmOfferMissing(order: FirmOrderDraft, body = ""): string[] {
   return fields.filter((field) => !field.value.trim()).map((field) => field.label.replace(/:$/, ""));
 }
 
-/** Blank lines in the letter take the value typed on the form. A line the desk already wrote is left as it is. */
+function offerLine(label: string, value: string) {
+  const parts = value.split("\n");
+  return parts
+    .map((part, index) => (index === 0 ? `${label.padEnd(18, " ")}${part}` : `${" ".repeat(18)}${part}`))
+    .join("\n");
+}
+
+function labelOn(line: string) {
+  return OFFER_LABELS.find((item) => line.startsWith(item) && (line.length === item.length || line[item.length] === " ")) ?? null;
+}
+
+/** Each labelled line in the letter takes the full value now written in the matching box. */
 export function fillBlankOfferLines(body: string, order: FirmOrderDraft): string {
   const fromOrder = new Map(firmOfferFields(order).map((field) => [field.label, field.value.trim()]));
-  return body.replace(/\r\n/g, "\n").split("\n").map((line) => {
-    const label = OFFER_LABELS.find((item) => line.startsWith(item) && (line.length === item.length || line[item.length] === " "));
-    if (!label || line.slice(label.length).trim()) return line;
+  const lines = body.replace(/\r\n/g, "\n").split("\n");
+  const out: string[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const label = labelOn(line);
+    if (!label || !fromOrder.has(label)) {
+      out.push(line);
+      continue;
+    }
+    while (index + 1 < lines.length && /^\s+\S/.test(lines[index + 1] ?? "")) index += 1;
     const value = fromOrder.get(label) ?? "";
-    return value ? `${label.padEnd(18, " ")}${value}` : line;
-  }).join("\n");
+    out.push(value ? offerLine(label, value) : label);
+  }
+  const who = firstName(order.buyer?.name ?? null);
+  return out.join("\n").replace(/^Hi(?:[^\n,]*)?,/m, who ? `Hi ${who},` : "Hi,");
 }
 
 function opening(order: FirmOrderDraft, note: string) {

@@ -2,8 +2,9 @@
 
 export type HandlingMode = "ai" | "human" | "paused";
 export type ApprovalMode = "approve" | "auto";
+export type EnquiryStage = "shadow" | "approval" | "auto_low_risk";
 export type FieldSource = "extracted" | "corrected" | "missing";
-export type Delivery = "queued" | "sending" | "sent" | "failed";
+export type Delivery = "queued" | "sending" | "sent" | "failed" | "held";
 
 export type FieldValue = { value: string; source: FieldSource; confidence?: number; evidence?: string };
 
@@ -23,6 +24,9 @@ export type EmailThread = {
   enquiryRef: string;
   fields: Record<string, FieldValue>;
   createdAt: string;
+  mailClass: string;
+  materialNote: string;
+  followUpsPaused: boolean;
 };
 
 export type EmailMessage = {
@@ -70,6 +74,7 @@ export type EmailBook = {
   audits: EmailAudit[];
   keys: string[];
   approvalMode: ApprovalMode;
+  stage: EnquiryStage;
   killSwitch: boolean;
   seq: number;
 };
@@ -100,7 +105,7 @@ export type UpsertResult =
 const COMMERCIAL = /\b(price|usd|\$|discount|availability|in stock|credit|payment terms|firm offer|guarantee)\b/i;
 
 export function emptyBook(): EmailBook {
-  return { threads: [], messages: [], drafts: [], audits: [], keys: [], approvalMode: "approve", killSwitch: false, seq: 0 };
+  return { threads: [], messages: [], drafts: [], audits: [], keys: [], approvalMode: "approve", stage: "shadow", killSwitch: false, seq: 0 };
 }
 
 export function plainEmail(html: string, text: string) {
@@ -150,7 +155,12 @@ function applyFields(thread: EmailThread, incoming: InboundMail["fields"], book:
     }
     const before = current?.value ?? "";
     thread.fields[name] = { value, source: "extracted", confidence: field.confidence, evidence: field.evidence };
-    if (before && before !== value) audit(book, "n8n", "field.changed", thread.id, before, value, at);
+    if (before && before !== value) {
+      audit(book, "n8n", "field.changed", thread.id, before, value, at);
+      if (name === "product" || name === "quantity" || name === "destination" || name === "packing" || name === "shipment") {
+        thread.materialNote = `${name} changed from ${before} to ${value}`;
+      }
+    }
   }
 }
 
@@ -197,6 +207,9 @@ export function upsertInbound(book: EmailBook, mail: InboundMail): UpsertResult 
       enquiryRef: "",
       fields: {},
       createdAt: at,
+      mailClass: "",
+      materialNote: "",
+      followUpsPaused: false,
     };
     book.threads.unshift(thread);
     audit(book, "n8n", "thread.created", thread.id, "", thread.reference, at);
@@ -331,22 +344,36 @@ export function queueOutbound(book: EmailBook, input: { threadId: string; actor:
   return { ok: true as const, duplicate: false as const, messageId: message.id, inReplyTo: message.inReplyTo, references: message.references };
 }
 
-export function markDelivery(book: EmailBook, input: { messageId: string; status: "sent" | "failed"; providerMessageId?: string; reason?: string; at: string }) {
+export function markDelivery(book: EmailBook, input: { messageId: string; status: "sent" | "failed" | "held"; providerMessageId?: string; reason?: string; at: string }) {
   const message = book.messages.find((item) => item.id === input.messageId);
   if (!message) return { ok: false as const, message: "That message was not found." };
   if (message.delivery === "sent" && input.status === "sent") return { ok: true as const, duplicate: true as const };
-  message.delivery = input.status === "sent" ? "sent" : "failed";
-  message.failure = input.status === "failed" ? (input.reason ?? "The email could not be sent.") : "";
+  message.delivery = input.status === "sent" ? "sent" : input.status === "held" ? "held" : "failed";
+  message.failure = input.status === "sent" ? "" : input.reason || (input.status === "held" ? "Nothing was sent." : "The email could not be sent.");
   if (input.providerMessageId) message.providerMessageId = input.providerMessageId;
   const thread = book.threads.find((item) => item.id === message.threadId);
   if (thread) {
     thread.lastAt = input.at;
-    thread.status = input.status === "sent" ? "awaiting_customer" : "failed";
+    if (input.status === "sent") thread.status = "awaiting_customer";
+    else if (input.status === "failed") thread.status = "failed";
   }
   const draft = book.drafts.find((item) => item.messageId === message.id);
-  if (draft) draft.state = input.status === "sent" ? "sent" : "send_failed";
-  audit(book, "system", input.status === "sent" ? "message.sent" : "message.failed", message.threadId, "", message.failure || message.providerMessageId, input.at);
+  if (draft && input.status !== "held") draft.state = input.status === "sent" ? "sent" : "send_failed";
+  audit(book, "system", input.status === "sent" ? "message.sent" : input.status === "held" ? "message.held" : "message.failed", message.threadId, "", message.failure || message.providerMessageId, input.at);
   return { ok: true as const, duplicate: false as const };
+}
+
+export function setStage(book: EmailBook, stage: EnquiryStage, actor: string, at: string) {
+  const before = book.stage;
+  book.stage = stage;
+  audit(book, actor, "stage.changed", "book", before, stage, at);
+}
+
+/** Shadow mode stores the reply and does not send it. The kill switch stops an AI send only. */
+export function sendingAllowed(book: EmailBook, authorship: "ai" | "human") {
+  if (book.stage === "shadow") return false;
+  if (authorship === "ai" && book.killSwitch) return false;
+  return true;
 }
 
 export function setHandling(book: EmailBook, threadId: string, mode: HandlingMode, actor: string, at: string) {

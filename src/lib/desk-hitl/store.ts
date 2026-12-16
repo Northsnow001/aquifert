@@ -256,17 +256,28 @@ export async function getDeskDeal(id: string) {
 }
 
 async function copyRequestTerms(deal: DeskDeal) {
-  if (deal.packing && deal.shipmentWindow) return deal;
   const terms = await termsFromRfq(deal.requestId);
+  const incoterm = (terms.incoterm || "").trim();
+  const confirmed = Boolean(deal.execution?.confirmedAt && (deal.execution.incoterm || "").trim());
+  const buyerIncoterm = confirmed ? deal.execution!.incoterm.trim() : incoterm || deal.incoterm;
   const packing = deal.packing || terms.packing || deal.execution?.packing || "";
   const shipmentWindow = deal.shipmentWindow || terms.shipmentWindow || deal.execution?.shipmentWindow || "";
-  if (packing === deal.packing && shipmentWindow === deal.shipmentWindow) return deal;
+  const incotermChanged = Boolean(buyerIncoterm) && buyerIncoterm !== deal.incoterm;
+  if (!incotermChanged && packing === deal.packing && shipmentWindow === deal.shipmentWindow) return deal;
   const draft = deal.indicationDraft?.text ? fillBlankRequestLines(deal.indicationDraft.text, packing, shipmentWindow) : "";
   const next: DeskDeal = {
     ...deal,
+    incoterm: buyerIncoterm || deal.incoterm,
     packing,
     shipmentWindow,
-    execution: deal.execution ? { ...deal.execution, packing: deal.execution.packing || packing, shipmentWindow: deal.execution.shipmentWindow || shipmentWindow } : deal.execution,
+    execution: deal.execution
+      ? {
+          ...deal.execution,
+          incoterm: confirmed ? deal.execution.incoterm : buyerIncoterm || deal.execution.incoterm,
+          packing: deal.execution.packing || packing,
+          shipmentWindow: deal.execution.shipmentWindow || shipmentWindow,
+        }
+      : deal.execution,
     indicationDraft: deal.indicationDraft && draft && draft !== deal.indicationDraft.text ? { ...deal.indicationDraft, text: draft } : deal.indicationDraft,
   };
   return (await save(next)) ?? next;

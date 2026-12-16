@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { setEmailKill } from "@/app/admin/(console)/desk/email/actions";
-import { Card, EmptyState, PageHeader, btnGhost } from "@/components/admin/ui";
+import { recordTestEnquiry, setEmailKill, setEmailStage } from "@/app/admin/(console)/desk/email/actions";
+import { Card, CardHeader, EmptyState, PageHeader, btnGhost, btnPrimary, input, textarea } from "@/components/admin/ui";
 import { readEmailBook } from "@/lib/email-enquiries/store";
 
 export const dynamic = "force-dynamic";
@@ -11,14 +11,30 @@ export default async function EmailEnquiriesPage() {
     <>
       <PageHeader
         title="Email enquiries"
-        description="Buyer emails mirrored here before anyone replies. Approval is on, so an AI draft waits for a person."
+        description={book.stage === "shadow" ? "Shadow mode is on. A message is stored and a reply is drafted here. Nothing is sent until you allow sending." : "Approved replies can be sent. A price is still held for a person."}
         actions={
-          <form action={setEmailKill}>
-            <input type="hidden" name="on" value={book.killSwitch ? "0" : "1"} />
-            <button className={btnGhost} type="submit">{book.killSwitch ? "Resume AI replies" : "Pause AI replies"}</button>
-          </form>
+          <div className="flex flex-wrap gap-2">
+            <form action={setEmailStage}>
+              <input type="hidden" name="stage" value={book.stage === "shadow" ? "approval" : "shadow"} />
+              <button className={btnGhost} type="submit">{book.stage === "shadow" ? "Allow sending after approval" : "Hold all sending"}</button>
+            </form>
+            <form action={setEmailKill}>
+              <input type="hidden" name="on" value={book.killSwitch ? "0" : "1"} />
+              <button className={btnGhost} type="submit">{book.killSwitch ? "Resume AI replies" : "Pause AI replies"}</button>
+            </form>
+          </div>
         }
       />
+      <Card className="mb-4">
+        <CardHeader title="Try a message" meta="This records an enquiry the way a mailbox delivery will. Shadow mode does not email anyone." />
+        <form action={recordTestEnquiry} className="grid gap-3 px-5 py-4 sm:grid-cols-2">
+          <input name="fromName" placeholder="Buyer name" className={input} />
+          <input name="from" type="email" required placeholder="buyer@company.com" className={input} />
+          <input name="subject" placeholder="Subject" className={`${input} sm:col-span-2`} />
+          <textarea name="text" required rows={4} placeholder="Please quote 5,000 MT urea to Lagos." className={`${textarea} sm:col-span-2`} />
+          <button className={`${btnPrimary} sm:col-span-2 w-fit`} type="submit">Record enquiry</button>
+        </form>
+      </Card>
       <Card>
         {book.threads.length === 0 ? (
           <EmptyState title="No email enquiries yet" body="When a buyer writes in, the thread appears here. Nothing is sent until it is approved." />

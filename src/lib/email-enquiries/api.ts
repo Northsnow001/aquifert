@@ -3,7 +3,8 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { handThreadToTrade } from "@/lib/email-enquiries/handover";
-import { decideDraft, markDelivery, queueOutbound, setHandling, submitDraft, upsertInbound, type HandlingMode, type InboundMail } from "@/lib/email-enquiries/logic";
+import { ingestEnquiry } from "@/lib/email-enquiries/draft-reply";
+import { decideDraft, markDelivery, queueOutbound, setHandling, submitDraft, type HandlingMode, type InboundMail } from "@/lib/email-enquiries/logic";
 import { changeEmailBook, readEmailBook } from "@/lib/email-enquiries/store";
 
 export function emailApiGuard(req: NextRequest) {
@@ -42,9 +43,9 @@ export async function acceptInbound(body: Record<string, unknown>) {
     ambiguous: body.ambiguous === true,
     attachmentNames: Array.isArray(body.attachments) ? body.attachments.filter((item): item is string => typeof item === "string") : [],
   };
-  const result = await changeEmailBook((book) => ({ book, result: upsertInbound(book, mail) }));
+  const result = await changeEmailBook((book) => ({ book, result: ingestEnquiry(book, mail) }));
   if (result.outcome === "rejected") return NextResponse.json({ ok: false, error: result.reason }, { status: 400 });
-  return NextResponse.json({ ok: true, ...result });
+  return NextResponse.json({ ok: true, ...result, send: false });
 }
 
 export async function acceptDraft(body: Record<string, unknown>) {

@@ -74,6 +74,12 @@ describe("firmOfferEmailDocument", () => {
     assert.match(merged, /Free Days:\s+14/);
     assert.match(merged, /Law:\s+English law/);
     assert.match(merged, /Validity:\s+7 days/);
+    const partial = letter.replace(/Origin:\s+Any origin/, "Origin:          C").replace(/Law:\s*$/m, "Law:              B");
+    const completed = fillBlankOfferLines(partial, { ...filled, origin: "China", law: "British" });
+    assert.match(completed, /Origin:\s+China/);
+    assert.doesNotMatch(completed, /Origin:\s+C\b/);
+    assert.match(completed, /Law:\s+British/);
+    assert.doesNotMatch(completed, /Law:\s+B\b/);
     const missing = firmOfferMissing(filled, letter);
     assert.equal(missing.includes("Free Days"), false);
     assert.equal(missing.includes("Law"), false);
