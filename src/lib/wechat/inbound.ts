@@ -8,6 +8,7 @@ export type WechatXmlEvent = {
   event: string;
   eventKey: string;
   content: string;
+  msgId: string;
 };
 
 export function xmlTag(xml: string, tag: string) {
@@ -24,6 +25,7 @@ export function parseWechatXml(xml: string): WechatXmlEvent {
     event: xmlTag(xml, "Event").toLowerCase(),
     eventKey: xmlTag(xml, "EventKey"),
     content: xmlTag(xml, "Content"),
+    msgId: xmlTag(xml, "MsgId") || xmlTag(xml, "MsgID"),
   };
 }
 

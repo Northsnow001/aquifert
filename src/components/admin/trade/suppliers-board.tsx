@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MessageCircle, Plus, QrCode, Search, Trash2, Warehouse } from "lucide-react";
 import { toast } from "sonner";
-import { deleteSuppliersAction, inviteAllWaitingAction, inviteSupplierAction } from "@/app/admin/(console)/trade/actions";
+import { approveSupplierMatchAction, deleteSuppliersAction, inviteAllWaitingAction, inviteSupplierAction, rejectSupplierMatchAction } from "@/app/admin/(console)/trade/actions";
 import { SupplierSheet } from "@/components/admin/trade/supplier-sheet";
 import { SupplierThread } from "@/components/admin/trade/supplier-thread";
 import { TradeLive } from "@/components/admin/trade/live-table";
@@ -65,6 +65,28 @@ export function SuppliersBoard({ initial }: { initial: TradeSupplier[] }) {
       setSelected(new Set());
       setSheet(null);
       setThread(null);
+      router.refresh();
+    });
+  };
+
+  const decide = (id: string, choice: "approve" | "reject", event?: React.MouseEvent) => {
+    event?.stopPropagation();
+    const reason = choice === "reject" ? window.prompt("Why is this registration not approved?") : "";
+    if (choice === "reject" && !reason?.trim()) return;
+    setBusyId(id);
+    start(async () => {
+      const result = choice === "approve" ? await approveSupplierMatchAction(id) : await rejectSupplierMatchAction(id, reason || "");
+      setBusyId(null);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      const saved = choice === "approve"
+        ? result.notified
+          ? "Supplier approved. They can receive quote requests for their products."
+          : "Supplier approved. The WeChat confirmation could not be delivered."
+        : "Registration kept pending. No quote requests will be sent.";
+      toast.success(saved);
       router.refresh();
     });
   };
@@ -284,6 +306,16 @@ export function SuppliersBoard({ initial }: { initial: TradeSupplier[] }) {
                             </td>
                             <td className="px-5 py-3.5 text-right" onClick={(event) => event.stopPropagation()}>
                               <div className="flex justify-end gap-2">
+                                {row.matchStatus === "pending_approval" ? (
+                                  <>
+                                    <button type="button" className={btnSecondary} disabled={pending && busyId === row.id} onClick={(event) => decide(row.id, "approve", event)}>
+                                      Approve
+                                    </button>
+                                    <button type="button" className={btnSecondary} disabled={pending && busyId === row.id} onClick={(event) => decide(row.id, "reject", event)}>
+                                      Reject
+                                    </button>
+                                  </>
+                                ) : null}
                                 <button type="button" className={btnSecondary} onClick={() => setThread(row)}>
                                   <MessageCircle className="h-3.5 w-3.5" />
                                   Chat

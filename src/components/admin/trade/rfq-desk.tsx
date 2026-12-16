@@ -41,6 +41,7 @@ function millStub(ask: TradeRfqAsk): TradeSupplier {
     loadPorts: [],
     paymentTerms: "",
     status: "active",
+    matchStatus: "active",
     onboardingStatus: ask.wechatOpenid ? "subscribed" : "to_invite",
     qrTicket: null,
     qrScene: null,
@@ -112,7 +113,16 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
         toast.error(result.error);
         return;
       }
-      toast.success(`Sent to ${result.sent} suppliers${result.failed ? ` · ${result.failed} failed` : ""}`);
+      const note = result.blocked
+        ? "Nobody was notified. Supplier product records are not ready yet."
+        : result.alreadyProcessed
+          ? "This request was already processed. No further suppliers were notified."
+          : result.unresolved
+            ? "Nobody was notified. The product is not one exact catalogue item."
+            : result.sent === 0 && result.failed === 0
+              ? "Nobody was notified. No approved supplier lists this product."
+              : `Sent to ${result.sent} suppliers${result.failed ? ` · ${result.failed} failed` : ""}`;
+      toast.success(note);
       load();
     });
   };

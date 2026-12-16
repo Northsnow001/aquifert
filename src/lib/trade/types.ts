@@ -75,6 +75,8 @@ export type WechatChatState = {
   captured: Record<string, unknown>;
 };
 
+export type SupplierMatchStatus = "pending_approval" | "active" | "suspended" | "opted_out";
+
 export type TradeSupplier = {
   id: string;
   code: string;
@@ -90,6 +92,8 @@ export type TradeSupplier = {
   loadPorts: string[];
   paymentTerms: string;
   status: string;
+  /** Prompt 11 status. Lives beside trade status, which stays active, inactive, or dormant. */
+  matchStatus: SupplierMatchStatus;
   onboardingStatus: OnboardingStatus;
   qrTicket: string | null;
   qrScene: string | null;

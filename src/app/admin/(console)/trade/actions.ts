@@ -36,6 +36,7 @@ import { sendEmail } from "@/lib/mailer";
 import { deskOwnsBuyerChat } from "@/lib/whatsapp/rfq-collect-logic";
 import { sendWhatsAppText } from "@/lib/whatsapp/send";
 import { fanOutBuyerRfq } from "@/lib/wechat/fanout";
+import { approveSupplierMatch, rejectSupplierMatch } from "@/lib/trade/supplier-wechat-store";
 import type { TradeBuyerDraft, TradeSupplierDraft } from "@/lib/trade/types";
 import { resetTradeAgent, saveTradeAgent } from "@/lib/wechat/agent-store";
 
@@ -431,6 +432,30 @@ export async function getRfqDeskAction(id: string) {
     return { ok: true as const, desk, devTools: tradeDevToolsEnabled() };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "Could not load this trade." };
+  }
+}
+
+export async function approveSupplierMatchAction(id: string) {
+  const user = await requireAdmin();
+  try {
+    const result = await approveSupplierMatch(id, user.email);
+    if (!result.ok) return result;
+    refresh();
+    return result;
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not approve this supplier." };
+  }
+}
+
+export async function rejectSupplierMatchAction(id: string, reason: string) {
+  const user = await requireAdmin();
+  try {
+    const result = await rejectSupplierMatch(id, user.email, reason);
+    if (!result.ok) return result;
+    refresh();
+    return result;
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not reject this supplier." };
   }
 }
 

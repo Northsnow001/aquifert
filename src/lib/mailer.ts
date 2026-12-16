@@ -36,6 +36,7 @@ export type MailKind =
   | "buyer-enquiry"
   | "rfq-opened-admin"
   | "rfq-fanout-admin"
+  | "supplier-match-admin"
   | "buyer-yes-admin"
   | "firm-offer-desk-admin"
   | "pi-desk-admin"

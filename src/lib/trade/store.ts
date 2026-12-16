@@ -21,6 +21,7 @@ import type {
 import { formatOfferCode, mondayOf } from "@/lib/trade/offer-code";
 import { rfqLookupKeys } from "@/lib/trade/rfq-code";
 import { ONBOARDING_STATUSES, RFQ_ASK_STATUSES } from "@/lib/trade/types";
+import { matchStatusFromRow } from "@/lib/trade/supplier-wechat";
 
 const text = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const num = (v: unknown) => {
@@ -58,6 +59,7 @@ function supplierFrom(row: Record<string, unknown>): TradeSupplier {
     loadPorts: list(row.load_ports),
     paymentTerms: text(row.typical_payment_terms),
     status: text(row.status) || "active",
+    matchStatus: matchStatusFromRow(text(row.status) || "active", text(extrasOf(row).match_status)),
     onboardingStatus: onboarding(row.onboarding_status),
     qrTicket: text(row.qr_ticket) || null,
     qrScene: text(row.qr_scene) || null,
@@ -90,8 +92,13 @@ function supplierWrite(input: TradeSupplierDraft) {
   };
 }
 
+function extrasOf(row: Record<string, unknown>) {
+  const extras = row.extras;
+  return extras && typeof extras === "object" && !Array.isArray(extras) ? (extras as Record<string, unknown>) : {};
+}
+
 const SUPPLIER_COLUMNS =
-  "id, code, company_name, contact_name, email, whatsapp_e164, wechat_openid, country, address, products_supplied, origins, load_ports, typical_payment_terms, status, onboarding_status, qr_ticket, qr_scene, invited_at, last_rfq_code, awaiting_reply, last_contact_at, notes, created_at, updated_at";
+  "id, code, company_name, contact_name, email, whatsapp_e164, wechat_openid, country, address, products_supplied, origins, load_ports, typical_payment_terms, status, extras, onboarding_status, qr_ticket, qr_scene, invited_at, last_rfq_code, awaiting_reply, last_contact_at, notes, created_at, updated_at";
 
 const missingColumn = (error: { code?: string; message: string }) =>
   error.code === "42703" || error.code === "PGRST204" || /column .+ does not exist/i.test(error.message);
@@ -866,7 +873,7 @@ export async function getTradeRfqRecord(id: string) {
   const { data, error } = await db
     .from("trade_rfqs")
     .select(
-      "id, code, status, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, shipment_window, raw_message, extras, buyer_id, created_at, updated_at",
+      "id, code, status, product_id, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, origin_preference, validity_requested, shipment_window, raw_message, extras, buyer_id, created_at, updated_at",
     )
     .eq("id", id)
     .maybeSingle();

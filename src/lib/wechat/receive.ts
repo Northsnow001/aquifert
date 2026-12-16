@@ -1,6 +1,8 @@
 import "server-only";
 
 import { parseWechatFollow } from "@/lib/trade/invite-rules";
+import { applySupplierWechatTurn } from "@/lib/trade/supplier-wechat-store";
+import { onboardingKeyword } from "@/lib/trade/supplier-wechat";
 import { getTradeSupplierByWechatOpenid, linkSupplierWechatFollow, logTradeMessage } from "@/lib/trade/store";
 import { runKnownSupplierTurn, runUnknownSupplierTurn, threadFor } from "@/lib/wechat/agent-runner";
 import { parseWechatXml, wechatFollowEvent, wechatTextEvent, type WechatXmlEvent } from "@/lib/wechat/inbound";
@@ -60,6 +62,30 @@ async function handleText(event: WechatXmlEvent) {
     body: event.content,
     payload: { msgType: "text" },
   });
+  const messageId = event.msgId || `${event.openid}:${event.createTime}:${event.content}`;
+  try {
+    const turn = await applySupplierWechatTurn({ openId: event.openid, messageId, text: event.content });
+    if (turn.handled) {
+      if (turn.reply) await outbound(event.openid, turn.supplierId || supplier?.id, turn.reply, { agent: "supplier-wechat", duplicate: turn.duplicate });
+      if (turn.approval) {
+        await import("@/lib/trade/admin-alerts")
+          .then(({ notifySupplierApprovalRequest }) => notifySupplierApprovalRequest({ company: turn.approval?.companyName || "", contact: turn.approval?.contact || "", products: turn.approval?.products || "", openId: event.openid }))
+          .catch(() => undefined);
+      }
+      if (turn.handoff) {
+        await import("@/lib/trade/admin-alerts")
+          .then(({ notifySupplierCatalogueHandoff }) => notifySupplierCatalogueHandoff({ supplierId: turn.supplierId, openId: event.openid }))
+          .catch(() => undefined);
+      }
+      return { kind: "text" as const, millId: turn.supplierId || supplier?.id };
+    }
+  } catch (error) {
+    console.error("[supplier-wechat]", error);
+    if (onboardingKeyword(event.content) || supplier) {
+      await outbound(event.openid, supplier?.id, "That could not be saved. Please try again shortly.", { agent: "supplier-wechat" });
+      return { kind: "text" as const, millId: supplier?.id };
+    }
+  }
   const messages = await threadFor(event.openid, supplier?.id);
   if (supplier) {
     const turn = await runKnownSupplierTurn({ supplier, text: event.content, messages });

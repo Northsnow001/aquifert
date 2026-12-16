@@ -394,6 +394,63 @@ export async function notifyRfqSubmitted(input: {
   });
 }
 
+export async function notifySupplierMatchRun(input: {
+  requestId: string;
+  product: string;
+  quantity: string;
+  matched: number;
+  sent: number;
+  failed: number;
+  outcome: string;
+}) {
+  await mailAdmins({
+    kind: "supplier-match-admin",
+    subject: `Supplier match ${displayRfqCode(input.requestId)} — ${input.product}`,
+    heading: "Supplier quote matching",
+    preheader: input.outcome,
+    rows: [
+      ["Request", displayRfqCode(input.requestId)],
+      ["Product", input.product],
+      ["Quantity", input.quantity || "to be confirmed"],
+      ["Matched", String(input.matched)],
+      ["Sent", String(input.sent)],
+      ["Failed", String(input.failed)],
+      ["Outcome", input.outcome],
+      ["Open tracker", `${origin()}/admin/trade/rfqs`],
+    ],
+  });
+}
+
+export async function notifySupplierApprovalRequest(input: { company: string; contact: string; products: string; openId: string }) {
+  await mailAdmins({
+    kind: "supplier-match-admin",
+    subject: `Approve supplier ${input.company}`,
+    heading: "Supplier waiting for approval",
+    preheader: `${input.company} will not receive quote requests until approved.`,
+    rows: [
+      ["Company", input.company],
+      ["Contact", input.contact || "to be confirmed"],
+      ["Products", input.products || "none"],
+      ["WeChat", input.openId],
+      ["Review", `${origin()}/admin/trade/suppliers`],
+    ],
+  });
+}
+
+export async function notifySupplierCatalogueHandoff(input: { supplierId: string; openId: string }) {
+  await mailAdmins({
+    kind: "supplier-match-admin",
+    subject: "Supplier catalogue message needs a person",
+    heading: "WeChat catalogue handoff",
+    preheader: "A supplier sent two messages the catalogue chat could not classify.",
+    rows: [
+      ["Supplier", input.supplierId || "unknown"],
+      ["WeChat", input.openId],
+      ["Open suppliers", `${origin()}/admin/trade/suppliers`],
+    ],
+  });
+}
+
 export async function notifyBuyerAgreedIndication(input: {
   requestId: string;
   product: string;
