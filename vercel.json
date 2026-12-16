@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/desk-cadence",
       "schedule": "20 * * * *"
+    },
+    {
+      "path": "/api/cron/email-enquiries",
+      "schedule": "30 * * * *"
     }
   ]
 }

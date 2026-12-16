@@ -17,6 +17,10 @@ function bookOf(raw: unknown): EmailBook {
     stage: book.stage === "approval" || book.stage === "auto_low_risk" ? (book.stage as EnquiryStage) : "shadow",
     killSwitch: book.killSwitch === true,
     seq: typeof book.seq === "number" ? book.seq : 0,
+    mailboxUid: typeof book.mailboxUid === "number" && book.mailboxUid > 0 ? book.mailboxUid : 0,
+    mailboxReady: book.mailboxReady === true,
+    mailboxNote: typeof book.mailboxNote === "string" ? book.mailboxNote : "",
+    mailboxCheckedAt: typeof book.mailboxCheckedAt === "string" ? book.mailboxCheckedAt : "",
   };
 }
 

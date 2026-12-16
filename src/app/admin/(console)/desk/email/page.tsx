@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { recordTestEnquiry, setEmailKill, setEmailStage } from "@/app/admin/(console)/desk/email/actions";
+import { checkEnquiryMailboxAction, recordTestEnquiry, setEmailKill, setEmailStage } from "@/app/admin/(console)/desk/email/actions";
 import { Card, CardHeader, EmptyState, PageHeader, btnGhost, btnPrimary, input, textarea } from "@/components/admin/ui";
+import { enquiryMailboxConfigured } from "@/lib/email-enquiries/mailbox";
 import { readEmailBook } from "@/lib/email-enquiries/store";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,18 @@ export default async function EmailEnquiriesPage() {
           </div>
         }
       />
+      <Card className="mb-4">
+        <CardHeader
+          title="Enquiry mailbox"
+          meta={enquiryMailboxConfigured() ? "enquiry@aquifert.com" : "The enquiry mailbox password is not in the hosting settings yet."}
+          actions={
+            <form action={checkEnquiryMailboxAction}>
+              <button className={btnPrimary} type="submit">Check mailbox</button>
+            </form>
+          }
+        />
+        <p className="px-5 py-4 text-[13px] leading-relaxed text-mid">{book.mailboxNote || "The first check connects and leaves the mail already in the inbox where it is. Send a new message to enquiry@aquifert.com, then check again."}</p>
+      </Card>
       <Card className="mb-4">
         <CardHeader title="Try a message" meta="This records an enquiry the way a mailbox delivery will. Shadow mode does not email anyone." />
         <form action={recordTestEnquiry} className="grid gap-3 px-5 py-4 sm:grid-cols-2">

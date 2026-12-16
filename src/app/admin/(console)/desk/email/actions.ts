@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { ingestEnquiry } from "@/lib/email-enquiries/draft-reply";
+import { checkEnquiryMailbox } from "@/lib/email-enquiries/mailbox";
 import { handThreadToTrade } from "@/lib/email-enquiries/handover";
 import { correctField, decideDraft, markDelivery, queueOutbound, retryQueued, sendingAllowed, setHandling, setKillSwitch, setStage, type HandlingMode } from "@/lib/email-enquiries/logic";
 import { changeEmailBook, readEmailBook } from "@/lib/email-enquiries/store";
@@ -114,6 +115,12 @@ export async function rejectDraft(formData: FormData) {
 export async function setEmailKill(formData: FormData) {
   const who = await actor();
   await changeEmailBook((book) => ({ book, result: setKillSwitch(book, formData.get("on") === "1", who, new Date().toISOString()) }));
+  revalidatePath("/admin/desk/email");
+}
+
+export async function checkEnquiryMailboxAction() {
+  await actor();
+  await checkEnquiryMailbox();
   revalidatePath("/admin/desk/email");
 }
 

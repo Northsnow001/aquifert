@@ -77,6 +77,11 @@ export type EmailBook = {
   stage: EnquiryStage;
   killSwitch: boolean;
   seq: number;
+  /** Highest mailbox id already seen. Older mail is left untouched. */
+  mailboxUid: number;
+  mailboxReady: boolean;
+  mailboxNote: string;
+  mailboxCheckedAt: string;
 };
 
 export type InboundMail = {
@@ -105,7 +110,7 @@ export type UpsertResult =
 const COMMERCIAL = /\b(price|usd|\$|discount|availability|in stock|credit|payment terms|firm offer|guarantee)\b/i;
 
 export function emptyBook(): EmailBook {
-  return { threads: [], messages: [], drafts: [], audits: [], keys: [], approvalMode: "approve", stage: "shadow", killSwitch: false, seq: 0 };
+  return { threads: [], messages: [], drafts: [], audits: [], keys: [], approvalMode: "approve", stage: "shadow", killSwitch: false, seq: 0, mailboxUid: 0, mailboxReady: false, mailboxNote: "", mailboxCheckedAt: "" };
 }
 
 export function plainEmail(html: string, text: string) {
