@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { findIntake } from "@/lib/desk-hitl/supplier-intake-store";
-import { answerFor, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { answerFor, type FinalSlot, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { bothFinalUploaded } from "@/lib/trade-execution/final-documents";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { SupplierForm } from "./form";
 
@@ -25,26 +26,43 @@ export default async function SupplierUploadPage({ params }: { params: Promise<{
     );
   }
   const { deal, offer, kind } = found;
-  const slots: Array<QualitySlot | "firm_offer"> = kind === "quality" ? ["coa", "tds", "photos"] : ["firm_offer"];
+  if (kind === "final_quality" && bothFinalUploaded(offer)) {
+    return (
+      <Shell>
+        <section className="rounded-2xl border border-line bg-white px-6 py-10 text-center shadow-sm">
+          <h1 className="font-serif text-3xl text-navy-900">This link is no longer valid</h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink-muted">Contact the sender if you still need to send a file.</p>
+        </section>
+      </Shell>
+    );
+  }
+  const slots: Array<QualitySlot | FinalSlot | "firm_offer"> = kind === "quality" ? ["coa", "tds", "photos"] : kind === "final_quality" ? ["final_coa", "final_tds"] : ["firm_offer"];
   const received = slots.filter((slot) => answerFor(offer, slot));
-  const facts = [
-    ["Enquiry", displayRfqCode(deal.requestId)],
-    ["Product", offer.product || deal.product || "—"],
-    ["Quantity", deal.quantityMt ? `${deal.quantityMt} MT` : "—"],
-    ["Terms", [offer.incoterm || deal.incoterm, offer.loadPort].filter(Boolean).join(" · ") || "—"],
-  ];
+  const facts = kind === "final_quality"
+    ? [
+        ["Enquiry", displayRfqCode(deal.requestId)],
+        ["Product", offer.product || deal.product || "—"],
+      ]
+    : [
+        ["Enquiry", displayRfqCode(deal.requestId)],
+        ["Product", offer.product || deal.product || "—"],
+        ["Quantity", deal.quantityMt ? `${deal.quantityMt} MT` : "—"],
+        ["Terms", [offer.incoterm || deal.incoterm, offer.loadPort].filter(Boolean).join(" · ") || "—"],
+      ];
   return (
     <Shell>
       <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         <div className="border-b border-line-soft px-6 py-6 sm:px-8">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-teal-600">{kind === "quality" ? "Documents" : "Firm offer"}</p>
-          <h1 className="mt-2 font-serif text-3xl text-navy-900 sm:text-4xl">{kind === "quality" ? "Upload the documents" : "Upload the firm offer"}</h1>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-teal-600">{kind === "quality" ? "Documents" : kind === "final_quality" ? "Final documents" : "Firm offer"}</p>
+          <h1 className="mt-2 font-serif text-3xl text-navy-900 sm:text-4xl">{kind === "quality" ? "Upload the documents" : kind === "final_quality" ? "Upload Final COA and Final TDS" : "Upload the firm offer"}</h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-2">
             {kind === "quality"
               ? "Three documents, one form. Send what you have now. This same link stays open for anything still missing."
-              : "Send your firm offer on this form. Certificates and photos use a different link."}
+              : kind === "final_quality"
+                ? "Two final documents, one form. Send what you have now. This same link stays open until both files are in."
+                : "Send your firm offer on this form. Certificates and photos use a different link."}
           </p>
-          <dl className="mt-5 grid gap-3 sm:grid-cols-4">
+          <dl className={`mt-5 grid gap-3 ${kind === "final_quality" ? "sm:grid-cols-2" : "sm:grid-cols-4"}`}>
             {facts.map(([label, value]) => (
               <div key={label} className="rounded-xl bg-surface-subtle px-3 py-2.5">
                 <dt className="text-[10px] font-extrabold uppercase tracking-wider text-ink-subtle">{label}</dt>
@@ -59,7 +77,7 @@ export default async function SupplierUploadPage({ params }: { params: Promise<{
             kind={kind}
             product={offer.product || deal.product}
             reference={displayRfqCode(deal.requestId)}
-            quantity={deal.quantityMt ? String(deal.quantityMt) : ""}
+            quantity={kind === "final_quality" ? "" : deal.quantityMt ? String(deal.quantityMt) : ""}
             received={received}
           />
         </div>

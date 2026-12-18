@@ -17,6 +17,20 @@ describe("supplierFormWechatText", () => {
     assert.doesNotMatch(text, /buyer/i);
   });
 
+  it("asks for Final COA and Final TDS on their own link, with no buyer price", () => {
+    const text = supplierFormWechatText({
+      kind: "final_quality",
+      again: false,
+      reference: "RFQ#111",
+      product: "AgricGlow",
+      url: "https://aquifert.com/supply/final123",
+    });
+    assert.match(text, /Final COA and Final TDS/);
+    assert.doesNotMatch(text, /Typical/);
+    assert.doesNotMatch(text, /buyer/i);
+    assert.match(text, /https:\/\/aquifert.com\/supply\/final123/);
+  });
+
   it("says the firm-offer link is the same one when it is sent again", () => {
     const text = supplierFormWechatText({
       kind: "firm_offer",

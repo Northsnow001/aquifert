@@ -9,7 +9,7 @@ export function DocActions({ doc }: { doc: MemberDoc }) {
         View
       </a>
       <a href={downloadHref(doc.href)} className="text-[12.5px] font-semibold text-ink no-underline">
-        Download
+        Download PDF
       </a>
     </div>
   );

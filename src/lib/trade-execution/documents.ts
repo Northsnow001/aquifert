@@ -12,7 +12,7 @@ export type CatalogDoc = {
   buyerNote: string;
   supplierCopy: "ready" | "waiting" | "not_for_party" | "not_needed";
   supplierNote: string;
-  certificate: "COA" | "COO" | "TDS" | null;
+  certificate: "COA" | "COO" | "TDS" | "FINAL_COA" | "FINAL_TDS" | null;
   issued: boolean;
   defaultVisible: boolean;
   href: string | null;
@@ -48,6 +48,25 @@ export function documentCatalogue(deal: DeskDeal, approved: Set<string>): Catalo
       supplierSafe: false,
     };
   };
+  const finalCert = (type: "FINAL_COA" | "FINAL_TDS", file: boolean): CatalogDoc => {
+    const ok = approved.has(type);
+    return {
+      id: type === "FINAL_COA" ? "final_coa" : "final_tds",
+      name: type === "FINAL_COA" ? "Final COA" : "Final TDS",
+      group: "Quality and origin",
+      madeBy: ok ? "Aquifert" : supplier,
+      buyerCopy: ok ? "ready" : "waiting",
+      buyerNote: ok ? "Aquifert copy ready" : "Approve the Aquifert copy first",
+      supplierCopy: "not_for_party",
+      supplierNote: "The buyer receives the Aquifert copy",
+      certificate: type,
+      issued: file || ok,
+      defaultVisible: false,
+      href: null,
+      buyerSafe: ok,
+      supplierSafe: false,
+    };
+  };
   const rows: CatalogDoc[] = [
     { id: "firm_offer", name: "Firm offer", group: "Contract and payment", madeBy: "Aquifert", buyerCopy: fo.copy, buyerNote: fo.note, supplierCopy: "not_for_party", supplierNote: "Not for the supplier: it shows the buyer price", certificate: null, issued: Boolean(deal.firmOffer), defaultVisible: deal.firmOffer?.status === "sent", href: `/admin/desk/${deal.id}/file/firm_offer`, buyerSafe: true, supplierSafe: false },
     { id: "proforma_invoice", name: "Proforma invoice", group: "Contract and payment", madeBy: "Aquifert", buyerCopy: pi.copy, buyerNote: pi.note, supplierCopy: "not_for_party", supplierNote: "Not for the supplier: it shows the buyer price", certificate: null, issued: Boolean(deal.pi), defaultVisible: deal.pi?.status === "sent", href: deal.pi ? `/admin/desk/${deal.id}/file/proforma` : null, buyerSafe: true, supplierSafe: false },
@@ -59,6 +78,8 @@ export function documentCatalogue(deal: DeskDeal, approved: Set<string>): Catalo
     cert("COA", Boolean(offer?.documents?.coa)),
     cert("COO", false),
     cert("TDS", Boolean(offer?.documents?.tds)),
+    finalCert("FINAL_COA", Boolean(offer?.documents?.final_coa || offer?.finalQualityAnswers?.final_coa)),
+    finalCert("FINAL_TDS", Boolean(offer?.documents?.final_tds || offer?.finalQualityAnswers?.final_tds)),
     { id: "sgs_inspection", name: "SGS inspection", group: "Quality and origin", madeBy: "SGS", buyerCopy: "waiting", buyerNote: "Not issued yet", supplierCopy: "not_needed", supplierNote: "Not needed", certificate: null, issued: false, defaultVisible: false, href: null, buyerSafe: true, supplierSafe: false },
     { id: "commercial_invoice", name: "Commercial invoice", group: "Shipping", madeBy: "Aquifert", buyerCopy: "after_loading", buyerNote: "Issued after loading", supplierCopy: "not_needed", supplierNote: "Not for the supplier", certificate: null, issued: false, defaultVisible: false, href: null, buyerSafe: true, supplierSafe: false },
     { id: "packing_list", name: "Packing list", group: "Shipping", madeBy: "Aquifert", buyerCopy: "after_loading", buyerNote: "Issued after loading", supplierCopy: "not_needed", supplierNote: "Not for the supplier", certificate: null, issued: false, defaultVisible: false, href: null, buyerSafe: true, supplierSafe: false },

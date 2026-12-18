@@ -25,6 +25,7 @@ export type MailKind =
   | "firm-offer-mill"
   | "supplier-message"
   | "supplier-quality-request"
+  | "supplier-final-quality-request"
   | "supplier-firm-offer-request"
   | "buyer-quality-docs"
   | "sales-contract-buyer"

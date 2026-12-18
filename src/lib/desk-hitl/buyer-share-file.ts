@@ -16,12 +16,13 @@ export async function readBuyerShare(deal: DeskDeal, docId: string): Promise<{ f
     const bytes = await readLibraryFile({ id: copy.fileId, storedName: copy.filename });
     if (bytes) return { filename: copy.filename, content: bytes, contentType: copy.contentType || "application/pdf" };
   }
-  if (docId === "coa" || docId === "tds") {
+  if (docId === "coa" || docId === "tds" || docId === "final_coa" || docId === "final_tds") {
     const offer = selectedOffer(deal);
     if (!offer) return null;
     const bytes = await ensureAquifertCertificate(deal, offer, docId);
     if (!bytes) return null;
-    return { filename: `aquifert-${docId === "coa" ? "COA" : "TDS"}.pdf`, content: Buffer.from(bytes), contentType: "application/pdf" };
+    const label = docId === "final_coa" ? "FINAL_COA" : docId === "final_tds" ? "FINAL_TDS" : docId === "coa" ? "COA" : "TDS";
+    return { filename: `aquifert-${label}.pdf`, content: Buffer.from(bytes), contentType: "application/pdf" };
   }
   const manual = deal.manualFiles?.find((file) => file.docId === docId);
   if (manual && docId !== "proforma" && docId !== "packing_list" && docId !== "commercial_invoice") {

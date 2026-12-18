@@ -21,6 +21,9 @@ import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { CADENCE_FREQUENCIES, type CadenceFrequency, type DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { documentCatalogue, type CatalogDoc } from "@/lib/trade-execution/documents";
+import { FinalDocumentsPanel } from "@/components/admin/trade-execution/final-documents-panel";
+import { TradeCompletedPanel } from "@/components/admin/trade-execution/trade-completed-panel";
+import { finalAnswer } from "@/lib/trade-execution/final-documents";
 import type { AuditRow, CertificateRow } from "@/lib/trade-execution/persist";
 import { normaliseRules, type RedactionRule as StoredRule } from "@/lib/trade-execution/rules";
 import { isTrackerStep } from "@/lib/trade-execution/tracker";
@@ -33,7 +36,7 @@ const GROUPS: Record<CatalogDoc["group"], DocGroupKey> = {
 };
 
 const CERTS: CertificateType[] = ["COA", "COO", "TDS"];
-const CERT_NAME: Record<CertificateType, string> = { COA: "Certificate of analysis", COO: "Certificate of origin", TDS: "Technical data sheet" };
+const CERT_NAME: Record<CertificateType, string> = { COA: "Certificate of analysis", COO: "Certificate of origin", TDS: "Technical data sheet", FINAL_COA: "Final COA", FINAL_TDS: "Final TDS" };
 
 function initials(name: string) {
   const parts = name.split(/\s+/).filter(Boolean);
@@ -115,7 +118,10 @@ export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { dea
       form.set("rules", JSON.stringify(storedRules(draftRules[cert] ?? designRules(undefined))));
       run(() => uploadCertificateAction(form));
     },
-    request: (cert) => run(() => requestCertificateAction(deal.id, cert)),
+    request: (cert) => {
+      if (cert !== "COA" && cert !== "COO" && cert !== "TDS") return;
+      run(() => requestCertificateAction(deal.id, cert));
+    },
     setRule: (cert, key, action) => setDraftRules((current) => {
       const rules = current[cert] ?? designRules(certs.find((row) => row.cert_type === cert)?.rules);
       return { ...current, [cert]: rules.map((rule) => rule.key === key ? { ...rule, action } : rule) };
@@ -148,13 +154,23 @@ export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { dea
             <TabsTrigger key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}{item === "documents" ? ` ${trade.documents.length}` : item === "certificates" ? " 3" : ""}</TabsTrigger>
           ))}
         </TabsList>
-        <TabsContent value="documents"><DocumentsTab trade={trade} actions={actions} goTo={goTo} /></TabsContent>
+        <TabsContent value="documents">
+          <div className="flex flex-col gap-4">
+            <FinalDocumentsPanel deal={deal} certs={certs} run={run} />
+            <DocumentsTab trade={trade} actions={actions} goTo={goTo} />
+          </div>
+        </TabsContent>
         <TabsContent value="certificates">
           <SupplierReplyBoard deal={deal} offer={offer ?? null} onlyExecution />
           <CertificatesTab trade={trade} actions={actions} />
         </TabsContent>
         <TabsContent value="send"><SendTab key={sendTo} trade={trade} actions={actions} initialRecipient={sendTo} /></TabsContent>
-        <TabsContent value="tracking"><TrackingTab trade={trade} actions={actions} onCertificates={() => setTab("certificates")} /></TabsContent>
+        <TabsContent value="tracking">
+          <div className="flex flex-col gap-4">
+            <TrackingTab trade={trade} actions={actions} onCertificates={() => setTab("certificates")} />
+            <TradeCompletedPanel outstanding={completionOutstanding(deal, certs, step)} />
+          </div>
+        </TabsContent>
         <TabsContent value="history"><HistoryTab events={trade.history} /></TabsContent>
       </Tabs>
     </div>
@@ -213,8 +229,8 @@ function toTrade(input: { deal: DeskDeal; step: number | null; visible: Record<s
     trackerStep: stepOf(step),
     documents,
     certificates,
-    approved: { COA: approvedOf(certs, "COA"), COO: approvedOf(certs, "COO"), TDS: approvedOf(certs, "TDS") },
-    uploaded: { COA: uploadedOf(certs, "COA"), COO: uploadedOf(certs, "COO"), TDS: uploadedOf(certs, "TDS") },
+    approved: { COA: approvedOf(certs, "COA"), COO: approvedOf(certs, "COO"), TDS: approvedOf(certs, "TDS"), FINAL_COA: approvedOf(certs, "FINAL_COA"), FINAL_TDS: approvedOf(certs, "FINAL_TDS") },
+    uploaded: { COA: uploadedOf(certs, "COA"), COO: uploadedOf(certs, "COO"), TDS: uploadedOf(certs, "TDS"), FINAL_COA: uploadedOf(certs, "FINAL_COA"), FINAL_TDS: uploadedOf(certs, "FINAL_TDS") },
     cadences: [
       cadence("supplier", "Supplier updates", supplierEmail, follow?.supplierCadence),
       cadence("buyer", "Buyer updates", deal.buyerEmail || "", follow?.buyerCadence, true),
@@ -222,6 +238,20 @@ function toTrade(input: { deal: DeskDeal; step: number | null; visible: Record<s
     replies: deal.messages.filter((message) => message.from === "buyer").map((message) => ({ id: message.id, from: "buyer" as const, name: buyer, initials: initials(buyer), channel: "Email" as const, at: message.at, text: message.text, action: "Update tracker" })),
     history,
   };
+}
+
+function completionOutstanding(deal: DeskDeal, certs: CertificateRow[], step: number | null) {
+  const offer = selectedOffer(deal);
+  const items: string[] = [];
+  if (!finalAnswer(offer, "final_coa")) items.push("Final COA has not been uploaded.");
+  if (!finalAnswer(offer, "final_tds")) items.push("Final TDS has not been uploaded.");
+  if (!certs.some((row) => row.cert_type === "FINAL_COA" && row.state === "approved")) items.push("Final COA Aquifert copy is not approved.");
+  if (!certs.some((row) => row.cert_type === "FINAL_TDS" && row.state === "approved")) items.push("Final TDS Aquifert copy is not approved.");
+  if (!deal.buyerVisible?.final_coa) items.push("Final COA has not been sent to the buyer.");
+  if (!deal.buyerVisible?.final_tds) items.push("Final TDS has not been sent to the buyer.");
+  if ((step ?? 0) < 10) items.push("The tracker is not yet on Trade closed.");
+  items.push("Cadence emails are not recorded as a required set, so completion stays closed until that record exists.");
+  return items;
 }
 
 function approvedOf(certs: CertificateRow[], type: CertificateType) {

@@ -13,7 +13,10 @@ import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { buildCertificatePdf, type CertificateExtract } from "@/lib/trade-execution/certificate-pdf";
 import { documentCatalogue, lockFor, type CatalogDoc } from "@/lib/trade-execution/documents";
 import { buildTradeSummaryPdf } from "@/lib/trade-execution/summary-pdf";
-import { acceptIntoExecution, certificatesFor, executionIds, inExecution, moveTracker, recordSend, saveCertificate, saveSummary, setDocumentVisible, stepsFor } from "@/lib/trade-execution/service";
+import { acceptIntoExecution, certificatesFor, executionIds, inExecution, moveTracker, recordExecutionAudit, recordSend, saveCertificate, saveSummary, setDocumentVisible, stepsFor } from "@/lib/trade-execution/service";
+import { cancelFinalRequest, emailSupplierRequest } from "@/lib/desk-hitl/supplier-intake-store";
+import { putRecords } from "@/lib/data/records";
+import { DESK_DEALS } from "@/lib/data/tables";
 import { normaliseRules, sendGuards, type RedactionRule } from "@/lib/trade-execution/rules";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { effectiveStep } from "@/lib/trade-execution/tracker";
@@ -113,11 +116,20 @@ export async function sendDocumentsAction(input: { id: string; recipient: "buyer
   }
   const recorded = await recordSend({ dealId: deal.id, recipient: input.recipient, to, subject: input.subject, body: input.body, documentIds: docs.map((row) => row.id), mode: input.mode, scheduledAt: input.scheduledAt ?? null, idempotencyKey: input.key, actor: user.email });
   if ("error" in recorded) return { ok: false as const, message: recorded.error };
+  if (input.recipient === "buyer" && input.mode !== "schedule") {
+    const visible = { ...(deal.buyerVisible ?? {}) };
+    for (const doc of docs) {
+      if (doc.id === "final_coa" || doc.id === "final_tds") visible[doc.id] = true;
+    }
+    if (visible.final_coa || visible.final_tds) {
+      await putRecords(DESK_DEALS, [{ ...deal, updatedAt: new Date().toISOString(), buyerVisible: visible }]);
+    }
+  }
   refresh(deal.id);
   return { ok: true as const, message: input.mode === "schedule" ? "Scheduled." : "Sent." };
 }
 
-export async function saveCertificateAction(input: { id: string; type: "COA" | "COO" | "TDS"; state: string; rulesJson: string }) {
+export async function saveCertificateAction(input: { id: string; type: "COA" | "COO" | "TDS" | "FINAL_COA" | "FINAL_TDS"; state: string; rulesJson: string }) {
   const user = await admin();
   if (!user) return { ok: false as const, message: "Sign in as an admin." };
   let rules: Parameters<typeof saveCertificate>[0]["rules"];
@@ -140,7 +152,7 @@ export async function uploadCertificateAction(formData: FormData) {
   if (!user) return { ok: false as const, message: "Sign in as an admin." };
   const id = String(formData.get("id") || "");
   const type = String(formData.get("type") || "");
-  if (type !== "COA" && type !== "COO" && type !== "TDS") return { ok: false as const, message: "Choose COA, COO or TDS." };
+  if (type !== "COA" && type !== "COO" && type !== "TDS" && type !== "FINAL_COA" && type !== "FINAL_TDS") return { ok: false as const, message: "Choose COA, COO, TDS, Final COA or Final TDS." };
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false as const, message: "Choose a PDF or an image." };
   if (file.size > 10 * 1024 * 1024) return { ok: false as const, message: "That file is over 10 MB." };
@@ -162,7 +174,7 @@ export async function uploadCertificateAction(formData: FormData) {
   const originalName = file.name.replace(/[^\w.-]+/g, "-").slice(0, 80) || `${type}.pdf`;
   const bytes = new Uint8Array(await file.arrayBuffer());
   await putLibraryFile(`cert-original-${id}-${type}`, originalName, bytes, file.type);
-  const copy = await buildCertificatePdf({ type, reference: deal.requestId, rules, extracted });
+  const copy = await buildCertificatePdf({ type: type === "FINAL_COA" ? "COA" : type === "FINAL_TDS" ? "TDS" : type, reference: deal.requestId, rules, extracted });
   await putLibraryFile(`cert-copy-${id}-${type}`, `aquifert-${type}.pdf`, copy, "application/pdf");
   const saved = await saveCertificate({ deal_id: id, cert_type: type, state: "ready_to_review", original_path: originalName, extracted, rules, copy_path: `aquifert-${type}.pdf`, approved_by: null, approved_at: null });
   if ("error" in saved) return { ok: false as const, message: saved.error };
@@ -188,6 +200,50 @@ export async function requestCertificateAction(id: string, type: "COA" | "COO" |
   if ("error" in saved) return { ok: false as const, message: saved.error };
   refresh(id);
   return { ok: true as const, message: `Asked ${offer.supplierName} for the ${type}.` };
+}
+
+export async function requestFinalCertificatesAction(id: string, again = false) {
+  const user = await admin();
+  if (!user) return { ok: false as const, message: "Sign in as an admin." };
+  const deal = await getDeskDeal(id);
+  if (!deal) return { ok: false as const, message: "That trade was not found." };
+  const offer = selectedOffer(deal);
+  if (!offer) return { ok: false as const, message: "Choose the supplier on this trade first." };
+  const sent = await emailSupplierRequest({ id, offerId: offer.id, kind: "final_quality", again, actor: user.email });
+  if ("error" in sent) return { ok: false as const, message: sent.error };
+  await recordExecutionAudit({
+    deal_id: id,
+    stage: "trade_execution",
+    area: "Documents",
+    channel: "Email",
+    actor: user.email,
+    what: again ? "Final TDS and Final COA request sent again" : "Final TDS and Final COA requested",
+    detail: offer.supplierName,
+  });
+  refresh(id);
+  return { ok: true as const, message: again ? `Sent the same Final TDS and Final COA link again to ${offer.supplierName}.` : `Asked ${offer.supplierName} for the Final TDS and Final COA.` };
+}
+
+export async function cancelFinalCertificatesAction(id: string) {
+  const user = await admin();
+  if (!user) return { ok: false as const, message: "Sign in as an admin." };
+  const deal = await getDeskDeal(id);
+  if (!deal) return { ok: false as const, message: "That trade was not found." };
+  const offer = selectedOffer(deal);
+  if (!offer) return { ok: false as const, message: "Choose the supplier on this trade first." };
+  const cancelled = await cancelFinalRequest({ id, offerId: offer.id, actor: user.email });
+  if ("error" in cancelled) return { ok: false as const, message: cancelled.error };
+  await recordExecutionAudit({
+    deal_id: id,
+    stage: "trade_execution",
+    area: "Documents",
+    channel: "Desk",
+    actor: user.email,
+    what: "Final TDS and Final COA request cancelled",
+    detail: offer.supplierName,
+  });
+  refresh(id);
+  return { ok: true as const, message: "The Final TDS and Final COA link no longer opens." };
 }
 
 async function packAttachments(deal: NonNullable<Awaited<ReturnType<typeof getDeskDeal>>>, docs: CatalogDoc[], recipient: "buyer" | "supplier", certs: Awaited<ReturnType<typeof certificatesFor>>): Promise<MailAttachment[] | { ok: false; message: string }> {

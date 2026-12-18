@@ -38,7 +38,7 @@ export interface ExecutionRow extends Sampleable {
   nextAction: string;
 }
 
-export type CertificateType = 'COA' | 'COO' | 'TDS';
+export type CertificateType = 'COA' | 'COO' | 'TDS' | 'FINAL_COA' | 'FINAL_TDS';
 export type CertificateState = 'not_uploaded' | 'to_review' | 'approved';
 export type RedactionAction = 'remove' | 'replace' | 'keep';
 

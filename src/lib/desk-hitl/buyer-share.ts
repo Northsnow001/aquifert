@@ -2,7 +2,7 @@ import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 
 const SUPPLIER_COST = new Set(["purchase_order", "purchase_contract", "documentary_instructions"]);
-const NEEDS_COPY = new Set(["coa", "tds", "packing_list", "commercial_invoice"]);
+const NEEDS_COPY = new Set(["coa", "tds", "final_coa", "final_tds", "packing_list", "commercial_invoice"]);
 
 function hasCopy(deal: DeskDeal, docId: string) {
   return Boolean(deal.aquifertCopies?.some((item) => item.docId === docId));
@@ -12,8 +12,9 @@ function hasManual(deal: DeskDeal, docId: string) {
   return Boolean(deal.manualFiles?.some((item) => item.docId === docId));
 }
 
-function hasCertificateSource(deal: DeskDeal, docId: "coa" | "tds") {
+function hasCertificateSource(deal: DeskDeal, docId: "coa" | "tds" | "final_coa" | "final_tds") {
   const offer = selectedOffer(deal);
+  if (docId === "final_coa" || docId === "final_tds") return Boolean(offer?.documents?.[docId] || offer?.finalQualityAnswers?.[docId]);
   return Boolean(offer?.documents?.[docId] || offer?.qualityAnswers?.[docId]);
 }
 
@@ -29,7 +30,7 @@ export function buyerShareBlock(deal: DeskDeal, docId: string) {
   if (docId === "sales_contract") return deal.salesContract || hasCopy(deal, docId) ? "" : "Put a file on this row before showing it to the buyer.";
   if (NEEDS_COPY.has(docId)) {
     if (hasCopy(deal, docId)) return "";
-    if ((docId === "coa" || docId === "tds") && hasCertificateSource(deal, docId)) return "";
+    if ((docId === "coa" || docId === "tds" || docId === "final_coa" || docId === "final_tds") && hasCertificateSource(deal, docId)) return "";
     if (hasManual(deal, docId)) return "Convert this document to an Aquifert copy before showing it to the buyer.";
     return "Put a file on this row before showing it to the buyer.";
   }

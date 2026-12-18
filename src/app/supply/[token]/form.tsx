@@ -3,15 +3,17 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { submitSupplierForm } from "@/app/supply/actions";
-import { DOCX_MIME, FORM_SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { DOCX_MIME, FORM_SLOT_LABEL, SLOT_TEMPLATE, type FinalSlot, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 
-type Slot = QualitySlot | "firm_offer";
+type Slot = QualitySlot | FinalSlot | "firm_offer";
 
 const HINT: Record<Slot, string> = {
   coa: "The laboratory certificate for this cargo.",
   tds: "The technical specification for the product.",
   photos: "Photos of the product, the packing and the label. You can choose more than one.",
   firm_offer: "Your firm price and terms, with the offer file attached.",
+  final_coa: "The final laboratory certificate for this cargo.",
+  final_tds: "The final technical specification for the product.",
 };
 
 const ACCEPT: Record<Slot, string> = {
@@ -19,6 +21,8 @@ const ACCEPT: Record<Slot, string> = {
   tds: `application/pdf,.pdf,${DOCX_MIME},.docx,image/jpeg,image/png,image/webp`,
   photos: "image/jpeg,image/png,image/webp,image/gif,application/pdf",
   firm_offer: "application/pdf,image/jpeg,image/png,image/webp",
+  final_coa: `application/pdf,.pdf,${DOCX_MIME},.docx,image/jpeg,image/png,image/webp`,
+  final_tds: `application/pdf,.pdf,${DOCX_MIME},.docx,image/jpeg,image/png,image/webp`,
 };
 
 const FILE_HINT: Record<Slot, string> = {
@@ -26,6 +30,8 @@ const FILE_HINT: Record<Slot, string> = {
   tds: "PDF or Word (.docx), up to 4 MB",
   photos: "Images or PDFs, up to 4 MB each",
   firm_offer: "PDF or image, up to 4 MB",
+  final_coa: "PDF or Word (.docx), up to 4 MB",
+  final_tds: "PDF or Word (.docx), up to 4 MB",
 };
 
 function isDocx(file: File) {
@@ -75,7 +81,7 @@ export function SupplierForm({
   received,
 }: {
   token: string;
-  kind: "quality" | "firm_offer";
+  kind: "quality" | "firm_offer" | "final_quality";
   product: string;
   reference: string;
   quantity: string;
@@ -88,7 +94,7 @@ export function SupplierForm({
   const [picked, setPicked] = useState<Partial<Record<Slot, { file: File; url: string | null }>>>({});
   const [photos, setPhotos] = useState<{ file: File; url: string | null }[]>([]);
   const previewUrls = useRef<string[]>([]);
-  const slots: Slot[] = kind === "quality" ? ["coa", "tds", "photos"] : ["firm_offer"];
+  const slots: Slot[] = kind === "quality" ? ["coa", "tds", "photos"] : kind === "final_quality" ? ["final_coa", "final_tds"] : ["firm_offer"];
 
   useEffect(() => () => {
     for (const url of previewUrls.current) URL.revokeObjectURL(url);

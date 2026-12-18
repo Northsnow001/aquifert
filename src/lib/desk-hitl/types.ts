@@ -117,10 +117,17 @@ export type DeskOffer = {
   qualityRequest?: SupplierRequestLink | null;
   /** Separate link. The firm offer is never bundled with the quality documents. */
   firmOfferRequest?: SupplierRequestLink | null;
+  /** Trade-execution link for Final COA and Final TDS. Never the typical quality link. */
+  finalQualityRequest?: SupplierRequestLink | null;
+  finalQualityCancelledAt?: string | null;
   qualityAnswers?: {
     coa?: SupplierAnswer | null;
     tds?: SupplierAnswer | null;
     photos?: SupplierAnswer | null;
+  };
+  finalQualityAnswers?: {
+    final_coa?: SupplierAnswer | null;
+    final_tds?: SupplierAnswer | null;
   };
   firmOfferAnswer?: SupplierAnswer | null;
   documents?: {
@@ -128,6 +135,8 @@ export type DeskOffer = {
     tds?: SupplierDoc | null;
     photos?: SupplierDoc[];
     firmOffer?: SupplierDoc | null;
+    final_coa?: SupplierDoc | null;
+    final_tds?: SupplierDoc | null;
   };
 };
 

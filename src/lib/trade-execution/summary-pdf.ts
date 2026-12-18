@@ -59,8 +59,35 @@ export async function buildTradeSummaryPdf(deal: DeskDeal, step: number | null, 
     doc.text(`${state === "done" ? "Done" : state === "now" ? "Now" : "Pending"}  ${index + 1}. ${label}`, 40, y);
     y += 14;
   });
+  y += 10;
+  doc.setFontSize(12);
+  doc.setTextColor(20);
+  doc.text("Record", 40, y);
+  y += 16;
+  doc.setFontSize(9);
+  const offer = deal.offers.find((item) => item.id === deal.selectedOfferId) ?? deal.offers[0];
+  const events = [
+    deal.at ? `Enquiry recorded ${when(deal.at)}` : "",
+    deal.firmOffer?.sentAt ? `Firm offer sent ${when(deal.firmOffer.sentAt)}` : "",
+    offer?.qualityAnswers?.coa ? `Typical COA received ${when(offer.qualityAnswers.coa.at)}` : "",
+    offer?.qualityAnswers?.tds ? `Typical TDS received ${when(offer.qualityAnswers.tds.at)}` : "",
+    offer?.finalQualityAnswers?.final_coa && offer?.finalQualityAnswers?.final_tds ? "Final documents received and checked" : "",
+    deal.followUp?.buyerCadence?.lastSentAt ? `Buyer update sent ${when(deal.followUp.buyerCadence.lastSentAt)}` : "",
+    step === 10 ? "Trade closed" : "",
+  ].filter(Boolean);
+  for (const line of events) {
+    if (y > 780) break;
+    doc.text(line, 40, y);
+    y += 14;
+  }
   doc.setFontSize(8);
   doc.setTextColor(90);
   doc.text("This summary is for the buyer. It does not include supplier details.", 40, 820);
   return new Uint8Array(doc.output("arraybuffer"));
+}
+
+function when(iso: string) {
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time)) return "";
+  return new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }

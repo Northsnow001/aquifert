@@ -21,11 +21,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
   const steps = await stepsFor(deal.id);
   const step = effectiveStep(steps, dealInExecution(deal));
   const bytes = await buildTradeSummaryPdf(deal, step, step === 10 ? "final" : "interim");
+  const download = new URL(_request.url).searchParams.get("download") === "1";
+  const { displayRfqCode } = await import("@/lib/trade/rfq-code");
+  const { downloadFilename } = await import("@/lib/trade-execution/final-documents");
   return new NextResponse(Buffer.from(bytes), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${deal.requestId.replace(/[^\w#.-]+/g, "")}-summary.pdf"`,
+      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${downloadFilename(displayRfqCode(deal.requestId), "Trade_summary")}"`,
       "Cache-Control": "private, no-store",
     },
   });

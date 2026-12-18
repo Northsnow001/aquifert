@@ -359,6 +359,8 @@ export function tradeFiles(deal: DeskDeal): TradeFile[] {
   files.push(cert("bl", "Bill of lading", null));
   for (const photo of offer?.documents?.photos ?? []) files.push(cert(`photo-${photo.filename}`, "Product photos", photo));
   if (offer?.documents?.tds) files.push(cert("tds", "TDS", offer.documents.tds));
+  if (offer?.documents?.final_coa) files.push(cert("final_coa", "Final COA", offer.documents.final_coa));
+  if (offer?.documents?.final_tds) files.push(cert("final_tds", "Final TDS", offer.documents.final_tds));
   for (const file of deal.foPack?.attachments ?? []) {
     files.push({
       id: file.id,

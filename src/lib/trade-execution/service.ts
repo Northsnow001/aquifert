@@ -207,6 +207,10 @@ export async function recordSend(input: { dealId: string; recipient: "buyer" | "
   return { ok: true as const, duplicate: false };
 }
 
+export async function recordExecutionAudit(row: Omit<AuditRow, "id" | "at"> & { at?: string }) {
+  await addAudit(row);
+}
+
 export async function saveSummary(dealId: string, version: "interim" | "final", storagePath: string) {
   const bundle = await loadBundle();
   bundle.summaries.push({ id: idOf("sum"), deal_id: dealId, version, generated_at: now(), storage_path: storagePath });

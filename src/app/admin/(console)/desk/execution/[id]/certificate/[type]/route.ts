@@ -11,7 +11,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!user || !isAdminUser(user)) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const { id, type } = await params;
   const cert = type.toUpperCase();
-  if (cert !== "COA" && cert !== "COO" && cert !== "TDS") return NextResponse.json({ error: "Not found." }, { status: 404 });
+  if (cert !== "COA" && cert !== "COO" && cert !== "TDS" && cert !== "FINAL_COA" && cert !== "FINAL_TDS") return NextResponse.json({ error: "Not found." }, { status: 404 });
   const row = (await certificatesFor(id)).find((item) => item.cert_type === cert);
   const copy = new URL(request.url).searchParams.get("copy") === "1";
   const name = copy ? row?.copy_path : row?.original_path;

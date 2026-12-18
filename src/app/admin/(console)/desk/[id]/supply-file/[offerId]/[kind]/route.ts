@@ -9,7 +9,7 @@ import { getSession } from "@/lib/session";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const KINDS = ["coa", "tds", "photos", "firm-offer"] as const;
+const KINDS = ["coa", "tds", "photos", "firm-offer", "final_coa", "final_tds"] as const;
 
 function mediaType(filename: string, fallback: string) {
   const ext = filename.toLowerCase().split(".").pop() ?? "";
@@ -26,17 +26,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user || !isAdminUser(user)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id, offerId, kind } = await params;
   if (!KINDS.includes(kind as (typeof KINDS)[number])) return NextResponse.json({ error: "File not found." }, { status: 404 });
-  const slot = (kind === "firm-offer" ? "firm_offer" : kind) as QualitySlot | "firm_offer";
+  const slot = (kind === "firm-offer" ? "firm_offer" : kind) as QualitySlot | "firm_offer" | "final_coa" | "final_tds";
   const deal = await getDeskDeal(id);
   const offer = deal?.offers.find((item) => item.id === offerId);
   const answer = offer ? answerFor(offer, slot) : null;
   if (!deal || !answer || !offer) return NextResponse.json({ error: "File not found." }, { status: 404 });
   const query = new URL(_req.url).searchParams;
-  const brand = query.get("brand") === "aquifert" && (slot === "coa" || slot === "tds");
-  if (brand && (slot === "coa" || slot === "tds")) {
+  const brand = query.get("brand") === "aquifert" && (slot === "coa" || slot === "tds" || slot === "final_coa" || slot === "final_tds");
+  if (brand && (slot === "coa" || slot === "tds" || slot === "final_coa" || slot === "final_tds")) {
     const copy = await ensureAquifertCertificate(deal, offer, slot);
     if (!copy) return NextResponse.json({ error: "File missing from storage." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
-    const name = `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`;
+    const name = slot === "final_coa" ? "aquifert-FINAL_COA.pdf" : slot === "final_tds" ? "aquifert-FINAL_TDS.pdf" : `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`;
     return new NextResponse(new Uint8Array(copy), {
       status: 200,
       headers: {

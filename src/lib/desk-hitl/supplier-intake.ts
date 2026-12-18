@@ -2,32 +2,42 @@ import type { DeskDeal, DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types"
 
 export const QUALITY_SLOTS = ["coa", "tds", "photos"] as const;
 export type QualitySlot = (typeof QUALITY_SLOTS)[number];
-export type IntakeKind = "quality" | "firm_offer";
+export const FINAL_SLOTS = ["final_coa", "final_tds"] as const;
+export type FinalSlot = (typeof FINAL_SLOTS)[number];
+export type IntakeKind = "quality" | "firm_offer" | "final_quality";
+export type IntakeSlot = QualitySlot | FinalSlot | "firm_offer";
 
-export const SLOT_LABEL: Record<QualitySlot | "firm_offer", string> = {
+export const SLOT_LABEL: Record<IntakeSlot, string> = {
   coa: "Certificate of analysis",
   tds: "Technical data sheet",
   photos: "Product photos",
   firm_offer: "Firm offer",
+  final_coa: "Final COA",
+  final_tds: "Final TDS",
 };
 
 /** Names the supplier sees on the form link. */
-export const FORM_SLOT_LABEL: Record<QualitySlot | "firm_offer", string> = {
+export const FORM_SLOT_LABEL: Record<IntakeSlot, string> = {
   ...SLOT_LABEL,
   coa: "COA - Typical",
   tds: "TDS - Typical",
+  final_coa: "Final COA",
+  final_tds: "Final TDS",
 };
 
 /** What a complete document contains. The right-hand column is whatever the supplier left blank. */
-export const SLOT_TEMPLATE: Record<QualitySlot | "firm_offer", string[]> = {
+export const SLOT_TEMPLATE: Record<IntakeSlot, string[]> = {
   coa: ["Product", "Batch", "Quantity", "Sampled", "Origin", "Laboratory", "Results"],
   tds: ["Product", "Grade", "Appearance", "Composition", "Packing"],
   photos: ["What the photo shows", "Packing visible", "Label visible"],
   firm_offer: ["Product", "Quantity MT", "Unit price", "Currency", "Incoterm", "Load port", "Packing", "Shipment window", "Payment terms", "Validity"],
+  final_coa: ["Product", "Batch", "Quantity", "Sampled", "Origin", "Laboratory", "Results"],
+  final_tds: ["Product", "Grade", "Appearance", "Composition", "Packing"],
 };
 
-export function answerFor(offer: DeskOffer, slot: QualitySlot | "firm_offer"): SupplierAnswer | null {
+export function answerFor(offer: DeskOffer, slot: IntakeSlot): SupplierAnswer | null {
   if (slot === "firm_offer") return offer.firmOfferAnswer ?? null;
+  if (slot === "final_coa" || slot === "final_tds") return offer.finalQualityAnswers?.[slot] ?? null;
   return offer.qualityAnswers?.[slot] ?? null;
 }
 
@@ -56,7 +66,7 @@ export function firmOfferGaps(deal: DeskDeal, answer: SupplierAnswer | null) {
   return missing;
 }
 
-export function fileHref(dealId: string, offerId: string, slot: QualitySlot | "firm_offer") {
+export function fileHref(dealId: string, offerId: string, slot: IntakeSlot) {
   const kind = slot === "firm_offer" ? "firm-offer" : slot;
   return `/admin/desk/${dealId}/supply-file/${offerId}/${kind}`;
 }
@@ -85,15 +95,15 @@ export function resolveUploadType(filename: string, reported: string) {
   return IMAGE_BY_EXT[ext] ?? type;
 }
 
-export function uploadAllowed(slot: QualitySlot | "firm_offer", contentType: string) {
+export function uploadAllowed(slot: IntakeSlot, contentType: string) {
   if (slot === "photos") return contentType.startsWith("image/") || contentType === "application/pdf";
-  if (slot === "coa" || slot === "tds") return contentType === "application/pdf" || contentType === DOCX_MIME || contentType.startsWith("image/");
+  if (slot === "coa" || slot === "tds" || slot === "final_coa" || slot === "final_tds") return contentType === "application/pdf" || contentType === DOCX_MIME || contentType.startsWith("image/");
   return contentType === "application/pdf" || contentType.startsWith("image/");
 }
 
-export function uploadTypeError(slot: QualitySlot | "firm_offer") {
+export function uploadTypeError(slot: IntakeSlot) {
   if (slot === "photos") return "Product photos should be an image or a PDF.";
-  if (slot === "coa" || slot === "tds") return "Use a PDF, a Word document (.docx), or an image.";
+  if (slot === "coa" || slot === "tds" || slot === "final_coa" || slot === "final_tds") return "Use a PDF, a Word document (.docx), or an image.";
   return "Use a PDF or an image (JPG, PNG, WebP, GIF).";
 }
 
@@ -109,7 +119,9 @@ export function supplierOpenIdForEmail(rows: { email: string; wechatOpenid?: str
 export function supplierFormWechatText(input: { kind: IntakeKind; again: boolean; reference: string; product: string; url: string }) {
   const ask = input.kind === "quality"
     ? `Please upload ${FORM_SLOT_LABEL.coa}, ${FORM_SLOT_LABEL.tds} and the product photos for ${input.product} on this form.`
-    : `Please upload your firm offer for ${input.product} on this form.`;
+    : input.kind === "final_quality"
+      ? `Please upload the Final COA and Final TDS for ${input.product} on this form.`
+      : `Please upload your firm offer for ${input.product} on this form.`;
   const lines = [`Aquifert — ${input.reference}`, ask];
   if (input.again) lines.push("This is the same link as before.");
   lines.push(input.url);
