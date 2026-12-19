@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "crypto";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { putLibraryFile, readLibraryFile } from "@/lib/data/files";
+import { ownedLibraryBytes, putLibraryFile, readLibraryFile } from "@/lib/data/files";
 import { putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import { answerFor } from "@/lib/desk-hitl/supplier-intake";
@@ -59,7 +59,15 @@ async function storePdf(session: StudioSession, versionN: number) {
 }
 
 export async function readStudioSource(session: StudioSession) {
-  return readLibraryFile({ id: session.sourceFileId, storedName: session.filename });
+  const bytes = await readLibraryFile({ id: session.sourceFileId, storedName: session.filename });
+  return bytes?.byteLength ? ownedLibraryBytes(bytes) : null;
+}
+
+async function studioSourceBytes(session: StudioSession, fallback?: Buffer | null) {
+  const stored = await readStudioSource(session);
+  if (stored?.byteLength) return stored;
+  if (fallback?.byteLength) return ownedLibraryBytes(fallback);
+  return null;
 }
 
 export async function readStudioPdf(session: StudioSession, versionN: number) {
@@ -99,7 +107,16 @@ async function markBusy(session: StudioSession) {
 }
 
 async function finishConversion(session: StudioSession, bytes: Buffer, instruction: string) {
-  const readable = await readableFile(session, bytes);
+  const source = await studioSourceBytes(session, bytes);
+  if (!source) {
+    return saveStudioSession({
+      ...session,
+      busyAt: null,
+      messages: [...session.messages, { role: "studio", text: "Could not open the supplier file for conversion. The original is still on this conversation.", at: now() }],
+      updatedAt: now(),
+    });
+  }
+  const readable = await readableFile(session, source);
   logStudio("convert-start", session, { filename: session.filename });
   try {
     const converted = await convertStudioFile({
@@ -150,12 +167,13 @@ export async function startStudioSession(input: {
   offerId?: string;
   slot?: "coa" | "tds";
 }) {
-  if (input.bytes.byteLength <= 0) throw new Error("That file is empty.");
-  if (input.bytes.byteLength > 4 * 1024 * 1024) throw new Error("Each file must be 4 MB or smaller.");
+  const uploaded = ownedLibraryBytes(input.bytes);
+  if (uploaded.byteLength <= 0) throw new Error("That file is empty.");
+  if (uploaded.byteLength > 4 * 1024 * 1024) throw new Error("Each file must be 4 MB or smaller.");
   const id = randomUUID();
   const filename = input.filename.replace(/[^\w.\- ()&]+/g, "_") || `supplier-${input.kind}.pdf`;
-  const contentType = mimeFromBytes(input.bytes, filename, input.contentType || "application/pdf");
-  await putLibraryFile(`studio-${id}-source`, filename, input.bytes, contentType);
+  const contentType = mimeFromBytes(uploaded, filename, input.contentType || "application/pdf");
+  await putLibraryFile(`studio-${id}-source`, filename, ownedLibraryBytes(uploaded), contentType);
   const session: StudioSession = {
     id,
     kind: input.kind,
@@ -175,7 +193,7 @@ export async function startStudioSession(input: {
     updatedAt: now(),
   };
   await saveStudioSession(session);
-  return finishConversion(session, input.bytes, input.instruction || "");
+  return finishConversion(session, uploaded, input.instruction || "");
 }
 
 export async function startStudioSample(kind: StudioKind) {
@@ -195,7 +213,7 @@ export async function startStudioFromDeal(input: { dealId: string; offerId: stri
   const answer = offer ? answerFor(offer, input.slot) : null;
   if (!deal || !offer || !answer) throw new Error("That supplier file is not on this trade yet.");
   const bytes = await readLibraryFile({ id: intakeFileId(offer.id, input.slot), storedName: answer.filename });
-  if (!bytes) throw new Error("The supplier file is missing from storage.");
+  if (!bytes?.byteLength) throw new Error("The supplier file is missing from storage.");
   return startStudioSession({
     kind: input.slot,
     filename: answer.filename,
@@ -212,8 +230,18 @@ export async function askStudio(sessionId: string, instruction: string) {
   if (!session) throw new Error("That conversion was not found.");
   const text = instruction.trim().slice(0, 2000);
   if (!text) throw new Error("Tell Document Studio what to change.");
-  const bytes = await readStudioSource(session);
-  if (!bytes) throw new Error("The supplier file is missing from storage.");
+  const bytes = await studioSourceBytes(session);
+  if (!bytes) {
+    return saveStudioSession({
+      ...session,
+      messages: [
+        ...session.messages,
+        { role: "user", text, at: now() },
+        { role: "studio", text: "Could not open the supplier file for conversion. The original is still on this conversation.", at: now() },
+      ],
+      updatedAt: now(),
+    });
+  }
   const busy = await markBusy(session);
   const readable = await readableFile(busy, bytes);
   const current = currentStudioVersion(busy);

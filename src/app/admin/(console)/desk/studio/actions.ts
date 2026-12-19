@@ -42,7 +42,7 @@ export async function startStudioUploadAction(form: FormData): Promise<{ ok: tru
       otherName,
       filename: file.name || `supplier-${kind}.pdf`,
       contentType: file.type || "application/pdf",
-      bytes: Buffer.from(await file.arrayBuffer()),
+      bytes: Buffer.from(new Uint8Array(await file.arrayBuffer())),
       instruction,
     });
     refresh(session.id);

@@ -17,6 +17,37 @@ function localDir(id: string) {
 
 const objectPath = (id: string, name: string) => `${path.basename(id)}/${path.basename(name)}`;
 
+/** A private copy, so a later Storage or PDF read cannot empty the bytes Document Studio still needs. */
+export function ownedLibraryBytes(bytes: Uint8Array) {
+  return Buffer.from(bytes.byteLength ? Uint8Array.from(bytes) : []);
+}
+
+async function listLibraryNames(id: string) {
+  const db = dataClient();
+  if (!db) {
+    const dir = localDir(id);
+    return existsSync(dir) ? readdirSync(dir) : [];
+  }
+  const { data, error } = await db.storage.from(LIBRARY_BUCKET).list(path.basename(id), { limit: 100 });
+  if (error) throw databaseError("list stored files", error);
+  return (data ?? []).map((item) => item.name).filter(Boolean);
+}
+
+async function downloadLibraryObject(id: string, name: string) {
+  const db = dataClient();
+  if (!db) {
+    const target = path.join(localDir(id), path.basename(name));
+    return existsSync(target) ? ownedLibraryBytes(readFileSync(target)) : null;
+  }
+  const { data, error } = await db.storage.from(LIBRARY_BUCKET).download(objectPath(id, name));
+  if (error) {
+    if (/not.?found|404|400/i.test(error.message)) return null;
+    throw databaseError("read the file", error);
+  }
+  const bytes = ownedLibraryBytes(new Uint8Array(await data.arrayBuffer()));
+  return bytes.byteLength ? bytes : null;
+}
+
 /** Letters, digits and a few safe marks, so the name works as a Storage key and a download name. */
 export const safeFileName = (name: string, fallback: string) => path.basename(name).replace(/[^\w.\- ()&]+/g, "_") || fallback;
 
@@ -74,18 +105,15 @@ export async function libraryFileSize(file: StoredFile): Promise<number | null> 
 }
 
 export async function readLibraryFile(file: StoredFile): Promise<Buffer | null> {
-  if (!file.storedName) return null;
-  const db = dataClient();
-  if (!db) {
-    const target = path.join(localDir(file.id), path.basename(file.storedName));
-    return existsSync(target) ? readFileSync(target) : null;
+  if (file.storedName) {
+    const direct = await downloadLibraryObject(file.id, file.storedName);
+    if (direct?.byteLength) return direct;
   }
-  const { data, error } = await db.storage.from(LIBRARY_BUCKET).download(objectPath(file.id, file.storedName));
-  if (error) {
-    if (/not.?found|404|400/i.test(error.message)) return null;
-    throw databaseError("read the file", error);
-  }
-  return Buffer.from(await data.arrayBuffer());
+  const names = await listLibraryNames(file.id);
+  const wanted = file.storedName ? path.basename(file.storedName) : "";
+  const match = names.find((name) => name === wanted) ?? names.find((name) => wanted && name.toLowerCase() === wanted.toLowerCase()) ?? (names.length === 1 ? names[0] : "");
+  if (!match) return null;
+  return downloadLibraryObject(file.id, match);
 }
 
 /** Copies one stored file into another record's folder, inside storage so large files never pass through here. */

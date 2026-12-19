@@ -39,7 +39,8 @@ const isPdf = (bytes: Uint8Array) => bytes.length > 4 && bytes[0] === 0x25 && by
 export async function extractPdfText(bytes: Uint8Array, max = 6000): Promise<string> {
   try {
     const { extractTextItems } = await import("unpdf");
-    const { items } = await extractTextItems(bytes.slice());
+    // PDF.js takes ownership of the bytes it is given, so conversion reads a private copy.
+    const { items } = await extractTextItems(Uint8Array.from(bytes));
     const pages = items.map((page) => linesFromItems(page));
     return tidyReport(pages.filter(Boolean).join("\n\n")).slice(0, max);
   } catch (error) {

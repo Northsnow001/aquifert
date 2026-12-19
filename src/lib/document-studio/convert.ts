@@ -129,12 +129,12 @@ async function readStudioDocument(input: {
   next: number;
 }) {
   if (!geminiKey()) throw new Error("Set GEMINI_API_KEY on the server to convert documents.");
-  if (input.bytes.byteLength <= 0) throw new Error("The supplier file is missing from storage.");
+  if (input.bytes.byteLength <= 0) throw new Error("Could not open the supplier file for conversion. The original is still on this conversation.");
   let raw: Record<string, unknown> | null = null;
   let geminiError = "";
   try {
     const text = await extractWithGemini({
-      data: input.bytes,
+      data: Buffer.from(Uint8Array.from(input.bytes)),
       mimeType: input.mimeType || "application/pdf",
       displayName: input.filename,
       prompt: studioPrompt(input),
@@ -169,8 +169,9 @@ export async function convertStudioFile(input: {
   instruction?: string;
   history?: StudioMessage[];
 }) {
-  const sourceText = await sourceTextOf(input.bytes, input.mimeType);
-  return readStudioDocument({ ...input, instruction: input.instruction || "", sourceText, next: 1 });
+  const bytes = Buffer.from(Uint8Array.from(input.bytes));
+  const sourceText = await sourceTextOf(bytes, input.mimeType);
+  return readStudioDocument({ ...input, bytes, instruction: input.instruction || "", sourceText, next: 1 });
 }
 
 export async function reviseStudioVersion(input: {
@@ -184,8 +185,9 @@ export async function reviseStudioVersion(input: {
   filename: string;
   history?: StudioMessage[];
 }) {
-  const sourceText = await sourceTextOf(input.bytes, input.mimeType);
-  return readStudioDocument({ ...input, sourceText });
+  const bytes = Buffer.from(Uint8Array.from(input.bytes));
+  const sourceText = await sourceTextOf(bytes, input.mimeType);
+  return readStudioDocument({ ...input, bytes, sourceText });
 }
 
 export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, reference: string, otherName?: string) {
