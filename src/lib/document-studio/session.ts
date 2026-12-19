@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "crypto";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { ownedLibraryBytes, putLibraryFile, readLibraryFile } from "@/lib/data/files";
+import { ownedLibraryBytes, putLibraryFile, readLibraryFile, removeLibraryFiles } from "@/lib/data/files";
 import { putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import { answerFor } from "@/lib/desk-hitl/supplier-intake";
@@ -27,7 +27,7 @@ import {
   templateKind,
   versionHasContent,
 } from "@/lib/document-studio/rules";
-import { getStudioSession, saveStudioSession } from "@/lib/document-studio/store";
+import { getStudioSession, removeStudioSession, saveStudioSession } from "@/lib/document-studio/store";
 import { STUDIO_KIND_LABEL, type StudioKind, type StudioSection, type StudioSession } from "@/lib/document-studio/types";
 import { generateText, geminiKey, EXTRACTION_MODEL } from "@/lib/aquibot-engine/gemini";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -314,6 +314,18 @@ export async function askStudio(sessionId: string, instruction: string) {
       updatedAt: now(),
     });
   }
+}
+
+export async function deleteStudioSession(sessionId: string) {
+  const session = await getStudioSession(sessionId);
+  if (!session) throw new Error("That conversion was not found.");
+  await removeLibraryFiles(session.sourceFileId);
+  for (const version of session.versions) {
+    await removeLibraryFiles(`studio-${session.id}-v${version.n}`);
+  }
+  await removeLibraryFiles(`studio-${session.id}-saved`);
+  await removeStudioSession(session.id);
+  logStudio("delete", session, { filename: session.filename });
 }
 
 export async function selectStudioVersion(sessionId: string, versionN: number) {

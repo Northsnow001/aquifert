@@ -10,7 +10,7 @@ export default async function DocumentStudioPage() {
   const first = user?.firstName || user?.name.split(" ")[0] || "there";
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const recent = (await listStudioSessions()).filter((session) => session.filename).slice(0, 8);
+  const recent = (await listStudioSessions()).filter((session) => session.filename);
   return (
     <DocumentStudioStart
       greeting={`${hello}, ${first}`}

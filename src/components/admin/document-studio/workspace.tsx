@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { Download, Plus, Save, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Download, Plus, Save, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { askStudioAction, listStudioTradesAction, saveStudioAction, selectStudioVersionAction } from "@/app/admin/(console)/desk/studio/actions";
+import { askStudioAction, deleteStudioAction, listStudioTradesAction, saveStudioAction, selectStudioVersionAction } from "@/app/admin/(console)/desk/studio/actions";
 import { currentStudioVersion, defaultSaveSection, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
 import type { StudioSection, StudioSession, StudioVersion } from "@/lib/document-studio/types";
 
@@ -73,6 +74,7 @@ function Preview({ session, version }: { session: StudioSession; version: Studio
 }
 
 export function DocumentStudioWorkspace({ session }: { session: StudioSession }) {
+  const router = useRouter();
   const [live, setLive] = useState(session);
   const latest = currentStudioVersion(live)?.n ?? 1;
   const [versionN, setVersionN] = useState(latest);
@@ -80,6 +82,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
   const [text, setText] = useState("");
   const [pendingAsk, setPendingAsk] = useState("");
   const [pending, start] = useTransition();
+  const [pendingLabel, setPendingLabel] = useState("");
   const [saveOpen, setSaveOpen] = useState(false);
   const [section, setSection] = useState<StudioSection>(defaultSaveSection(live.kind));
   const [dealId, setDealId] = useState(live.dealId || live.saved?.dealId || "");
@@ -105,10 +108,12 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
     const next = instruction.trim();
     if (!next || pending) return;
     setPendingAsk(next);
+    setPendingLabel("Reading the supplier file and updating the Aquifert version…");
     setText("");
     start(async () => {
       const result = await askStudioAction({ id: live.id, instruction: next });
       setPendingAsk("");
+      setPendingLabel("");
       if (!result.ok) {
         setText(next);
         toast.error(result.message);
@@ -139,11 +144,35 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(280px,0.9fr)_minmax(360px,1.1fr)]">
       <section className="flex min-h-[70vh] flex-col">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between gap-2">
           <p className="text-[13px] text-mid">Trade book / Document Studio</p>
-          <Link href="/admin/desk/studio" className="rounded-full border border-border bg-white px-3 py-1.5 text-[13px] font-semibold text-ink no-underline">
-            + New conversion
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-[13px] font-semibold text-ink disabled:opacity-50"
+              onClick={() => {
+                if (!window.confirm(`Delete ${live.filename}? This removes the conversion from Document Studio.`)) return;
+                setPendingLabel("Deleting that conversion…");
+                start(async () => {
+                  const result = await deleteStudioAction(live.id);
+                  setPendingLabel("");
+                  if (!result.ok) {
+                    toast.error(result.message);
+                    return;
+                  }
+                  router.push("/admin/desk/studio");
+                  router.refresh();
+                });
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete
+            </button>
+            <Link href="/admin/desk/studio" className="rounded-full border border-border bg-white px-3 py-1.5 text-[13px] font-semibold text-ink no-underline">
+              + New conversion
+            </Link>
+          </div>
         </div>
         <div className="rounded-2xl border border-border bg-white px-4 py-3">
           <p className="text-[14px] font-semibold text-ink">{live.filename}</p>
@@ -156,7 +185,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
             </li>
           ))}
           {pendingAsk ? <li className="self-end rounded-2xl bg-[#eef3f1] px-3 py-2 text-[13.5px] text-ink">{pendingAsk}</li> : null}
-          {pending ? <li className="text-[13.5px] leading-relaxed text-mid">Reading the supplier file and updating the Aquifert version…</li> : null}
+          {pending && pendingLabel ? <li className="text-[13.5px] leading-relaxed text-mid">{pendingLabel}</li> : null}
         </ol>
         {suggestions.length ? (
           <div className="mt-3 flex flex-wrap gap-2">

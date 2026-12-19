@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
-import { askStudio, listStudioTrades, replyWithoutFile, saveStudioIntoSystem, selectStudioVersion, startStudioFromDeal, startStudioSample, startStudioSession, studioKindOf } from "@/lib/document-studio/session";
+import { askStudio, deleteStudioSession, listStudioTrades, replyWithoutFile, saveStudioIntoSystem, selectStudioVersion, startStudioFromDeal, startStudioSample, startStudioSession, studioKindOf } from "@/lib/document-studio/session";
 import type { StudioSection, StudioSession } from "@/lib/document-studio/types";
 import { getSession } from "@/lib/session";
 
@@ -84,6 +84,17 @@ export async function askStudioAction(input: { id: string; instruction: string }
     return { ok: true, session };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Could not update that document." };
+  }
+}
+
+export async function deleteStudioAction(id: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  await requireAdmin();
+  try {
+    await deleteStudioSession(id);
+    refresh(id);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Could not delete that conversion." };
   }
 }
 

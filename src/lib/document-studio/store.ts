@@ -24,3 +24,10 @@ export async function saveStudioSession(session: StudioSession) {
   });
   return session;
 }
+
+export async function removeStudioSession(id: string) {
+  await updateDocument("document-studio", (raw) => {
+    const book = bookOf(raw);
+    return { sessions: book.sessions.filter((item) => item.id !== id) };
+  });
+}

@@ -2,9 +2,9 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Plus, Upload } from "lucide-react";
+import { FileText, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { startStudioSampleAction, startStudioUploadAction } from "@/app/admin/(console)/desk/studio/actions";
+import { deleteStudioAction, startStudioSampleAction, startStudioUploadAction } from "@/app/admin/(console)/desk/studio/actions";
 import { STUDIO_KIND_LABEL, type StudioKind } from "@/lib/document-studio/types";
 
 const OTHER: StudioKind[] = ["final_coa", "final_tds", "purchase_order", "purchase_contract", "documentary_instructions", "packing_list", "other"];
@@ -31,8 +31,26 @@ export function DocumentStudioStart({
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  const [pendingLabel, setPendingLabel] = useState("");
+  const [removed, setRemoved] = useState<string[]>([]);
+  const rows = recent.filter((session) => !removed.includes(session.id));
 
   const open = (id: string) => router.push(`/admin/desk/studio/${id}`);
+
+  const remove = (id: string, filename: string) => {
+    if (!window.confirm(`Delete ${filename}? This removes the conversion from Document Studio.`)) return;
+    setPendingLabel("Deleting that conversion…");
+    start(async () => {
+      const result = await deleteStudioAction(id);
+      setPendingLabel("");
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      setRemoved((current) => [...current, id]);
+      router.refresh();
+    });
+  };
 
   const convert = (file: File | null, nextKind: StudioKind) => {
     const form = new FormData();
@@ -41,8 +59,10 @@ export function DocumentStudioStart({
     form.set("instruction", text);
     if (file) form.set("file", file);
     setError("");
+    setPendingLabel("Reading the supplier file and rebuilding the Aquifert version…");
     start(async () => {
       const result = await startStudioUploadAction(form);
+      setPendingLabel("");
       if (!result.ok) {
         setError(result.message);
         toast.error(result.message);
@@ -148,7 +168,9 @@ export function DocumentStudioStart({
             onClick={() =>
               start(async () => {
                 setError("");
+                setPendingLabel("Reading the supplier file and rebuilding the Aquifert version…");
                 const result = await startStudioSampleAction(sample.kind);
+                setPendingLabel("");
                 if (!result.ok) {
                   setError(result.message);
                   toast.error(result.message);
@@ -164,25 +186,34 @@ export function DocumentStudioStart({
         ))}
       </p>
 
-      {recent.length ? (
+      {rows.length ? (
         <div className="mt-10">
           <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-dim">Recent conversions</p>
           <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-white">
-            {recent.map((session) => (
-              <li key={session.id}>
-                <button type="button" className="flex w-full items-center justify-between px-4 py-3 text-left" onClick={() => open(session.id)}>
+            {rows.map((session) => (
+              <li key={session.id} className="flex items-center gap-2 px-2 py-1">
+                <button type="button" className="flex min-w-0 flex-1 items-center justify-between px-2 py-2 text-left" onClick={() => open(session.id)}>
                   <span>
                     <span className="block text-[14px] font-semibold text-ink">{session.filename}</span>
                     <span className="block text-[12px] text-mid">{session.saved ? "Saved" : session.versions ? "Not saved yet" : "Waiting for a readable conversion"}</span>
                   </span>
                   <span className="text-[12px] text-mid">{session.kind === "other" && session.otherName ? session.otherName : STUDIO_KIND_LABEL[session.kind]}</span>
                 </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  aria-label={`Delete ${session.filename}`}
+                  className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-mid hover:bg-[#fde8e6] hover:text-[#b42318] disabled:opacity-50"
+                  onClick={() => remove(session.id, session.filename)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </li>
             ))}
           </ul>
         </div>
       ) : null}
-      {pending ? <p className="mt-4 text-center text-[13px] text-mid">Reading the supplier file and rebuilding the Aquifert version…</p> : null}
+      {pending && pendingLabel ? <p className="mt-4 text-center text-[13px] text-mid">{pendingLabel}</p> : null}
       {error ? <p className="mx-auto mt-4 max-w-xl rounded-xl border border-[#f2d9a0] bg-[#fffaf0] px-4 py-3 text-center text-[13.5px] text-[#7a5200]">{error}</p> : null}
     </div>
   );
