@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { DeskLiveRefresh } from "@/components/admin/desk-shortlists/live-refresh";
 import { DocumentsTab, HistoryTab } from "@/components/admin/desk-shortlists/records";
 import { PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
 import { PhaseTwo } from "@/components/admin/desk-shortlists/phase-two";
@@ -33,6 +34,7 @@ export function TradeBoard({ deal, template, initialPhase, initialTab }: { deal:
 
   return (
     <div className="ds-stack">
+      <DeskLiveRefresh />
       <div>
         <Link href={initialPhase === 2 ? "/admin/desk/execution" : "/admin/desk"} style={{ fontSize: 13, fontWeight: 700, textDecoration: "none" }}>{initialPhase === 2 ? "Trade execution" : "Desk shortlists"}</Link>
         <div className="ds-head" style={{ marginTop: 8 }}>

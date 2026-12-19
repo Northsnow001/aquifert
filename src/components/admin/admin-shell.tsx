@@ -133,6 +133,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
       items: [
         { href: "/admin/desk", label: flags.closeTrade ? "Trade Negotiation" : "Desk shortlists", icon: "desk", badge: deskWaiting ? `${deskWaiting} wait` : deskNav.total },
         ...(flags.execution ? [{ href: "/admin/desk/execution", label: "Trade execution", icon: "desk" as const, badge: executionLive }] : []),
+        { href: "/admin/desk/studio", label: "Document Studio", icon: "library" as const, badge: "New" },
         { href: "/admin/trade", label: "Overview", icon: "trade", badge: trade?.toInvite ? `${trade.toInvite} invite` : trade?.suppliers || undefined },
       ],
     },
@@ -164,6 +165,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
       title: "Members",
       items: [
         { href: "/admin/members", label: "All members", icon: "members" },
+        { href: "/admin/alerts", label: "In-app alerts", icon: "inbox" },
         { href: "/admin/billing", label: "Billing", icon: "members" },
         { href: "/admin/onboarding", label: "Onboarding questions", icon: "analysis" },
         { href: "/admin/banned", label: "Banned users", icon: "banned", badge: bans },

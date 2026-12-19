@@ -905,12 +905,17 @@ export function parseRfqRecap(text: string) {
     .replace(/\b(CIF|CFR|FOB|CPT|CIP|DAP|DDP|FCA|EXW)\b/gi, "")
     .replace(/^[\s,/-]+|[\s,/-]+$/g, "")
     .trim();
+  const specification = grab("specifications?") || grab("form(?:\\s+and)?\\s+grade");
+  const country = grab("destination country");
   return {
     product: grab("product"),
     quantity_mt: quantity.replace(/[^\d.]/g, ""),
     packing: grab("packing"),
     incoterm_pref: term.toUpperCase(),
     discharge_port: port,
+    destination: country,
+    form_grade: /no specific specs/i.test(specification) ? "" : specification,
+    specs_notes: /no specific specs/i.test(specification) ? "" : specification,
     timing_notes: grab("shipping(?:\\s+window)?"),
   };
 }
@@ -934,9 +939,11 @@ export function rfqRecapText(extract: RfqExtract) {
   return [
     "Please confirm if the following details are correct:",
     `• Product: ${valueOf(extract, "product") || "to confirm"}`,
+    `• Specification: ${valueOf(extract, "form_grade") || valueOf(extract, "specs_notes") || "to confirm"}`,
     `• Quantity: ${qty ? `${qty} MT` : "to confirm"}`,
     `• Packing: ${valueOf(extract, "packing") || "to confirm"}`,
     `• Incoterms / Port: ${term} ${port}`.trim(),
+    `• Destination country: ${valueOf(extract, "destination") || "to confirm"}`,
     `• Shipping: ${valueOf(extract, "timing_notes") || valueOf(extract, "laycan_from") || "to confirm"}`,
   ].join("\n");
 }

@@ -249,6 +249,8 @@ export async function getDeskDeal(id: string) {
       withRequest = (await save(applyBuyerEmail(withRequest, withRequest.buyerEmail))) ?? withRequest;
     }
     withRequest = await preloadFirmOfferQuality(withRequest);
+    const { attachSupplierWechatReplies } = await import("@/lib/desk-hitl/supplier-thread");
+    withRequest = await attachSupplierWechatReplies(withRequest);
   } catch (error) {
     console.error("[desk] the stored offer could not be refreshed", error);
   }
@@ -297,6 +299,39 @@ function mergeOffers(incoming: DeskOffer[], previous: DeskOffer[] | undefined): 
       documents: prev.documents ?? offer.documents,
     };
   });
+}
+
+/** Adds or updates supplier quotes on a deal that is already on the desk. Status, the chosen supplier, and the firm offer stay as they are. */
+export async function addQuotesToDeskDeal(id: string, incoming: DeskOffer[]): Promise<DeskDeal | null> {
+  const deal = await getRecord(DESK_DEALS, id);
+  if (!deal || !incoming.length) return deal;
+  const matched = new Set<string>();
+  const offers = deal.offers.map((prev) => {
+    const next = incoming.find((item) => item.id === prev.id || item.supplierName === prev.supplierName);
+    if (!next) return prev;
+    matched.add(next.id);
+    return {
+      ...prev,
+      ...next,
+      shortlisted: prev.shortlisted ?? next.shortlisted,
+      channel: prev.channel ?? next.channel,
+      product: prev.product || next.product,
+      supplierEmail: prev.supplierEmail || next.supplierEmail,
+      messages: prev.messages ?? [],
+      documents: prev.documents ?? next.documents,
+      notes: prev.notes || next.notes,
+    };
+  });
+  for (const item of incoming) {
+    if (matched.has(item.id) || offers.some((offer) => offer.id === item.id || offer.supplierName === item.supplierName)) continue;
+    offers.push(item);
+  }
+  const same = offers.length === deal.offers.length && offers.every((offer, index) => {
+    const prev = deal.offers[index];
+    return prev && prev.id === offer.id && prev.unitPrice === offer.unitPrice && prev.loadPort === offer.loadPort && prev.quantityMt === offer.quantityMt && prev.incoterm === offer.incoterm;
+  });
+  if (same) return deal;
+  return save({ ...deal, offers });
 }
 
 export async function upsertShortlist(body: unknown): Promise<DeskDeal | { error: string }> {
@@ -2415,7 +2450,25 @@ export async function messageSupplier(input: { id: string; offerId: string; chan
     if (!sent.ok) return { error: sent.error || "WeChat did not accept the message." };
     delivery = "Sent on WeChat.";
   } else {
-    delivery = "Saved on this trade. Send WhatsApp from the supplier thread when a number is on file.";
+    const { listTradeSuppliers, logTradeMessage } = await import("@/lib/trade/store");
+    const { sendWhatsAppText } = await import("@/lib/whatsapp/send");
+    const email = offer.supplierEmail?.trim().toLowerCase() || "";
+    const openid = offer.wechatOpenId?.trim() || "";
+    const suppliers = await listTradeSuppliers().catch(() => []);
+    const supplier = suppliers.find((item) => (email && item.email.trim().toLowerCase() === email) || (openid && item.wechatOpenid === openid));
+    const phone = supplier?.whatsappE164?.trim() || "";
+    if (!phone) return { error: "This supplier has no WhatsApp number on file." };
+    const sent = await sendWhatsAppText(phone, text);
+    if (!sent.ok) return { error: sent.error || "WhatsApp did not accept the message." };
+    await logTradeMessage({
+      direction: "out",
+      channel: "whatsapp",
+      supplierId: supplier?.id,
+      toAddress: phone,
+      body: text,
+      payload: { source: "desk", dealId: deal.id, offerId: offer.id },
+    });
+    delivery = "Sent on WhatsApp.";
   }
   const supplierNote = { id: idOf("sup"), at: now(), from: "desk" as const, channel: input.channel, text, actor: input.actor || "Desk" };
   const offers = deal.offers.map((item) => (item.id === offer.id ? { ...item, channel: input.channel, messages: [...(item.messages ?? []), supplierNote] } : item));

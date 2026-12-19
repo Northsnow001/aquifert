@@ -169,10 +169,17 @@ export function firmOfferFromNegotiation(deal: DeskDeal, price: number): FirmOrd
   };
 }
 
-/** Saved FO draft if Matt edited it; otherwise built from the deal + WhatsApp terms. */
+/** Saved FO draft if Matt edited it; otherwise built from the deal + WhatsApp terms. A blank inspection or load port is filled from the terms already on the trade. */
 export function firmOfferDraftFromDeal(deal: DeskDeal): FirmOrderDraft | null {
   const stored = deal.firmOffer?.order;
-  if (stored?.document === "firm_offer") return withDealBuyer(deal, stored);
+  if (stored?.document === "firm_offer") {
+    const fresh = buyerDocumentFromDeal(deal, "firm_offer");
+    return withDealBuyer(deal, {
+      ...stored,
+      inspection: stored.inspection?.trim() || fresh?.inspection || deal.execution?.inspection || "",
+      load_port: stored.load_port?.trim() || fresh?.load_port || "",
+    });
+  }
   const generated = buyerDocumentFromDeal(deal, "firm_offer");
   return generated ? withDealBuyer(deal, generated) : null;
 }

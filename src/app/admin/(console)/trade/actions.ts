@@ -312,14 +312,63 @@ export async function renameRepositoryDocumentAction(input: { fileId: string; na
 export async function getSupplierThreadAction(input: { supplierId?: string; openid?: string }) {
   await requireAdmin();
   try {
-    const messages = await listWechatThread({ supplierId: input.supplierId, openid: input.openid });
     const supplier = input.supplierId ? await getTradeSupplier(input.supplierId) : null;
+    const [wechat, whatsapp, email] = await Promise.all([
+      listWechatThread({ supplierId: input.supplierId, openid: input.openid || supplier?.wechatOpenid }),
+      listTradeThread({ channel: "whatsapp", supplierId: input.supplierId, address: supplier?.whatsappE164 }),
+      listTradeThread({ channel: "email", supplierId: input.supplierId, address: supplier?.email }),
+    ]);
+    const messages = [...wechat, ...whatsapp, ...email].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const documents = supplier
       ? supplierDocuments(await listDeskDeals(), supplier, await supplierLibrary(supplier.id))
       : [];
     return { ok: true as const, messages, documents };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "Could not load the conversation.", messages: [], documents: [] };
+  }
+}
+
+export async function sendSupplierThreadAction(input: { supplierId: string; channel: "email" | "whatsapp" | "wechat"; text: string }) {
+  await requireAdmin();
+  const text = input.text.trim().slice(0, 1500);
+  if (!text) return { ok: false as const, error: "Write a message first." };
+  try {
+    const supplier = await getTradeSupplier(input.supplierId);
+    if (!supplier) return { ok: false as const, error: "That supplier was not found." };
+    if (input.channel === "email") {
+      const to = supplier.email.trim();
+      if (!to.includes("@")) return { ok: false as const, error: "This supplier has no email on file." };
+      const settings = await getDeskSettings();
+      const mailed = await sendEmail(
+        {
+          kind: "supplier-message",
+          to,
+          subject: `Aquifert · ${supplier.companyName}`,
+          text,
+          html: `<p>${text.replace(/\n/g, "<br/>")}</p>`,
+        },
+        settings.delivery,
+      );
+      if (mailed.status !== "sent") return { ok: false as const, error: mailed.error || "The email was not sent." };
+      await logTradeMessage({ direction: "out", channel: "email", supplierId: supplier.id, toAddress: to, body: text, payload: { source: "desk" } });
+    } else if (input.channel === "whatsapp") {
+      const phone = supplier.whatsappE164?.trim() || "";
+      if (!phone) return { ok: false as const, error: "This supplier has no WhatsApp number on file." };
+      const sent = await sendWhatsAppText(phone, text);
+      if (!sent.ok) return { ok: false as const, error: sent.error || "WhatsApp did not accept the message." };
+      await logTradeMessage({ direction: "out", channel: "whatsapp", supplierId: supplier.id, toAddress: phone, body: text, payload: { source: "desk" } });
+    } else {
+      const openid = supplier.wechatOpenid?.trim() || "";
+      if (!openid) return { ok: false as const, error: "This supplier has no WeChat id yet." };
+      const { sendWechatText } = await import("@/lib/wechat/send");
+      const sent = await sendWechatText(openid, text);
+      if (!sent.ok) return { ok: false as const, error: sent.error || "WeChat did not accept the message." };
+      await logTradeMessage({ direction: "out", channel: "wechat", supplierId: supplier.id, toAddress: openid, body: text, payload: { source: "desk" } });
+    }
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not send the message." };
   }
 }
 

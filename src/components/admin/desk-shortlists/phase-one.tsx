@@ -27,11 +27,12 @@ import {
 } from "@/app/admin/(console)/desk/actions";
 import { bestPrice, buyerMessages, chosenBy, docCount, money, offerChecks, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { SupplierRequests } from "@/components/admin/desk-shortlists/supplier-requests";
-import { indicationDraftText, firmOfferSubject } from "@/lib/desk-hitl/gates";
+import { indicationDraftText, firmOfferSubject, isLegacyIndication } from "@/lib/desk-hitl/gates";
+import { shownFileName } from "@/lib/desk-hitl/photo-name";
 import { applyMargin, recommendedOffer } from "@/lib/desk-hitl/logic";
 import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
-import { fillBlankOfferLines, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
+import { fillBlankOfferLines, fillBlankOrderFromLetter, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type BuyerPlan, type DeskDeal, type DeskOffer, type FoAttachmentKind, type OfferChannel } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
@@ -45,6 +46,7 @@ const CHECKS = [
 const emptyValues: PiEditorValues = {
   buyerName: "", buyerEmail: "", buyerPhone: "", product: "", quantityMt: "", unitPrice: "", packing: "",
   incoterm: "", loadPort: "", dischargePort: "", origin: "", shipping: "", paymentTerms: "", additionalInformation: "", invoiceNumber: "", invoiceDate: "",
+  inspection: "",
 };
 
 function channelOf(offer: DeskOffer): OfferChannel {
@@ -100,8 +102,9 @@ export function PhaseOne({
   const priceText = preview != null && offer ? money(preview, offer.currency) : "";
   const generated = useMemo(() => (offer && priceText ? indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, priceText) : ""), [deal, offer, priceText, template]);
   const savedDraft = deal.indicationDraft?.text ?? "";
-  const [draft, setDraft] = useState(savedDraft || generated);
-  const [draftEdited, setDraftEdited] = useState(Boolean(savedDraft) && savedDraft !== generated);
+  const replaceLegacy = deal.status === "waiting_desk" && isLegacyIndication(savedDraft);
+  const [draft, setDraft] = useState(replaceLegacy ? generated || savedDraft : savedDraft || generated);
+  const [draftEdited, setDraftEdited] = useState(Boolean(savedDraft) && !replaceLegacy && savedDraft !== generated);
 
   const applyGenerated = (next: string) => {
     if (!next) return;
@@ -364,7 +367,9 @@ export function NegotiationFirmOffer({ deal }: { deal: DeskDeal }) {
 }
 
 function FirmOffer({ deal }: { deal: DeskDeal }) {
-  const order = firmOfferDraftFromDeal(deal);
+  const drafted = firmOfferDraftFromDeal(deal);
+  const savedLetter = deal.firmEmail?.body?.trim() || "";
+  const order = drafted && savedLetter ? fillBlankOrderFromLetter(drafted, savedLetter) : drafted;
   const router = useRouter();
   const letter = useRef<HTMLTextAreaElement>(null);
   const [pending, start] = useTransition();
@@ -472,6 +477,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--ds-muted)" }}>LOGISTICS</p>
           <Field caption="Incoterm" value={values.incoterm} onChange={(value) => set("incoterm", value)} />
           <Field caption="Load port" value={values.loadPort} empty={!values.loadPort.trim()} onChange={(value) => set("loadPort", value)} />
+          <Field caption="Inspection" value={values.inspection ?? ""} empty={!(values.inspection ?? "").trim()} onChange={(value) => set("inspection", value)} />
           <Field caption="Discharge" value={values.dischargePort} onChange={(value) => set("dischargePort", value)} />
           <Field caption="Origin" value={values.origin} onChange={(value) => set("origin", value)} />
           <Field caption="Shipping window" value={values.shipping} onChange={(value) => set("shipping", value)} />
@@ -523,7 +529,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
               }} />
             </div>
             {(deal.foPack?.attachments ?? []).map((file) => (
-              <p key={file.id} style={{ marginTop: 8 }}><a href={`/admin/desk/${deal.id}/fo-file/${file.id}`}>{FO_ATTACHMENT_LABEL[file.kind]} — {file.filename}</a> <button type="button" className="ds-btn ds-btn-bad" style={{ minHeight: 36 }} onClick={() => run(() => removeFoAttachmentAction({ id: deal.id, attachmentId: file.id }), "Removed from the pack.")}>Remove</button></p>
+              <p key={file.id} style={{ marginTop: 8 }}><a href={`/admin/desk/${deal.id}/fo-file/${file.id}`}>{FO_ATTACHMENT_LABEL[file.kind]} — {shownFileName(file)}</a> <button type="button" className="ds-btn ds-btn-bad" style={{ minHeight: 36 }} onClick={() => run(() => removeFoAttachmentAction({ id: deal.id, attachmentId: file.id }), "Removed from the pack.")}>Remove</button></p>
             ))}
           </div>
         </div>
@@ -570,7 +576,7 @@ function PackPhotos({ deal, pending, closed, onAdd, onRemove, onCertificate }: {
                 else onAdd(offer.id, photo.fileId);
               }}
             />
-            {photo.filename}
+            {shownFileName(photo)}
           </label>
         );
       })}

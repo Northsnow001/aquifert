@@ -4,7 +4,9 @@ import { useEffect, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteProductPhotoAction, emailSupplierRequestAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
+import { deleteProductPhotoAction, emailSupplierRequestAction, renameProductPhotoAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
+import { CertificateFileActions } from "@/components/admin/document-studio/file-actions";
+import { shownFileName } from "@/lib/desk-hitl/photo-name";
 import { answerFor, DOCX_MIME, fieldValue, fileHref, firmOfferGaps, formPath, missingLabels, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS } from "@/lib/trade-execution/certificate-template";
 import type { DeskDeal, DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types";
@@ -90,6 +92,7 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
                     Send to buyer
                   </button>
                 ) : null}
+                {answerFor(offer, slot) && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} compact /> : null}
                 <strong>{statusOf(offer, slot, Boolean(quality))}</strong>
               </span>
             </li>
@@ -113,27 +116,22 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
         {quality?.round === 2 ? <p style={{ margin: "8px 0 0", fontSize: 13 }}>The same link was sent again. The next upload appears on Trade execution.</p> : null}
       </div>
       <div>
-        <p style={{ margin: "0 0 6px", fontSize: 13, color: "var(--ds-muted, #5c6b73)" }}>The firm offer is a separate email and a separate form.</p>
+        <p style={{ margin: "0 0 6px", fontSize: 13, color: "var(--ds-muted, #5c6b73)" }}>The firm offer is a reply on the email thread. The supplier writes the offer in that reply.</p>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 0", borderTop: "1px solid var(--ds-line-soft, #e6ebe8)" }}>
           <span>Firm offer</span>
           <strong>{statusOf(offer, "firm_offer", Boolean(firm))}</strong>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <button type="button" disabled={pending || Boolean(firm)} onClick={() => send("firm_offer")} style={btn}>
-            {firm ? "Firm offer form emailed" : "Email firm offer form"}
+            {firm ? "Firm offer requested" : "Request firm offer"}
           </button>
           {firm && !firmBack ? (
             <button type="button" disabled={pending} onClick={() => send("firm_offer", true)} style={btn}>
               Send again
             </button>
           ) : null}
-          {firm ? (
-            <button type="button" disabled={pending} onClick={() => copy(firm.token)} style={btn}>
-              Copy firm offer link
-            </button>
-          ) : null}
         </div>
-        {firm?.round === 2 ? <p style={{ margin: "8px 0 0", fontSize: 13 }}>The same firm-offer link was sent again. The next upload appears on Trade execution.</p> : null}
+        {firm ? <p style={{ margin: "8px 0 0", fontSize: 13 }}>The supplier reply appears in the messages on this trade. Write back from there.</p> : null}
       </div>
       <SupplierReplyBoard deal={deal} offer={offer} />
     </div>
@@ -203,6 +201,11 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
   return (
     <section>
       <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{SLOT_LABEL[slot]}</h3>
+      {slot === "coa" || slot === "tds" ? (
+        <div style={{ margin: "0 0 10px" }}>
+          <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} compact />
+        </div>
+      ) : null}
       <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>
         {where}
         {answer.destination === "trade_execution" ? <a href={`/admin/desk/${deal.id}?stage=execution`} style={{ marginLeft: 8 }}>Open Trade execution</a> : null}
@@ -265,12 +268,13 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
   );
 }
 
-function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; note: string; photos: { filename: string; href: string; receivedAt?: string; fileId?: string }[]; dealId: string; offerId: string }) {
+function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; note: string; photos: { filename: string; displayName?: string; href: string; receivedAt?: string; fileId?: string }[]; dealId: string; offerId: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [gone, setGone] = useState<string[]>([]);
   const [openHref, setOpenHref] = useState<string | null>(null);
   const [confirmHref, setConfirmHref] = useState<string | null>(null);
+  const [rename, setRename] = useState("");
   const visible = photos.filter((item) => !gone.includes(item.href));
   const openIndex = visible.findIndex((item) => item.href === openHref);
   const open = openIndex >= 0 ? visible[openIndex] : null;
@@ -301,7 +305,7 @@ function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; n
     return (
       <button
         type="button"
-        aria-label={confirming ? `Confirm delete ${photo.filename}` : `Delete ${photo.filename}`}
+        aria-label={confirming ? `Confirm delete ${shownFileName(photo)}` : `Delete ${shownFileName(photo)}`}
         title={confirming ? "Confirm delete" : "Delete photo"}
         disabled={pending}
         onClick={(event) => {
@@ -337,7 +341,7 @@ function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; n
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {visible.map((item) => (
           <div key={item.href} style={{ position: "relative", width: 88, height: 88 }}>
-            <button type="button" aria-label={`View ${item.filename}`} aria-pressed={item.href === openHref} onClick={() => { setConfirmHref(null); setOpenHref(item.href); }} style={{ padding: 0, width: 88, height: 88, borderRadius: 10, overflow: "hidden", border: item.href === openHref ? "2px solid #0E5B45" : "1px solid #e4e2d9", background: "#fff", cursor: "pointer" }}>
+            <button type="button" aria-label={`View ${shownFileName(item)}`} aria-pressed={item.href === openHref} onClick={() => { setConfirmHref(null); setOpenHref(item.href); setRename(shownFileName(item)); }} style={{ padding: 0, width: 88, height: 88, borderRadius: 10, overflow: "hidden", border: item.href === openHref ? "2px solid #0E5B45" : "1px solid #e4e2d9", background: "#fff", cursor: "pointer" }}>
               <img src={item.href} alt="" style={{ display: "block", width: 88, height: 88, objectFit: "cover" }} />
             </button>
             {deleteIcon(item, "tile")}
@@ -350,7 +354,28 @@ function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; n
             <img src={open.href} alt={open.filename} style={{ display: "block", width: "min(100%, 480px)", maxHeight: 420, objectFit: "contain", borderRadius: 12, border: "1px solid #e4e2d9", background: "#f7f6f2" }} />
             {deleteIcon(open, "photo")}
           </div>
-          <figcaption style={{ marginTop: 6, fontSize: 13, color: "#5c6b73" }}>{open.filename}</figcaption>
+          <figcaption style={{ marginTop: 6, fontSize: 13, color: "#5c6b73" }}>{shownFileName(open)}</figcaption>
+          <form
+            style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 8 }}
+            onSubmit={(event) => {
+              event.preventDefault();
+              start(async () => {
+                const result = await renameProductPhotoAction({ id: dealId, offerId, fileId: open.fileId, href: open.href, name: rename });
+                if (!result.ok) {
+                  toast.error(result.message);
+                  return;
+                }
+                toast.success("Photo renamed.");
+                router.refresh();
+              });
+            }}
+          >
+            <label style={{ display: "grid", gap: 4, fontSize: 13, fontWeight: 700 }}>
+              Photo name
+              <input value={rename} onChange={(event) => setRename(event.target.value)} style={{ fontWeight: 500, minHeight: 36, minWidth: 220, borderRadius: 8, border: "1px solid #d7dde3", padding: "0 10px" }} />
+            </label>
+            <button type="submit" style={btn} disabled={pending || !rename.trim()}>Save name</button>
+          </form>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 8 }}>
             <button type="button" style={btn} disabled={openIndex <= 0} onClick={() => { setConfirmHref(null); setOpenHref(visible[openIndex - 1]?.href ?? null); }}>Previous</button>
             <span style={{ fontSize: 13, color: "#5c6b73" }}>Page {openIndex + 1} of {visible.length}</span>

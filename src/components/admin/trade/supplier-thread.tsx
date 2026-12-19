@@ -1,19 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { MessageCircle, Pencil, X } from "lucide-react";
-import { getSupplierThreadAction } from "@/app/admin/(console)/trade/actions";
+import { getSupplierThreadAction, sendSupplierThreadAction } from "@/app/admin/(console)/trade/actions";
 import { btnGhost, btnSecondary } from "@/components/admin/ui";
 import { DocumentHistory } from "@/components/admin/trade/document-history";
 import { formatStamp } from "@/lib/content-types";
 import type { HistoryDocument } from "@/lib/trade/document-history";
 import type { TradeMessage, TradeSupplier } from "@/lib/trade/types";
 
-function agentLabel(payload: Record<string, unknown>) {
+type Channel = "email" | "whatsapp" | "wechat";
+
+function agentLabel(payload: Record<string, unknown>, channel: string) {
   const key = String(payload.agent ?? "");
   if (key === "wechat-supplier-quote") return "Matt";
   if (key === "wechat-supplier-unknown") return "Supplier desk";
-  return payload.event === "subscribe" ? "WeChat follow" : "WeChat";
+  if (payload.event === "subscribe") return "WeChat follow";
+  if (channel === "email") return "Email";
+  if (channel === "whatsapp") return "WhatsApp";
+  return "WeChat";
 }
 
 export function SupplierThread({
@@ -28,6 +33,17 @@ export function SupplierThread({
   const [messages, setMessages] = useState<TradeMessage[] | null>(null);
   const [documents, setDocuments] = useState<HistoryDocument[]>([]);
   const [error, setError] = useState("");
+  const [channel, setChannel] = useState<Channel>(supplier.email ? "email" : supplier.whatsappE164 ? "whatsapp" : "wechat");
+  const [text, setText] = useState("");
+  const [pending, start] = useTransition();
+
+  const load = () => {
+    getSupplierThreadAction({ supplierId: supplier.id, openid: supplier.wechatOpenid ?? "" }).then((result) => {
+      if (!result.ok) setError(result.error);
+      setMessages(result.messages);
+      setDocuments(result.documents ?? []);
+    });
+  };
 
   useEffect(() => {
     let live = true;
@@ -52,12 +68,13 @@ export function SupplierThread({
       >
         <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dim">WeChat thread</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dim">Supplier thread</p>
             <h2 className="mt-1 truncate text-[18px] font-semibold tracking-[-0.03em] text-ink">{supplier.companyName}</h2>
             <p className="mt-0.5 text-[12.5px] text-mid">
               {supplier.code}
               {supplier.contactName ? ` · ${supplier.contactName}` : ""}
               {supplier.email ? ` · ${supplier.email}` : ""}
+              {supplier.whatsappE164 ? ` · ${supplier.whatsappE164}` : ""}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -86,9 +103,7 @@ export function SupplierThread({
               </span>
               <p className="mt-4 text-[16px] font-semibold text-ink">No messages yet</p>
               <p className="mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-mid">
-                {supplier.wechatOpenid
-                  ? "When this supplier writes on WeChat, the full thread will appear here — inbound and Matt’s replies."
-                  : "Invite them on WeChat first. The conversation starts after they scan their QR and follow."}
+                Write on email, WhatsApp or WeChat. Replies from this supplier appear here.
               </p>
             </div>
           ) : (
@@ -103,7 +118,7 @@ export function SupplierThread({
                       }`}
                     >
                       <p className={`text-[10.5px] font-semibold uppercase tracking-[0.12em] ${outbound ? "text-white/55" : "text-dim"}`}>
-                        {outbound ? agentLabel(row.payload) : supplier.contactName || supplier.companyName}
+                        {outbound ? agentLabel(row.payload, row.channel) : supplier.contactName || supplier.companyName}
                       </p>
                       <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-relaxed">{row.body}</p>
                       {row.createdAt ? (
@@ -116,6 +131,49 @@ export function SupplierThread({
             </ol>
           )}
         </div>
+
+        <form
+          className="border-t border-border px-4 py-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const body = text.trim();
+            if (!body) return;
+            start(async () => {
+              const result = await sendSupplierThreadAction({ supplierId: supplier.id, channel, text: body });
+              if (!result.ok) {
+                setError(result.error);
+                return;
+              }
+              setText("");
+              setError("");
+              load();
+            });
+          }}
+        >
+          <div className="mb-2 flex gap-2">
+            {(["email", "whatsapp", "wechat"] as const).map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setChannel(item)}
+                className={`rounded-full px-3 py-1 text-[12px] font-semibold ${channel === item ? "bg-ink text-white" : "border border-border text-ink"}`}
+              >
+                {item === "email" ? "Email" : item === "whatsapp" ? "WhatsApp" : "WeChat"}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={`Message ${supplier.companyName}`}
+              className="h-10 min-w-0 flex-1 rounded-xl border border-border px-3 text-[13.5px] outline-none"
+            />
+            <button type="submit" disabled={pending || !text.trim()} className="h-10 rounded-full bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-50">
+              Send
+            </button>
+          </div>
+        </form>
       </aside>
     </div>
   );

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { handNegotiationToAgentAction, returnNegotiationToFirmOfferAction, selectSupplierOfferAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
+import { DeskLiveRefresh } from "@/components/admin/desk-shortlists/live-refresh";
 import { NegotiationFirmOffer, PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
 import { buyerLabel, buyerMessages, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { CloseTradeHistory } from "@/components/trade-design/features/close-trade/CloseTradeHistory";
@@ -155,7 +156,7 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
       { type: "Product photos", status: item.documents?.photos?.length || item.qualityAnswers?.photos ? "received" : item.qualityRequest ? "requested" : "missing" },
       { type: "Firm offer", status: item.documents?.firmOffer || item.firmOfferAnswer ? "received" : item.firmOfferRequest ? "requested" : "missing" },
     ],
-    messages: (item.messages ?? []).map((message) => ({ at: whenLondon(message.at), author: message.from, text: message.text })),
+    messages: (item.messages ?? []).map((message) => ({ at: whenLondon(message.at), author: message.from, text: message.text, files: message.files?.map((file) => ({ id: file.id, filename: file.filename })) })),
   }));
   const download = () => {
     const header = ["time", "stage", "channel", "who", "what", "detail"];
@@ -171,6 +172,7 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
   };
   return (
     <div className="aq-trade flex flex-col gap-5">
+      <DeskLiveRefresh />
       <Breadcrumb items={[{ label: "Trade Negotiation", to: "/admin/desk" }, { label: trade.reference, mono: true }]} />
       <DeskTradeHeader trade={trade} />
       <Tabs value={tab} onValueChange={setTab}>
@@ -192,7 +194,7 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
             if (!result.ok) { toast.error(result.message); return; }
             toast.success(result.message);
             router.push(`/admin/desk/${deal.id}?stage=execution`);
-          })}>{pending ? "Moving…" : "Mark the quote accepted"}</Button>
+          })}>{pending ? "Moving…" : "Mark Firm offer as accepted"}</Button>
         </TabsContent>
         <TabsContent value="history">
           <CloseTradeHistory

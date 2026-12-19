@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fillBlankOfferLines, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
+import { ensureOfferLines, fillBlankOfferLines, fillBlankOrderFromLetter, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
 import { parseFirmOrder } from "@/lib/firm-order/types";
 
 describe("firmOfferEmailDocument", () => {
@@ -17,6 +17,8 @@ describe("firmOfferEmailDocument", () => {
       buyerPrice: 840,
       incoterm: "FOB",
       discharge_port: "Nigeria",
+      load_port: "Qingdao",
+      inspection: "SGS",
       shipping: "Within 2 weeks",
       payment_terms: "SBLC",
       buyer: { name: "Harbour Buyer", email: "buyer@example.com", phone: "+234" },
@@ -47,6 +49,8 @@ describe("firmOfferEmailDocument", () => {
     assert.doesNotMatch(mail.text, /Harbour Buyer/);
     assert.match(mail.html, /pressing the supplier to ensure this remains an urgent order/);
     assert.match(mail.text, /Product:          DAP/);
+    assert.match(mail.text, /Load port:        Qingdao/);
+    assert.match(mail.text, /Inspection:       SGS/);
     assert.match(mail.text, /Shipment Period:  Within 2 weeks/);
     assert.match(mail.text, /780MTS \+\/- 5% at seller option/);
     assert.doesNotMatch(mail.text, /Reply YES/);
@@ -85,5 +89,13 @@ describe("firmOfferEmailDocument", () => {
     assert.equal(missing.includes("Law"), false);
     assert.equal(missing.includes("Validity"), false);
     assert.equal(firmOfferMissing({ ...filled, validity: "" }, letter).includes("Validity"), true);
+    const shown = letter.replace(/Inspection:\s+SGS/, "Inspection:       SGS");
+    const blank = { ...filled, inspection: "", load_port: "" };
+    const recovered = fillBlankOrderFromLetter(blank, shown);
+    assert.equal(recovered.inspection, "SGS");
+    const older = shown.replace(/Load port:.*\n\n?/, "");
+    const restored = ensureOfferLines(older, { ...recovered, load_port: "Qingdao" });
+    assert.match(restored, /Load port:\s+Qingdao/);
+    assert.equal(firmOfferMissing(recovered, fillBlankOfferLines(restored, recovered)).includes("Inspection"), false);
   });
 });

@@ -7,7 +7,8 @@ import { putLibraryFile, readLibraryFile, removeLibraryFiles } from "@/lib/data/
 import type { DeskDeal, DeskMessage, DeskOffer, SupplierAnswer, SupplierRequestLink } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { brandedHtml, brandedText, type EmailBlock } from "@/lib/email/brand";
-import { answerFor, fieldValue, FORM_SLOT_LABEL, formPath, SLOT_LABEL, SLOT_TEMPLATE, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadTypeError, type FinalSlot, type IntakeKind, type IntakeSlot, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { answerFor, fieldValue, firmOfferReplyAsk, FORM_SLOT_LABEL, formPath, SLOT_LABEL, SLOT_TEMPLATE, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadTypeError, type FinalSlot, type IntakeKind, type IntakeSlot, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { photoDisplayName } from "@/lib/desk-hitl/photo-name";
 import { bothFinalUploaded, FINAL_CERT } from "@/lib/trade-execution/final-documents";
 
 const now = () => new Date().toISOString();
@@ -118,12 +119,18 @@ export async function emailSupplierRequest(input: { id: string; offerId: string;
   if (!to.includes("@")) return { error: "This supplier has no email. Add one, then send." };
   const again = Boolean(input.again);
   const existing = input.kind === "quality" ? offer.qualityRequest : input.kind === "final_quality" ? offer.finalQualityRequest : offer.firmOfferRequest;
-  if (again && !existing) return { error: "Send the form once before sending it again." };
-  if (!again && existing) return { error: "This form was already emailed. Use Send again to reuse the same link." };
+  if (again && !existing) return { error: input.kind === "firm_offer" ? "Ask for the firm offer once before sending it again." : "Send the form once before sending it again." };
+  if (!again && existing) return { error: input.kind === "firm_offer" ? "This request was already emailed. Use Send again to ask on the same thread." : "This form was already emailed. Use Send again to reuse the same link." };
   const link = linkFor(existing, to, again);
   const url = `${origin()}${formPath(link.token)}`;
   const reference = displayRfqCode(deal.requestId);
   const product = offer.product || deal.product || "the product";
+  const firmAsk = firmOfferReplyAsk({
+    supplierName: offer.supplierName,
+    reference,
+    product,
+    quantity: deal.quantityMt ? `${deal.quantityMt} MT` : "",
+  });
   const sent = await mailSupplier(
     input.kind === "quality"
       ? {
@@ -156,13 +163,12 @@ export async function emailSupplierRequest(input: { id: string; offerId: string;
         : {
             to,
             kind: "supplier-firm-offer-request",
-            subject: `${reference} | Please upload your firm offer`,
+            subject: `${reference} | Please reply with your firm offer`,
             heading: `Firm offer for ${product}`,
-            preheader: `A separate form for your firm offer on ${reference}.`,
+            preheader: `Reply to this email with your firm offer for ${reference}.`,
             blocks: [
-              { kind: "text", html: `Hello ${escapeHtml(offer.supplierName)},<br><br>Please send your firm offer for ${escapeHtml(reference)} · ${escapeHtml(product)}. This form is only for the firm offer. Certificates and photos use a different link.` },
-              { kind: "button", label: again ? "Open the same firm offer form" : "Upload the firm offer", href: url },
-              { kind: "note", html: "Price, quantity, packing and validity are filled on the form, with the offer file attached." },
+              { kind: "text", html: escapeHtml(firmAsk).replace(/\n/g, "<br>") },
+              { kind: "note", html: "Reply to this email. The firm offer is read from your reply, and we can keep writing on this thread." },
             ],
           },
   );
@@ -180,18 +186,31 @@ export async function emailSupplierRequest(input: { id: string; offerId: string;
       wechat = "failed";
     }
   }
-  const wechatNote = wechat === "sent"
-    ? " The same link was sent on WeChat."
-    : wechat === "missing"
-      ? " No WeChat id matches this email, so the link went by email only."
-      : " The email was sent. WeChat did not accept the link.";
+  const wechatNote = input.kind === "firm_offer"
+    ? wechat === "sent"
+      ? " The same ask was sent on WeChat."
+      : wechat === "missing"
+        ? " No WeChat id matches this email, so the ask went by email only."
+        : " The email was sent. WeChat did not accept the message."
+    : wechat === "sent"
+      ? " The same link was sent on WeChat."
+      : wechat === "missing"
+        ? " No WeChat id matches this email, so the link went by email only."
+        : " The email was sent. WeChat did not accept the link.";
   const offers = patchOffer(deal, offer.id, (item) => ({
     ...item,
     supplierEmail: to,
     wechatOpenId: openid || item.wechatOpenId,
-    messages: wechat === "sent"
-      ? [...(item.messages ?? []), { id: idOf("sup"), at: now(), from: "desk" as const, channel: "wechat" as const, text: wechatBody, actor: input.actor || "Desk" }]
-      : item.messages,
+    channel: input.kind === "firm_offer" ? "email" : item.channel,
+    messages: [
+      ...(item.messages ?? []),
+      ...(input.kind === "firm_offer"
+        ? [{ id: idOf("sup"), at: now(), from: "desk" as const, channel: "email" as const, text: firmAsk, actor: input.actor || "Desk" }]
+        : []),
+      ...(wechat === "sent"
+        ? [{ id: idOf("sup"), at: now(), from: "desk" as const, channel: "wechat" as const, text: wechatBody, actor: input.actor || "Desk" }]
+        : []),
+    ],
     ...(input.kind === "quality" ? { qualityRequest: link } : input.kind === "final_quality" ? { finalQualityRequest: link, finalQualityCancelledAt: null } : { firmOfferRequest: link }),
   }));
   const saved = await save({
@@ -200,7 +219,9 @@ export async function emailSupplierRequest(input: { id: string; offerId: string;
     messages: [
       ...deal.messages,
       message(
-        `${input.actor || "Desk"} emailed ${offer.supplierName} <${to}> ${again ? "again, same link," : "a form link"} for ${what}.${again ? " The next reply is on Trade execution." : ""}${wechatNote}`,
+        input.kind === "firm_offer"
+          ? `${input.actor || "Desk"} emailed ${offer.supplierName} <${to}> ${again ? "again " : ""}and asked for the firm offer as a reply on that email.${wechatNote}`
+          : `${input.actor || "Desk"} emailed ${offer.supplierName} <${to}> ${again ? "again, same link," : "a form link"} for ${what}.${again ? " The next reply is on Trade execution." : ""}${wechatNote}`,
       ),
     ],
   });
@@ -540,6 +561,40 @@ export async function removeProductPhoto(dealId: string, offerId: string, target
     }
     await forgetOnSupplier(offer, hit.fileId);
   }
+  return { ok: true as const };
+}
+
+/** Changes the name shown for a product photo. The stored file keeps its original name. */
+export async function renameProductPhoto(dealId: string, offerId: string, target: { fileId?: string; href?: string; name: string }) {
+  const latest = await getRecord(DESK_DEALS, dealId);
+  if (!latest) return { error: "That trade was not found." };
+  const offer = latest.offers.find((item) => item.id === offerId);
+  if (!offer) return { error: "That supplier was not found." };
+  const fileId = target.fileId?.trim() ?? "";
+  const href = target.href?.trim() ?? "";
+  const photos = offer.documents?.photos ?? [];
+  const hit = photos.find((photo) => (fileId && photo.fileId === fileId) || (href && photo.href === href));
+  if (!hit) return { error: "That photo is not on this trade." };
+  const displayName = photoDisplayName(target.name, hit.filename);
+  if (!displayName) return { error: "Type a name for the photo." };
+  const attachmentId = hit.fileId ? `photo-${hit.fileId}` : "";
+  const offers = patchOffer(latest, offer.id, (item) => ({
+    ...item,
+    documents: {
+      ...(item.documents ?? {}),
+      photos: (item.documents?.photos ?? []).map((photo) => (photo === hit || (hit.fileId && photo.fileId === hit.fileId) || photo.href === hit.href ? { ...photo, displayName } : photo)),
+    },
+  }));
+  const pack = latest.foPack;
+  const saved = await save({
+    ...latest,
+    offers,
+    foPack: pack && attachmentId
+      ? { ...pack, attachments: pack.attachments.map((file) => (file.id === attachmentId ? { ...file, displayName } : file)) }
+      : pack,
+    messages: [...latest.messages, { id: idOf("msg"), at: now(), from: "system", channel: "app", text: `Product photo renamed to ${displayName}.` }],
+  });
+  if (!saved) return { error: "The photo name could not be saved." };
   return { ok: true as const };
 }
 

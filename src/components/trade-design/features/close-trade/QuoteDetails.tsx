@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { emailSupplierRequestAction, messageSupplierAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
+import { CertificateFileActions } from "@/components/admin/document-studio/file-actions";
 import { SupplierReplyBoard } from "@/components/admin/desk-shortlists/supplier-requests";
 import { Badge } from "@/components/trade-design/ui/badge";
 import { Button } from "@/components/trade-design/ui/button";
@@ -20,7 +21,7 @@ const SLOT_OF: Record<string, QualitySlot> = { COA: "coa", TDS: "tds", "Product 
 export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { quote: SupplierQuote; deal: DeskDeal; offer: DeskOffer; active?: boolean; onUse?: (offerId: string) => void }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
-  const [earlier, setEarlier] = useState(false);
+  const [channel, setChannel] = useState<OfferChannel>(offer.firmOfferRequest ? "email" : offer.channel || (quote.channel === "WeChat" ? "wechat" : quote.channel === "WhatsApp" ? "whatsapp" : "email"));
   const [email, setEmail] = useState(offer.supplierEmail || "");
   const [pending, start] = useTransition();
   const inputId = `msg-${quote.id}`;
@@ -64,7 +65,6 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
     );
   };
 
-  const channel: OfferChannel = offer.channel || (quote.channel === "WeChat" ? "wechat" : quote.channel === "WhatsApp" ? "whatsapp" : "email");
 
   return (
     <div className="bg-surface-muted px-5 py-4">
@@ -92,18 +92,21 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
                 const slot = SLOT_OF[d.type];
                 const back = slot ? Boolean(answerFor(offer, slot)) : false;
                 return (
-                  <li key={d.type} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="font-semibold">{d.type}</span>
-                    <span className="flex items-center gap-2">
-                      {back && slot && qualityBack.length < 3 ? (
-                        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => sendBuyer([slot])}>
-                          Send to buyer
-                        </Button>
-                      ) : null}
-                      <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
-                        {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
-                      </Badge>
+                  <li key={d.type} className="flex flex-col gap-2 text-sm">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-semibold">{d.type}</span>
+                      <span className="flex items-center gap-2">
+                        {back && slot && qualityBack.length < 3 ? (
+                          <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => sendBuyer([slot])}>
+                            Send to buyer
+                          </Button>
+                        ) : null}
+                        <Badge tone={d.status === "received" ? "green" : d.status === "requested" ? "orange" : "neutral"}>
+                          {d.status === "missing" ? "Missing" : d.status === "requested" ? "Requested" : "Received"}
+                        </Badge>
+                      </span>
                     </span>
+                    {back && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} /> : null}
                   </li>
                 );
               })}
@@ -143,11 +146,7 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
                   Send again
                 </Button>
               ) : null}
-              {offer.firmOfferRequest ? (
-                <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => copy(offer.firmOfferRequest!.token)}>
-                  Copy form link
-                </Button>
-              ) : null}
+              {firmSent ? <p className="w-full text-xs text-ink-muted">Ask the supplier to reply to the email with the firm offer. Their reply shows in Messages.</p> : null}
             </div>
             <ul className="mt-3">
               {quote.documents.filter((d) => d.type === "Firm offer").map((d) => (
@@ -170,6 +169,11 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
         </div>
         <div>
           <p className="text-eyebrow uppercase text-ink-muted">Messages</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" className={`rounded-full px-3 py-1 text-xs font-semibold ${channel === "email" ? "bg-navy text-white" : "border border-line"}`} onClick={() => setChannel("email")}>Email</button>
+            <button type="button" className={`rounded-full px-3 py-1 text-xs font-semibold ${channel === "wechat" ? "bg-navy text-white" : "border border-line"}`} onClick={() => setChannel("wechat")}>WeChat</button>
+            <button type="button" className={`rounded-full px-3 py-1 text-xs font-semibold ${channel === "whatsapp" ? "bg-navy text-white" : "border border-line"}`} onClick={() => setChannel("whatsapp")}>WhatsApp</button>
+          </div>
           <form
             className="mt-3 flex gap-2"
             onSubmit={(event) => {
@@ -183,7 +187,7 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
                   return;
                 }
                 setMessage("");
-                toast.success(channel === "email" ? "Emailed to the supplier." : "Saved on this trade.");
+                toast.success(channel === "email" ? "Emailed to the supplier." : channel === "whatsapp" ? "Sent on WhatsApp." : "Sent on WeChat.");
                 router.refresh();
               });
             }}
@@ -198,20 +202,22 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
           </form>
           {quote.messages.length === 0 ? <p className="mt-3 text-sm text-ink-muted">No messages yet.</p> : null}
           <ul className="mt-3 flex flex-col gap-2">
-            {(earlier ? quote.messages : quote.messages.slice(0, 1)).map((m) => (
-              <li key={m.at + m.author} className="rounded-xl border border-line bg-white p-3 text-sm">
+            {quote.messages.map((m) => (
+              <li key={m.at + m.author + m.text.slice(0, 24)} className="rounded-xl border border-line bg-white p-3 text-sm">
                 <p className="text-xs text-ink-muted">
-                  {m.at} · {m.author}
+                  {m.at} · {m.author === "supplier" ? quote.supplierName : m.author === "desk" ? "Aquifert" : m.author}
                 </p>
-                <p className="mt-1">{m.text}</p>
+                <p className="mt-1 whitespace-pre-wrap">{m.text}</p>
+                {m.files?.length ? (
+                  <p className="mt-2 flex flex-col gap-1">
+                    {m.files.map((file) => (
+                      <a key={file.id} href={`/admin/desk/${deal.id}/reply-file/${encodeURIComponent(file.id)}`}>{file.filename}</a>
+                    ))}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>
-          {quote.messages.length > 1 ? (
-            <button type="button" className="mt-2 text-xs font-semibold text-ink-muted" onClick={() => setEarlier((open) => !open)}>
-              {earlier ? "Show the latest only" : `Earlier messages (${quote.messages.length - 1})`}
-            </button>
-          ) : null}
         </div>
       </div>
       <div className="mt-5">

@@ -24,9 +24,17 @@ export function indicationValues(deal: DeskDeal, price: string) {
     packing: deal.packing || deal.execution?.packing || "",
     delivery_window: deal.shipmentWindow || deal.execution?.shipmentWindow || "",
     price_per_tonne: price,
+    price: [price.replace(/\s*\/\s*MT\s*$/i, "").trim(), deal.incoterm || offer?.incoterm || "", deal.destination || offer?.destination || ""].filter(Boolean).join(" "),
+    inspection: deal.execution?.inspection || "",
+    shipping: deal.shipmentWindow || deal.execution?.shipmentWindow || "",
     validity: "48 hours from this message",
     inquiry_id: displayRfqCode(deal.requestId),
   };
+}
+
+/** The indication saved before the buyer-facing wording changed. */
+export function isLegacyIndication(text: string) {
+  return /Indication price:/i.test(text) && /Valid until:/i.test(text);
 }
 
 /** Fills a blank Packing or Delivery window line when the enquiry already has that detail. */

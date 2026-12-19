@@ -15,6 +15,11 @@ export type DeskCandidate = {
   offerCode?: string;
 };
 
+/** An open negotiation still takes each new supplier quote. Closed and execution trades do not. */
+export function deskStillOpenForQuotes(status: string, inExecution: boolean) {
+  return status !== "closed" && !inExecution;
+}
+
 export function pickDeskShortlist(input: {
   quotes: DeskCandidate[];
   fanoutAt: string | null;

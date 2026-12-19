@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/trade-design/ui/page-header";
 import { SearchInput } from "@/components/trade-design/ui/search-input";
 import { CLOSE_TRADE_STATUS_META } from "@/components/trade-design/data/meta";
 import type { CloseTradeRow, CloseTradeStatus } from "@/components/trade-design/types";
+import { DeskLiveRefresh } from "@/components/admin/desk-shortlists/live-refresh";
 import { buyerLabel, destinationLabel, shortlistView } from "@/components/admin/desk-shortlists/present";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -45,6 +46,7 @@ export function CloseTradeList({ deals, executionIds }: { deals: DeskDeal[]; exe
   const shown = rows.filter((row) => (status === "all" || row.status === status) && (!q || [row.product, row.buyerName, row.reference, row.destination ?? "", String(row.quantityMT)].join(" ").toLowerCase().includes(q)));
   return (
     <div className="aq-trade flex flex-col gap-5">
+      <DeskLiveRefresh />
       <PageHeader
         eyebrow="Trade book · Stage 1 of 2"
         eyebrowClassName="text-blue"

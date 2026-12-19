@@ -20,7 +20,7 @@ export type MemberRules = {
 
 export type DeliverySettings = { fromName: string; replyTo: string };
 
-export const DEFAULT_INDICATION_TEMPLATE = `Aquifert indication — {inquiry_id}
+export const PREVIOUS_INDICATION_TEMPLATE = `Aquifert indication — {inquiry_id}
 
 {buyer_name}
 {company}
@@ -36,6 +36,21 @@ Indication price: {price_per_tonne}
 Valid until: {validity}
 
 This is an indication of where we can work. It is not an offer and it cannot be accepted by a one-word reply. Tell us what you need changed, or ask us to prepare a firm offer. A firm offer, if we send one, will be a separate message.`;
+
+export const DEFAULT_INDICATION_TEMPLATE = `Aquifert indication — {inquiry_id}
+
+{buyer_name}
+{company}
+
+Indication:
+Product: {product}
+Quantity: {quantity}
+Packing: {packing}
+Price: {price}
+Inspection: {inspection}
+Shipping: {shipping}
+
+This is an indication of where we can work. It is not an offer and it cannot be accepted by a one-word reply. Tell us what you need changed, or ask us to prepare a firm offer. A firm offer, if we send one, will be a separate message`;
 
 export const DEFAULT_FIRM_TERMS = `This firm offer is made by Aquifert Limited. It is open for acceptance only by a reply to this email. A message on another channel does not accept it. Title, risk and delivery follow the Incoterm stated above. The wording of Aquifert's general terms applies to this offer. Matt will replace this paragraph with the signed terms.`;
 

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { saveTradeTemplates } from "@/app/admin/(console)/settings/actions";
 import { btnPrimary, label, textarea, input } from "@/components/admin/ui";
 
-const TAGS = ["buyer_name", "company", "product", "quantity", "destination", "incoterm", "packing", "delivery_window", "price_per_tonne", "validity", "inquiry_id"];
+const TAGS = ["buyer_name", "company", "product", "quantity", "packing", "price", "inspection", "shipping", "inquiry_id"];
 
 export function TradeTemplatesPanel({
   indicationTemplate,

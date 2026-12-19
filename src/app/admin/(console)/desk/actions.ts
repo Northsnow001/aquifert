@@ -46,13 +46,13 @@ import { answerFor, SLOT_LABEL } from "@/lib/desk-hitl/supplier-intake";
 import { FO_ATTACHMENT_LABEL, type DeskAquifertCopy, type DeskDeal, type DeskDocMail, type DeskManualFile } from "@/lib/desk-hitl/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { buyerQualityDocsEmail } from "@/lib/email/templates";
-import { fillBlankOfferLines, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
+import { ensureOfferLines, fillBlankOfferLines, fillBlankOrderFromLetter, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, salesContractDraftFromDeal, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
 import { buyerShareBlock } from "@/lib/desk-hitl/buyer-share";
 import { attachUploadLink, uploadMail } from "@/lib/desk-hitl/doc-upload";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
-import { emailSupplierRequest, ensureAquifertCertificate, intakeFileId, removeProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
+import { emailSupplierRequest, ensureAquifertCertificate, intakeFileId, removeProductPhoto, renameProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
 import { getSession } from "@/lib/session";
 
@@ -164,6 +164,14 @@ export async function emailSupplierRequestAction(input: { id: string; offerId: s
   const offer = deal.offers.find((item) => item.id === input.offerId);
   const to = input.kind === "quality" ? offer?.qualityRequest?.sentTo : offer?.firmOfferRequest?.sentTo;
   const what = input.kind === "quality" ? "COA, TDS and product photos" : "firm offer";
+  if (input.kind === "firm_offer") {
+    return {
+      ok: true as const,
+      message: input.again
+        ? `Asked ${to} again to reply on the same email with the firm offer.`
+        : `Emailed ${to} and asked them to reply with the firm offer.`,
+    };
+  }
   const wechat = "formWechat" in deal ? deal.formWechat : undefined;
   const wechatNote = wechat === "sent"
     ? " The same link was sent on WeChat."
@@ -342,9 +350,10 @@ async function firmOfferMail(id: string, values: PiEditorValues, subject: string
     } catch (error) {
       console.error("[firm-offer] quality files", error);
     }
-    const order = withFiles.firmOffer?.order;
-    if (!order) return { error: "No firm offer on this deal yet." };
-    const letterBody = body.trim() ? fillBlankOfferLines(body, order) : "";
+    const stored = withFiles.firmOffer?.order;
+    if (!stored) return { error: "No firm offer on this deal yet." };
+    const order = body.trim() ? fillBlankOrderFromLetter(stored, body) : stored;
+    const letterBody = body.trim() ? fillBlankOfferLines(ensureOfferLines(body, order), order) : "";
     const drafted = await saveFirmEmail({ id, subject, note, body: letterBody, actor });
     if (drafted && "error" in drafted) return drafted;
     const missing = firmOfferMissing(order, letterBody);
@@ -374,7 +383,7 @@ async function firmOfferMail(id: string, values: PiEditorValues, subject: string
       }
       const content = await readFoAttachmentFile(file);
       if (!content) return { error: `Could not read ${file.filename}. Upload it again.` };
-      attachments.push({ filename: `${FO_ATTACHMENT_LABEL[file.kind]}-${file.filename}`, content, contentType: file.contentType });
+      attachments.push({ filename: `${FO_ATTACHMENT_LABEL[file.kind]}-${file.displayName || file.filename}`, content, contentType: file.contentType });
     }
     return { saved, order, settings, text: letter.text, html: letter.html, subject: subject.trim(), attachments };
   } catch (error) {
@@ -530,8 +539,22 @@ export async function addPackPhotoAction(input: { id: string; offerId: string; f
   const bytes = await readLibraryFile({ id: photo.fileId, storedName: photo.filename });
   if (!bytes) return { ok: false, message: "That photo is missing from storage." };
   const contentType = photo.filename.toLowerCase().endsWith(".png") ? "image/png" : photo.filename.toLowerCase().endsWith(".webp") ? "image/webp" : photo.filename.toLowerCase().endsWith(".gif") ? "image/gif" : "image/jpeg";
-  const saved = await addFoAttachment(id, { id: attachmentId, kind: "photo", filename: photo.filename, contentType, uploadedAt: photo.receivedAt }, new Uint8Array(bytes), user.name || user.email);
+  const saved = await addFoAttachment(id, { id: attachmentId, kind: "photo", filename: photo.filename, displayName: photo.displayName || photo.filename, contentType, uploadedAt: photo.receivedAt }, new Uint8Array(bytes), user.name || user.email);
   if ("error" in saved) return { ok: false, message: saved.error };
+  revalidatePath("/admin/desk");
+  revalidatePath(`/admin/desk/${id}`);
+  return { ok: true };
+}
+
+export async function renameProductPhotoAction(input: { id: string; offerId: string; fileId?: string; href?: string; name: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+  await requireAdmin();
+  const result = await renameProductPhoto(String(input.id ?? "").trim(), String(input.offerId ?? "").trim(), {
+    fileId: String(input.fileId ?? "").trim(),
+    href: String(input.href ?? "").trim(),
+    name: String(input.name ?? ""),
+  });
+  if ("error" in result) return { ok: false, message: result.error || "The photo could not be renamed." };
+  const id = String(input.id ?? "").trim();
   revalidatePath("/admin/desk");
   revalidatePath(`/admin/desk/${id}`);
   return { ok: true };

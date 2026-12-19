@@ -46,7 +46,7 @@ export interface SupplierQuote {
   chosen: boolean;
   onShortlist: boolean;
   documents: { type: QuoteDocType; status: QuoteDocStatus }[];
-  messages: { at: string; author: string; text: string }[];
+  messages: { at: string; author: string; text: string; files?: { id: string; filename: string }[] }[];
 }
 
 export interface FirmOfferCheck {

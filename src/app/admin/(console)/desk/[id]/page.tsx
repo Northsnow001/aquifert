@@ -5,6 +5,7 @@ import { CloseTradeBoard } from "@/components/admin/close-trade/board";
 import { DeskShortlistsShell } from "@/components/admin/desk-shortlists/shell";
 import { TradeBoard } from "@/components/admin/desk-shortlists/trade-board";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
+import { refreshDeskShortlistByRequestId } from "@/lib/trade/desk-closer";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { tradeFlags } from "@/lib/trade-execution/flags";
@@ -39,7 +40,8 @@ export default async function DeskDealPage({ params, searchParams }: { params: P
   const { conversation, stage, tab } = await searchParams;
   const [settings, opened, snapshot] = await Promise.all([getDeskSettings(), getDeskDeal(id), executionSnapshot(id)]);
   if (!opened) notFound();
-  const deal = forView(opened);
+  if (opened.requestId) await refreshDeskShortlistByRequestId(opened.requestId).catch(() => undefined);
+  const deal = forView((await getDeskDeal(id)) ?? opened);
   const messagingBuyer = conversation === "buyer";
   if (stage === "execution") {
     const docs = tab === "docs" || tab === "history" ? tab : "details";

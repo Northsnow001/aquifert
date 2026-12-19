@@ -62,6 +62,16 @@ async function handleText(event: WechatXmlEvent) {
     body: event.content,
     payload: { msgType: "text" },
   });
+  if (supplier) {
+    const { listDeskDeals } = await import("@/lib/desk-hitl/store");
+    const { attachSupplierWechatReplies } = await import("@/lib/desk-hitl/supplier-thread");
+    const deals = await listDeskDeals().catch(() => []);
+    for (const deal of deals) {
+      if (deal.status === "closed") continue;
+      const hit = deal.offers.some((offer) => offer.wechatOpenId === event.openid || offer.supplierName === supplier.companyName);
+      if (hit) await attachSupplierWechatReplies(deal).catch(() => undefined);
+    }
+  }
   const messageId = event.msgId || `${event.openid}:${event.createTime}:${event.content}`;
   try {
     const turn = await applySupplierWechatTurn({ openId: event.openid, messageId, text: event.content });

@@ -143,6 +143,14 @@ describe("firmOrderFromDeal", () => {
     assert.equal(offer.payment_terms, "BL + 90");
     assert.equal(offer.form_grade, "KH2PO4 99%");
     assert.match(offer.documents, /SGS/);
+    assert.equal(offer.inspection, "SGS at load");
+    assert.equal(offer.load_port, "Qingdao");
+    const savedBlank = firmOfferDraftFromDeal({
+      ...locked,
+      firmOffer: { status: "review", updatedAt: "", sentAt: null, sentTo: null, order: { ...offer, inspection: "", load_port: "" } },
+    });
+    assert.equal(savedBlank?.inspection, "SGS at load");
+    assert.equal(savedBlank?.load_port, "Qingdao");
     const po = firmOrderFromDeal(locked);
     assert.ok(po);
     assert.equal(po.packing, "25kg bags in jumbo");

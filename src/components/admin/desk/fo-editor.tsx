@@ -22,7 +22,7 @@ import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/d
 import { firmOfferMismatches, firmOfferSubject } from "@/lib/desk-hitl/gates";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
-import { fillBlankOfferLines, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
+import { fillBlankOfferLines, fillBlankOrderFromLetter, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type DeskDeal, type FoAttachmentKind } from "@/lib/desk-hitl/types";
 
 const emptyValues: PiEditorValues = {
@@ -42,6 +42,7 @@ const emptyValues: PiEditorValues = {
   additionalInformation: "",
   invoiceNumber: "",
   invoiceDate: "",
+  inspection: "",
 };
 
 function Field({
@@ -74,7 +75,9 @@ function letterFrom(order: NonNullable<ReturnType<typeof firmOfferDraftFromDeal>
 }
 
 export function FoEditor({ deal }: { deal: DeskDeal }) {
-  const order = firmOfferDraftFromDeal(deal);
+  const drafted = firmOfferDraftFromDeal(deal);
+  const savedLetter = deal.firmEmail?.body?.trim() || "";
+  const order = drafted && savedLetter ? fillBlankOrderFromLetter(drafted, savedLetter) : drafted;
   const router = useRouter();
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<FoAttachmentKind>("coa");
@@ -231,6 +234,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
               <Field id="incoterm" caption="Incoterm" value={values.incoterm} onChange={set} />
               <Field id="loadPort" caption="Load port" value={values.loadPort} onChange={set} />
             </div>
+            <Field id="inspection" caption="Inspection" value={values.inspection ?? ""} onChange={set} />
             <Field id="dischargePort" caption="Discharge / basis" value={values.dischargePort} onChange={set} />
             <Field id="origin" caption="Origin" value={values.origin} onChange={set} />
             <Field id="shipping" caption="Shipping window" value={values.shipping} onChange={set} />
@@ -326,7 +330,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
               {(deal.foPack?.attachments ?? []).map((file) => (
                 <li key={file.id} className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-[13px]">
                   <a href={`/admin/desk/${deal.id}/fo-file/${file.id}`} target="_blank" rel="noreferrer" className="min-w-0 truncate font-medium text-blue no-underline hover:underline">
-                    {FO_ATTACHMENT_LABEL[file.kind]} — {file.filename}
+                    {FO_ATTACHMENT_LABEL[file.kind]} — {file.displayName || file.filename}
                   </a>
                   <button
                     type="button"

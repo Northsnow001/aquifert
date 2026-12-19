@@ -22,6 +22,7 @@ import { formatOfferCode, mondayOf } from "@/lib/trade/offer-code";
 import { rfqLookupKeys } from "@/lib/trade/rfq-code";
 import { ONBOARDING_STATUSES, RFQ_ASK_STATUSES } from "@/lib/trade/types";
 import { matchStatusFromRow } from "@/lib/trade/supplier-wechat";
+import { resolveCapturedRfq } from "@/lib/trade/captured-rfq";
 
 const text = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const num = (v: unknown) => {
@@ -533,16 +534,16 @@ export async function patchTradeRfq(
   if (patch.status) body.status = patch.status;
   if (patch.extras) body.extras = patch.extras;
   if (patch.productLabel != null) body.product_label = patch.productLabel;
-  if (patch.specification != null) body.specification = patch.specification || null;
+  if (patch.specification?.trim()) body.specification = patch.specification.trim();
   if (patch.quantityMt != null) {
     const qty = num(String(patch.quantityMt).replace(/[^\d.]/g, ""));
     if (qty && qty > 0) body.quantity_mt = qty;
   }
-  if (patch.packing != null) body.packing = patch.packing || null;
-  if (patch.destinationPort != null) body.destination_port = patch.destinationPort || null;
-  if (patch.destinationCountry != null) body.destination_country = patch.destinationCountry || null;
-  if (patch.incoterm != null) body.incoterm = patch.incoterm || null;
-  if (patch.shipmentWindow != null) body.shipment_window = patch.shipmentWindow || null;
+  if (patch.packing?.trim()) body.packing = patch.packing.trim();
+  if (patch.destinationPort?.trim()) body.destination_port = patch.destinationPort.trim();
+  if (patch.destinationCountry?.trim()) body.destination_country = patch.destinationCountry.trim();
+  if (patch.incoterm?.trim()) body.incoterm = patch.incoterm.trim();
+  if (patch.shipmentWindow?.trim()) body.shipment_window = patch.shipmentWindow.trim();
   if (patch.rawMessage != null) body.raw_message = patch.rawMessage;
   const { error } = await db.from("trade_rfqs").update(body).eq("id", id);
   if (error) throw databaseError("update RFQ", error);
@@ -972,17 +973,54 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
   }
   deskAsks.sort((a, b) => a.companyName.localeCompare(b.companyName));
   const b = (buyer ?? {}) as Record<string, unknown>;
+  const extras =
+    rfq.extras && typeof rfq.extras === "object" && !Array.isArray(rfq.extras) ? (rfq.extras as Record<string, unknown>) : {};
+  const needsCapture = !text(rfq.specification) || !text(rfq.incoterm) || !text(rfq.destination_country);
+  let thread: string[] = [];
+  if (needsCapture) {
+    const rows = await listTradeThread({
+      channel: "whatsapp",
+      buyerId,
+      address: text(b.whatsapp_e164),
+    }).catch(() => []);
+    const start = Date.parse(text(rfq.created_at)) - 48 * 60 * 60 * 1000;
+    const end = Date.parse(text(rfq.updated_at)) + 24 * 60 * 60 * 1000;
+    thread = rows
+      .filter((row) => {
+        const at = Date.parse(row.createdAt);
+        if (!Number.isFinite(at)) return true;
+        if (Number.isFinite(start) && at < start) return false;
+        if (Number.isFinite(end) && at > end) return false;
+        return true;
+      })
+      .map((row) => row.body);
+  }
+  const captured = resolveCapturedRfq({
+    specification: text(rfq.specification),
+    incoterm: text(rfq.incoterm),
+    destinationPort: text(rfq.destination_port),
+    destinationCountry: text(rfq.destination_country),
+    rawMessage: text(rfq.raw_message),
+    extras,
+    thread,
+  });
+  const fill: { specification?: string; incoterm?: string; destinationPort?: string; destinationCountry?: string } = {};
+  if (!text(rfq.specification) && captured.specification) fill.specification = captured.specification;
+  if (!text(rfq.incoterm) && captured.incoterm) fill.incoterm = captured.incoterm;
+  if (!text(rfq.destination_port) && captured.destinationPort) fill.destinationPort = captured.destinationPort;
+  if (!text(rfq.destination_country) && captured.destinationCountry) fill.destinationCountry = captured.destinationCountry;
+  if (Object.keys(fill).length) await patchTradeRfq(text(rfq.id), fill).catch(() => undefined);
   return {
     id: text(rfq.id),
     code: text(rfq.code),
     status: text(rfq.status),
     productLabel: text(rfq.product_label),
-    specification: text(rfq.specification),
+    specification: captured.specification,
     quantityMt: num(rfq.quantity_mt),
     packing: text(rfq.packing),
-    incoterm: text(rfq.incoterm),
-    destinationPort: text(rfq.destination_port),
-    destinationCountry: text(rfq.destination_country),
+    incoterm: captured.incoterm,
+    destinationPort: captured.destinationPort,
+    destinationCountry: captured.destinationCountry,
     shipmentWindow: text(rfq.shipment_window),
     rawMessage: text(rfq.raw_message),
     buyerId,

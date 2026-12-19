@@ -90,7 +90,7 @@ const GROUP_TONE: Record<string, string> = {
 export function isAdminActive(pathname: string, href: string) {
   if (href === "/admin") return pathname === "/admin";
   if (href === "/admin/desk") {
-    return pathname === "/admin/desk" || /^\/admin\/desk\/(?!negotiation(?:\/|$))/.test(pathname);
+    return pathname === "/admin/desk" || /^\/admin\/desk\/(?!negotiation(?:\/|$)|studio(?:\/|$))/.test(pathname);
   }
   if (href === "/admin/trade") return pathname === "/admin/trade";
   if (href === "/admin/aq-zero") return pathname === "/admin/aq-zero";

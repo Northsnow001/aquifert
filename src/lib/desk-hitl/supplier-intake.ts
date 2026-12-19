@@ -121,9 +121,25 @@ export function supplierFormWechatText(input: { kind: IntakeKind; again: boolean
     ? `Please upload ${FORM_SLOT_LABEL.coa}, ${FORM_SLOT_LABEL.tds} and the product photos for ${input.product} on this form.`
     : input.kind === "final_quality"
       ? `Please upload the Final COA and Final TDS for ${input.product} on this form.`
-      : `Please upload your firm offer for ${input.product} on this form.`;
+      : `Please reply to our email with your firm offer for ${input.product}.`;
   const lines = [`Aquifert — ${input.reference}`, ask];
+  if (input.kind === "firm_offer") {
+    if (input.again) lines.push("This is the same request as before.");
+    return lines.join("\n");
+  }
   if (input.again) lines.push("This is the same link as before.");
   lines.push(input.url);
   return lines.join("\n");
+}
+
+/** The email that asks the supplier to put the firm offer on the thread. */
+export function firmOfferReplyAsk(input: { supplierName: string; reference: string; product: string; quantity?: string }) {
+  const qty = input.quantity?.trim() ? ` · ${input.quantity.trim()}` : "";
+  return [
+    `Hello ${input.supplierName},`,
+    "",
+    `Please reply to this email with your firm offer for ${input.reference} · ${input.product}${qty}.`,
+    "Write the firm offer in your reply. Include product, quantity, price, currency, incoterm, load port, packing, shipment window, payment terms and validity.",
+    "We will read the firm offer from this email. You can keep replying on this same thread.",
+  ].join("\n");
 }

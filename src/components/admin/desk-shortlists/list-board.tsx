@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { closeAllOpenDealsAction } from "@/app/admin/(console)/desk/actions";
+import { DeskLiveRefresh } from "@/components/admin/desk-shortlists/live-refresh";
 import { buyerLabel, destinationLabel, quantityLabel, rowTint, shortlistView, type ShortlistFilter } from "@/components/admin/desk-shortlists/present";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -33,6 +34,7 @@ export function ShortlistBoard({ deals, closedCount, heading, openQuery }: { dea
 
   return (
     <div className="ds-stack">
+      <DeskLiveRefresh />
       <div className="ds-head">
         <div>
           <span className="ds-eyb">TRADE BOOK</span>

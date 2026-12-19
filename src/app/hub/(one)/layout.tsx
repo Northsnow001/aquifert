@@ -6,7 +6,9 @@ import { HubChrome } from "@/components/hub/hub-chrome";
 import { MarketTicker, stanceOf, type TickerItem } from "@/components/hub/market-ticker";
 import { SuspendedNotice } from "@/components/hub/suspended-notice";
 import { AddressRefusedNotice } from "@/components/hub/address-refused-notice";
+import { InAppAlertPopup } from "@/components/hub/in-app-alert";
 import { TwoFactorReminder } from "@/components/hub/two-factor-reminder";
+import { alertsForMember } from "@/lib/in-app-alerts/store";
 import { twoFactorReminderDue } from "@/lib/two-factor-reminder";
 import { isAdminUser } from "@/lib/admin-access";
 import { canPreviewAqAnalytics, hasActiveSubscription } from "@/lib/aq-analytics-access";
@@ -37,6 +39,10 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   if (addressRefused) return <AddressRefusedNotice email={user.email} />;
   const admin = isAdminUser(user);
   const [modules, content] = await Promise.all([modulesPromise, contentPromise]);
+  const alerts = await alertsForMember(user.plan, {
+    analytics: canPreviewAqAnalytics(user.email) || admin || hasActiveSubscription(user, "aq_analytics"),
+    zero: hasActiveSubscription(user, "aq_zero"),
+  }).catch(() => []);
   const access = {
     analytics: canPreviewAqAnalytics(user.email) || admin || hasActiveSubscription(user, "aq_analytics"),
     zero: hasActiveSubscription(user, "aq_zero"),
@@ -56,6 +62,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
       <HubChrome user={user} admin={admin} unlocked={unlocked} theme={parseTheme(jar.get(THEME_COOKIE)?.value)} ticker={<MarketTicker items={ticker} />} access={access} buyerTrades={tradeFlags().buyerTrades}>
         {twoFactorReminderDue({ enabled: user.emailTwoFactor === true, remindedAt: user.twoFactorRemindedAt }) ? <TwoFactorReminder /> : null}
         {children}
+        <InAppAlertPopup alerts={alerts} />
       </HubChrome>
     </I18nProvider>
   );

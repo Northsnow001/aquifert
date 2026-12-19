@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DOCX_MIME, resolveUploadType, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed } from "@/lib/desk-hitl/supplier-intake";
+import { DOCX_MIME, firmOfferReplyAsk, resolveUploadType, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed } from "@/lib/desk-hitl/supplier-intake";
 
 describe("supplierFormWechatText", () => {
   it("sends the same form link, with no buyer price", () => {
@@ -31,7 +31,7 @@ describe("supplierFormWechatText", () => {
     assert.match(text, /https:\/\/aquifert.com\/supply\/final123/);
   });
 
-  it("says the firm-offer link is the same one when it is sent again", () => {
+  it("asks the supplier to reply on the email, with no upload link", () => {
     const text = supplierFormWechatText({
       kind: "firm_offer",
       again: true,
@@ -39,9 +39,20 @@ describe("supplierFormWechatText", () => {
       product: "AgricGlow",
       url: "https://aquifert.com/supply/def456",
     });
-    assert.match(text, /firm offer/);
-    assert.match(text, /same link as before/);
-    assert.match(text, /https:\/\/aquifert.com\/supply\/def456/);
+    assert.match(text, /reply to our email with your firm offer/);
+    assert.match(text, /same request as before/);
+    assert.doesNotMatch(text, /https:\/\/aquifert.com\/supply\/def456/);
+    assert.doesNotMatch(text, /upload/i);
+  });
+});
+
+describe("firmOfferReplyAsk", () => {
+  it("asks for the firm offer on the email thread", () => {
+    const text = firmOfferReplyAsk({ supplierName: "Harbour Mill", reference: "RFQ#111", product: "AgricGlow", quantity: "1000 MT" });
+    assert.match(text, /reply to this email with your firm offer/);
+    assert.match(text, /RFQ#111/);
+    assert.doesNotMatch(text, /upload/i);
+    assert.doesNotMatch(text, /supply\//);
   });
 });
 

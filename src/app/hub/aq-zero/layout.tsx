@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { InAppAlertPopup } from "@/components/hub/in-app-alert";
+import { alertsForMember } from "@/lib/in-app-alerts/store";
 import { ZeroShell } from "@/components/aq-zero-design/layout/ZeroShell";
 import { WelcomeDesign } from "@/components/aq-zero/portal/welcome-design";
 import "@/components/aq-zero/portal/aqz.css";
@@ -42,6 +44,7 @@ export default async function AqZeroLayout({ children }: { children: React.React
     { href: "/hub/order-desk", label: "Trade desk" },
   ];
   const visible = products.filter((product) => product.aqz_visible === true);
+  const alerts = await alertsForMember(user.plan, { analytics: false, zero: true }).catch(() => []);
   const choices = welcomeLists(settings.settings.welcomeOptions);
   return (
     <ZeroShell
@@ -54,6 +57,7 @@ export default async function AqZeroLayout({ children }: { children: React.React
       nextRelease={nextReleaseLabel(settings.settings.updateDays, settings.settings.timeZone)}
     >
       {children}
+      <InAppAlertPopup alerts={alerts} />
       <Suspense>
         <WelcomeDesign
           open={showWelcome(profile?.onboarding_completed_at ? String(profile.onboarding_completed_at) : null, false)}

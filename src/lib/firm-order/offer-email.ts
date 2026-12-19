@@ -14,6 +14,7 @@ const OFFER_LABELS = [
   "Specifications:",
   "Quantity:",
   "Origin:",
+  "Load port:",
   "Packing:",
   "Destination:",
   "Free Days:",
@@ -64,6 +65,7 @@ function firmOfferFields(order: FirmOrderDraft): OfferLine[] {
     { label: "Specifications:", value: specs },
     { label: "Quantity:", value: quantity },
     { label: "Origin:", value: origin },
+    { label: "Load port:", value: text(order.load_port) },
     { label: "Packing:", value: packing },
     { label: "Destination:", value: destination },
     { label: "Free Days:", value: text(order.free_days) },
@@ -75,6 +77,48 @@ function firmOfferFields(order: FirmOrderDraft): OfferLine[] {
     { label: "Law:", value: text(order.law) },
     { label: "Validity:", value: text(order.validity) },
   ];
+}
+
+/** A blank inspection or load port on the stored offer is filled from the letter the desk can already see. */
+export function fillBlankOrderFromLetter(order: FirmOrderDraft, body: string): FirmOrderDraft {
+  const lines = body.replace(/\r\n/g, "\n").split("\n");
+  const read = (label: string) => {
+    const line = lines.find((item) => labelOn(item) === label);
+    return line ? line.slice(label.length).trim() : "";
+  };
+  return {
+    ...order,
+    inspection: text(order.inspection) || read("Inspection:"),
+    load_port: text(order.load_port) || read("Load port:"),
+  };
+}
+
+/** Put any current offer line that an older saved letter does not have yet, in the usual order. */
+export function ensureOfferLines(body: string, order: FirmOrderDraft): string {
+  const lines = body.replace(/\r\n/g, "\n").split("\n");
+  const present = new Set(lines.map((line) => labelOn(line)).filter((label): label is (typeof OFFER_LABELS)[number] => Boolean(label)));
+  const fields = firmOfferFields(order);
+  for (let index = 0; index < fields.length; index += 1) {
+    const field = fields[index]!;
+    const label = field.label as (typeof OFFER_LABELS)[number];
+    if (present.has(label)) continue;
+    const written = field.value ? offerLine(field.label, field.value) : field.label;
+    let insertAt = lines.length;
+    for (let prior = index - 1; prior >= 0; prior -= 1) {
+      const at = lines.findIndex((line) => labelOn(line) === fields[prior]!.label);
+      if (at < 0) continue;
+      insertAt = at + 1;
+      while (insertAt < lines.length && /^\s+\S/.test(lines[insertAt] ?? "")) insertAt += 1;
+      break;
+    }
+    if (insertAt === lines.length) {
+      const first = lines.findIndex((line) => labelOn(line));
+      if (first >= 0) insertAt = first;
+    }
+    lines.splice(insertAt, 0, written, "");
+    present.add(label);
+  }
+  return lines.join("\n");
 }
 
 /** Labels that still have no captured value. A sent email must not invent them or leave them blank. */
@@ -263,7 +307,7 @@ export function firmOfferMessageText(input: { order: FirmOrderDraft; note: strin
   return [...letter.opening, "", plainFields(letter.fields), "", letter.close, "", ...letter.signOff, "", letter.footer].join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** True when the desk letter already follows the 14-field firm-offer email. Older drafts do not. */
+/** True when the desk letter already follows the current firm-offer email. Older drafts do not. */
 export function isCurrentFirmOfferLetter(body: string) {
   return body.includes("We can confirm as closed as per our outline below.") && OFFER_LABELS.every((label) => body.includes(label));
 }

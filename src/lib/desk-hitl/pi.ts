@@ -30,6 +30,7 @@ export type PiEditorValues = {
   freeDays?: string;
   law?: string;
   validity?: string;
+  inspection?: string;
 };
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
@@ -55,6 +56,7 @@ export function valuesFromPi(order: FirmOrderDraft): PiEditorValues {
     freeDays: str(order.free_days),
     law: str(order.law),
     validity: str(order.validity),
+    inspection: str(order.inspection),
   };
 }
 
@@ -118,6 +120,7 @@ export function applyFirmOfferEditor(order: FirmOrderDraft, values: PiEditorValu
     free_days: str(values.freeDays ?? order.free_days).trim(),
     law: str(values.law ?? order.law).trim(),
     validity: str(values.validity ?? order.validity).trim(),
+    inspection: str(values.inspection ?? order.inspection).trim(),
   };
 }
 

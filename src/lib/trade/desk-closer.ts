@@ -1,6 +1,7 @@
 import "server-only";
 
-import { getDeskDeal, upsertShortlist } from "@/lib/desk-hitl/store";
+import { addQuotesToDeskDeal, getDeskDeal, listDeskDeals, upsertShortlist } from "@/lib/desk-hitl/store";
+import { dealInExecution } from "@/lib/trade-execution/rules";
 import { notifyDeskShortlist } from "@/lib/trade/admin-alerts";
 import {
   getTradeRfqByCode,
@@ -10,9 +11,9 @@ import {
   listRfqsWaitingOnSuppliers,
   patchTradeRfq,
 } from "@/lib/trade/store";
-import { DESK_QUOTE_TARGET, pickDeskShortlist } from "@/lib/trade/desk-closer-logic";
+import { DESK_QUOTE_TARGET, deskStillOpenForQuotes, pickDeskShortlist, type DeskCandidate } from "@/lib/trade/desk-closer-logic";
 
-export { DESK_QUOTE_TARGET, DESK_QUOTE_WAIT_MS, pickDeskShortlist } from "@/lib/trade/desk-closer-logic";
+export { DESK_QUOTE_TARGET, DESK_QUOTE_WAIT_MS, deskStillOpenForQuotes, pickDeskShortlist } from "@/lib/trade/desk-closer-logic";
 export type { DeskCandidate } from "@/lib/trade/desk-closer-logic";
 
 function extrasOf(row: Record<string, unknown>) {
@@ -24,10 +25,37 @@ function dealIdFor(requestId: string) {
   return `deal-${requestId.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").slice(0, 80)}`;
 }
 
+function deskOffers(quotes: DeskCandidate[], dest: string, shortlisted: Set<string>) {
+  return quotes.map((offer, index) => ({
+    id: offer.offerCode || `${offer.supplierId}-${offer.receivedAt || index}` || `off-${index + 1}`,
+    supplierName: offer.supplierName,
+    unitPrice: offer.unitPrice,
+    currency: offer.currency,
+    incoterm: offer.incoterm,
+    quantityMt: offer.quantityMt,
+    loadPort: offer.loadPort,
+    destination: offer.destination || dest,
+    receivedAt: offer.receivedAt,
+    notes: "",
+    wechatOpenId: offer.wechatOpenid,
+    shortlisted: shortlisted.has(offer.offerCode || offer.supplierId),
+  }));
+}
+
 export async function considerRfqForDesk(rfqId: string) {
   const rfq = await getTradeRfqRecord(rfqId);
   if (!rfq) return { ok: false as const, reason: "missing" as const };
   const status = String(rfq.status || "");
+  const requestId = String(rfq.code || "");
+  const existing = requestId ? await getDeskDeal(dealIdFor(requestId)) : null;
+  if (existing && deskStillOpenForQuotes(existing.status, dealInExecution(existing))) {
+    const quotes = await listDeskCandidateQuotes(rfqId);
+    if (!quotes.length) return { ok: true as const, reason: "none" as const, requestId, dealId: existing.id };
+    const dest = String(rfq.destination_port || rfq.destination_country || existing.destination || "");
+    const deal = await addQuotesToDeskDeal(existing.id, deskOffers(quotes, dest, new Set(quotes.map((quote) => quote.offerCode || quote.supplierId))));
+    return { ok: true as const, reason: "quotes_updated" as const, requestId, dealId: deal?.id || existing.id, promote: false as const };
+  }
+  if (existing) return { ok: false as const, reason: "desk_locked" as const };
   if (["indication_sent", "negotiating", "firm_interest", "firm_offer_sent", "won", "lost", "expired", "closed"].includes(status)) {
     return { ok: false as const, reason: "already_moved" as const };
   }
@@ -41,13 +69,9 @@ export async function considerRfqForDesk(rfqId: string) {
   });
   if (!picked.promote) return { ok: true as const, ...picked, requestId: String(rfq.code || "") };
 
-  const requestId = String(rfq.code || "");
-  const existing = await getDeskDeal(dealIdFor(requestId));
-  if (existing && existing.status !== "waiting_desk") {
-    return { ok: false as const, reason: "desk_locked" as const };
-  }
   const dest = String(rfq.destination_port || rfq.destination_country || "");
   const firstTime = !existing;
+  const shortlisted = new Set(picked.offers.map((offer) => offer.offerCode || offer.supplierId));
   const deal = await upsertShortlist({
     requestId,
     product: String(rfq.product_label || ""),
@@ -64,19 +88,7 @@ export async function considerRfqForDesk(rfqId: string) {
       company: desk?.buyerCompany || "",
       email: desk?.buyerEmail || "",
     },
-    offers: (picked.allOffers ?? picked.offers).map((offer, index) => ({
-      id: offer.offerCode || `${offer.supplierId}-${offer.receivedAt || index}` || `off-${index + 1}`,
-      supplierName: offer.supplierName,
-      unitPrice: offer.unitPrice,
-      currency: offer.currency,
-      incoterm: offer.incoterm,
-      quantityMt: offer.quantityMt,
-      loadPort: offer.loadPort,
-      destination: offer.destination || dest,
-      receivedAt: offer.receivedAt,
-      wechatOpenId: offer.wechatOpenid,
-      shortlisted: picked.offers.some((pickedOffer) => (pickedOffer.offerCode || pickedOffer.supplierId) === (offer.offerCode || offer.supplierId)),
-    })),
+    offers: deskOffers(picked.allOffers ?? picked.offers, dest, shortlisted),
   });
   if ("error" in deal) return { ok: false as const, reason: "shortlist" as const };
 
@@ -112,5 +124,16 @@ export async function closeWaitingRfqs() {
   const ids = await listRfqsWaitingOnSuppliers();
   const results = [];
   for (const id of ids) results.push(await considerRfqForDesk(id));
+  return results;
+}
+
+/** Pull every priced supplier quote onto deals that are still in Trade Negotiation. */
+export async function syncOpenDeskQuotes() {
+  const deals = await listDeskDeals();
+  const results = [];
+  for (const deal of deals) {
+    if (!deskStillOpenForQuotes(deal.status, dealInExecution(deal)) || !deal.requestId) continue;
+    results.push(await refreshDeskShortlistByRequestId(deal.requestId));
+  }
   return results;
 }

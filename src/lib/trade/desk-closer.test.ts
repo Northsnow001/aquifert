@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DESK_QUOTE_WAIT_MS, pickDeskShortlist, type DeskCandidate } from "@/lib/trade/desk-closer-logic";
+import { DESK_QUOTE_WAIT_MS, deskStillOpenForQuotes, pickDeskShortlist, type DeskCandidate } from "@/lib/trade/desk-closer-logic";
 
 function quote(partial: Partial<DeskCandidate> & { supplierId: string; unitPrice: number }): DeskCandidate {
   return {
@@ -103,6 +103,13 @@ describe("pickDeskShortlist", () => {
       picked.offers.map((row) => row.supplierName),
       ["Whorl Fert", "Northsnow", "MATT Ltd"],
     );
+  });
+
+  test("keeps taking quotes while the trade is still in negotiation", () => {
+    assert.equal(deskStillOpenForQuotes("firm_interest", false), true);
+    assert.equal(deskStillOpenForQuotes("waiting_desk", false), true);
+    assert.equal(deskStillOpenForQuotes("closed", false), false);
+    assert.equal(deskStillOpenForQuotes("firm_interest", true), false);
   });
 
   test("does not send an empty book after 24 hours", () => {

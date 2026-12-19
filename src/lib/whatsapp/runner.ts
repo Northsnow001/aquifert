@@ -262,14 +262,16 @@ function rfqContext(rfq: Record<string, unknown> | null, phase: string) {
 }
 
 function fieldsFromExtract(extract: Record<string, unknown>, rawMessage: string) {
+  const destinationPort = asString(extract.discharge_port) || asString(extract.destination_port) || asString(extract.destination);
+  const destinationCountry = asString(extract.destination_country) || asString(extract.country) || asString(extract.destination);
   return {
     productLabel: asString(extract.product),
-    specification: asString(extract.form_grade) || asString(extract.specs_notes),
+    specification: asString(extract.form_grade) || asString(extract.specs_notes) || asString(extract.specification),
     quantityMt: asString(extract.quantity_mt),
     packing: asString(extract.packing),
-    destinationPort: asString(extract.discharge_port) || asString(extract.destination),
-    destinationCountry: asString(extract.destination),
-    incoterm: asString(extract.incoterm_pref),
+    destinationPort,
+    destinationCountry: destinationCountry || (/\bto\s+/i.test(rawMessage) ? destinationPort : ""),
+    incoterm: asString(extract.incoterm_pref) || asString(extract.incoterm) || asString(extract.incoterms),
     shipmentWindow: asString(extract.timing_notes) || [asString(extract.laycan_from), asString(extract.laycan_to)].filter(Boolean).join(" – "),
     rawMessage,
     extras: extract,
@@ -482,7 +484,10 @@ export async function runKnownBuyerTurn(input: {
   let route = phase === "post_yes" ? "commercial_collect" : productTurn ? "rfq_collect" : "chat";
   let extract: Record<string, unknown> | null = collecting && productTurn ? { product } : null;
   if (recapYes) {
-    extract = { ...extrasOf(draft), ...parseRfqRecap(lastAgentText(input.messages)) };
+    extract = { ...extrasOf(draft) };
+    for (const [key, value] of Object.entries(parseRfqRecap(lastAgentText(input.messages)))) {
+      if (asString(value)) extract[key] = value;
+    }
     route = "rfq_ready";
   }
 

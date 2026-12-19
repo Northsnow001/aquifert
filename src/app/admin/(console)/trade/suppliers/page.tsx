@@ -11,7 +11,7 @@ export default async function TradeSuppliersPage() {
       <PageHeader
         crumbs={[{ href: "/admin/trade", label: "Trade book" }]}
         title="Suppliers"
-        description="Click a supplier to read every WeChat message. Add the company first. OpenID is written when they follow."
+        description="Click a supplier to read WeChat, WhatsApp and email. Add the company first. OpenID is written when they follow."
       />
       <SuppliersBoard initial={rows} />
     </div>

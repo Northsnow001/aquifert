@@ -1,0 +1,176 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { FileText, Plus, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { startStudioSampleAction, startStudioUploadAction } from "@/app/admin/(console)/desk/studio/actions";
+import { STUDIO_KIND_LABEL, type StudioKind } from "@/lib/document-studio/types";
+
+const OTHER: StudioKind[] = ["purchase_order", "purchase_contract", "documentary_instructions", "packing_list"];
+const SAMPLES: { kind: StudioKind; label: string }[] = [
+  { kind: "coa", label: "Supplier COA" },
+  { kind: "tds", label: "Supplier TDS" },
+  { kind: "purchase_order", label: "Purchase order" },
+  { kind: "purchase_contract", label: "Purchase contract" },
+  { kind: "documentary_instructions", label: "Documentary instructions" },
+  { kind: "packing_list", label: "Packing list" },
+];
+
+export function DocumentStudioStart({
+  greeting,
+  recent,
+}: {
+  greeting: string;
+  recent: { id: string; filename: string; kind: StudioKind; updatedAt: string }[];
+}) {
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [kind, setKind] = useState<StudioKind>("coa");
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+
+  const open = (id: string) => router.push(`/admin/desk/studio/${id}`);
+
+  const convert = (file: File | null, nextKind: StudioKind) => {
+    const form = new FormData();
+    form.set("kind", nextKind);
+    form.set("instruction", text);
+    if (file) form.set("file", file);
+    setError("");
+    start(async () => {
+      const result = await startStudioUploadAction(form);
+      if (!result.ok) {
+        setError(result.message);
+        toast.error(result.message);
+        return;
+      }
+      open(result.id);
+    });
+  };
+
+  return (
+    <div className="mx-auto max-w-5xl px-2 py-8">
+      <div className="text-center">
+        <img src="/brand/logo-v2.png" alt="" className="mx-auto h-10 w-10 object-contain" />
+        <h1 className="mt-4 text-[32px] font-semibold tracking-[-0.04em] text-ink">{greeting}</h1>
+        <p className="mx-auto mt-2 max-w-xl text-[15px] leading-relaxed text-mid">
+          Upload a supplier document and I will rebuild it as an Aquifert version.
+          <br />
+          Then tell me what to change until it is ready to save.
+        </p>
+      </div>
+
+      <form
+        className="mx-auto mt-8 flex max-w-3xl items-center gap-2 rounded-[22px] border border-border bg-white px-3 py-3 shadow-[0_16px_40px_-28px_rgb(16_38_59/0.45)]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          convert(fileRef.current?.files?.[0] ?? null, kind);
+        }}
+      >
+        <button type="button" className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-ink" onClick={() => fileRef.current?.click()} aria-label="Attach a document">
+          <Plus className="h-4 w-4" />
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".pdf,.docx,image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) convert(file, kind);
+          }}
+        />
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Attach a COA, TDS or any supplier document, or ask me something"
+          className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-dim"
+        />
+        <button type="submit" disabled={pending} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1f7a4d] text-white disabled:opacity-50" aria-label="Convert">
+          <Upload className="h-4 w-4" />
+        </button>
+      </form>
+
+      <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <button type="button" disabled={pending} onClick={() => { setKind("coa"); fileRef.current?.click(); }} className="rounded-2xl border border-border bg-white p-5 text-left">
+          <FileText className="h-5 w-5 text-[#1f7a4d]" />
+          <p className="mt-4 text-[16px] font-semibold text-ink">Upload your COA and convert it to the Aquifert version</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-mid">Certificate of analysis rebuilt on the Aquifert Independent Certificate of Analysis template.</p>
+        </button>
+        <button type="button" disabled={pending} onClick={() => { setKind("tds"); fileRef.current?.click(); }} className="rounded-2xl border border-border bg-white p-5 text-left">
+          <FileText className="h-5 w-5 text-[#1f7a4d]" />
+          <p className="mt-4 text-[16px] font-semibold text-ink">Upload your TDS and convert it to the Aquifert version</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-mid">Technical data sheet with specification table in Aquifert layout.</p>
+        </button>
+        <div className="rounded-2xl border border-border bg-white p-5">
+          <Upload className="h-5 w-5 text-[#1f7a4d]" />
+          <p className="mt-4 text-[16px] font-semibold text-ink">Have another document you want to convert?</p>
+          <p className="mt-2 text-[13px] text-mid">Pick the type, then choose your file.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {OTHER.map((item) => (
+              <button
+                key={item}
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setKind(item);
+                  fileRef.current?.click();
+                }}
+                className="rounded-full border border-border px-3 py-1.5 text-[12.5px] font-semibold text-ink"
+              >
+                {STUDIO_KIND_LABEL[item]}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <p className="mt-8 text-center text-[13px] text-mid">
+        No file to hand? Try a sample:{" "}
+        {SAMPLES.map((sample, index) => (
+          <button
+            key={sample.kind}
+            type="button"
+            disabled={pending}
+            className="font-semibold text-[#1f7a4d]"
+            onClick={() =>
+              start(async () => {
+                setError("");
+                const result = await startStudioSampleAction(sample.kind);
+                if (!result.ok) {
+                  setError(result.message);
+                  toast.error(result.message);
+                  return;
+                }
+                open(result.id);
+              })
+            }
+          >
+            {index ? " · " : ""}
+            {sample.label}
+          </button>
+        ))}
+      </p>
+
+      {recent.length ? (
+        <div className="mt-10">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-dim">Recent conversions</p>
+          <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-white">
+            {recent.map((session) => (
+              <li key={session.id}>
+                <button type="button" className="flex w-full items-center justify-between px-4 py-3 text-left" onClick={() => open(session.id)}>
+                  <span className="text-[14px] font-semibold text-ink">{session.filename}</span>
+                  <span className="text-[12px] text-mid">{STUDIO_KIND_LABEL[session.kind]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {pending ? <p className="mt-4 text-center text-[13px] text-mid">Reading the supplier file and rebuilding the Aquifert version…</p> : null}
+      {error ? <p className="mx-auto mt-4 max-w-xl rounded-xl border border-[#f2d9a0] bg-[#fffaf0] px-4 py-3 text-center text-[13.5px] text-[#7a5200]">{error}</p> : null}
+    </div>
+  );
+}
