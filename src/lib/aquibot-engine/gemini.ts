@@ -269,7 +269,7 @@ async function deleteFile(name: string) {
 }
 
 /** Reads a PDF or image with Gemini using an extraction rule. Large files go through the Files API. */
-export async function extractWithGemini(input: { data: Buffer; mimeType: string; prompt: string; displayName: string }) {
+export async function extractWithGemini(input: { data: Buffer; mimeType: string; prompt: string; displayName: string; fast?: boolean; json?: boolean }) {
   let uploaded: UploadedFile | null = null;
   try {
     const filePart =
@@ -281,7 +281,7 @@ export async function extractWithGemini(input: { data: Buffer; mimeType: string;
         `models/${model}:generateContent`,
         {
           contents: [{ role: "user", parts: [filePart, { text: input.prompt }] }],
-          generationConfig: generationConfig(model, { temperature: 0, maxOutputTokens: 65_536, fast: true }),
+          generationConfig: generationConfig(model, { temperature: 0, maxOutputTokens: 65_536, fast: input.fast !== false, json: input.json }),
         },
         300_000,
       ),

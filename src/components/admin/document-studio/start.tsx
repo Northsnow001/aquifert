@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { startStudioSampleAction, startStudioUploadAction } from "@/app/admin/(console)/desk/studio/actions";
 import { STUDIO_KIND_LABEL, type StudioKind } from "@/lib/document-studio/types";
 
-const OTHER: StudioKind[] = ["purchase_order", "purchase_contract", "documentary_instructions", "packing_list"];
+const OTHER: StudioKind[] = ["final_coa", "final_tds", "purchase_order", "purchase_contract", "documentary_instructions", "packing_list", "other"];
 const SAMPLES: { kind: StudioKind; label: string }[] = [
   { kind: "coa", label: "Supplier COA" },
   { kind: "tds", label: "Supplier TDS" },
@@ -22,11 +22,12 @@ export function DocumentStudioStart({
   recent,
 }: {
   greeting: string;
-  recent: { id: string; filename: string; kind: StudioKind; updatedAt: string }[];
+  recent: { id: string; filename: string; kind: StudioKind; otherName?: string; updatedAt: string; saved: boolean; versions: number }[];
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<StudioKind>("coa");
+  const [otherName, setOtherName] = useState("");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -36,6 +37,7 @@ export function DocumentStudioStart({
   const convert = (file: File | null, nextKind: StudioKind) => {
     const form = new FormData();
     form.set("kind", nextKind);
+    form.set("otherName", otherName);
     form.set("instruction", text);
     if (file) form.set("file", file);
     setError("");
@@ -116,7 +118,7 @@ export function DocumentStudioStart({
                 disabled={pending}
                 onClick={() => {
                   setKind(item);
-                  fileRef.current?.click();
+                  if (item !== "other") fileRef.current?.click();
                 }}
                 className="rounded-full border border-border px-3 py-1.5 text-[12.5px] font-semibold text-ink"
               >
@@ -124,6 +126,14 @@ export function DocumentStudioStart({
               </button>
             ))}
           </div>
+          {kind === "other" ? (
+            <div className="mt-3 flex gap-2">
+              <input value={otherName} onChange={(event) => setOtherName(event.target.value)} placeholder="Name this document" className="h-9 min-w-0 flex-1 rounded-full border border-border px-3 text-[13px] outline-none" />
+              <button type="button" disabled={pending || !otherName.trim()} onClick={() => fileRef.current?.click()} className="rounded-full border border-border px-3 py-1.5 text-[12.5px] font-semibold text-ink disabled:opacity-50">
+                Choose file
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -161,8 +171,11 @@ export function DocumentStudioStart({
             {recent.map((session) => (
               <li key={session.id}>
                 <button type="button" className="flex w-full items-center justify-between px-4 py-3 text-left" onClick={() => open(session.id)}>
-                  <span className="text-[14px] font-semibold text-ink">{session.filename}</span>
-                  <span className="text-[12px] text-mid">{STUDIO_KIND_LABEL[session.kind]}</span>
+                  <span>
+                    <span className="block text-[14px] font-semibold text-ink">{session.filename}</span>
+                    <span className="block text-[12px] text-mid">{session.saved ? "Saved" : session.versions ? "Not saved yet" : "Waiting for a readable conversion"}</span>
+                  </span>
+                  <span className="text-[12px] text-mid">{session.kind === "other" && session.otherName ? session.otherName : STUDIO_KIND_LABEL[session.kind]}</span>
                 </button>
               </li>
             ))}

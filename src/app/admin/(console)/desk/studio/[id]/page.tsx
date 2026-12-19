@@ -9,5 +9,5 @@ export default async function DocumentStudioSessionPage({ params }: { params: Pr
   const { id } = await params;
   const session = await getStudioSession(id);
   if (!session) notFound();
-  return <DocumentStudioWorkspace session={session} />;
+  return <DocumentStudioWorkspace key={`${session.id}-${session.updatedAt}`} session={session} />;
 }

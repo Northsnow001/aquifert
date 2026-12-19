@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
-import { askStudio, replyWithoutFile, saveStudioIntoSystem, startStudioFromDeal, startStudioSample, startStudioSession, studioKindOf } from "@/lib/document-studio/session";
+import { askStudio, listStudioTrades, replyWithoutFile, saveStudioIntoSystem, selectStudioVersion, startStudioFromDeal, startStudioSample, startStudioSession, studioKindOf } from "@/lib/document-studio/session";
+import type { StudioSection, StudioSession } from "@/lib/document-studio/types";
 import { getSession } from "@/lib/session";
 
 async function requireAdmin() {
@@ -22,7 +23,9 @@ export async function startStudioUploadAction(form: FormData): Promise<{ ok: tru
   const kind = studioKindOf(String(form.get("kind") ?? ""));
   const file = form.get("file");
   const instruction = String(form.get("instruction") ?? "").trim();
+  const otherName = String(form.get("otherName") ?? "").trim();
   if (!kind) return { ok: false, message: "Choose the document type first." };
+  if (kind === "other" && !otherName) return { ok: false, message: "Name the other document." };
   if (!(file instanceof File) || file.size <= 0) {
     if (instruction) {
       try {
@@ -36,6 +39,7 @@ export async function startStudioUploadAction(form: FormData): Promise<{ ok: tru
   try {
     const session = await startStudioSession({
       kind,
+      otherName,
       filename: file.name || `supplier-${kind}.pdf`,
       contentType: file.type || "application/pdf",
       bytes: Buffer.from(await file.arrayBuffer()),
@@ -73,23 +77,50 @@ export async function sendToDocumentStudioAction(input: { dealId: string; offerI
   }
 }
 
-export async function askStudioAction(input: { id: string; instruction: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function askStudioAction(input: { id: string; instruction: string }): Promise<{ ok: true; session: StudioSession } | { ok: false; message: string }> {
   await requireAdmin();
   try {
-    await askStudio(input.id, input.instruction);
-    refresh(input.id);
-    return { ok: true };
+    const session = await askStudio(input.id, input.instruction);
+    return { ok: true, session };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Could not update that document." };
   }
 }
 
-export async function saveStudioAction(id: string): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
-  const user = await requireAdmin();
+export async function selectStudioVersionAction(input: { id: string; version: number }): Promise<{ ok: true; session: StudioSession } | { ok: false; message: string }> {
+  await requireAdmin();
   try {
-    await saveStudioIntoSystem(id, user.name || user.email);
-    refresh(id);
-    return { ok: true, message: "Saved into the Aquifert system." };
+    const session = await selectStudioVersion(input.id, input.version);
+    return { ok: true, session };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Could not open that version." };
+  }
+}
+
+export async function listStudioTradesAction(): Promise<{ ok: true; trades: Awaited<ReturnType<typeof listStudioTrades>> } | { ok: false; message: string }> {
+  await requireAdmin();
+  try {
+    return { ok: true, trades: await listStudioTrades() };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Could not load the trades." };
+  }
+}
+
+export async function saveStudioAction(input: {
+  id: string;
+  section: StudioSection;
+  dealId: string;
+  replace?: boolean;
+}): Promise<{ ok: true; message: string; href: string; session: StudioSession } | { ok: false; message: string; needsReplace?: boolean }> {
+  const user = await requireAdmin();
+  if (input.section !== "negotiation" && input.section !== "execution") return { ok: false, message: "Choose Trade Negotiation or Trade Execution." };
+  if (!input.dealId.trim()) return { ok: false, message: "Choose the trade." };
+  try {
+    const saved = await saveStudioIntoSystem(input.id, user.name || user.email, input);
+    refresh(input.id);
+    if ("needsReplace" in saved && saved.needsReplace) return { ok: false, message: saved.message, needsReplace: true };
+    revalidatePath(`/admin/desk/${input.dealId}`);
+    return { ok: true, message: saved.message, href: saved.href || `/admin/desk/${input.dealId}`, session: saved.session };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Could not save that document." };
   }

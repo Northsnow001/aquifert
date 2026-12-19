@@ -36,12 +36,12 @@ const pdfSafe = (value: string) =>
 const isPdf = (bytes: Uint8Array) => bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
 
 /** Reads the supplier PDF as lines, using the font encoding instead of raw font names. */
-export async function extractPdfText(bytes: Uint8Array): Promise<string> {
+export async function extractPdfText(bytes: Uint8Array, max = 6000): Promise<string> {
   try {
     const { extractTextItems } = await import("unpdf");
     const { items } = await extractTextItems(bytes.slice());
     const pages = items.map((page) => linesFromItems(page));
-    return tidyReport(pages.filter(Boolean).join("\n\n")).slice(0, 6000);
+    return tidyReport(pages.filter(Boolean).join("\n\n")).slice(0, max);
   } catch (error) {
     console.error("[certificate] text", error);
     return "";

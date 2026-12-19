@@ -3,28 +3,43 @@ import "server-only";
 import { randomUUID } from "crypto";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { putLibraryFile, readLibraryFile } from "@/lib/data/files";
+import { putRecords } from "@/lib/data/records";
+import { DESK_DEALS } from "@/lib/data/tables";
 import { answerFor } from "@/lib/desk-hitl/supplier-intake";
 import { intakeFileId, reviseCertificate } from "@/lib/desk-hitl/supplier-intake-store";
-import { getDeskDeal } from "@/lib/desk-hitl/store";
+import { selectedOffer } from "@/lib/desk-hitl/logic";
+import { getDeskDeal, listDeskDeals } from "@/lib/desk-hitl/store";
+import type { DeskAquifertCopy, DeskDeal } from "@/lib/desk-hitl/types";
 import { docxText } from "@/lib/aquibot-engine/office";
 import { convertStudioFile, renderStudioPdf, reviseStudioVersion, SAMPLE_TEXT } from "@/lib/document-studio/convert";
+import {
+  currentStudioVersion,
+  defaultSaveSection,
+  mimeFromBytes,
+  nextVersionNumber,
+  restoreStudioVersion,
+  sameSave,
+  saveAllowed,
+  saveDocId,
+  studioBusy,
+  studioKindLabel,
+  studioKindOf,
+  templateKind,
+  versionHasContent,
+} from "@/lib/document-studio/rules";
 import { getStudioSession, saveStudioSession } from "@/lib/document-studio/store";
-import { STUDIO_KIND_LABEL, STUDIO_KINDS, type StudioKind, type StudioSession } from "@/lib/document-studio/types";
-import { EXTRACTION_MODEL, generateText, geminiKey } from "@/lib/aquibot-engine/gemini";
+import { STUDIO_KIND_LABEL, type StudioKind, type StudioSection, type StudioSession } from "@/lib/document-studio/types";
+import { generateText, geminiKey, EXTRACTION_MODEL } from "@/lib/aquibot-engine/gemini";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { saveCertificate } from "@/lib/trade-execution/service";
+import { normaliseRules } from "@/lib/trade-execution/rules";
 
 const now = () => new Date().toISOString();
 
-export function studioKindOf(value: string): StudioKind | null {
-  return STUDIO_KINDS.includes(value as StudioKind) ? (value as StudioKind) : null;
-}
+export { studioKindOf };
 
-function mimeOf(filename: string, fallback: string) {
-  const name = filename.toLowerCase();
-  if (name.endsWith(".pdf")) return "application/pdf";
-  if (name.endsWith(".png")) return "image/png";
-  if (name.endsWith(".webp")) return "image/webp";
-  if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg";
-  return fallback || "application/pdf";
+function logStudio(event: string, session: Pick<StudioSession, "id" | "kind">, extra: Record<string, string | number | null | undefined> = {}) {
+  console.info("[document-studio]", { event, id: session.id, kind: session.kind, ...extra });
 }
 
 async function samplePdf(kind: StudioKind) {
@@ -39,7 +54,7 @@ async function samplePdf(kind: StudioKind) {
 async function storePdf(session: StudioSession, versionN: number) {
   const version = session.versions.find((item) => item.n === versionN) ?? session.versions.at(-1);
   if (!version) return;
-  const bytes = await renderStudioPdf(session.kind, version, session.id.slice(0, 8).toUpperCase());
+  const bytes = await renderStudioPdf(session.kind, version, session.id.slice(0, 8).toUpperCase(), session.otherName);
   await putLibraryFile(`studio-${session.id}-v${version.n}`, `aquifert-${session.kind}-v${version.n}.pdf`, bytes, "application/pdf");
 }
 
@@ -48,18 +63,18 @@ export async function readStudioSource(session: StudioSession) {
 }
 
 export async function readStudioPdf(session: StudioSession, versionN: number) {
-  const version = session.versions.find((item) => item.n === versionN) ?? session.versions.at(-1);
+  const version = session.versions.find((item) => item.n === versionN) ?? currentStudioVersion(session);
   if (!version) return null;
   const stored = await readLibraryFile({ id: `studio-${session.id}-v${version.n}`, storedName: `aquifert-${session.kind}-v${version.n}.pdf` });
   if (stored) return stored;
-  const bytes = await renderStudioPdf(session.kind, version, session.id.slice(0, 8).toUpperCase());
+  const bytes = await renderStudioPdf(session.kind, version, session.id.slice(0, 8).toUpperCase(), session.otherName);
   await putLibraryFile(`studio-${session.id}-v${version.n}`, `aquifert-${session.kind}-v${version.n}.pdf`, bytes, "application/pdf");
   return Buffer.from(bytes);
 }
 
 async function readableFile(session: StudioSession, bytes: Buffer) {
   if (!session.filename.toLowerCase().endsWith(".docx") && !session.contentType.includes("wordprocessingml")) {
-    return { bytes, mimeType: mimeOf(session.filename, session.contentType), filename: session.filename };
+    return { bytes, mimeType: mimeFromBytes(bytes, session.filename, session.contentType), filename: session.filename };
   }
   const text = docxText(bytes).trim();
   if (text.length < 20) throw new Error("Could not read that Word document.");
@@ -78,32 +93,55 @@ async function readableFile(session: StudioSession, bytes: Buffer) {
   return { bytes: Buffer.from(await doc.save()), mimeType: "application/pdf", filename: session.filename.replace(/\.docx$/i, ".pdf") };
 }
 
+async function markBusy(session: StudioSession) {
+  if (studioBusy(session)) throw new Error("Document Studio is still working on the last prompt.");
+  return saveStudioSession({ ...session, busyAt: now(), updatedAt: now() });
+}
+
 async function finishConversion(session: StudioSession, bytes: Buffer, instruction: string) {
   const readable = await readableFile(session, bytes);
-  const converted = await convertStudioFile({
-    kind: session.kind,
-    bytes: readable.bytes,
-    mimeType: readable.mimeType,
-    filename: readable.filename,
-    instruction,
-  });
-  const issues = converted.version.issues;
-  const summary = [converted.summary, issues.length ? issues.join(" ") : ""].filter(Boolean).join(" ");
-  const next: StudioSession = {
-    ...session,
-    versions: [converted.version],
-    messages: [
-      ...session.messages,
-      { role: "studio", text: summary || `Rebuilt this ${STUDIO_KIND_LABEL[session.kind]} on the Aquifert template.`, at: now() },
-    ],
-    updatedAt: now(),
-  };
-  await storePdf(next, 1);
-  return saveStudioSession(next);
+  logStudio("convert-start", session, { filename: session.filename });
+  try {
+    const converted = await convertStudioFile({
+      kind: session.kind,
+      otherName: session.otherName,
+      bytes: readable.bytes,
+      mimeType: readable.mimeType,
+      filename: readable.filename,
+      instruction,
+      history: session.messages,
+    });
+    const issues = converted.version.issues;
+    const summary = [converted.summary, issues.length ? issues.join(" ") : ""].filter(Boolean).join(" ");
+    const next: StudioSession = {
+      ...session,
+      busyAt: null,
+      currentVersion: 1,
+      versions: [converted.version],
+      messages: [
+        ...session.messages,
+        { role: "studio", text: summary || `Rebuilt this ${studioKindLabel(session.kind, session.otherName)} on the Aquifert template.`, at: now() },
+      ],
+      updatedAt: now(),
+    };
+    await storePdf(next, 1);
+    logStudio("convert-ok", next, { version: 1 });
+    return saveStudioSession(next);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not convert that document.";
+    logStudio("convert-fail", session, { error: message.slice(0, 180) });
+    return saveStudioSession({
+      ...session,
+      busyAt: null,
+      messages: [...session.messages, { role: "studio", text: message, at: now() }],
+      updatedAt: now(),
+    });
+  }
 }
 
 export async function startStudioSession(input: {
   kind: StudioKind;
+  otherName?: string;
   filename: string;
   contentType: string;
   bytes: Buffer;
@@ -116,19 +154,23 @@ export async function startStudioSession(input: {
   if (input.bytes.byteLength > 4 * 1024 * 1024) throw new Error("Each file must be 4 MB or smaller.");
   const id = randomUUID();
   const filename = input.filename.replace(/[^\w.\- ()&]+/g, "_") || `supplier-${input.kind}.pdf`;
-  await putLibraryFile(`studio-${id}-source`, filename, input.bytes, input.contentType || mimeOf(filename, "application/pdf"));
+  const contentType = mimeFromBytes(input.bytes, filename, input.contentType || "application/pdf");
+  await putLibraryFile(`studio-${id}-source`, filename, input.bytes, contentType);
   const session: StudioSession = {
     id,
     kind: input.kind,
+    otherName: input.kind === "other" ? input.otherName?.trim().slice(0, 80) : undefined,
     filename,
-    contentType: input.contentType || mimeOf(filename, "application/pdf"),
+    contentType,
     sourceFileId: `studio-${id}-source`,
     dealId: input.dealId,
     offerId: input.offerId,
     slot: input.slot,
-    messages: [{ role: "user", text: input.instruction?.trim() || `Convert this ${STUDIO_KIND_LABEL[input.kind]} to the Aquifert version.`, at: now() }],
+    messages: [{ role: "user", text: input.instruction?.trim() || `Convert this ${studioKindLabel(input.kind, input.otherName)} to the Aquifert version.`, at: now() }],
     versions: [],
     savedAt: null,
+    saved: null,
+    busyAt: now(),
     createdAt: now(),
     updatedAt: now(),
   };
@@ -170,29 +212,93 @@ export async function askStudio(sessionId: string, instruction: string) {
   if (!session) throw new Error("That conversion was not found.");
   const text = instruction.trim().slice(0, 2000);
   if (!text) throw new Error("Tell Document Studio what to change.");
-  const current = session.versions.at(-1);
-  if (!current) throw new Error("Convert the supplier file first.");
-  const revised = await reviseStudioVersion({ kind: session.kind, current, instruction: text, next: current.n + 1 });
-  const next: StudioSession = {
-    ...session,
-    savedAt: null,
-    versions: [...session.versions, revised.version],
-    messages: [
-      ...session.messages,
-      { role: "user", text, at: now() },
-      { role: "studio", text: [revised.summary, ...revised.version.issues].filter(Boolean).join(" "), at: now() },
-    ],
-    updatedAt: now(),
-  };
-  await storePdf(next, revised.version.n);
-  return saveStudioSession(next);
+  const bytes = await readStudioSource(session);
+  if (!bytes) throw new Error("The supplier file is missing from storage.");
+  const busy = await markBusy(session);
+  const readable = await readableFile(busy, bytes);
+  const current = currentStudioVersion(busy);
+  const emptyCurrent = !current || !versionHasContent(current);
+  logStudio(emptyCurrent ? "convert-retry" : "iterate-start", busy, { version: current?.n ?? 0 });
+  try {
+    if (emptyCurrent) {
+      const converted = await convertStudioFile({
+        kind: busy.kind,
+        otherName: busy.otherName,
+        bytes: readable.bytes,
+        mimeType: readable.mimeType,
+        filename: readable.filename,
+        instruction: text,
+        history: [...busy.messages, { role: "user", text, at: now() }],
+      });
+      const nextN = busy.versions.length ? nextVersionNumber(busy) : 1;
+      const version = { ...converted.version, n: nextN };
+      const next: StudioSession = {
+        ...busy,
+        busyAt: null,
+        savedAt: null,
+        currentVersion: nextN,
+        versions: [...busy.versions, version],
+        messages: [
+          ...busy.messages,
+          { role: "user", text, at: now() },
+          { role: "studio", text: [converted.summary, ...version.issues].filter(Boolean).join(" "), at: now() },
+        ],
+        updatedAt: now(),
+      };
+      await storePdf(next, nextN);
+      logStudio("convert-ok", next, { version: nextN });
+      return saveStudioSession(next);
+    }
+    const revised = await reviseStudioVersion({
+      kind: busy.kind,
+      otherName: busy.otherName,
+      current,
+      instruction: text,
+      next: nextVersionNumber(busy),
+      bytes: readable.bytes,
+      mimeType: readable.mimeType,
+      filename: readable.filename,
+      history: busy.messages,
+    });
+    const next: StudioSession = {
+      ...busy,
+      busyAt: null,
+      savedAt: null,
+      currentVersion: revised.version.n,
+      versions: [...busy.versions, revised.version],
+      messages: [
+        ...busy.messages,
+        { role: "user", text, at: now() },
+        { role: "studio", text: [revised.summary, ...revised.version.issues].filter(Boolean).join(" "), at: now() },
+      ],
+      updatedAt: now(),
+    };
+    await storePdf(next, revised.version.n);
+    logStudio("iterate-ok", next, { version: revised.version.n });
+    return saveStudioSession(next);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not update that document.";
+    logStudio("iterate-fail", busy, { error: message.slice(0, 180) });
+    return saveStudioSession({
+      ...busy,
+      busyAt: null,
+      messages: [...busy.messages, { role: "user", text, at: now() }, { role: "studio", text: message, at: now() }],
+      updatedAt: now(),
+    });
+  }
+}
+
+export async function selectStudioVersion(sessionId: string, versionN: number) {
+  const session = await getStudioSession(sessionId);
+  if (!session) throw new Error("That conversion was not found.");
+  return saveStudioSession({ ...restoreStudioVersion(session, versionN), updatedAt: now() });
 }
 
 export async function replyWithoutFile(question: string) {
   if (!geminiKey()) throw new Error("Set GEMINI_API_KEY on the server to use Document Studio.");
   const result = await generateText({
     model: EXTRACTION_MODEL,
-    system: "You are Document Studio for Aquifert. Ask the desk to attach a COA, TDS, purchase order, purchase contract, documentary instructions, or packing list. Do not invent document figures.",
+    system: "You are Document Studio for Aquifert. Ask the desk to attach a COA, TDS, purchase order, purchase contract, documentary instructions, packing list, or another supplier document. Do not invent document figures.",
     turns: [{ role: "user", text: question.trim().slice(0, 2000) }],
     maxOutputTokens: 400,
     timeoutMs: 30_000,
@@ -200,16 +306,113 @@ export async function replyWithoutFile(question: string) {
   return result.text || "Attach a supplier document and I will rebuild it as an Aquifert version.";
 }
 
-export async function saveStudioIntoSystem(sessionId: string, actor: string) {
+export async function listStudioTrades() {
+  const deals = await listDeskDeals();
+  return deals
+    .slice()
+    .sort((a, b) => Date.parse(b.updatedAt || b.at) - Date.parse(a.updatedAt || a.at))
+    .slice(0, 80)
+    .map((deal) => ({
+      id: deal.id,
+      reference: displayRfqCode(deal.requestId),
+      product: deal.product,
+      buyer: deal.buyerName || deal.buyerCompany || deal.buyerPhone || "Buyer",
+      status: deal.status,
+    }));
+}
+
+function existingOnTrade(deal: DeskDeal, section: StudioSection, docId: string) {
+  if (deal.aquifertCopies?.some((item) => item.docId === docId)) return true;
+  const offer = selectedOffer(deal) ?? deal.offers.find((item) => answerFor(item, docId === "tds" ? "tds" : "coa"));
+  if (section === "negotiation" && (docId === "coa" || docId === "tds") && offer && answerFor(offer, docId)?.fields?.some((field) => field.value.trim())) return true;
+  return false;
+}
+
+async function storeAquifertCopy(deal: DeskDeal, docId: string, bytes: Uint8Array, customTitle?: string) {
+  const filename = `aquifert-${docId.replace(/[^\w.-]+/g, "_")}.pdf`;
+  const fileId = `aquifert-doc-${deal.id}-${docId.replace(/[^\w.-]+/g, "_").slice(0, 40)}`;
+  await putLibraryFile(fileId, filename, bytes, "application/pdf");
+  const converted: DeskAquifertCopy = { docId, fileId, filename, contentType: "application/pdf", convertedAt: now() };
+  const customDocuments = customTitle && !(deal.customDocuments ?? []).some((item) => item.id === docId)
+    ? [...(deal.customDocuments ?? []), { id: docId, title: customTitle, party: "supplier" as const, createdAt: now() }]
+    : deal.customDocuments;
+  await putRecords(DESK_DEALS, [{
+    ...deal,
+    updatedAt: converted.convertedAt,
+    customDocuments,
+    aquifertCopies: [converted, ...(deal.aquifertCopies ?? []).filter((item) => item.docId !== docId)],
+  }]);
+}
+
+export async function saveStudioIntoSystem(
+  sessionId: string,
+  actor: string,
+  input?: { section?: StudioSection; dealId?: string; replace?: boolean },
+) {
   const session = await getStudioSession(sessionId);
   if (!session) throw new Error("That conversion was not found.");
-  const current = session.versions.at(-1);
-  if (!current) throw new Error("There is no Aquifert version to save.");
-  if (session.dealId && session.slot && (session.kind === "coa" || session.kind === "tds")) {
-    const saved = await reviseCertificate({ id: session.dealId, slot: session.slot, fields: current.fields, actor });
-    if ("error" in saved) throw new Error(saved.error);
+  const current = currentStudioVersion(session);
+  if (!current || !versionHasContent(current)) throw new Error("There is no Aquifert version to save.");
+  const section = input?.section ?? defaultSaveSection(session.kind);
+  const dealId = input?.dealId || session.dealId;
+  if (!section) throw new Error("Choose Trade Negotiation or Trade Execution.");
+  if (!dealId) throw new Error("Choose the trade.");
+  if (!saveAllowed(session.kind, section)) throw new Error("Choose Trade Negotiation or Trade Execution.");
+  const docId = saveDocId(session.kind, session.otherName);
+  if (sameSave(session.saved, { section, dealId, docId, version: current.n })) {
+    return { session, message: `Already saved to ${session.saved?.href ? "that trade" : "the Aquifert system"}.`, href: session.saved?.href || `/admin/desk/${dealId}` };
+  }
+  const deal = await getDeskDeal(dealId);
+  if (!deal) throw new Error("That trade was not found.");
+  if (existingOnTrade(deal, section, docId) && !input?.replace) {
+    return { session, needsReplace: true as const, message: "This trade already has that document. Replace it, or keep the existing copy." };
   }
   const pdf = await readStudioPdf(session, current.n);
+  if (!pdf) throw new Error("The Aquifert PDF could not be built.");
+  const sheet = templateKind(session.kind);
+  if (section === "negotiation" && sheet && (session.kind === "coa" || session.kind === "tds")) {
+    const offer = deal.offers.find((item) => answerFor(item, session.kind as "coa" | "tds"));
+    if (offer) {
+      const saved = await reviseCertificate({ id: deal.id, slot: session.kind as "coa" | "tds", fields: current.fields, actor });
+      if ("error" in saved) throw new Error(saved.error);
+    }
+    await storeAquifertCopy((await getDeskDeal(deal.id)) ?? deal, docId, pdf);
+  } else {
+    if (sheet && (session.kind === "final_coa" || session.kind === "final_tds")) {
+      const type = session.kind === "final_coa" ? "FINAL_COA" : "FINAL_TDS";
+      await putLibraryFile(`cert-copy-${deal.id}-${type}`, `aquifert-${type}.pdf`, pdf, "application/pdf");
+      const value = (label: string) => current.fields.find((field) => field.label === label)?.value ?? "";
+      await saveCertificate({
+        deal_id: deal.id,
+        cert_type: type,
+        state: "ready_to_review",
+        original_path: null,
+        extracted: { product: value("Commodity") || deal.product, origin: value("Origin"), lab: "", results: value("Results") || value("Specification") },
+        rules: normaliseRules([]),
+        copy_path: `aquifert-${type}.pdf`,
+        approved_by: null,
+        approved_at: null,
+      });
+    }
+    await storeAquifertCopy(deal, docId, pdf, session.kind === "other" ? studioKindLabel(session.kind, session.otherName) : undefined);
+  }
+  const href = `/admin/desk/${deal.id}`;
+  const saved = {
+    section,
+    dealId: deal.id,
+    docId,
+    version: current.n,
+    at: now(),
+    actor,
+    href,
+  };
+  const next = await saveStudioSession({ ...session, savedAt: saved.at, saved, dealId: deal.id, updatedAt: now() });
   if (pdf) await putLibraryFile(`studio-${session.id}-saved`, `aquifert-${session.kind}.pdf`, pdf, "application/pdf");
-  return saveStudioSession({ ...session, savedAt: now(), updatedAt: now() });
+  logStudio("save", next, { dealId: deal.id, section, version: current.n, actor });
+  const sectionLabel = section === "negotiation" ? "Trade Negotiation" : "Trade Execution";
+  return {
+    session: next,
+    message: `Saved ${studioKindLabel(session.kind, session.otherName)} into ${sectionLabel} on ${displayRfqCode(deal.requestId)}.`,
+    href,
+  };
 }

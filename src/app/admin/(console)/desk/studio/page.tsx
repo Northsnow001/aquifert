@@ -10,6 +10,19 @@ export default async function DocumentStudioPage() {
   const first = user?.firstName || user?.name.split(" ")[0] || "there";
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const recent = (await listStudioSessions()).filter((session) => session.versions.length).slice(0, 6);
-  return <DocumentStudioStart greeting={`${hello}, ${first}`} recent={recent.map((session) => ({ id: session.id, filename: session.filename, kind: session.kind, updatedAt: session.updatedAt }))} />;
+  const recent = (await listStudioSessions()).filter((session) => session.filename).slice(0, 8);
+  return (
+    <DocumentStudioStart
+      greeting={`${hello}, ${first}`}
+      recent={recent.map((session) => ({
+        id: session.id,
+        filename: session.filename,
+        kind: session.kind,
+        otherName: session.otherName,
+        updatedAt: session.updatedAt,
+        saved: Boolean(session.savedAt),
+        versions: session.versions.length,
+      }))}
+    />
+  );
 }

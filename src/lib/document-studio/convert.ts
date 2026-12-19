@@ -1,9 +1,11 @@
 import "server-only";
 
-import { EXTRACTION_MODEL, extractWithGemini, generateText, geminiKey } from "@/lib/aquibot-engine/gemini";
-import { STUDIO_KIND_LABEL, type StudioKind, type StudioVersion } from "@/lib/document-studio/types";
-import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, modelFromFields, renderCertificatePdf } from "@/lib/trade-execution/certificate-template";
-import { buildRebrandedPdf } from "@/lib/trade-execution/document-convert";
+import { extractWithGemini, geminiKey } from "@/lib/aquibot-engine/gemini";
+import { applyResolvedDates, resolveRelativeDates, studioKindLabel, templateKind, versionHasContent } from "@/lib/document-studio/rules";
+import type { StudioKind, StudioMessage, StudioVersion } from "@/lib/document-studio/types";
+import { extractPdfText } from "@/lib/trade-execution/certificate-pdf";
+import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, modelFromFields, parseSupplierDocument, renderCertificatePdf } from "@/lib/trade-execution/certificate-template";
+import { buildRebrandedPdf, rebrandSupplierText } from "@/lib/trade-execution/document-convert";
 
 const now = () => new Date().toISOString();
 
@@ -31,7 +33,7 @@ function linesOf(raw: unknown) {
 }
 
 function versionFrom(raw: Record<string, unknown>, n: number, note: string): StudioVersion {
-  return {
+  return applyResolvedDates({
     n,
     at: now(),
     note,
@@ -39,68 +41,171 @@ function versionFrom(raw: Record<string, unknown>, n: number, note: string): Stu
     body: String(raw.body ?? "").trim().slice(0, 12000),
     issues: linesOf(raw.issues),
     suggestions: linesOf(raw.suggestions),
-  };
+  });
 }
 
-function promptFor(kind: StudioKind, instruction: string, current?: StudioVersion) {
-  const labels = kind === "coa" ? COA_TEMPLATE_FIELDS.join(", ") : kind === "tds" ? TDS_TEMPLATE_FIELDS.join(", ") : "the headings on the document";
+export function studioPrompt(input: {
+  kind: StudioKind;
+  otherName?: string;
+  instruction: string;
+  sourceText: string;
+  current?: StudioVersion | null;
+  history?: StudioMessage[];
+}) {
+  const sheet = templateKind(input.kind);
+  const labels = sheet === "coa" ? COA_TEMPLATE_FIELDS.join(", ") : sheet === "tds" ? TDS_TEMPLATE_FIELDS.join(", ") : "the headings on the document";
+  const history = (input.history ?? [])
+    .slice(-16)
+    .map((message) => `${message.role === "user" ? "Desk" : "Studio"}: ${message.text}`)
+    .join("\n");
   return [
     "You convert supplier trade documents into an Aquifert version.",
+    "The supplier file is attached to this request. Read the attached file. Also read the extracted text below when it is present.",
+    "Do not say the document is empty when the attached file or the extracted text contains product, test, or commercial data.",
     "Read only what is on the document. Do not invent a result, a quantity, a date, or a party.",
     "Remove the supplier name, logo, address, email, phone, and website. The issuer is Aquifert Limited.",
     "If a value is blank, looks like a postcode, or does not match the other lines, say so in issues. Do not silently correct a measured result.",
-    `Document type: ${STUDIO_KIND_LABEL[kind]}.`,
-    kind === "coa" || kind === "tds"
-      ? `Return fields using these labels: ${labels}. For COA Results, one line per test: item | unit | specification | result | method. For TDS Specification and Physical, one line per row: item | unit | specification.`
+    "If the uploaded file is a different document type from the selected type, say so in the summary and issues. Do not invent the missing fields for the selected type.",
+    "Apply every desk-supplied value exactly. Resolve relative dates such as today to a calendar date. Never leave the word Today in a field.",
+    `Document type: ${studioKindLabel(input.kind, input.otherName)}.`,
+    sheet
+      ? `Return fields using these labels: ${labels}. For COA Results, one line per test: item | unit | specification | result | method | mdl. For TDS Specification and Physical, one line per row: item | unit | specification.`
       : "Put the Aquifert wording in body, keeping the figures from the supplier file. List blank commercial fields such as vessel or B/L number in issues.",
-    current ? `Current Aquifert version:\n${JSON.stringify({ fields: current.fields, body: current.body })}` : "",
-    instruction ? `Desk instruction: ${instruction}` : "Convert this file now.",
+    input.sourceText.trim() ? `Extracted supplier text:\n${input.sourceText.trim().slice(0, 20000)}` : "No extracted text was available. Read the attached file visually.",
+    input.current ? `Current Aquifert version:\n${JSON.stringify({ fields: input.current.fields, body: input.current.body })}` : "",
+    history ? `Conversation so far:\n${history}` : "",
+    input.instruction ? `Desk instruction: ${resolveRelativeDates(input.instruction)}` : "Convert this file now.",
     'Reply with JSON only: {"summary":"","issues":[],"suggestions":[],"fields":[{"label":"","value":""}],"body":""}',
   ]
     .filter(Boolean)
     .join("\n");
 }
 
-export async function convertStudioFile(input: { kind: StudioKind; bytes: Buffer; mimeType: string; filename: string; instruction?: string }) {
+export async function sourceTextOf(bytes: Buffer, mimeType: string) {
+  if (mimeType === "application/pdf" || (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46)) {
+    return extractPdfText(bytes, 24000);
+  }
+  return "";
+}
+
+function fallbackVersion(kind: StudioKind, sourceText: string, n: number): StudioVersion | null {
+  const sheet = templateKind(kind);
+  if (sheet && sourceText.trim().length >= 20) {
+    const parsed = parseSupplierDocument(sheet, sourceText);
+    const version = applyResolvedDates({
+      n,
+      at: now(),
+      note: "Read the supplier file and rebuilt the Aquifert version.",
+      fields: parsed.fields,
+      body: "",
+      issues: parsed.removed.length ? ["Supplier identifying lines were removed from the Aquifert version."] : [],
+      suggestions: [],
+    });
+    return versionHasContent(version) ? version : null;
+  }
+  const body = rebrandSupplierText(sourceText, {}).trim();
+  if (body.length < 20) return null;
+  return applyResolvedDates({
+    n,
+    at: now(),
+    note: "Read the supplier file and rebuilt the Aquifert version.",
+    fields: [],
+    body: body.slice(0, 12000),
+    issues: [],
+    suggestions: [],
+  });
+}
+
+async function readStudioDocument(input: {
+  kind: StudioKind;
+  otherName?: string;
+  bytes: Buffer;
+  mimeType: string;
+  filename: string;
+  instruction: string;
+  sourceText: string;
+  current?: StudioVersion | null;
+  history?: StudioMessage[];
+  next: number;
+}) {
   if (!geminiKey()) throw new Error("Set GEMINI_API_KEY on the server to convert documents.");
-  const text = await extractWithGemini({
-    data: input.bytes,
-    mimeType: input.mimeType || "application/pdf",
-    displayName: input.filename,
-    prompt: promptFor(input.kind, input.instruction || ""),
-  });
-  const raw = parseJson(text);
-  return { version: versionFrom(raw, 1, String(raw.summary ?? "Converted to the Aquifert version.")), summary: String(raw.summary ?? "Converted to the Aquifert version.") };
+  if (input.bytes.byteLength <= 0) throw new Error("The supplier file is missing from storage.");
+  let raw: Record<string, unknown> | null = null;
+  let geminiError = "";
+  try {
+    const text = await extractWithGemini({
+      data: input.bytes,
+      mimeType: input.mimeType || "application/pdf",
+      displayName: input.filename,
+      prompt: studioPrompt(input),
+      fast: false,
+      json: true,
+    });
+    raw = parseJson(text);
+  } catch (error) {
+    geminiError = error instanceof Error ? error.message : "Gemini could not read that document.";
+  }
+  const fromGemini = raw ? versionFrom(raw, input.next, String(raw.summary ?? (input.current ? "Updated." : "Converted to the Aquifert version."))) : null;
+  if (fromGemini && versionHasContent(fromGemini)) {
+    return { version: fromGemini, summary: String(raw?.summary ?? fromGemini.note) };
+  }
+  const fallback = fallbackVersion(input.kind, input.sourceText, input.next);
+  if (fallback) {
+    return {
+      version: fallback,
+      summary: fromGemini?.note && !/empty|no text|no content|no source/i.test(fromGemini.note) ? fromGemini.note : fallback.note,
+    };
+  }
+  if (geminiError) throw new Error(geminiError);
+  throw new Error("Could not read the supplier document. The file is still attached. Tell Document Studio what to change, or try the conversion again.");
 }
 
-export async function reviseStudioVersion(input: { kind: StudioKind; current: StudioVersion; instruction: string; next: number }) {
-  if (!geminiKey()) throw new Error("Set GEMINI_API_KEY on the server to change this document.");
-  const result = await generateText({
-    model: EXTRACTION_MODEL,
-    system: "You edit an Aquifert trade document. Follow the desk instruction. Do not invent measured results. Reply with JSON only.",
-    turns: [{ role: "user", text: promptFor(input.kind, input.instruction, input.current) }],
-    json: true,
-    maxOutputTokens: 8192,
-    timeoutMs: 90_000,
-  });
-  const raw = parseJson(result.text);
-  return { version: versionFrom(raw, input.next, String(raw.summary ?? "Updated.")), summary: String(raw.summary ?? "Updated.") };
+export async function convertStudioFile(input: {
+  kind: StudioKind;
+  otherName?: string;
+  bytes: Buffer;
+  mimeType: string;
+  filename: string;
+  instruction?: string;
+  history?: StudioMessage[];
+}) {
+  const sourceText = await sourceTextOf(input.bytes, input.mimeType);
+  return readStudioDocument({ ...input, instruction: input.instruction || "", sourceText, next: 1 });
 }
 
-export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, reference: string) {
-  if (kind === "coa" || kind === "tds") {
+export async function reviseStudioVersion(input: {
+  kind: StudioKind;
+  otherName?: string;
+  current: StudioVersion;
+  instruction: string;
+  next: number;
+  bytes: Buffer;
+  mimeType: string;
+  filename: string;
+  history?: StudioMessage[];
+}) {
+  const sourceText = await sourceTextOf(input.bytes, input.mimeType);
+  return readStudioDocument({ ...input, sourceText });
+}
+
+export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, reference: string, otherName?: string) {
+  const sheet = templateKind(kind);
+  if (sheet) {
     const fields = version.fields.length ? version.fields : [{ label: "Commodity", value: version.body || "Not set" }];
-    return renderCertificatePdf(modelFromFields(kind, fields));
+    return renderCertificatePdf(modelFromFields(sheet, fields));
   }
   const text = version.body || version.fields.map((field) => `${field.label}: ${field.value}`).join("\n");
-  return buildRebrandedPdf({ title: STUDIO_KIND_LABEL[kind], reference, text: text || "Not set" });
+  return buildRebrandedPdf({ title: studioKindLabel(kind, otherName), reference, text: text || "Not set" });
 }
 
 export const SAMPLE_TEXT: Record<StudioKind, string> = {
   coa: "Supplier certificate\nCommodity: Calcium Nitrate Granular\nReport number:\nIssue date:\nTotal Nitrogen 15.93%\nLine 10 Singapore 449526",
   tds: "Supplier technical data sheet\nCommodity: Calcium Nitrate Granular\nTotal Nitrogen >= 15.5%\nPacking: 25 kg bags",
+  final_coa: "Supplier final certificate\nCommodity: Calcium Nitrate Granular\nBatch number: CN-1187\nTotal Nitrogen 15.93%",
+  final_tds: "Supplier final technical data sheet\nCommodity: Calcium Nitrate Granular\nTotal Nitrogen >= 15.5%\nPacking: 25 kg bags",
   purchase_order: "Purchase order\nProduct: Calcium Nitrate Granular\nQuantity: 100 MT\nPrice: supplier cost",
   purchase_contract: "Purchase contract\nProduct: Calcium Nitrate Granular\nQuantity: 100 MT",
   documentary_instructions: "Documentary instructions\nConsignee: Aquifert Ltd\nNotify: Aquifert Ltd",
   packing_list: "Packing list INV-2026-1187\n4,000 bags\nGross weight total reads 210,800 kg. The two lots add up to 200,800 kg.\nVessel and B/L number are blank.",
+  other: "Supplier document\nProduct: Calcium Nitrate Granular\nQuantity: 100 MT",
 };

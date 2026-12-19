@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Download, Plus, Save, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { askStudioAction, saveStudioAction } from "@/app/admin/(console)/desk/studio/actions";
-import { STUDIO_KIND_LABEL, type StudioSession, type StudioVersion } from "@/lib/document-studio/types";
+import { askStudioAction, listStudioTradesAction, saveStudioAction, selectStudioVersionAction } from "@/app/admin/(console)/desk/studio/actions";
+import { currentStudioVersion, defaultSaveSection, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
+import type { StudioSection, StudioSession, StudioVersion } from "@/lib/document-studio/types";
 
 function rowsOf(value: string) {
   return value
@@ -16,6 +16,7 @@ function rowsOf(value: string) {
 }
 
 function Preview({ session, version }: { session: StudioSession; version: StudioVersion }) {
+  const sheet = session.kind === "coa" || session.kind === "final_coa" ? "coa" : session.kind === "tds" || session.kind === "final_tds" ? "tds" : null;
   const results = version.fields.find((field) => field.label === "Results" || field.label === "Specification")?.value ?? "";
   const rows = rowsOf(results);
   const flagged = version.issues.join(" ").toLowerCase();
@@ -25,7 +26,7 @@ function Preview({ session, version }: { session: StudioSession; version: Studio
       <div className="px-6 py-5">
         <img src="/brand/logo-v2.png" alt="Aquifert" className="h-7" />
         <h2 className="mt-4 bg-[#0b1f33] px-4 py-2 text-center text-[15px] font-semibold text-white">
-          {session.kind === "coa" ? "Independent Certificate of Analysis" : session.kind === "tds" ? "Technical Data Sheet" : STUDIO_KIND_LABEL[session.kind]}
+          {sheet === "coa" ? "Independent Certificate of Analysis" : sheet === "tds" ? "Technical Data Sheet" : studioKindLabel(session.kind, session.otherName)}
         </h2>
         <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-[13px]">
           {version.fields
@@ -45,7 +46,7 @@ function Preview({ session, version }: { session: StudioSession; version: Studio
                 <th className="px-2 py-1.5">Test item</th>
                 <th className="px-2 py-1.5">Unit</th>
                 <th className="px-2 py-1.5">Specification</th>
-                {session.kind === "coa" ? <th className="px-2 py-1.5">Result</th> : null}
+                {sheet === "coa" ? <th className="px-2 py-1.5">Result</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -57,7 +58,7 @@ function Preview({ session, version }: { session: StudioSession; version: Studio
                     <td className="px-2 py-1.5">{parts[0]}</td>
                     <td className="px-2 py-1.5">{parts[1] || ""}</td>
                     <td className="px-2 py-1.5">{parts[2] || ""}</td>
-                    {session.kind === "coa" ? <td className="px-2 py-1.5">{parts[3] || ""}</td> : null}
+                    {sheet === "coa" ? <td className="px-2 py-1.5">{parts[3] || ""}</td> : null}
                   </tr>
                 );
               })}
@@ -72,28 +73,68 @@ function Preview({ session, version }: { session: StudioSession; version: Studio
 }
 
 export function DocumentStudioWorkspace({ session }: { session: StudioSession }) {
-  const router = useRouter();
-  const latest = session.versions.at(-1)?.n ?? 1;
+  const [live, setLive] = useState(session);
+  const latest = currentStudioVersion(live)?.n ?? 1;
   const [versionN, setVersionN] = useState(latest);
   const [side, setSide] = useState<"aquifert" | "original">("aquifert");
   const [text, setText] = useState("");
+  const [pendingAsk, setPendingAsk] = useState("");
   const [pending, start] = useTransition();
-  const version = useMemo(() => session.versions.find((item) => item.n === versionN) ?? session.versions.at(-1), [session.versions, versionN]);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [section, setSection] = useState<StudioSection>(defaultSaveSection(live.kind));
+  const [dealId, setDealId] = useState(live.dealId || live.saved?.dealId || "");
+  const [trades, setTrades] = useState<{ id: string; reference: string; product: string; buyer: string; status: string }[]>([]);
+  const [tradeQuery, setTradeQuery] = useState("");
+  const [needsReplace, setNeedsReplace] = useState(false);
+  const version = useMemo(() => live.versions.find((item) => item.n === versionN) ?? currentStudioVersion(live), [live, versionN]);
   const suggestions = version?.suggestions ?? [];
+  const ready = Boolean(version && versionHasContent(version));
+
+  useEffect(() => {
+    const unsaved = live.versions.length > 0 && !live.savedAt;
+    const onLeave = (event: BeforeUnloadEvent) => {
+      if (!unsaved) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [live.savedAt, live.versions.length]);
 
   const ask = (instruction: string) => {
     const next = instruction.trim();
-    if (!next) return;
+    if (!next || pending) return;
+    setPendingAsk(next);
+    setText("");
     start(async () => {
-      const result = await askStudioAction({ id: session.id, instruction: next });
+      const result = await askStudioAction({ id: live.id, instruction: next });
+      setPendingAsk("");
+      if (!result.ok) {
+        setText(next);
+        toast.error(result.message);
+        return;
+      }
+      setLive(result.session);
+      setVersionN(currentStudioVersion(result.session)?.n ?? result.session.versions.at(-1)?.n ?? 1);
+    });
+  };
+
+  const openSave = () => {
+    setSaveOpen(true);
+    setNeedsReplace(false);
+    setSection(live.saved?.section ?? defaultSaveSection(live.kind));
+    setDealId(live.saved?.dealId || live.dealId || "");
+    start(async () => {
+      const result = await listStudioTradesAction();
       if (!result.ok) {
         toast.error(result.message);
         return;
       }
-      setText("");
-      router.refresh();
+      setTrades(result.trades);
     });
   };
+
+  const shownTrades = trades.filter((trade) => `${trade.reference} ${trade.product} ${trade.buyer}`.toLowerCase().includes(tradeQuery.trim().toLowerCase()));
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(280px,0.9fr)_minmax(360px,1.1fr)]">
@@ -105,15 +146,17 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
           </Link>
         </div>
         <div className="rounded-2xl border border-border bg-white px-4 py-3">
-          <p className="text-[14px] font-semibold text-ink">{session.filename}</p>
+          <p className="text-[14px] font-semibold text-ink">{live.filename}</p>
           <p className="text-[12px] text-mid">Supplier original</p>
         </div>
         <ol className="mt-4 flex flex-1 flex-col gap-3">
-          {session.messages.map((message, index) => (
+          {live.messages.map((message, index) => (
             <li key={`${message.at}-${index}`} className={message.role === "user" ? "self-end rounded-2xl bg-[#eef3f1] px-3 py-2 text-[13.5px] text-ink" : "text-[13.5px] leading-relaxed text-ink"}>
               {message.text}
             </li>
           ))}
+          {pendingAsk ? <li className="self-end rounded-2xl bg-[#eef3f1] px-3 py-2 text-[13.5px] text-ink">{pendingAsk}</li> : null}
+          {pending ? <li className="text-[13.5px] leading-relaxed text-mid">Reading the supplier file and updating the Aquifert version…</li> : null}
         </ol>
         {suggestions.length ? (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -140,32 +183,18 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
           </button>
         </form>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={pending}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0b1f33] px-4 text-[13px] font-semibold text-white"
-            onClick={() =>
-              start(async () => {
-                const result = await saveStudioAction(session.id);
-                if (!result.ok) toast.error(result.message);
-                else {
-                  toast.success(result.message);
-                  router.refresh();
-                }
-              })
-            }
-          >
+          <button type="button" disabled={pending || !ready} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0b1f33] px-4 text-[13px] font-semibold text-white disabled:opacity-50" onClick={openSave}>
             <Save className="h-4 w-4" />
             Save into Aquifert system
           </button>
-          <a href={`/admin/desk/studio/${session.id}/file?v=${versionN}&download=1`} className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-[13px] font-semibold text-ink no-underline">
+          <a href={`/admin/desk/studio/${live.id}/file?v=${versionN}&download=1`} className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-[13px] font-semibold text-ink no-underline">
             <Download className="h-4 w-4" />
             Download a copy
           </a>
         </div>
         <p className="mt-2 text-[12px] text-mid">
-          Showing v{versionN} of {session.versions.length}
-          {session.savedAt ? " · saved" : " · not saved yet"}
+          {live.versions.length ? `Showing v${versionN} of ${live.versions.length}` : "No Aquifert version yet"}
+          {live.savedAt ? " · saved" : " · not saved yet"}
         </p>
       </section>
 
@@ -181,21 +210,128 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
           </div>
           <div className="flex items-center gap-1 text-[12.5px] text-mid">
             Versions
-            {session.versions.map((item) => (
-              <button key={item.n} type="button" onClick={() => setVersionN(item.n)} className={`h-7 min-w-7 rounded-full px-2 font-semibold ${item.n === versionN ? "bg-[#1f7a4d] text-white" : "bg-white text-ink"}`}>
+            {live.versions.map((item) => (
+              <button
+                key={item.n}
+                type="button"
+                onClick={() => {
+                  setVersionN(item.n);
+                  start(async () => {
+                    const result = await selectStudioVersionAction({ id: live.id, version: item.n });
+                    if (!result.ok) {
+                      toast.error(result.message);
+                      return;
+                    }
+                    setLive(result.session);
+                  });
+                }}
+                className={`h-7 min-w-7 rounded-full px-2 font-semibold ${item.n === versionN ? "bg-[#1f7a4d] text-white" : "bg-white text-ink"}`}
+              >
                 v{item.n}
               </button>
             ))}
           </div>
         </div>
         {side === "original" ? (
-          <iframe title="Supplier original" src={`/admin/desk/studio/${session.id}/file?side=original`} className="h-[78vh] w-full rounded-2xl border border-border bg-white" />
-        ) : version ? (
-          <Preview session={session} version={version} />
+          <iframe title="Supplier original" src={`/admin/desk/studio/${live.id}/file?side=original`} className="h-[78vh] w-full rounded-2xl border border-border bg-white" />
+        ) : version && versionHasContent(version) ? (
+          <Preview session={live} version={version} />
         ) : (
-          <p className="text-[14px] text-mid">This conversion did not finish. Start a new conversion from Document Studio.</p>
+          <p className="text-[14px] text-mid">The supplier file is still attached. Tell Document Studio what to change, and the Aquifert version will appear here.</p>
         )}
       </section>
+
+      {saveOpen ? (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-[#0b1f33]/40 p-4 sm:items-center">
+          <div role="dialog" aria-labelledby="studio-save-title" className="w-full max-w-lg rounded-2xl border border-border bg-white p-5 shadow-[0_24px_60px_-28px_rgb(16_38_59/0.55)]">
+            <h2 id="studio-save-title" className="text-[18px] font-semibold text-ink">Save into Aquifert system</h2>
+            <p className="mt-2 text-[13.5px] text-mid">Choose Trade Negotiation or Trade Execution, then the trade.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setSection("negotiation")} className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${section === "negotiation" ? "bg-[#1f7a4d] text-white" : "border border-border bg-white text-ink"}`}>
+                Trade Negotiation
+              </button>
+              <button type="button" onClick={() => setSection("execution")} className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${section === "execution" ? "bg-[#1f7a4d] text-white" : "border border-border bg-white text-ink"}`}>
+                Trade Execution
+              </button>
+            </div>
+            <input value={tradeQuery} onChange={(event) => setTradeQuery(event.target.value)} placeholder="Find a trade" className="mt-4 h-10 w-full rounded-xl border border-border px-3 text-[13.5px] outline-none" />
+            <ul className="mt-3 max-h-56 overflow-auto divide-y divide-border rounded-xl border border-border">
+              {shownTrades.map((trade) => (
+                <li key={trade.id}>
+                  <button type="button" onClick={() => setDealId(trade.id)} className={`flex w-full items-start justify-between px-3 py-2 text-left ${dealId === trade.id ? "bg-[#eef3f1]" : "bg-white"}`}>
+                    <span>
+                      <span className="block text-[13.5px] font-semibold text-ink">{trade.reference}</span>
+                      <span className="block text-[12px] text-mid">{trade.product} · {trade.buyer}</span>
+                    </span>
+                    <span className="text-[12px] text-mid">{trade.status}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {needsReplace ? <p className="mt-3 text-[13px] text-[#7a5200]">This trade already has that document. Replace it, or keep the existing copy.</p> : null}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button type="button" className="rounded-full border border-border px-4 py-2 text-[13px] font-semibold text-ink" onClick={() => setSaveOpen(false)}>
+                Cancel
+              </button>
+              {needsReplace ? (
+                <button
+                  type="button"
+                  disabled={pending}
+                  className="rounded-full bg-[#0b1f33] px-4 py-2 text-[13px] font-semibold text-white"
+                  onClick={() =>
+                    start(async () => {
+                      const result = await saveStudioAction({ id: live.id, section, dealId, replace: true });
+                      if (!result.ok) {
+                        toast.error(result.message);
+                        return;
+                      }
+                      setLive(result.session);
+                      setSaveOpen(false);
+                      toast.success(result.message);
+                    })
+                  }
+                >
+                  Replace existing
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={pending || !dealId}
+                  className="rounded-full bg-[#0b1f33] px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+                  onClick={() =>
+                    start(async () => {
+                      if (!section) {
+                        toast.error("Choose Trade Negotiation or Trade Execution.");
+                        return;
+                      }
+                      if (!dealId) {
+                        toast.error("Choose the trade.");
+                        return;
+                      }
+                      const result = await saveStudioAction({ id: live.id, section, dealId });
+                      if (!result.ok) {
+                        if (result.needsReplace) setNeedsReplace(true);
+                        toast.error(result.message);
+                        return;
+                      }
+                      setLive(result.session);
+                      setSaveOpen(false);
+                      toast.success(result.message);
+                    })
+                  }
+                >
+                  Save
+                </button>
+              )}
+            </div>
+            {live.saved?.href ? (
+              <p className="mt-3 text-[12.5px] text-mid">
+                Saved document: <Link href={live.saved.href} className="font-semibold text-[#1f7a4d]">Open the trade</Link>
+              </p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
