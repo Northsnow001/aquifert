@@ -261,6 +261,11 @@ async function packAttachments(deal: NonNullable<Awaited<ReturnType<typeof getDe
 async function oneAttachment(deal: NonNullable<Awaited<ReturnType<typeof getDeskDeal>>>, doc: CatalogDoc, recipient: "buyer" | "supplier", certs: Awaited<ReturnType<typeof certificatesFor>>): Promise<MailAttachment | null> {
   if (recipient === "supplier") {
     if (doc.id !== "purchase_order" && doc.id !== "documentary_instructions") return null;
+    const copy = deal.aquifertCopies?.find((item) => item.docId === doc.id);
+    if (copy) {
+      const bytes = await readLibraryFile({ id: copy.fileId, storedName: copy.filename });
+      if (bytes) return { filename: copy.filename, content: bytes, contentType: copy.contentType || "application/pdf" };
+    }
     const order = supplierDocumentFromDeal(deal, doc.id);
     if (!order) return null;
     return { filename: firmOrderFilename(order), content: await buildFirmOrderPdf(order), contentType: "application/pdf" };

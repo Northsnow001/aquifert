@@ -80,8 +80,13 @@ export function DocumentsTable({ trade, documents, onToggleVisible, onAction }: 
                         />
                       </Td>
                       <Td className="whitespace-nowrap text-right">
-                        {/* TODO: open the stored file through a signed URL. */}
-                        <Button variant="secondary" size="sm">View</Button>{' '}
+                        {doc.href ? (
+                          <Button variant="secondary" size="sm" asChild>
+                            <a href={doc.href} target="_blank" rel="noreferrer">View</a>
+                          </Button>
+                        ) : (
+                          <Button variant="secondary" size="sm" disabled>View</Button>
+                        )}{' '}
                         <Button variant={action === 'Send' ? 'blue' : 'secondary'} size="sm" onClick={() => onAction(doc, action)}>
                           {action}
                         </Button>

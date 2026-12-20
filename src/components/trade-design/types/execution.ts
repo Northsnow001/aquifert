@@ -23,6 +23,7 @@ export interface ExecutionDocument {
   /** Linked certificate (COA/COO/TDS) whose approval unlocks the buyer copy. */
   certificate?: CertificateType;
   buyerVisible: boolean;
+  href?: string | null;
 }
 
 export interface ExecutionRow extends Sampleable {

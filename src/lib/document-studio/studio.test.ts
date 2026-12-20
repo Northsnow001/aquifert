@@ -6,6 +6,7 @@ import {
   applyResolvedDates,
   currentStudioVersion,
   defaultSaveSection,
+  hiddenFromStudioList,
   mimeFromBytes,
   nextVersionNumber,
   restoreStudioVersion,
@@ -14,6 +15,7 @@ import {
   saveDocId,
   versionHasContent,
 } from "./rules";
+import { splitBodyTables, tablesOf } from "./tables";
 import type { StudioSession } from "./types";
 
 const session = (versions: StudioSession["versions"], currentVersion?: number): StudioSession => ({
@@ -64,7 +66,11 @@ test("Typical COA defaults to Trade Negotiation and Final COA defaults to Trade 
   assert.equal(defaultSaveSection("final_coa"), "execution");
   assert.equal(defaultSaveSection("packing_list"), "execution");
   assert.equal(saveAllowed("coa", "negotiation"), true);
+  assert.equal(saveAllowed("tds", "negotiation"), true);
+  assert.equal(saveAllowed("final_coa", "negotiation"), false);
+  assert.equal(saveAllowed("documentary_instructions", "negotiation"), false);
   assert.equal(saveAllowed("final_coa", "execution"), true);
+  assert.equal(saveAllowed("documentary_instructions", "execution"), true);
   assert.equal(saveDocId("final_coa"), "final_coa");
 });
 
@@ -92,6 +98,35 @@ test("PDF text extraction keeps the supplier file bytes for conversion", async (
   await extractTextItems(Uint8Array.from(bytes));
   assert.equal(bytes.byteLength, before);
   assert.equal(bytes[0], 0x25);
+});
+
+test("a pipe checklist is read as a structured table", () => {
+  const blocks = splitBodyTables("Documentation Schedule\n| Document | Issued by |\n| --- | --- |\n| Sales contract | Seller |\n| Commercial invoice | Seller |");
+  assert.equal(blocks[0]?.type, "text");
+  assert.equal(blocks[1]?.type, "table");
+  if (blocks[1]?.type !== "table") return;
+  assert.deepEqual(blocks[1].table.headers, ["Document", "Issued by"]);
+  assert.equal(blocks[1].table.rows.length, 2);
+  assert.equal(blocks[1].table.rows[0]?.[0], "Sales contract");
+});
+
+test("Gemini table rows stay structured", () => {
+  const tables = tablesOf([{ title: "Documentation Schedule", headers: ["No", "Document", "Issued by"], rows: [["1", "Sales contract", "Seller"]] }]);
+  assert.equal(tables[0]?.headers[1], "Document");
+  assert.equal(tables[0]?.rows[0]?.[2], "Seller");
+  assert.equal(versionHasContent({ fields: [], body: "", tables }), true);
+});
+
+test("an attached iteration file is named in the Document Studio prompt", () => {
+  const source = readFileSync(new URL("./convert.ts", import.meta.url), "utf8");
+  assert.match(source, /A second file is attached to this request/);
+  assert.match(source, /extraFiles/);
+  assert.match(source, /return it in tables as structured rows/);
+});
+
+test("internal prompt files stay off the Document Studio list", () => {
+  assert.equal(hiddenFromStudioList("Aquifert cursor prompt final TDS and final COA.pdf"), true);
+  assert.equal(hiddenFromStudioList("Risso UAN COA (3).pdf"), false);
 });
 
 test("today is written as a calendar date", () => {

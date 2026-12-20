@@ -269,18 +269,34 @@ async function deleteFile(name: string) {
 }
 
 /** Reads a PDF or image with Gemini using an extraction rule. Large files go through the Files API. */
-export async function extractWithGemini(input: { data: Buffer; mimeType: string; prompt: string; displayName: string; fast?: boolean; json?: boolean }) {
-  let uploaded: UploadedFile | null = null;
+export async function extractWithGemini(input: {
+  data: Buffer;
+  mimeType: string;
+  prompt: string;
+  displayName: string;
+  extraFiles?: { data: Buffer; mimeType: string; displayName: string }[];
+  fast?: boolean;
+  json?: boolean;
+}) {
+  const uploaded: UploadedFile[] = [];
+  const filePart = async (data: Buffer, mimeType: string, displayName: string) => {
+    if (data.length > INLINE_LIMIT) {
+      const file = await uploadFile(data, mimeType, displayName);
+      uploaded.push(file);
+      return { file_data: { mime_type: mimeType, file_uri: file.uri } };
+    }
+    return { inline_data: { mime_type: mimeType, data: data.toString("base64") } };
+  };
   try {
-    const filePart =
-      input.data.length > INLINE_LIMIT
-        ? ((uploaded = await uploadFile(input.data, input.mimeType, input.displayName)), { file_data: { mime_type: input.mimeType, file_uri: uploaded.uri } })
-        : { inline_data: { mime_type: input.mimeType, data: input.data.toString("base64") } };
+    const parts = [await filePart(input.data, input.mimeType, input.displayName)];
+    for (const extra of input.extraFiles ?? []) {
+      parts.push(await filePart(extra.data, extra.mimeType, extra.displayName));
+    }
     const json = await withFallback(EXTRACTION_MODEL, undefined, (model) =>
       post<GenerateResponse>(
         `models/${model}:generateContent`,
         {
-          contents: [{ role: "user", parts: [filePart, { text: input.prompt }] }],
+          contents: [{ role: "user", parts: [...parts, { text: input.prompt }] }],
           generationConfig: generationConfig(model, { temperature: 0, maxOutputTokens: 65_536, fast: input.fast !== false, json: input.json }),
         },
         300_000,
@@ -290,6 +306,6 @@ export async function extractWithGemini(input: { data: Buffer; mimeType: string;
     if (!text) throw new GeminiError(json.promptFeedback?.blockReason ? `Gemini blocked the file (${json.promptFeedback.blockReason}).` : "Gemini returned no text for this file.");
     return text;
   } finally {
-    if (uploaded) await deleteFile(uploaded.name);
+    for (const file of uploaded) await deleteFile(file.name);
   }
 }

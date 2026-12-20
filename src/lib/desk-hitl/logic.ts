@@ -54,6 +54,8 @@ export type BuyerEmailReply = {
   from: string;
   subject: string;
   text: string;
+  /** Original letter, with line breaks kept for the trade thread. */
+  body: string;
   requestId: string;
   kind: BuyerReplyKind;
 };
@@ -65,10 +67,14 @@ export function parseBuyerEmailReply(body: unknown): BuyerEmailReply | { ignore:
   if (String(raw.document ?? "").toLowerCase() === "proforma") return null;
   const nested = raw.body && typeof raw.body === "object" && !Array.isArray(raw.body) ? (raw.body as Record<string, unknown>) : raw;
   const subject = decodeMimeHeader(String(nested.subject ?? nested.Subject ?? raw.subject ?? "").trim());
-  const text = String(nested.text ?? nested.snippet ?? nested.html ?? raw.text ?? raw.snippet ?? "")
+  const letter = String(nested.text ?? nested.snippet ?? nested.html ?? raw.text ?? raw.snippet ?? "")
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\/\s*(p|div|li|tr)\s*>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
     .trim();
+  const text = letter.replace(/\s+/g, " ").trim();
   const from = fromEmailAddress(nested.from ?? nested.From ?? nested.headers ?? raw.from);
   const looksLikeMail = Boolean(subject || from.includes("@") || nested.snippet);
   if (!looksLikeMail) return null;
@@ -82,6 +88,7 @@ export function parseBuyerEmailReply(body: unknown): BuyerEmailReply | { ignore:
     from,
     subject,
     text: text.slice(0, 4000),
+    body: letter.slice(0, 8000),
     requestId,
     kind: classifyBuyerReply(text || subject),
   };

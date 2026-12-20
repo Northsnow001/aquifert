@@ -5,6 +5,7 @@ import { getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import type { DeskDeal, DeskReplyFile } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { formatSupplierReply } from "@/lib/desk-hitl/supplier-email";
 import { storeReplyFiles } from "@/lib/trade/inbound-files";
 
 export type InboundMail = {
@@ -112,8 +113,9 @@ export async function receiveSupplierMail(input: { from: string; subject: string
     return { ...file, mails: [row, ...file.mails].slice(0, 500) };
   });
   if (found) {
-    const letter = [row.subject, row.body].filter(Boolean).join("\n\n");
-    const text = found.party === "buyer" ? letter : `Supplier email from ${row.from}: ${row.subject}\n\n${row.body}`;
+    const supplierBody = formatSupplierReply(row.body, row.subject).body;
+    const letter = [row.subject, found.party === "buyer" ? row.body : supplierBody].filter(Boolean).join("\n\n");
+    const text = found.party === "buyer" ? letter : supplierBody || row.subject;
     await noteOnDeal(found.deal, text, files, found.party, found.offerId);
   }
   return row;
@@ -130,7 +132,7 @@ export async function assignSupplierMail(id: string, dealId: string, actor: stri
     const current = asFile(raw);
     return { ...current, mails: current.mails.map((item) => (item.id === id ? next : item)) };
   });
-  await noteOnDeal(deal, `Supplier email assigned by ${actor} from ${row.from}: ${row.subject}\n\n${row.body}`, row.files, "supplier", deal.offers.find((item) => item.supplierEmail && senderAddress(item.supplierEmail) === senderAddress(row.from))?.id);
+  await noteOnDeal(deal, formatSupplierReply(row.body, row.subject).body || row.subject, row.files, "supplier", deal.offers.find((item) => item.supplierEmail && senderAddress(item.supplierEmail) === senderAddress(row.from))?.id);
   return next;
 }
 

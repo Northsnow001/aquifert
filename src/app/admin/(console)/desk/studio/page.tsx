@@ -1,4 +1,6 @@
 import { DocumentStudioStart } from "@/components/admin/document-studio/start";
+import { hiddenFromStudioList } from "@/lib/document-studio/rules";
+import { removeInternalStudioFiles } from "@/lib/document-studio/session";
 import { listStudioSessions } from "@/lib/document-studio/store";
 import { getSession } from "@/lib/session";
 
@@ -10,7 +12,8 @@ export default async function DocumentStudioPage() {
   const first = user?.firstName || user?.name.split(" ")[0] || "there";
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const recent = (await listStudioSessions()).filter((session) => session.filename);
+  await removeInternalStudioFiles();
+  const recent = (await listStudioSessions()).filter((session) => session.filename && !hiddenFromStudioList(session.filename));
   return (
     <DocumentStudioStart
       greeting={`${hello}, ${first}`}

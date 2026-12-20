@@ -2,6 +2,7 @@ import "server-only";
 
 import { extractWithGemini, geminiKey } from "@/lib/aquibot-engine/gemini";
 import { applyResolvedDates, resolveRelativeDates, studioKindLabel, templateKind, versionHasContent } from "@/lib/document-studio/rules";
+import { bodyWithoutTables, tablesFromBody, tablesOf } from "@/lib/document-studio/tables";
 import type { StudioKind, StudioMessage, StudioVersion } from "@/lib/document-studio/types";
 import { extractPdfText } from "@/lib/trade-execution/certificate-pdf";
 import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, modelFromFields, parseSupplierDocument, renderCertificatePdf } from "@/lib/trade-execution/certificate-template";
@@ -33,12 +34,16 @@ function linesOf(raw: unknown) {
 }
 
 function versionFrom(raw: Record<string, unknown>, n: number, note: string): StudioVersion {
+  const body = String(raw.body ?? "").trim().slice(0, 12000);
+  const tables = tablesOf(raw.tables);
+  const fromBody = tablesFromBody(body);
   return applyResolvedDates({
     n,
     at: now(),
     note,
     fields: fieldsOf(raw.fields),
-    body: String(raw.body ?? "").trim().slice(0, 12000),
+    body: fromBody.length ? bodyWithoutTables(body) : body,
+    tables: tables.length ? tables : fromBody,
     issues: linesOf(raw.issues),
     suggestions: linesOf(raw.suggestions),
   });
@@ -51,6 +56,8 @@ export function studioPrompt(input: {
   sourceText: string;
   current?: StudioVersion | null;
   history?: StudioMessage[];
+  extraName?: string;
+  extraText?: string;
 }) {
   const sheet = templateKind(input.kind);
   const labels = sheet === "coa" ? COA_TEMPLATE_FIELDS.join(", ") : sheet === "tds" ? TDS_TEMPLATE_FIELDS.join(", ") : "the headings on the document";
@@ -71,11 +78,15 @@ export function studioPrompt(input: {
     sheet
       ? `Return fields using these labels: ${labels}. For COA Results, one line per test: item | unit | specification | result | method | mdl. For TDS Specification and Physical, one line per row: item | unit | specification.`
       : "Put the Aquifert wording in body, keeping the figures from the supplier file. List blank commercial fields such as vessel or B/L number in issues.",
+    "When the desk asks for a table, or the document already has a table or checklist, return it in tables as structured rows. Do not flatten a requested table into a plain list or pipe text.",
+    "Each table needs headers and rows. Example: {\"title\":\"Documentation Schedule\",\"headers\":[\"No\",\"Document\",\"Issued by\"],\"rows\":[[\"1\",\"Sales contract\",\"Seller\"]]}.",
     input.sourceText.trim() ? `Extracted supplier text:\n${input.sourceText.trim().slice(0, 20000)}` : "No extracted text was available. Read the attached file visually.",
-    input.current ? `Current Aquifert version:\n${JSON.stringify({ fields: input.current.fields, body: input.current.body })}` : "",
+    input.extraName ? `A second file is attached to this request: ${input.extraName}. Use it with the desk instruction. Read that attached file as well as the supplier file.` : "",
+    input.extraText?.trim() ? `Extracted text from the attached file:\n${input.extraText.trim().slice(0, 20000)}` : "",
+    input.current ? `Current Aquifert version:\n${JSON.stringify({ fields: input.current.fields, body: input.current.body, tables: input.current.tables ?? [] })}` : "",
     history ? `Conversation so far:\n${history}` : "",
     input.instruction ? `Desk instruction: ${resolveRelativeDates(input.instruction)}` : "Convert this file now.",
-    'Reply with JSON only: {"summary":"","issues":[],"suggestions":[],"fields":[{"label":"","value":""}],"body":""}',
+    'Reply with JSON only: {"summary":"","issues":[],"suggestions":[],"fields":[{"label":"","value":""}],"body":"","tables":[{"title":"","headers":[""],"rows":[[""]]}]}',
   ]
     .filter(Boolean)
     .join("\n");
@@ -105,12 +116,14 @@ function fallbackVersion(kind: StudioKind, sourceText: string, n: number): Studi
   }
   const body = rebrandSupplierText(sourceText, {}).trim();
   if (body.length < 20) return null;
+  const tables = tablesFromBody(body);
   return applyResolvedDates({
     n,
     at: now(),
     note: "Read the supplier file and rebuilt the Aquifert version.",
     fields: [],
-    body: body.slice(0, 12000),
+    body: (tables.length ? bodyWithoutTables(body) : body).slice(0, 12000),
+    tables,
     issues: [],
     suggestions: [],
   });
@@ -126,6 +139,9 @@ async function readStudioDocument(input: {
   sourceText: string;
   current?: StudioVersion | null;
   history?: StudioMessage[];
+  extra?: { bytes: Buffer; mimeType: string; filename: string };
+  extraName?: string;
+  extraText?: string;
   next: number;
 }) {
   if (!geminiKey()) throw new Error("Set GEMINI_API_KEY on the server to convert documents.");
@@ -137,6 +153,9 @@ async function readStudioDocument(input: {
       data: Buffer.from(Uint8Array.from(input.bytes)),
       mimeType: input.mimeType || "application/pdf",
       displayName: input.filename,
+      extraFiles: input.extra
+        ? [{ data: Buffer.from(Uint8Array.from(input.extra.bytes)), mimeType: input.extra.mimeType || "application/pdf", displayName: input.extra.filename }]
+        : undefined,
       prompt: studioPrompt(input),
       fast: false,
       json: true,
@@ -168,10 +187,20 @@ export async function convertStudioFile(input: {
   filename: string;
   instruction?: string;
   history?: StudioMessage[];
+  extra?: { bytes: Buffer; mimeType: string; filename: string };
 }) {
   const bytes = Buffer.from(Uint8Array.from(input.bytes));
   const sourceText = await sourceTextOf(bytes, input.mimeType);
-  return readStudioDocument({ ...input, bytes, instruction: input.instruction || "", sourceText, next: 1 });
+  const extraText = input.extra ? await sourceTextOf(input.extra.bytes, input.extra.mimeType) : "";
+  return readStudioDocument({
+    ...input,
+    bytes,
+    instruction: input.instruction || "",
+    sourceText,
+    extraName: input.extra?.filename,
+    extraText,
+    next: 1,
+  });
 }
 
 export async function reviseStudioVersion(input: {
@@ -184,10 +213,12 @@ export async function reviseStudioVersion(input: {
   mimeType: string;
   filename: string;
   history?: StudioMessage[];
+  extra?: { bytes: Buffer; mimeType: string; filename: string };
 }) {
   const bytes = Buffer.from(Uint8Array.from(input.bytes));
   const sourceText = await sourceTextOf(bytes, input.mimeType);
-  return readStudioDocument({ ...input, bytes, sourceText });
+  const extraText = input.extra ? await sourceTextOf(input.extra.bytes, input.extra.mimeType) : "";
+  return readStudioDocument({ ...input, bytes, sourceText, extraName: input.extra?.filename, extraText });
 }
 
 export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, reference: string, otherName?: string) {
@@ -197,7 +228,7 @@ export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, 
     return renderCertificatePdf(modelFromFields(sheet, fields));
   }
   const text = version.body || version.fields.map((field) => `${field.label}: ${field.value}`).join("\n");
-  return buildRebrandedPdf({ title: studioKindLabel(kind, otherName), reference, text: text || "Not set" });
+  return buildRebrandedPdf({ title: studioKindLabel(kind, otherName), reference, text: text || "Not set", tables: version.tables });
 }
 
 export const SAMPLE_TEXT: Record<StudioKind, string> = {

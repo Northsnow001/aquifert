@@ -335,6 +335,18 @@ describe("parseBuyerEmailReply", () => {
     assert.equal(parsed.from, "deji@buyer.test");
     assert.equal(parsed.requestId, "79");
     assert.equal(parsed.kind, "agree");
+    assert.equal(parsed.body, "YES");
+  });
+
+  it("keeps the supplier letter line breaks", () => {
+    const parsed = parseBuyerEmailReply({
+      from: "Northsnow <mill@supplier.test>",
+      subject: "Re: RFQ#129 | Please reply with your firm offer",
+      text: "Dear Aquifert Trade Desk,\n\nUnit Price: USD 365 per MT\n\nBest regards,\nNorthsnow",
+    });
+    assert.ok(parsed && !("ignore" in parsed));
+    assert.match(parsed.body, /Dear Aquifert Trade Desk,\n\nUnit Price/);
+    assert.equal(parsed.requestId, "129");
   });
 
   it("reads the Gmail trigger from-object and an FO- number", () => {

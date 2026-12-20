@@ -1,4 +1,5 @@
-import { STUDIO_KIND_LABEL, STUDIO_KINDS, type StudioKind, type StudioSave, type StudioSection, type StudioSession, type StudioVersion } from "@/lib/document-studio/types";
+import { tablesFromBody } from "@/lib/document-studio/tables";
+import { STUDIO_KIND_LABEL, STUDIO_KINDS, type StudioKind, type StudioSave, type StudioSection, type StudioSession, type StudioTable, type StudioVersion } from "@/lib/document-studio/types";
 
 export function studioKindOf(value: string): StudioKind | null {
   return STUDIO_KINDS.includes(value as StudioKind) ? (value as StudioKind) : null;
@@ -15,9 +16,14 @@ export function studioKindLabel(kind: StudioKind, otherName?: string) {
   return STUDIO_KIND_LABEL[kind];
 }
 
-export function versionHasContent(version: Pick<StudioVersion, "fields" | "body">) {
+export function hiddenFromStudioList(filename: string) {
+  return /cursor prompt/i.test(filename);
+}
+
+export function versionHasContent(version: Pick<StudioVersion, "fields" | "body"> & { tables?: StudioTable[] }) {
   const values = version.fields.map((field) => field.value.trim()).filter(Boolean);
   if (version.body.trim().length >= 20) return true;
+  if ((version.tables ?? tablesFromBody(version.body)).some((table) => table.rows.length)) return true;
   return values.join(" ").length >= 12;
 }
 
@@ -49,8 +55,8 @@ export function saveDocId(kind: StudioKind, otherName?: string) {
 }
 
 export function saveAllowed(kind: StudioKind, section: StudioSection) {
-  if (section === "negotiation" || section === "execution") return Boolean(kind);
-  return false;
+  if (section === "negotiation") return kind === "coa" || kind === "tds";
+  return section === "execution" && Boolean(kind);
 }
 
 export function sameSave(saved: StudioSave | null | undefined, next: { section: StudioSection; dealId: string; docId: string; version: number }) {
@@ -86,11 +92,17 @@ export function resolveRelativeDates(text: string, now = new Date()) {
     .replace(/\btomorrow\b/gi, tomorrow);
 }
 
-export function applyResolvedDates<T extends { fields: { label: string; value: string }[]; body: string }>(version: T, now = new Date()): T {
+export function applyResolvedDates<T extends { fields: { label: string; value: string }[]; body: string; tables?: StudioTable[] }>(version: T, now = new Date()): T {
   return {
     ...version,
     body: resolveRelativeDates(version.body, now),
     fields: version.fields.map((field) => ({ ...field, value: resolveRelativeDates(field.value, now) })),
+    tables: version.tables?.map((table) => ({
+      ...table,
+      title: table.title ? resolveRelativeDates(table.title, now) : table.title,
+      headers: table.headers.map((header) => resolveRelativeDates(header, now)),
+      rows: table.rows.map((row) => row.map((cell) => resolveRelativeDates(cell, now))),
+    })),
   };
 }
 

@@ -21,6 +21,7 @@ import { Input } from "@/components/trade-design/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/trade-design/ui/tabs";
 import type { Channel, DeskTrade, Incoterm, SupplierQuote, TrackerPosition } from "@/components/trade-design/types";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
+import { formatSupplierReply } from "@/lib/desk-hitl/supplier-email";
 import type { DeskDeal, OfferChannel } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import "./close-trade.css";
@@ -156,7 +157,10 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
       { type: "Product photos", status: item.documents?.photos?.length || item.qualityAnswers?.photos ? "received" : item.qualityRequest ? "requested" : "missing" },
       { type: "Firm offer", status: item.documents?.firmOffer || item.firmOfferAnswer ? "received" : item.firmOfferRequest ? "requested" : "missing" },
     ],
-    messages: (item.messages ?? []).map((message) => ({ at: whenLondon(message.at), author: message.from, text: message.text, files: message.files?.map((file) => ({ id: file.id, filename: file.filename })) })),
+    messages: (item.messages ?? []).map((message) => {
+      const letter = message.from === "supplier" ? formatSupplierReply(message.text) : null;
+      return { at: whenLondon(message.at), author: message.from, text: letter?.body || message.text, subject: letter?.subject || undefined, files: message.files?.map((file) => ({ id: file.id, filename: file.filename })) };
+    }),
   }));
   const download = () => {
     const header = ["time", "stage", "channel", "who", "what", "detail"];

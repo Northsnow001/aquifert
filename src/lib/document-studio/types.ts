@@ -18,12 +18,19 @@ export type StudioSection = (typeof STUDIO_SECTIONS)[number];
 
 export type StudioMessage = { role: "user" | "studio"; text: string; at: string };
 
+export type StudioTable = {
+  title?: string;
+  headers: string[];
+  rows: string[][];
+};
+
 export type StudioVersion = {
   n: number;
   at: string;
   note: string;
   fields: { label: string; value: string }[];
   body: string;
+  tables?: StudioTable[];
   issues: string[];
   suggestions: string[];
 };

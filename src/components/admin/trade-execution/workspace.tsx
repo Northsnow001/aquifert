@@ -190,6 +190,7 @@ function toTrade(input: { deal: DeskDeal; step: number | null; visible: Record<s
     supplierCopy: { status: doc.supplierCopy, note: doc.supplierNote },
     certificate: doc.certificate ?? undefined,
     buyerVisible: Boolean(visible[doc.id] ?? doc.defaultVisible) && doc.buyerSafe,
+    href: doc.href,
   }));
   const certificates: Certificate[] = CERTS.map((type) => {
     const row = certs.find((item) => item.cert_type === type);

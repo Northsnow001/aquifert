@@ -11,6 +11,7 @@ import { Badge } from "@/components/trade-design/ui/badge";
 import { Button } from "@/components/trade-design/ui/button";
 import { Input } from "@/components/trade-design/ui/input";
 import type { SupplierQuote } from "@/components/trade-design/types";
+import { formatSupplierReply } from "@/lib/desk-hitl/supplier-email";
 import { answerFor, formPath, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import type { DeskDeal, DeskOffer, OfferChannel } from "@/lib/desk-hitl/types";
 
@@ -202,21 +203,25 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
           </form>
           {quote.messages.length === 0 ? <p className="mt-3 text-sm text-ink-muted">No messages yet.</p> : null}
           <ul className="mt-3 flex flex-col gap-2">
-            {quote.messages.map((m) => (
-              <li key={m.at + m.author + m.text.slice(0, 24)} className="rounded-xl border border-line bg-white p-3 text-sm">
-                <p className="text-xs text-ink-muted">
-                  {m.at} · {m.author === "supplier" ? quote.supplierName : m.author === "desk" ? "Aquifert" : m.author}
-                </p>
-                <p className="mt-1 whitespace-pre-wrap">{m.text}</p>
-                {m.files?.length ? (
-                  <p className="mt-2 flex flex-col gap-1">
-                    {m.files.map((file) => (
-                      <a key={file.id} href={`/admin/desk/${deal.id}/reply-file/${encodeURIComponent(file.id)}`}>{file.filename}</a>
-                    ))}
+            {quote.messages.map((m) => {
+              const letter = m.author === "supplier" ? formatSupplierReply(m.text, m.subject) : null;
+              return (
+                <li key={m.at + m.author + m.text.slice(0, 24)} className="rounded-xl border border-line bg-white p-3 text-sm">
+                  <p className="text-xs text-ink-muted">
+                    {m.at} · {m.author === "supplier" ? quote.supplierName : m.author === "desk" ? "Aquifert" : m.author}
                   </p>
-                ) : null}
-              </li>
-            ))}
+                  {letter?.subject ? <p className="mt-2 text-xs font-semibold text-ink">{letter.subject}</p> : null}
+                  <p className="mt-1 whitespace-pre-wrap">{letter ? letter.body : m.text}</p>
+                  {m.files?.length ? (
+                    <p className="mt-2 flex flex-col gap-1">
+                      {m.files.map((file) => (
+                        <a key={file.id} href={`/admin/desk/${deal.id}/reply-file/${encodeURIComponent(file.id)}`}>{file.filename}</a>
+                      ))}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </div>
       </div>

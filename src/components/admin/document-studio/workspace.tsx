@@ -1,19 +1,50 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Plus, Save, Trash2, Upload } from "lucide-react";
+import { Download, Play, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { askStudioAction, deleteStudioAction, listStudioTradesAction, saveStudioAction, selectStudioVersionAction } from "@/app/admin/(console)/desk/studio/actions";
-import { currentStudioVersion, defaultSaveSection, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
-import type { StudioSection, StudioSession, StudioVersion } from "@/lib/document-studio/types";
+import { currentStudioVersion, defaultSaveSection, saveAllowed, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
+import { splitBodyTables } from "@/lib/document-studio/tables";
+import type { StudioSection, StudioSession, StudioTable, StudioVersion } from "@/lib/document-studio/types";
 
 function rowsOf(value: string) {
   return value
     .split("\n")
     .map((line) => line.split("|").map((part) => part.trim()))
     .filter((parts) => parts[0]);
+}
+
+function StudioTableView({ table }: { table: StudioTable }) {
+  return (
+    <div className="mt-4 overflow-x-auto">
+      {table.title ? <p className="mb-2 text-[13px] font-semibold text-ink">{table.title}</p> : null}
+      <table className="w-full text-left text-[12px]">
+        <thead>
+          <tr className="bg-[#0b1f33] text-white">
+            {table.headers.map((header) => (
+              <th key={header} className="px-2 py-1.5 font-semibold">
+                {header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, index) => (
+            <tr key={`${row.join("-")}-${index}`} className={index % 2 ? "bg-[#f7faf8]" : ""}>
+              {table.headers.map((_, cell) => (
+                <td key={`${index}-${cell}`} className="px-2 py-1.5 align-top">
+                  {row[cell] || ""}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 function Preview({ session, version }: { session: StudioSession; version: StudioVersion }) {
@@ -66,7 +97,18 @@ function Preview({ session, version }: { session: StudioSession; version: Studio
             </tbody>
           </table>
         ) : null}
-        {version.body ? <pre className="mt-4 whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-ink">{version.body}</pre> : null}
+        {splitBodyTables(version.body).map((block, index) =>
+          block.type === "table" ? (
+            <StudioTableView key={`body-table-${index}`} table={block.table} />
+          ) : (
+            <pre key={`body-text-${index}`} className="mt-4 whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-ink">
+              {block.text}
+            </pre>
+          ),
+        )}
+        {(version.tables ?? []).map((table, index) => (
+          <StudioTableView key={`table-${index}`} table={table} />
+        ))}
         <p className="mt-6 text-[11px] text-mid">www.aquifert.com · London office: 71 to 75 Shelton Street, London WC2H 9JQ, United Kingdom</p>
       </div>
     </article>
@@ -75,7 +117,9 @@ function Preview({ session, version }: { session: StudioSession; version: Studio
 
 export function DocumentStudioWorkspace({ session }: { session: StudioSession }) {
   const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [live, setLive] = useState(session);
+  const [attached, setAttached] = useState<File | null>(null);
   const latest = currentStudioVersion(live)?.n ?? 1;
   const [versionN, setVersionN] = useState(latest);
   const [side, setSide] = useState<"aquifert" | "original">("aquifert");
@@ -86,7 +130,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
   const [saveOpen, setSaveOpen] = useState(false);
   const [section, setSection] = useState<StudioSection>(defaultSaveSection(live.kind));
   const [dealId, setDealId] = useState(live.dealId || live.saved?.dealId || "");
-  const [trades, setTrades] = useState<{ id: string; reference: string; product: string; buyer: string; status: string }[]>([]);
+  const [trades, setTrades] = useState<{ id: string; reference: string; product: string; buyer: string; status: string; stage: StudioSection }[]>([]);
   const [tradeQuery, setTradeQuery] = useState("");
   const [needsReplace, setNeedsReplace] = useState(false);
   const version = useMemo(() => live.versions.find((item) => item.n === versionN) ?? currentStudioVersion(live), [live, versionN]);
@@ -107,11 +151,15 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
   const ask = (instruction: string) => {
     const next = instruction.trim();
     if (!next || pending) return;
-    setPendingAsk(next);
+    const form = new FormData();
+    form.set("id", live.id);
+    form.set("instruction", next);
+    if (attached) form.set("file", attached);
+    setPendingAsk(attached ? `${next}\nAttached: ${attached.name}` : next);
     setPendingLabel("Reading the supplier file and updating the Aquifert version…");
     setText("");
     start(async () => {
-      const result = await askStudioAction({ id: live.id, instruction: next });
+      const result = await askStudioAction(form);
       setPendingAsk("");
       setPendingLabel("");
       if (!result.ok) {
@@ -119,6 +167,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
         toast.error(result.message);
         return;
       }
+      setAttached(null);
       setLive(result.session);
       setVersionN(currentStudioVersion(result.session)?.n ?? result.session.versions.at(-1)?.n ?? 1);
     });
@@ -127,7 +176,8 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
   const openSave = () => {
     setSaveOpen(true);
     setNeedsReplace(false);
-    setSection(live.saved?.section ?? defaultSaveSection(live.kind));
+    const nextSection = live.saved?.section ?? defaultSaveSection(live.kind);
+    setSection(saveAllowed(live.kind, nextSection) ? nextSection : "execution");
     setDealId(live.saved?.dealId || live.dealId || "");
     start(async () => {
       const result = await listStudioTradesAction();
@@ -139,7 +189,8 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
     });
   };
 
-  const shownTrades = trades.filter((trade) => `${trade.reference} ${trade.product} ${trade.buyer}`.toLowerCase().includes(tradeQuery.trim().toLowerCase()));
+  const shownTrades = trades.filter((trade) => trade.stage === section && `${trade.reference} ${trade.product} ${trade.buyer}`.toLowerCase().includes(tradeQuery.trim().toLowerCase()));
+  const negotiationOpen = saveAllowed(live.kind, "negotiation");
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(280px,0.9fr)_minmax(360px,1.1fr)]">
@@ -203,14 +254,33 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
             ask(text);
           }}
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-border">
+          <button type="button" disabled={pending} className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-ink disabled:opacity-50" onClick={() => fileRef.current?.click()} aria-label="Attach a document">
             <Plus className="h-4 w-4" />
-          </span>
-          <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Tell me what to change on this document" className="min-w-0 flex-1 bg-transparent text-[14px] outline-none" />
-          <button type="submit" disabled={pending || !text.trim()} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1f7a4d] text-white disabled:opacity-50" aria-label="Send">
-            <Upload className="h-4 w-4" />
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".pdf,.docx,image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) setAttached(file);
+              event.target.value = "";
+            }}
+          />
+          <input value={text} onChange={(event) => setText(event.target.value)} placeholder={attached ? "Write the instruction, then press play" : "Tell me what to change on this document"} className="min-w-0 flex-1 bg-transparent text-[14px] outline-none" />
+          <button type="submit" disabled={pending || !text.trim()} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1f7a4d] text-white disabled:opacity-50" aria-label="Start conversion">
+            <Play className="h-4 w-4 fill-current" />
           </button>
         </form>
+        {attached ? (
+          <p className="mt-2 text-[12.5px] text-mid">
+            {attached.name} is attached. Write the instruction, then press play.
+            <button type="button" className="ml-2 font-semibold text-ink" onClick={() => setAttached(null)}>
+              Remove
+            </button>
+          </p>
+        ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={pending || !ready} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0b1f33] px-4 text-[13px] font-semibold text-white disabled:opacity-50" onClick={openSave}>
             <Save className="h-4 w-4" />
@@ -276,13 +346,32 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
             <h2 id="studio-save-title" className="text-[18px] font-semibold text-ink">Save into Aquifert system</h2>
             <p className="mt-2 text-[13.5px] text-mid">Choose Trade Negotiation or Trade Execution, then the trade.</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setSection("negotiation")} className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${section === "negotiation" ? "bg-[#1f7a4d] text-white" : "border border-border bg-white text-ink"}`}>
+              <button
+                type="button"
+                disabled={!negotiationOpen}
+                onClick={() => {
+                  setSection("negotiation");
+                  setDealId("");
+                  setNeedsReplace(false);
+                }}
+                className={`rounded-full px-3 py-1.5 text-[13px] font-semibold disabled:opacity-50 ${section === "negotiation" ? "bg-[#1f7a4d] text-white" : "border border-border bg-white text-ink"}`}
+              >
                 Trade Negotiation
               </button>
-              <button type="button" onClick={() => setSection("execution")} className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${section === "execution" ? "bg-[#1f7a4d] text-white" : "border border-border bg-white text-ink"}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSection("execution");
+                  setDealId("");
+                  setNeedsReplace(false);
+                }}
+                className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${section === "execution" ? "bg-[#1f7a4d] text-white" : "border border-border bg-white text-ink"}`}
+              >
                 Trade Execution
               </button>
             </div>
+            {!negotiationOpen ? <p className="mt-3 text-[13px] text-mid">Trade Negotiation only accepts a Typical COA or TDS.</p> : null}
+            {section === "negotiation" ? <p className="mt-3 text-[13px] text-mid">Save writes the Typical COA or TDS to the supplier quote and to Trade Execution.</p> : null}
             <input value={tradeQuery} onChange={(event) => setTradeQuery(event.target.value)} placeholder="Find a trade" className="mt-4 h-10 w-full rounded-xl border border-border px-3 text-[13.5px] outline-none" />
             <ul className="mt-3 max-h-56 overflow-auto divide-y divide-border rounded-xl border border-border">
               {shownTrades.map((trade) => (
@@ -325,7 +414,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
               ) : (
                 <button
                   type="button"
-                  disabled={pending || !dealId}
+                  disabled={pending || !dealId || !saveAllowed(live.kind, section)}
                   className="rounded-full bg-[#0b1f33] px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
                   onClick={() =>
                     start(async () => {

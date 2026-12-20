@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Plus, Trash2, Upload } from "lucide-react";
+import { FileText, Play, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { deleteStudioAction, startStudioSampleAction, startStudioUploadAction } from "@/app/admin/(console)/desk/studio/actions";
 import { STUDIO_KIND_LABEL, type StudioKind } from "@/lib/document-studio/types";
@@ -29,6 +29,7 @@ export function DocumentStudioStart({
   const [kind, setKind] = useState<StudioKind>("coa");
   const [otherName, setOtherName] = useState("");
   const [text, setText] = useState("");
+  const [attached, setAttached] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const [pendingLabel, setPendingLabel] = useState("");
@@ -52,14 +53,26 @@ export function DocumentStudioStart({
     });
   };
 
+  const attach = (file: File | null) => {
+    if (!file) return;
+    setAttached(file);
+    setError("");
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
   const convert = (file: File | null, nextKind: StudioKind) => {
+    const instruction = text.trim();
+    if (file && !instruction) {
+      setError("Write the instruction, then press play.");
+      return;
+    }
     const form = new FormData();
     form.set("kind", nextKind);
     form.set("otherName", otherName);
-    form.set("instruction", text);
+    form.set("instruction", instruction);
     if (file) form.set("file", file);
     setError("");
-    setPendingLabel("Reading the supplier file and rebuilding the Aquifert version…");
+    setPendingLabel(file ? "Reading the supplier file and rebuilding the Aquifert version…" : "Reading that instruction…");
     start(async () => {
       const result = await startStudioUploadAction(form);
       setPendingLabel("");
@@ -72,15 +85,50 @@ export function DocumentStudioStart({
     });
   };
 
+  const recentList = (
+    <div>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-dim">Recent conversions</p>
+      {rows.length ? (
+        <ul className="mt-3 max-h-[calc(100vh-12rem)] divide-y divide-border overflow-y-auto rounded-2xl border border-border bg-white">
+          {rows.map((session) => (
+            <li key={session.id} className="flex items-center gap-2 px-3 py-2">
+              <button type="button" className="min-w-0 flex-1 py-1 text-left" onClick={() => open(session.id)}>
+                <span className="block truncate text-[14px] font-semibold text-ink">{session.filename}</span>
+                <span className="mt-0.5 block truncate text-[12px] text-mid">
+                  {session.saved ? "Saved" : session.versions ? "Not saved yet" : "Waiting for a readable conversion"}
+                  {" · "}
+                  {session.kind === "other" && session.otherName ? session.otherName : STUDIO_KIND_LABEL[session.kind]}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                aria-label={`Delete ${session.filename}`}
+                className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#f3c9c5] bg-[#fdf2f1] px-2.5 py-1.5 text-[12px] font-semibold text-[#b42318] hover:bg-[#fde8e6] disabled:opacity-50"
+                onClick={() => remove(session.id, session.filename)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 rounded-2xl border border-border bg-white px-3 py-4 text-[13px] text-mid">No conversions yet.</p>
+      )}
+    </div>
+  );
+
   return (
-    <div className="mx-auto max-w-5xl px-2 py-8">
+    <div className="flex flex-col gap-8 px-2 py-8 lg:flex-row lg:items-start">
+      <aside className="hidden w-[340px] shrink-0 lg:sticky lg:top-0 lg:block">{recentList}</aside>
+      <div className="mx-auto min-w-0 w-full max-w-5xl flex-1">
       <div className="text-center">
-        <img src="/brand/logo-v2.png" alt="" className="mx-auto h-10 w-10 object-contain" />
-        <h1 className="mt-4 text-[32px] font-semibold tracking-[-0.04em] text-ink">{greeting}</h1>
+        <h1 className="text-[32px] font-semibold tracking-[-0.04em] text-ink">{greeting}</h1>
         <p className="mx-auto mt-2 max-w-xl text-[15px] leading-relaxed text-mid">
-          Upload a supplier document and I will rebuild it as an Aquifert version.
+          Upload a supplier document, write the instruction, then press play.
           <br />
-          Then tell me what to change until it is ready to save.
+          I will rebuild it as an Aquifert version.
         </p>
       </div>
 
@@ -88,7 +136,7 @@ export function DocumentStudioStart({
         className="mx-auto mt-8 flex max-w-3xl items-center gap-2 rounded-[22px] border border-border bg-white px-3 py-3 shadow-[0_16px_40px_-28px_rgb(16_38_59/0.45)]"
         onSubmit={(event) => {
           event.preventDefault();
-          convert(fileRef.current?.files?.[0] ?? null, kind);
+          convert(attached, kind);
         }}
       >
         <button type="button" className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-ink" onClick={() => fileRef.current?.click()} aria-label="Attach a document">
@@ -99,21 +147,26 @@ export function DocumentStudioStart({
           type="file"
           accept=".pdf,.docx,image/jpeg,image/png,image/webp"
           className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) convert(file, kind);
-          }}
+          onChange={(event) => attach(event.target.files?.[0] ?? null)}
         />
         <input
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Attach a COA, TDS or any supplier document, or ask me something"
+          placeholder={attached ? "Write the instruction, then press play" : "Attach a COA, TDS or any supplier document, or ask me something"}
           className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-dim"
         />
-        <button type="submit" disabled={pending} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1f7a4d] text-white disabled:opacity-50" aria-label="Convert">
-          <Upload className="h-4 w-4" />
+        <button type="submit" disabled={pending} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1f7a4d] text-white disabled:opacity-50" aria-label="Start conversion">
+          <Play className="h-4 w-4 fill-current" />
         </button>
       </form>
+      {attached ? (
+        <p className="mx-auto mt-3 max-w-3xl text-center text-[13px] text-mid">
+          {attached.name} is attached. Write the instruction, then press play.
+          <button type="button" className="ml-2 font-semibold text-ink" onClick={() => setAttached(null)}>
+            Remove
+          </button>
+        </p>
+      ) : null}
 
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         <button type="button" disabled={pending} onClick={() => { setKind("coa"); fileRef.current?.click(); }} className="rounded-2xl border border-border bg-white p-5 text-left">
@@ -186,35 +239,10 @@ export function DocumentStudioStart({
         ))}
       </p>
 
-      {rows.length ? (
-        <div className="mt-10">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-dim">Recent conversions</p>
-          <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-white">
-            {rows.map((session) => (
-              <li key={session.id} className="flex items-center gap-2 px-2 py-1">
-                <button type="button" className="flex min-w-0 flex-1 items-center justify-between px-2 py-2 text-left" onClick={() => open(session.id)}>
-                  <span>
-                    <span className="block text-[14px] font-semibold text-ink">{session.filename}</span>
-                    <span className="block text-[12px] text-mid">{session.saved ? "Saved" : session.versions ? "Not saved yet" : "Waiting for a readable conversion"}</span>
-                  </span>
-                  <span className="text-[12px] text-mid">{session.kind === "other" && session.otherName ? session.otherName : STUDIO_KIND_LABEL[session.kind]}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={pending}
-                  aria-label={`Delete ${session.filename}`}
-                  className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-mid hover:bg-[#fde8e6] hover:text-[#b42318] disabled:opacity-50"
-                  onClick={() => remove(session.id, session.filename)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <div className="mt-10 lg:hidden">{recentList}</div>
       {pending && pendingLabel ? <p className="mt-4 text-center text-[13px] text-mid">{pendingLabel}</p> : null}
       {error ? <p className="mx-auto mt-4 max-w-xl rounded-xl border border-[#f2d9a0] bg-[#fffaf0] px-4 py-3 text-center text-[13.5px] text-[#7a5200]">{error}</p> : null}
+      </div>
     </div>
   );
 }

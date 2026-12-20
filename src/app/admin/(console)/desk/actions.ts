@@ -811,7 +811,7 @@ export async function issueSupplierPackAction(input: {
 const BUYER_PRICE_DOCS = new Set(["firm_offer", "proforma", "sales_contract", "commercial_invoice"]);
 const SUPPLIER_COST_DOCS = new Set(["purchase_order", "purchase_contract", "documentary_instructions"]);
 const CONVERTIBLE_DOCS = new Set(["coa", "tds", "proforma", "purchase_order", "commercial_invoice", "packing_list", "coo", "sgs", "bl", "sales_contract", "documentary_instructions"]);
-const AQ_TEMPLATE_DOCS = new Set(["coa", "tds", "proforma", "purchase_order", "commercial_invoice", "packing_list"]);
+const AQ_TEMPLATE_DOCS = new Set(["coa", "tds", "proforma", "purchase_order", "purchase_contract", "documentary_instructions", "commercial_invoice", "packing_list"]);
 
 async function partyAddress(deal: DeskDeal, party: "buyer" | "supplier"): Promise<{ email: string; name: string } | { error: string }> {
   if (party === "buyer") {

@@ -6,7 +6,8 @@ import { DESK_DEALS } from "@/lib/data/tables";
 import { putLibraryFile, readLibraryFile, removeLibraryFiles } from "@/lib/data/files";
 import type { DeskDeal, DeskMessage, DeskOffer, SupplierAnswer, SupplierRequestLink } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
-import { brandedHtml, brandedText, type EmailBlock } from "@/lib/email/brand";
+import { brandedHtml, brandedText, DESK_EMAIL, type EmailBlock } from "@/lib/email/brand";
+import { supplierReplyDelivery } from "@/lib/desk-hitl/supplier-email";
 import { answerFor, fieldValue, firmOfferReplyAsk, FORM_SLOT_LABEL, formPath, SLOT_LABEL, SLOT_TEMPLATE, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadTypeError, type FinalSlot, type IntakeKind, type IntakeSlot, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import { photoDisplayName } from "@/lib/desk-hitl/photo-name";
 import { bothFinalUploaded, FINAL_CERT } from "@/lib/trade-execution/final-documents";
@@ -99,11 +100,11 @@ async function mailSupplier(input: { to: string; subject: string; heading: strin
     heading: input.heading,
     blocks: input.blocks,
     footerNote: "You are receiving this because Aquifert asked for documents on an enquiry you quoted.",
-    deskEmail: settings.delivery.replyTo,
+    deskEmail: DESK_EMAIL,
   };
   const mailed = await sendEmail(
     { kind: input.kind, to: input.to, subject: input.subject, html: brandedHtml(email), text: brandedText(email) },
-    settings.delivery,
+    supplierReplyDelivery(settings.delivery),
   );
   if (mailed.status === "failed") return { error: mailed.error || "The email was not sent." };
   if (mailed.status === "held") return { error: "Email is not connected. Nothing was sent." };

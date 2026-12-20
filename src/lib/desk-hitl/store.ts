@@ -14,6 +14,7 @@ import { ensureAquifertCertificate } from "@/lib/desk-hitl/supplier-intake-store
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, DeskPi, DeskReplyFile, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, firmOfferFromNegotiation, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
+import { formatSupplierReply } from "@/lib/desk-hitl/supplier-email";
 import { storeReplyFiles } from "@/lib/trade/inbound-files";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { tradeFlags } from "@/lib/trade-execution/flags";
@@ -1754,7 +1755,7 @@ export async function ingestDeskPiInbound(
   const fromBuyer = Boolean(address && buyer && address === buyer);
   const fromSupplier = Boolean(offer || (address && buyer && address !== buyer));
   const party = fromBuyer ? "buyer" : fromSupplier ? "supplier" : "buyer";
-  const letter = mail.text || mail.subject;
+  const letter = mail.body || mail.text || mail.subject;
   const reply = replyOnDocument(deal, { at: now(), party, from: mail.from, subject: mail.subject, text: letter });
   const filed = reply ? { ...deal, docMail: [reply, ...(deal.docMail ?? [])] } : deal;
   const foSent = filed.firmOffer?.status === "sent" && filed.pi?.status !== "sent";
@@ -1784,8 +1785,9 @@ export async function ingestDeskPiInbound(
     }))!;
     return saved;
   }
-  const supplierText = `Supplier email from ${mail.from}: ${mail.subject}\n\n${mail.text || ""}`.trim();
-  const supplierLetter = [mail.subject, mail.text].filter(Boolean).join("\n\n");
+  const supplierBody = formatSupplierReply(mail.body || mail.text || "", mail.subject).body;
+  const supplierText = `Supplier email from ${mail.from}: ${mail.subject}\n\n${supplierBody}`.trim();
+  const supplierLetter = supplierBody || mail.subject;
   const loggedText = party === "supplier" && offer ? supplierLetter : party === "buyer" ? letter : supplierText;
   const already = [...filed.messages, ...(offer?.messages ?? [])].some((row) => row.text.trim() === loggedText.trim() && Date.now() - Date.parse(row.at) < 15 * 60 * 1000);
   if (already) return { event: "ignored", dealId: filed.id, requestId: filed.requestId };
@@ -2430,6 +2432,7 @@ export async function messageSupplier(input: { id: string; offerId: string; chan
     const { sendEmail } = await import("@/lib/mailer");
     const { getDeskSettings } = await import("@/lib/desk-settings/store");
     const settings = await getDeskSettings();
+    const { supplierReplyDelivery } = await import("@/lib/desk-hitl/supplier-email");
     const mailed = await sendEmail(
       {
         kind: "supplier-message",
@@ -2438,7 +2441,7 @@ export async function messageSupplier(input: { id: string; offerId: string; chan
         text,
         html: `<p>${text.replace(/\n/g, "<br/>")}</p><p>Inquiry ${displayRfqCode(deal.requestId)}</p>`,
       },
-      settings.delivery,
+      supplierReplyDelivery(settings.delivery),
     );
     if (mailed.status !== "sent") return { error: mailed.error || "The email was not sent." };
     delivery = `Emailed to ${to}.`;

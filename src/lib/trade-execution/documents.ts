@@ -87,7 +87,64 @@ export function documentCatalogue(deal: DeskDeal, approved: Set<string>): Catalo
     { id: "shipping_advice", name: "Shipping advice", group: "Shipping", madeBy: "Aquifert", buyerCopy: "after_loading", buyerNote: "Issued after loading", supplierCopy: "not_needed", supplierNote: "Not for the supplier", certificate: null, issued: false, defaultVisible: false, href: null, buyerSafe: true, supplierSafe: false },
     { id: "trade_summary", name: "Trade summary", group: "Shipping", madeBy: "Aquifert", buyerCopy: "ready", buyerNote: "Generated for the buyer", supplierCopy: "not_for_party", supplierNote: "Buyer only", certificate: null, issued: true, defaultVisible: true, href: `/hub/trade/${encodeURIComponent(deal.id)}/summary`, buyerSafe: true, supplierSafe: false },
   ];
-  return rows.map((row) => ({ ...row, name: row.id === "trade_summary" ? row.name : row.name, buyerNote: row.buyerNote || ref }));
+  return withSavedCopies(deal, rows.map((row) => ({ ...row, name: row.id === "trade_summary" ? row.name : row.name, buyerNote: row.buyerNote || ref })));
+}
+
+const SAVED_COPY_META: Record<string, { name: string; group: CatalogDoc["group"] }> = {
+  purchase_order: { name: "Purchase order", group: "Supplier order" },
+  purchase_contract: { name: "Purchase contract", group: "Supplier order" },
+  documentary_instructions: { name: "Documentary instructions", group: "Supplier order" },
+  packing_list: { name: "Packing list", group: "Shipping" },
+  coa: { name: "Certificate of analysis", group: "Quality and origin" },
+  tds: { name: "Technical data sheet", group: "Quality and origin" },
+  final_coa: { name: "Final COA", group: "Quality and origin" },
+  final_tds: { name: "Final TDS", group: "Quality and origin" },
+};
+
+function savedCopyHref(dealId: string, docId: string) {
+  return `/admin/desk/${dealId}/aquifert-copy/${encodeURIComponent(docId)}`;
+}
+
+/** A Document Studio save lands on the trade as an Aquifert copy. The Documents tab reads that copy. */
+function withSavedCopies(deal: DeskDeal, rows: CatalogDoc[]): CatalogDoc[] {
+  const copies = deal.aquifertCopies ?? [];
+  if (!copies.length) return rows;
+  const next = rows.map((row) => {
+    if (!copies.some((copy) => copy.docId === row.id)) return row;
+    const supplierDoc = row.supplierCopy !== "not_for_party" && row.supplierCopy !== "not_needed";
+    return {
+      ...row,
+      madeBy: "Aquifert",
+      issued: true,
+      href: savedCopyHref(deal.id, row.id),
+      supplierCopy: supplierDoc ? "ready" : row.supplierCopy,
+      supplierNote: supplierDoc ? "Aquifert copy saved" : row.supplierNote,
+      buyerNote: row.buyerCopy === "not_for_party" || row.buyerCopy === "not_needed" ? row.buyerNote : "Aquifert copy saved",
+    };
+  });
+  for (const copy of copies) {
+    if (next.some((row) => row.id === copy.docId)) continue;
+    const custom = deal.customDocuments?.find((item) => item.id === copy.docId);
+    const meta = SAVED_COPY_META[copy.docId];
+    const buyer = custom?.party === "buyer";
+    next.push({
+      id: copy.docId,
+      name: custom?.title || meta?.name || copy.filename.replace(/\.pdf$/i, "") || "Document",
+      group: meta?.group || "Supplier order",
+      madeBy: "Aquifert",
+      buyerCopy: buyer ? "ready" : "not_for_party",
+      buyerNote: buyer ? "Aquifert copy saved" : "Not for the buyer",
+      supplierCopy: buyer ? "not_for_party" : "ready",
+      supplierNote: buyer ? "Not for the supplier" : "Aquifert copy saved",
+      certificate: null,
+      issued: true,
+      defaultVisible: false,
+      href: savedCopyHref(deal.id, copy.docId),
+      buyerSafe: buyer,
+      supplierSafe: !buyer,
+    });
+  }
+  return next;
 }
 
 export function lockFor(doc: CatalogDoc, trackerStep: number | null): BuyerVisibilityLock {

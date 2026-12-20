@@ -77,10 +77,19 @@ export async function sendToDocumentStudioAction(input: { dealId: string; offerI
   }
 }
 
-export async function askStudioAction(input: { id: string; instruction: string }): Promise<{ ok: true; session: StudioSession } | { ok: false; message: string }> {
+export async function askStudioAction(form: FormData): Promise<{ ok: true; session: StudioSession } | { ok: false; message: string }> {
   await requireAdmin();
   try {
-    const session = await askStudio(input.id, input.instruction);
+    const file = form.get("file");
+    const attachment =
+      file instanceof File && file.size > 0
+        ? {
+            filename: file.name || "attached-document",
+            contentType: file.type || "application/pdf",
+            bytes: Buffer.from(new Uint8Array(await file.arrayBuffer())),
+          }
+        : undefined;
+    const session = await askStudio(String(form.get("id") ?? ""), String(form.get("instruction") ?? ""), attachment);
     return { ok: true, session };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Could not update that document." };
@@ -131,6 +140,7 @@ export async function saveStudioAction(input: {
     refresh(input.id);
     if ("needsReplace" in saved && saved.needsReplace) return { ok: false, message: saved.message, needsReplace: true };
     revalidatePath(`/admin/desk/${input.dealId}`);
+    revalidatePath(`/admin/desk/execution/${input.dealId}`);
     return { ok: true, message: saved.message, href: saved.href || `/admin/desk/${input.dealId}`, session: saved.session };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Could not save that document." };
