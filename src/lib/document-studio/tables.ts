@@ -82,7 +82,7 @@ export function bodyWithoutTables(body: string) {
 export function tablesOf(raw: unknown): StudioTable[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((item) => {
+    .flatMap((item) => {
       const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
       const headers = Array.isArray(row.headers) ? row.headers.map((cell) => String(cell ?? "").trim()).filter(Boolean) : [];
       const rows = Array.isArray(row.rows)
@@ -90,15 +90,15 @@ export function tablesOf(raw: unknown): StudioTable[] {
             .map((entry) => (Array.isArray(entry) ? entry.map((cell) => String(cell ?? "").trim()) : []))
             .filter((entry) => entry.some(Boolean))
         : [];
-      if (!headers.length || !rows.length) return null;
+      if (!headers.length || !rows.length) return [];
       const width = Math.max(headers.length, ...rows.map((entry) => entry.length));
-      return {
+      const table: StudioTable = {
         title: String(row.title ?? "").trim().slice(0, 120) || undefined,
         headers: Array.from({ length: width }, (_, index) => headers[index] || `Column ${index + 1}`),
         rows: rows.map((entry) => Array.from({ length: width }, (_, index) => (entry[index] || "").slice(0, 400))),
-      } satisfies StudioTable;
+      };
+      return [table];
     })
-    .filter((table): table is StudioTable => Boolean(table))
     .slice(0, 8);
 }
 
