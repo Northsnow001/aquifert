@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function EmailEnquiriesPage() {
   const book = await readEmailBook();
+  const threads = [...book.threads].sort((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt) || b.createdAt.localeCompare(a.createdAt));
   return (
     <>
       <PageHeader
@@ -39,21 +40,11 @@ export default async function EmailEnquiriesPage() {
         <p className="px-5 py-4 text-[13px] leading-relaxed text-mid">{book.mailboxNote || `The first check connects and leaves the mail already in the inbox where it is. Send a new message to ${enquiryMailboxAddress()}, then check again.`}</p>
       </Card>
       <Card className="mb-4">
-        <CardHeader title="Try a message" meta="This records an enquiry the way a mailbox delivery will. Shadow mode does not email anyone." />
-        <form action={recordTestEnquiry} className="grid gap-3 px-5 py-4 sm:grid-cols-2">
-          <input name="fromName" placeholder="Buyer name" className={input} />
-          <input name="from" type="email" required placeholder="buyer@company.com" className={input} />
-          <input name="subject" placeholder="Subject" className={`${input} sm:col-span-2`} />
-          <textarea name="text" required rows={4} placeholder="Please quote 5,000 MT urea to Lagos." className={`${textarea} sm:col-span-2`} />
-          <button className={`${btnPrimary} sm:col-span-2 w-fit`} type="submit">Record enquiry</button>
-        </form>
-      </Card>
-      <Card>
-        {book.threads.length === 0 ? (
+        {threads.length === 0 ? (
           <EmptyState title="No email enquiries yet" body="When a buyer writes in, the thread appears here. Nothing is sent until it is approved." />
         ) : (
           <ul className="divide-y divide-border">
-            {book.threads.map((thread) => (
+            {threads.map((thread) => (
               <li key={thread.id}>
                 <Link href={`/admin/desk/email/${thread.id}`} className="flex items-start justify-between gap-4 px-5 py-4 no-underline hover:bg-s2">
                   <span className="min-w-0">
@@ -72,6 +63,16 @@ export default async function EmailEnquiriesPage() {
             ))}
           </ul>
         )}
+      </Card>
+      <Card>
+        <CardHeader title="Try a message" meta="This records an enquiry the way a mailbox delivery will. Shadow mode does not email anyone." />
+        <form action={recordTestEnquiry} className="grid gap-3 px-5 py-4 sm:grid-cols-2">
+          <input name="fromName" placeholder="Buyer name" className={input} />
+          <input name="from" type="email" required placeholder="buyer@company.com" className={input} />
+          <input name="subject" placeholder="Subject" className={`${input} sm:col-span-2`} />
+          <textarea name="text" required rows={4} placeholder="Please quote 5,000 MT urea to Lagos." className={`${textarea} sm:col-span-2`} />
+          <button className={`${btnPrimary} sm:col-span-2 w-fit`} type="submit">Record enquiry</button>
+        </form>
       </Card>
     </>
   );

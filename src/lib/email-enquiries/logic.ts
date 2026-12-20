@@ -224,6 +224,11 @@ export function upsertInbound(book: EmailBook, mail: InboundMail): UpsertResult 
   applyFields(thread, mail.fields, book, at);
   thread.lastAt = at;
   thread.unread = true;
+  const place = book.threads.indexOf(thread);
+  if (place > 0) {
+    book.threads.splice(place, 1);
+    book.threads.unshift(thread);
+  }
   if (mail.ambiguous && outcome !== "created") {
     thread.status = "needs_review";
     outcome = "needs_review";

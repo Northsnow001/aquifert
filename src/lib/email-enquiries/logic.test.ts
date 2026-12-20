@@ -38,6 +38,16 @@ test("the same message delivered twice is one thread", () => {
   assert.equal(book.messages.length, 1);
 });
 
+test("a newer email moves its thread to the top", () => {
+  const book = emptyBook();
+  upsertInbound(book, mail);
+  upsertInbound(book, { ...mail, idempotencyKey: "later", providerMessageId: "<later@buyer>", from: "other@example.com", subject: "DAP enquiry", text: "Please quote DAP." });
+  assert.equal(book.threads[0].subject, "DAP enquiry");
+  upsertInbound(book, { ...mail, idempotencyKey: "reply", providerMessageId: "<reply@buyer>", inReplyTo: "<m1@buyer>", text: "Make it 6,000 MT.", receivedAt: "2026-12-16T01:00:00.000Z" });
+  assert.equal(book.threads[0].subject, "Urea enquiry");
+  assert.equal(book.threads.length, 2);
+});
+
 test("a reply with threading headers stays on the same thread", () => {
   const book = emptyBook();
   const first = upsertInbound(book, mail);
