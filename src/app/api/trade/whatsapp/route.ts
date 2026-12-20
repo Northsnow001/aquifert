@@ -2,6 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { deskUsesAgent, forwardToN8n, n8nWhatsAppInboundUrl } from "@/lib/desk-engine";
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { handleWhatsAppInbound } from "@/lib/whatsapp/receive";
+import { receiveSupplierWhatsAppQuote } from "@/lib/whatsapp/supplier-quote";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -50,6 +51,8 @@ export async function POST(req: NextRequest) {
   if (!inbound.twilio && !deskHitlAuthorized(req)) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
+  const supplierQuote = async (deliver: boolean) =>
+    receiveSupplierWhatsAppQuote({ from: inbound.from, body: inbound.body, deliver }).catch(() => ({ handled: false as const, reply: "" }));
   if (!deskUsesAgent("whatsapp")) {
     if (inbound.twilio) {
       const payload = JSON.stringify({
@@ -62,6 +65,8 @@ export async function POST(req: NextRequest) {
       });
       after(async () => {
         try {
+          const filed = await supplierQuote(true);
+          if (filed.handled) return;
           await forwardToN8n(n8nWhatsAppInboundUrl(), payload, "application/json");
         } catch (error) {
           console.error("[n8n whatsapp]", error instanceof Error ? error.message : error);
@@ -69,11 +74,15 @@ export async function POST(req: NextRequest) {
       });
       return twiml();
     }
+    const filed = await supplierQuote(Boolean(process.env.TWILIO_ACCOUNT_SID));
+    if (filed.handled) return NextResponse.json({ ok: true, reply: filed.reply, supplier: true });
     return NextResponse.json({ ok: true, engine: "n8n" });
   }
   if (inbound.twilio) {
     after(async () => {
       try {
+        const filed = await supplierQuote(true);
+        if (filed.handled) return;
         await handleWhatsAppInbound({ from: inbound.from, body: inbound.body, name: inbound.name, deliver: true });
       } catch {
         // Ack already sent.
@@ -81,6 +90,8 @@ export async function POST(req: NextRequest) {
     });
     return twiml();
   }
+  const filed = await supplierQuote(Boolean(process.env.TWILIO_ACCOUNT_SID));
+  if (filed.handled) return NextResponse.json({ ok: true, reply: filed.reply, supplier: true });
   const result = await handleWhatsAppInbound({
     from: inbound.from,
     body: inbound.body,

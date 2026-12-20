@@ -38,6 +38,7 @@ function deskOffers(quotes: DeskCandidate[], dest: string, shortlisted: Set<stri
     receivedAt: offer.receivedAt,
     notes: "",
     wechatOpenId: offer.wechatOpenid,
+    supplierEmail: offer.supplierEmail || "",
     shortlisted: shortlisted.has(offer.offerCode || offer.supplierId),
   }));
 }

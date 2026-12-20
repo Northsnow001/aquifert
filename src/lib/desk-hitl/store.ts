@@ -526,6 +526,34 @@ export async function confirmIndication(input: {
       }),
     )
     .catch(() => undefined);
+  const emailed = await import("@/lib/email-enquiries/indication-mail")
+    .then(({ emailIndicationIfEnquiry }) =>
+      emailIndicationIfEnquiry({
+        requestId: saved.requestId,
+        buyerEmail: saved.buyerEmail,
+        buyerName: saved.buyerName,
+        body,
+      }),
+    )
+    .catch(() => ({ sent: false, skipped: true, error: "The indication email was not sent." }));
+  if (!emailed.skipped) {
+    const noted = (await save({
+      ...saved,
+      sends: [
+        ...(saved.sends ?? []),
+        { id: idOf("send"), at: now(), actor: input.actor || "Desk", channel: "email", to: saved.buyerEmail || "buyer", subject: `Your indication ${displayRfqCode(saved.requestId)}`, body },
+      ],
+      messages: [
+        ...saved.messages,
+        message({
+          from: "desk",
+          channel: "email",
+          text: emailed.sent ? "Indication emailed to the buyer." : "The indication email was not sent.",
+        }),
+      ],
+    })) ?? saved;
+    return noted;
+  }
   return saved;
 }
 

@@ -7,6 +7,7 @@ import { getDeskSettings } from "@/lib/desk-settings/store";
 import { ingestEnquiry } from "@/lib/email-enquiries/draft-reply";
 import { checkEnquiryMailbox, enquiryMailboxAddress } from "@/lib/email-enquiries/mailbox";
 import { handThreadToTrade } from "@/lib/email-enquiries/handover";
+import { sendEnquiryRfq } from "@/lib/email-enquiries/send-rfq";
 import { correctField, decideDraft, markDelivery, queueOutbound, retryQueued, sendingAllowed, setHandling, setKillSwitch, setStage, type HandlingMode } from "@/lib/email-enquiries/logic";
 import { changeEmailBook, readEmailBook } from "@/lib/email-enquiries/store";
 import { sendEmail } from "@/lib/mailer";
@@ -194,6 +195,53 @@ export async function handThreadOver(formData: FormData) {
     }
     book.audits.push({ id: `aud-${book.audits.length + 1}`, at: new Date().toISOString(), actor: who, action: handed.ok ? "thread.handed" : "thread.held", entity: threadId, before: "", after: handed.ok ? handed.requestId : handed.reason });
     return { book, result: null };
+  });
+  refresh(threadId);
+}
+
+export async function sendThreadRfq(formData: FormData) {
+  const who = await actor();
+  const threadId = String(formData.get("threadId") ?? "");
+  const book = await readEmailBook();
+  const found = book.threads.find((item) => item.id === threadId) ?? null;
+  if (!found) return;
+  const sent = await sendEnquiryRfq(found, book.messages).catch((error) => ({
+    ok: false as const,
+    note: error instanceof Error ? error.message : "The RFQ could not be sent.",
+    requestId: found.enquiryRef,
+  }));
+  await changeEmailBook((current) => {
+    const row = current.threads.find((item) => item.id === threadId);
+    if (row) {
+      row.rfqNote = sent.note;
+      if (sent.requestId) row.enquiryRef = sent.requestId;
+      if (sent.ok) row.status = "handed_over";
+    }
+    if (sent.ok && "buyerMail" in sent && sent.buyerMail?.text) {
+      current.messages.push({
+        id: `msg-${current.messages.length + 1}`,
+        threadId,
+        direction: "out",
+        authorship: "system",
+        actor: who,
+        from: enquiryMailboxAddress(),
+        to: found.buyerEmail,
+        cc: "",
+        subject: sent.buyerMail.subject,
+        text: sent.buyerMail.text,
+        html: "",
+        providerMessageId: "",
+        inReplyTo: "",
+        references: "",
+        at: new Date().toISOString(),
+        delivery: sent.buyerMail.sent ? "sent" : "failed",
+        failure: sent.buyerMail.sent ? "" : "The buyer summary email was not sent.",
+        idempotencyKey: `rfq-summary-${threadId}-${sent.requestId}`,
+        attachments: [],
+      });
+    }
+    current.audits.push({ id: `aud-${current.audits.length + 1}`, at: new Date().toISOString(), actor: who, action: sent.ok ? "rfq.sent" : "rfq.held", entity: threadId, before: "", after: sent.note });
+    return { book: current, result: null };
   });
   refresh(threadId);
 }

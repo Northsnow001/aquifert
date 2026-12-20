@@ -8,8 +8,11 @@ const QUANTITY = /\b(\d[\d,]*(?:\.\d+)?)\s*(?:mt|metric tonnes?|tonnes?|tons?)\b
 const PACKING = /\b(bulk|big bags?|50\s?kg(?: bags?)?|bags?|jumbo bags?)\b/i;
 const INCOTERM = /\b(FOB|CFR|CIF|DAP|EXW)\b/i;
 const SHIPMENT = /\b(prompt|spot|january|february|march|april|may|june|july|august|september|october|november|december|q[1-4](?:\s*20\d{2})?|20\d{2})\b/i;
-const DESTINATION = /(?:discharge port|port of discharge|destination|cif|cfr|to)\s+([A-Za-z][A-Za-z .'-]{1,40})/i;
-const DESTINATION_STOP = new Set(["quote", "quotation", "confirm", "the", "our", "you", "your", "take", "send", "us", "me", "know", "provide", "supply", "buy", "order", "price", "a", "an", "be", "see"]);
+const DESTINATION = /(?:discharge port|port of discharge|destination port|destination|cif|cfr|to)\s*[:\-]?\s*([A-Za-z][A-Za-z .,'-]{1,60})/i;
+const DESTINATION_STOP = new Set(["quote", "quotation", "confirm", "the", "our", "you", "your", "take", "send", "us", "me", "know", "provide", "supply", "buy", "order", "price", "a", "an", "be", "see", "port"]);
+const SPECIFICATION = /(?:specification|specs?)\s*[:\-]\s*([^\n]+)/i;
+const GRADE = /\b(granular|prilled|crystalline|technical grade)\b/i;
+const DISCHARGE = /(?:discharge port|destination port|port of discharge|port of destination)\s*[:\-]?\s*([^\n]+)/i;
 const ASKS_PRICE = /\b(your price|firm price|best price|quote me|what(?:'s| is) the price|usd|us\$|\$)\b/i;
 
 const REQUIRED = [
@@ -35,13 +38,29 @@ function captured(pattern: RegExp, text: string) {
   return found?.[1]?.trim().replace(/[.,;:]+$/, "") ?? "";
 }
 
+function cleanPlace(value: string) {
+  return value.trim().replace(/\s+/g, " ").replace(/[.,;:]+$/, "").slice(0, 80);
+}
+
 function destinationOf(text: string) {
   const found = text.match(DESTINATION);
   if (!found) return "";
-  const place = found[1].trim().split(/\s+/).slice(0, 4).join(" ").replace(/[.,;:]+$/, "");
+  const place = cleanPlace(found[1]).split(/\s+/).slice(0, 6).join(" ");
   const first = place.split(/\s+/)[0]?.toLowerCase() ?? "";
   if (!place || DESTINATION_STOP.has(first)) return "";
   return place;
+}
+
+function specificationOf(text: string) {
+  const labelled = text.match(SPECIFICATION)?.[1] ?? "";
+  if (labelled.trim()) return cleanPlace(labelled);
+  return text.match(GRADE)?.[1]?.trim() ?? "";
+}
+
+function dischargePortOf(text: string) {
+  const labelled = text.match(DISCHARGE)?.[1] ?? "";
+  if (labelled.trim()) return cleanPlace(labelled);
+  return "";
 }
 
 export function extractEnquiryFields(text: string): NonNullable<InboundMail["fields"]> {
@@ -49,13 +68,17 @@ export function extractEnquiryFields(text: string): NonNullable<InboundMail["fie
   const product = captured(PRODUCT, text);
   const quantity = captured(QUANTITY, text).replace(/,/g, "");
   const packing = captured(PACKING, text);
-  const destination = destinationOf(text);
+  const dischargePort = dischargePortOf(text);
+  const destination = destinationOf(text) || dischargePort;
+  const specification = specificationOf(text);
   const incoterm = captured(INCOTERM, text).toUpperCase();
   const shipment = captured(SHIPMENT, text);
   if (product) fields.product = { value: product, confidence: 0.8, evidence: product };
+  if (specification) fields.specification = { value: specification, confidence: 0.7, evidence: specification };
   if (quantity) fields.quantity = { value: quantity, confidence: 0.8, evidence: quantity };
   if (packing) fields.packing = { value: packing, confidence: 0.7, evidence: packing };
   if (destination) fields.destination = { value: destination, confidence: 0.6, evidence: destination };
+  if (dischargePort || destination) fields.dischargePort = { value: dischargePort || destination, confidence: dischargePort ? 0.8 : 0.6, evidence: dischargePort || destination };
   if (incoterm) fields.incoterm = { value: incoterm, confidence: 0.8, evidence: incoterm };
   if (shipment) fields.shipment = { value: shipment, confidence: 0.6, evidence: shipment };
   return fields;

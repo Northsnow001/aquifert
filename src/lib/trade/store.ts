@@ -133,6 +133,25 @@ export async function getTradeSupplierByWechatOpenid(openid: string): Promise<Tr
   return data ? supplierFrom(data as Record<string, unknown>) : null;
 }
 
+export async function getTradeSupplierByEmail(email: string): Promise<TradeSupplier | null> {
+  const key = email.trim().toLowerCase();
+  if (!key.includes("@")) return null;
+  const mills = await listTradeSuppliers();
+  return mills.find((mill) => mill.email.trim().toLowerCase() === key) ?? null;
+}
+
+export async function getTradeSupplierByWhatsApp(phone: string): Promise<TradeSupplier | null> {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 8) return null;
+  const mills = await listTradeSuppliers();
+  return (
+    mills.find((mill) => {
+      const theirs = (mill.whatsappE164 || "").replace(/\D/g, "");
+      return Boolean(theirs && (theirs === digits || theirs.endsWith(digits) || digits.endsWith(theirs)));
+    }) ?? null
+  );
+}
+
 export async function insertTradeSupplier(input: TradeSupplierDraft) {
   const db = dataClient();
   if (!db) throw new Error(DATA_OFFLINE);
@@ -445,7 +464,7 @@ export async function getTradeRfqByCode(code: string) {
   for (const key of keys) {
     const { data, error } = await db
       .from("trade_rfqs")
-      .select("id, code, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, origin_preference, shipment_window, status, extras")
+      .select("id, code, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, origin_preference, shipment_window, status, extras, source_channel, buyer_id")
       .eq("code", key)
       .maybeSingle();
     if (error) throw databaseError("load RFQ by code", error);
@@ -801,7 +820,7 @@ export async function listDeskCandidateQuotes(rfqId: string) {
   if (error) throw databaseError("list desk candidate quotes", error);
   const ids = [...new Set((data ?? []).map((row) => text(row.supplier_id)).filter(Boolean))];
   const suppliers = ids.length
-    ? await db.from("trade_suppliers").select("id, company_name, wechat_openid").in("id", ids)
+    ? await db.from("trade_suppliers").select("id, company_name, wechat_openid, email").in("id", ids)
     : { data: [] };
   const millMap = Object.fromEntries((suppliers.data ?? []).map((row) => [text(row.id), row as Record<string, unknown>]));
   return (data ?? [])
@@ -820,6 +839,7 @@ export async function listDeskCandidateQuotes(rfqId: string) {
         destination: text(row.destination_port),
         receivedAt: text(row.received_at),
         wechatOpenid: text(mill.wechat_openid),
+        supplierEmail: text(mill.email),
       };
     });
 }
@@ -874,7 +894,7 @@ export async function getTradeRfqRecord(id: string) {
   const { data, error } = await db
     .from("trade_rfqs")
     .select(
-      "id, code, status, product_id, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, origin_preference, validity_requested, shipment_window, raw_message, extras, buyer_id, created_at, updated_at",
+      "id, code, status, product_id, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, origin_preference, validity_requested, shipment_window, raw_message, extras, buyer_id, source_channel, created_at, updated_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -1468,6 +1488,7 @@ export async function insertWhatsAppRfq(input: {
   rawMessage: string;
   extras?: Record<string, unknown>;
   status?: "collecting" | "open";
+  sourceChannel?: string;
 }) {
   const db = dataClient();
   if (!db) throw new Error(DATA_OFFLINE);
@@ -1491,7 +1512,7 @@ export async function insertWhatsAppRfq(input: {
       destination_country: input.destinationCountry || null,
       incoterm: input.incoterm || null,
       shipment_window: input.shipmentWindow || null,
-      source_channel: "whatsapp",
+      source_channel: input.sourceChannel?.trim() || "whatsapp",
       status: input.status === "open" ? "open" : "collecting",
       raw_message: input.rawMessage,
       extras: input.extras ?? {},

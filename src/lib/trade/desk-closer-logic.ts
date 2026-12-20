@@ -12,6 +12,7 @@ export type DeskCandidate = {
   destination: string;
   receivedAt: string;
   wechatOpenid: string;
+  supplierEmail?: string;
   offerCode?: string;
 };
 

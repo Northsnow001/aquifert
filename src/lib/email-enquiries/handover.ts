@@ -13,8 +13,10 @@ function field(thread: EmailThread, name: string) {
 export function handoverLetter(thread: EmailThread) {
   const lines = [
     field(thread, "product") ? `Product: ${field(thread, "product")}` : "",
+    field(thread, "specification") ? `Specification: ${field(thread, "specification")}` : "",
     field(thread, "quantity") ? `Quantity: ${field(thread, "quantity")} MT` : "",
     field(thread, "packing") ? `Packing: ${field(thread, "packing")}` : "",
+    field(thread, "dischargePort") || field(thread, "destination") ? `Discharge port: ${field(thread, "dischargePort") || field(thread, "destination")}` : "",
     field(thread, "destination") ? `Destination: ${field(thread, "destination")}` : "",
     field(thread, "incoterm") ? `Incoterm: ${field(thread, "incoterm")}` : "",
     field(thread, "shipment") ? `Shipment: ${field(thread, "shipment")}` : "",

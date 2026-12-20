@@ -22,6 +22,7 @@ export type EmailThread = {
   unread: boolean;
   lastAt: string;
   enquiryRef: string;
+  rfqNote: string;
   fields: Record<string, FieldValue>;
   createdAt: string;
   mailClass: string;
@@ -164,7 +165,7 @@ function applyFields(thread: EmailThread, incoming: InboundMail["fields"], book:
     thread.fields[name] = { value, source: "extracted", confidence: field.confidence, evidence: field.evidence };
     if (before && before !== value) {
       audit(book, "n8n", "field.changed", thread.id, before, value, at);
-      if (name === "product" || name === "quantity" || name === "destination" || name === "packing" || name === "shipment") {
+      if (name === "product" || name === "specification" || name === "quantity" || name === "destination" || name === "dischargePort" || name === "packing" || name === "shipment") {
         thread.materialNote = `${name} changed from ${before} to ${value}`;
       }
     }
@@ -212,6 +213,7 @@ export function upsertInbound(book: EmailBook, mail: InboundMail): UpsertResult 
       unread: true,
       lastAt: at,
       enquiryRef: "",
+      rfqNote: "",
       fields: {},
       createdAt: at,
       mailClass: "",

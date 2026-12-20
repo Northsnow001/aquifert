@@ -5,6 +5,7 @@ import { simpleParser } from "mailparser";
 import { ingestEnquiry } from "@/lib/email-enquiries/draft-reply";
 import { freshUids, openingUid } from "@/lib/email-enquiries/mailbox-cursor";
 import { enquiryMailboxAddress, enquiryMailboxLogin, mailboxMatches } from "@/lib/email-enquiries/mailbox-settings";
+import { routeEnquiryMailboxMail } from "@/lib/email-enquiries/route-inbound";
 import { changeEmailBook, readEmailBook } from "@/lib/email-enquiries/store";
 
 export { enquiryMailboxAddress };
@@ -87,6 +88,15 @@ export async function checkEnquiryMailbox() {
         const from = parsed.from?.value?.[0]?.address?.trim() ?? "";
         if (!from || from.toLowerCase() === settings.user.toLowerCase()) continue;
         const references = Array.isArray(parsed.references) ? parsed.references.join(" ") : (parsed.references ?? "");
+        const routed = await routeEnquiryMailboxMail({
+          from,
+          subject: parsed.subject ?? "",
+          text: parsed.text ?? "",
+        }).catch(() => ({ handled: false as const }));
+        if (routed.handled) {
+          imported += 1;
+          continue;
+        }
         const saved = await changeEmailBook((current) => ({
           book: current,
           result: ingestEnquiry(current, {

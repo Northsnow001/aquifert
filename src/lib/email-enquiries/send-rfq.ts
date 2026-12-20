@@ -1,0 +1,147 @@
+import "server-only";
+
+import { getDeskSettings } from "@/lib/desk-settings/store";
+import { buyerRfqSummaryLetter, buyerRfqSummarySubject, letterHtml } from "@/lib/email-enquiries/rfq-copy";
+import { enquiryRfqFields, enquiryRfqGap } from "@/lib/email-enquiries/rfq-fields";
+import type { EmailMessage, EmailThread } from "@/lib/email-enquiries/logic";
+import { enquiryMailboxAddress } from "@/lib/email-enquiries/mailbox-settings";
+import { notifyMatchedSuppliers } from "@/lib/email-enquiries/supplier-channels";
+import { sendEmail } from "@/lib/mailer";
+import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { findRfqIdByCode, getTradeBuyerByEmail, getTradeRfqRecord, insertWhatsAppRfq, logTradeMessage, patchTradeRfq } from "@/lib/trade/store";
+import { fanOutBuyerRfq } from "@/lib/wechat/fanout";
+
+function latestBuyerText(messages: EmailMessage[], threadId: string) {
+  return [...messages].reverse().find((message) => message.threadId === threadId && message.direction === "in")?.text ?? "";
+}
+
+function extrasOf(row: Record<string, unknown> | null) {
+  const extras = row?.extras;
+  return extras && typeof extras === "object" && !Array.isArray(extras) ? { ...(extras as Record<string, unknown>) } : {};
+}
+
+function noteFor(
+  result: { sent: number; failed: number; alreadyProcessed?: boolean; unresolved?: boolean; blocked?: boolean },
+  code: string,
+  buyerMailed: boolean,
+  reached: number,
+) {
+  const shown = displayRfqCode(code);
+  const buyer = buyerMailed ? " The buyer was emailed the request summary." : " The buyer summary email was not sent.";
+  if (result.blocked) return `${shown} was filed.${buyer} The supplier list is not ready, so nobody was asked.`;
+  if (result.unresolved) return `${shown} was filed.${buyer} The product did not match one catalogue product, so nobody was asked.`;
+  if (reached > 0) return `${shown} was sent to ${reached} supplier${reached === 1 ? "" : "s"} who offer this product, by email, WeChat and WhatsApp where those addresses are on file.${buyer}`;
+  if (result.alreadyProcessed && result.sent === 0) return `${shown} was already sent to the suppliers who offer this product.${buyer}`;
+  if (result.sent === 0) return `${shown} was filed.${buyer} No supplier who offers this product was asked.`;
+  if (result.failed) return `${shown} was sent to ${result.sent} supplier${result.sent === 1 ? "" : "s"} who offer this product. ${result.failed} could not be reached.${buyer}`;
+  return `${shown} was sent to ${result.sent} supplier${result.sent === 1 ? "" : "s"} who offer this product.${buyer}`;
+}
+
+async function emailBuyerSummary(input: {
+  rfqId: string;
+  code: string;
+  buyerId: string;
+  buyerEmail: string;
+  buyerName: string;
+  fields: ReturnType<typeof enquiryRfqFields>;
+}) {
+  const current = await getTradeRfqRecord(input.rfqId);
+  const extras = extrasOf(current);
+  if (extras.buyer_summary_at) return { sent: true, letter: "", subject: "" };
+  const letter = buyerRfqSummaryLetter({ name: input.buyerName, code: input.code, fields: input.fields });
+  const subject = buyerRfqSummarySubject(input.code);
+  const settings = await getDeskSettings();
+  const mailed = await sendEmail(
+    {
+      kind: "buyer-rfq-summary",
+      to: input.buyerEmail,
+      subject,
+      text: letter,
+      html: letterHtml(letter),
+      replyTo: enquiryMailboxAddress(),
+    },
+    settings.delivery,
+  );
+  await logTradeMessage({
+    direction: "out",
+    channel: "email",
+    buyerId: input.buyerId,
+    rfqId: input.rfqId,
+    toAddress: input.buyerEmail,
+    body: letter,
+    payload: { event: "buyer_rfq_summary", error: mailed.status === "sent" ? undefined : mailed.error },
+  });
+  if (mailed.status === "sent") {
+    await patchTradeRfq(input.rfqId, { extras: { ...extras, buyer_summary_at: new Date().toISOString() } });
+  }
+  return { sent: mailed.status === "sent", letter, subject };
+}
+
+/** Files the enquiry as an RFQ, emails the buyer the summary, and asks matched suppliers on email, WeChat and WhatsApp. */
+export async function sendEnquiryRfq(thread: EmailThread, messages: EmailMessage[]) {
+  const fields = enquiryRfqFields(thread, latestBuyerText(messages, thread.id));
+  const gap = enquiryRfqGap(fields);
+  if (gap) return { ok: false as const, note: gap, requestId: thread.enquiryRef };
+  const buyer = await getTradeBuyerByEmail(thread.buyerEmail).catch(() => null);
+  if (!buyer) return { ok: false as const, note: "This sender is not a buyer on the list. The RFQ was not sent.", requestId: thread.enquiryRef };
+
+  const port = fields.dischargePort || fields.destination;
+  const country = fields.destination && fields.destination !== port ? fields.destination : "";
+  let rfqId = thread.enquiryRef ? await findRfqIdByCode(thread.enquiryRef).catch(() => null) : null;
+  let code = thread.enquiryRef;
+  if (rfqId) {
+    await patchTradeRfq(rfqId, {
+      productLabel: fields.product,
+      specification: fields.specification,
+      quantityMt: fields.quantity,
+      packing: fields.packing,
+      destinationPort: port,
+      destinationCountry: country,
+      incoterm: fields.incoterm,
+      shipmentWindow: fields.shipment,
+    });
+    const current = await getTradeRfqRecord(rfqId);
+    const extras = extrasOf(current);
+    if (extras.match_outcome === "no_match") {
+      delete extras.match_outcome;
+      await patchTradeRfq(rfqId, { extras });
+    }
+    code = String(current?.code || code);
+  } else {
+    const saved = await insertWhatsAppRfq({
+      buyerId: buyer.id,
+      productLabel: fields.product,
+      specification: fields.specification,
+      quantityMt: fields.quantity,
+      packing: fields.packing,
+      destinationPort: port,
+      destinationCountry: country,
+      incoterm: fields.incoterm,
+      shipmentWindow: fields.shipment,
+      rawMessage: latestBuyerText(messages, thread.id),
+      status: "open",
+      sourceChannel: "email",
+      extras: { email_enquiry: thread.reference },
+    });
+    rfqId = saved.id;
+    code = saved.code;
+  }
+
+  const buyerMail = await emailBuyerSummary({
+    rfqId,
+    code,
+    buyerId: buyer.id,
+    buyerEmail: buyer.email || thread.buyerEmail,
+    buyerName: buyer.contactName || buyer.companyName || thread.buyerName,
+    fields,
+  });
+  const sent = await fanOutBuyerRfq(rfqId);
+  const channels = sent.blocked || sent.unresolved ? { emailed: 0, whatsapped: 0, reached: 0 } : await notifyMatchedSuppliers(rfqId);
+  const reached = Math.max(channels.reached, sent.sent);
+  return {
+    ok: reached > 0 || Boolean(sent.alreadyProcessed) || buyerMail.sent,
+    note: noteFor(sent, code, buyerMail.sent, reached),
+    requestId: code,
+    buyerMail: buyerMail.letter ? { subject: buyerMail.subject, text: buyerMail.letter, sent: buyerMail.sent } : null,
+  };
+}

@@ -37,6 +37,19 @@ test("an incomplete enquiry is stored, the known fields are kept, and the draft 
   assert.equal(book.stage, "shadow");
 });
 
+test("a labelled enquiry keeps the specification and the discharge port", () => {
+  const book = emptyBook();
+  ingestEnquiry(book, {
+    ...base,
+    subject: "Enquiry to buy UREA fertiliser",
+    text: "Product: Granular Urea Fertilizer\nQuantity: 3,000 MT\nIncoterm: CFR\nDestination Port: Tianjin, China\nShipping Window: January 2027",
+  });
+  assert.equal(book.threads[0].fields.specification.value.toLowerCase(), "granular");
+  assert.equal(book.threads[0].fields.dischargePort.value, "Tianjin, China");
+  assert.equal(book.threads[0].fields.quantity.value, "3000");
+  assert.equal(book.threads[0].fields.incoterm.value, "CFR");
+});
+
 test("a complete enquiry confirms the details and does not ask for them again", () => {
   const book = emptyBook();
   const result = ingestEnquiry(book, { ...base, text: "Please quote 5,000 MT bulk urea to Lagos, prompt shipment, CFR." });

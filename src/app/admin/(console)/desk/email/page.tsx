@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { checkEnquiryMailboxAction, recordTestEnquiry, setEmailKill, setEmailStage } from "@/app/admin/(console)/desk/email/actions";
+import { PendingButton } from "@/components/admin/form-controls";
 import { Card, CardHeader, EmptyState, PageHeader, btnGhost, btnPrimary, input, textarea } from "@/components/admin/ui";
 import { enquiryMailboxAddress, enquiryMailboxConfigured } from "@/lib/email-enquiries/mailbox";
 import { readEmailBook } from "@/lib/email-enquiries/store";
@@ -18,11 +19,11 @@ export default async function EmailEnquiriesPage() {
           <div className="flex flex-wrap gap-2">
             <form action={setEmailStage}>
               <input type="hidden" name="stage" value={book.stage === "shadow" ? "approval" : "shadow"} />
-              <button className={btnGhost} type="submit">{book.stage === "shadow" ? "Allow sending after approval" : "Hold all sending"}</button>
+              <PendingButton className={btnGhost} type="submit" pendingLabel="Saving…">{book.stage === "shadow" ? "Allow sending after approval" : "Hold all sending"}</PendingButton>
             </form>
             <form action={setEmailKill}>
               <input type="hidden" name="on" value={book.killSwitch ? "0" : "1"} />
-              <button className={btnGhost} type="submit">{book.killSwitch ? "Resume AI replies" : "Pause AI replies"}</button>
+              <PendingButton className={btnGhost} type="submit" pendingLabel="Saving…">{book.killSwitch ? "Resume AI replies" : "Pause AI replies"}</PendingButton>
             </form>
           </div>
         }
@@ -33,7 +34,7 @@ export default async function EmailEnquiriesPage() {
           meta={enquiryMailboxConfigured() ? enquiryMailboxAddress() : "The enquiry mailbox password is not in the hosting settings yet."}
           actions={
             <form action={checkEnquiryMailboxAction}>
-              <button className={btnPrimary} type="submit">Check mailbox</button>
+              <PendingButton className={btnPrimary} type="submit" pendingLabel="Checking…">Check mailbox</PendingButton>
             </form>
           }
         />
@@ -71,7 +72,7 @@ export default async function EmailEnquiriesPage() {
           <input name="from" type="email" required placeholder="buyer@company.com" className={input} />
           <input name="subject" placeholder="Subject" className={`${input} sm:col-span-2`} />
           <textarea name="text" required rows={4} placeholder="Please quote 5,000 MT urea to Lagos." className={`${textarea} sm:col-span-2`} />
-          <button className={`${btnPrimary} sm:col-span-2 w-fit`} type="submit">Record enquiry</button>
+          <PendingButton className={`${btnPrimary} sm:col-span-2 w-fit`} type="submit" pendingLabel="Recording…">Record enquiry</PendingButton>
         </form>
       </Card>
     </>
