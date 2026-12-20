@@ -58,7 +58,7 @@ export type MailKind =
 
 export type MailAttachment = { filename: string; content: Uint8Array | Buffer; contentType?: string; cid?: string };
 
-type Message = { to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[]; inReplyTo?: string; references?: string };
+type Message = { to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[]; inReplyTo?: string; references?: string; replyTo?: string };
 
 export type OutboxEntry = {
   id: string;
@@ -80,8 +80,8 @@ export function deliveryStatus() {
 }
 
 /** A reply address that is the recipient itself makes some mail hosts drop the message as a loop. */
-function replyAddress(delivery: DeliverySettings, to: string) {
-  const reply = delivery.replyTo.trim();
+function replyAddress(delivery: DeliverySettings, to: string, override?: string) {
+  const reply = (override ?? delivery.replyTo).trim();
   if (!reply || reply.toLowerCase() === to.trim().toLowerCase()) return undefined;
   return reply;
 }
@@ -117,7 +117,7 @@ async function sendWithSmtp(message: Message, delivery: DeliverySettings, from: 
     text: message.text,
     ...(message.cc?.length ? { cc: message.cc } : {}),
     ...(message.inReplyTo ? { inReplyTo: message.inReplyTo, references: message.references || message.inReplyTo } : {}),
-    ...(replyAddress(delivery, message.to) ? { replyTo: replyAddress(delivery, message.to) } : {}),
+    ...(replyAddress(delivery, message.to, message.replyTo) ? { replyTo: replyAddress(delivery, message.to, message.replyTo) } : {}),
     ...(message.attachments?.length
       ? {
           attachments: message.attachments.map((file) => ({
@@ -155,7 +155,7 @@ async function sendWithResend(message: Message, delivery: DeliverySettings, from
       subject: message.subject,
       html: message.html,
       text: message.text,
-      ...(replyAddress(delivery, message.to) ? { reply_to: replyAddress(delivery, message.to) } : {}),
+      ...(replyAddress(delivery, message.to, message.replyTo) ? { reply_to: replyAddress(delivery, message.to, message.replyTo) } : {}),
       ...(message.attachments?.length
         ? {
             attachments: message.attachments.map((file) => ({
@@ -178,7 +178,7 @@ async function sendWithResend(message: Message, delivery: DeliverySettings, from
 
 /** Sends one email and records it in the outbox. Never throws, so a mail failure cannot lose a submission. */
 export async function sendEmail(
-  message: { kind: MailKind; to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[]; inReplyTo?: string; references?: string },
+  message: { kind: MailKind; to: string; subject: string; html: string; text: string; cc?: string[]; attachments?: MailAttachment[]; inReplyTo?: string; references?: string; replyTo?: string },
   delivery: DeliverySettings,
 ): Promise<OutboxEntry & { providerId?: string }> {
   const status = deliveryStatus();

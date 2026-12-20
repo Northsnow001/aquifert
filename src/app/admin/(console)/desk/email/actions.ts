@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { ingestEnquiry } from "@/lib/email-enquiries/draft-reply";
-import { checkEnquiryMailbox } from "@/lib/email-enquiries/mailbox";
+import { checkEnquiryMailbox, enquiryMailboxAddress } from "@/lib/email-enquiries/mailbox";
 import { handThreadToTrade } from "@/lib/email-enquiries/handover";
 import { correctField, decideDraft, markDelivery, queueOutbound, retryQueued, sendingAllowed, setHandling, setKillSwitch, setStage, type HandlingMode } from "@/lib/email-enquiries/logic";
 import { changeEmailBook, readEmailBook } from "@/lib/email-enquiries/store";
@@ -34,7 +34,7 @@ async function deliver(threadId: string, messageId: string, subject: string, tex
   const settings = await getDeskSettings();
   const mailed = to
     ? await sendEmail(
-        { kind: "buyer-enquiry", to, subject, text, html: text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>"), inReplyTo, references },
+        { kind: "buyer-enquiry", to, subject, text, html: text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>"), inReplyTo, references, replyTo: enquiryMailboxAddress() },
         settings.delivery,
       )
     : null;
@@ -149,7 +149,7 @@ export async function recordTestEnquiry(formData: FormData) {
       from,
       fromName,
       company: "",
-      to: "enquiry@aquifert.com",
+      to: enquiryMailboxAddress(),
       cc: "",
       subject,
       text,

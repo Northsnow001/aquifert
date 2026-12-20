@@ -56,7 +56,7 @@ function openEmailEnquiry(text: string, now: number) {
  * A buyer email with no Trade ID. The same desk agent collects the enquiry,
  * the reply goes out as a letter, and a confirmed request is filed as an RFQ.
  */
-export async function receiveBuyerEnquiryMail(mail: BuyerEmailReply) {
+export async function receiveBuyerEnquiryMail(mail: BuyerEmailReply & { replyTo?: string }) {
   const address = mail.from.trim().toLowerCase();
   const text = mail.text.trim();
   const buyer = address.includes("@") ? await getTradeBuyerByEmail(address).catch(() => null) : null;
@@ -144,7 +144,7 @@ export async function receiveBuyerEnquiryMail(mail: BuyerEmailReply) {
       : "Your Aquifert enquiry";
   const settings = await getDeskSettings();
   const sent = await sendEmail(
-    { kind: "buyer-enquiry", to: address, subject, text: letter, html: letterHtml(letter) },
+    { kind: "buyer-enquiry", to: address, subject, text: letter, html: letterHtml(letter), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}) },
     settings.delivery,
   );
   await logTradeMessage({

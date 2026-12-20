@@ -4,36 +4,34 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { ingestEnquiry } from "@/lib/email-enquiries/draft-reply";
 import { freshUids, openingUid } from "@/lib/email-enquiries/mailbox-cursor";
+import { enquiryMailboxAddress, enquiryMailboxLogin, mailboxMatches } from "@/lib/email-enquiries/mailbox-settings";
 import { changeEmailBook, readEmailBook } from "@/lib/email-enquiries/store";
+
+export { enquiryMailboxAddress };
 
 export function enquiryMailboxConfigured() {
   return Boolean(process.env.ENQUIRY_IMAP_PASS?.trim());
-}
-
-function mailboxLogin() {
-  const pass = process.env.ENQUIRY_IMAP_PASS?.trim() ?? "";
-  if (!pass) return null;
-  return {
-    host: process.env.ENQUIRY_IMAP_HOST?.trim() || "mail.aquifert.com",
-    port: Number(process.env.ENQUIRY_IMAP_PORT) || 993,
-    user: process.env.ENQUIRY_IMAP_USER?.trim() || "enquiry@aquifert.com",
-    pass,
-  };
 }
 
 function safeError(error: unknown) {
   const raw = error instanceof Error ? error.message : "";
   if (/auth|login|credentials|535/i.test(raw)) return "The enquiry mailbox refused the login. Check the enquiry mailbox password in the hosting settings.";
   if (/timed out|timeout|ETIMEDOUT|ECONNREFUSED|ENOTFOUND/i.test(raw)) return "The enquiry mailbox did not answer. Try again in a moment.";
+  if (/certificate|tls|ssl/i.test(raw)) return "The enquiry mailbox refused the secure connection. Try again in a moment.";
   return "The enquiry mailbox could not be read.";
 }
 
-/** Reads new mail from enquiry@ and stores it on the desk. The first check skips mail that is already in the inbox. */
+function logMailboxError(error: unknown) {
+  const raw = error instanceof Error ? error.message : "unknown";
+  console.error("[enquiry-mailbox]", raw.replace(/pass(word)?[=:].*/i, "password hidden").slice(0, 180));
+}
+
+/** Reads new mail from the enquiry inbox and stores it on the desk. The first check skips mail that is already in the inbox. */
 export async function checkEnquiryMailbox() {
-  const settings = mailboxLogin();
+  const settings = enquiryMailboxLogin();
   const at = new Date().toISOString();
   if (!settings) {
-    const note = "Add ENQUIRY_IMAP_PASS in the hosting settings. Use the enquiry@aquifert.com mailbox password, then redeploy.";
+    const note = `Add ENQUIRY_IMAP_PASS in the hosting settings. Use the ${enquiryMailboxAddress()} mailbox password, then redeploy.`;
     await changeEmailBook((book) => {
       book.mailboxNote = note;
       book.mailboxCheckedAt = at;
@@ -59,13 +57,15 @@ export async function checkEnquiryMailbox() {
     await client.connect();
     const lock = await client.getMailboxLock("INBOX");
     try {
-      if (!book.mailboxReady) {
+      if (!mailboxMatches(book, settings.host, settings.user)) {
         const status = await client.status("INBOX", { uidNext: true });
         const uid = openingUid(status && status.uidNext ? status.uidNext : 1);
-        note = "The mailbox is connected. Mail already sitting in the inbox was left there. Send a new message, then check again.";
+        note = `The mailbox is connected. Mail already sitting in the inbox was left there. Send a new message to ${settings.user}, then check again.`;
         await changeEmailBook((current) => {
           current.mailboxReady = true;
           current.mailboxUid = uid;
+          current.mailboxHost = settings.host;
+          current.mailboxUser = settings.user;
           current.mailboxNote = note;
           current.mailboxCheckedAt = at;
           return { book: current, result: null };
@@ -112,6 +112,8 @@ export async function checkEnquiryMailbox() {
       await changeEmailBook((current) => {
         current.mailboxUid = Math.max(current.mailboxUid, highest);
         current.mailboxReady = true;
+        current.mailboxHost = settings.host;
+        current.mailboxUser = settings.user;
         current.mailboxNote = note;
         current.mailboxCheckedAt = at;
         return { book: current, result: null };
@@ -120,6 +122,7 @@ export async function checkEnquiryMailbox() {
       lock.release();
     }
   } catch (error) {
+    logMailboxError(error);
     note = safeError(error);
     await changeEmailBook((current) => {
       current.mailboxNote = note;

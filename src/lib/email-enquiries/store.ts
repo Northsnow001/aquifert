@@ -19,6 +19,8 @@ function bookOf(raw: unknown): EmailBook {
     seq: typeof book.seq === "number" ? book.seq : 0,
     mailboxUid: typeof book.mailboxUid === "number" && book.mailboxUid > 0 ? book.mailboxUid : 0,
     mailboxReady: book.mailboxReady === true,
+    mailboxHost: typeof book.mailboxHost === "string" ? book.mailboxHost : "",
+    mailboxUser: typeof book.mailboxUser === "string" ? book.mailboxUser : "",
     mailboxNote: typeof book.mailboxNote === "string" ? book.mailboxNote : "",
     mailboxCheckedAt: typeof book.mailboxCheckedAt === "string" ? book.mailboxCheckedAt : "",
   };
