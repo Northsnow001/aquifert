@@ -3,6 +3,7 @@ import "server-only";
 import { extractWithGemini, geminiKey } from "@/lib/aquibot-engine/gemini";
 import { applyResolvedDates, resolveRelativeDates, studioKindLabel, templateKind, versionHasContent } from "@/lib/document-studio/rules";
 import { bodyWithoutTables, tablesFromBody, tablesOf } from "@/lib/document-studio/tables";
+import { studioTrainingBlock, type StudioExample } from "@/lib/document-studio/setup";
 import type { StudioKind, StudioMessage, StudioVersion } from "@/lib/document-studio/types";
 import { extractPdfText } from "@/lib/trade-execution/certificate-pdf";
 import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, modelFromFields, parseSupplierDocument, renderCertificatePdf } from "@/lib/trade-execution/certificate-template";
@@ -58,6 +59,8 @@ export function studioPrompt(input: {
   history?: StudioMessage[];
   extraName?: string;
   extraText?: string;
+  rules?: string;
+  examples?: StudioExample[];
 }) {
   const sheet = templateKind(input.kind);
   const labels = sheet === "coa" ? COA_TEMPLATE_FIELDS.join(", ") : sheet === "tds" ? TDS_TEMPLATE_FIELDS.join(", ") : "the headings on the document";
@@ -74,6 +77,7 @@ export function studioPrompt(input: {
     "If a value is blank, looks like a postcode, or does not match the other lines, say so in issues. Do not silently correct a measured result.",
     "If the uploaded file is a different document type from the selected type, say so in the summary and issues. Do not invent the missing fields for the selected type.",
     "Apply every desk-supplied value exactly. Resolve relative dates such as today to a calendar date. Never leave the word Today in a field.",
+    studioTrainingBlock({ rules: input.rules || "", examples: input.examples ?? [], kind: input.kind }),
     `Document type: ${studioKindLabel(input.kind, input.otherName)}.`,
     sheet
       ? `Return fields using these labels: ${labels}. For COA Results, one line per test: item | unit | specification | result | method | mdl. For TDS Specification and Physical, one line per row: item | unit | specification.`
@@ -143,6 +147,7 @@ async function readStudioDocument(input: {
   extraName?: string;
   extraText?: string;
   next: number;
+  rulesMode?: "live" | "test";
 }) {
   if (!geminiKey()) throw new Error("Set GEMINI_API_KEY on the server to convert documents.");
   if (input.bytes.byteLength <= 0) throw new Error("Could not open the supplier file for conversion. The original is still on this conversation.");
@@ -156,7 +161,7 @@ async function readStudioDocument(input: {
       extraFiles: input.extra
         ? [{ data: Buffer.from(Uint8Array.from(input.extra.bytes)), mimeType: input.extra.mimeType || "application/pdf", displayName: input.extra.filename }]
         : undefined,
-      prompt: studioPrompt(input),
+      prompt: studioPrompt({ ...input, ...(await import("@/lib/document-studio/setup-store").then(({ studioPromptExtras }) => studioPromptExtras(input.kind, input.rulesMode || "live"))) }),
       fast: false,
       json: true,
     });
@@ -188,6 +193,7 @@ export async function convertStudioFile(input: {
   instruction?: string;
   history?: StudioMessage[];
   extra?: { bytes: Buffer; mimeType: string; filename: string };
+  rulesMode?: "live" | "test";
 }) {
   const bytes = Buffer.from(Uint8Array.from(input.bytes));
   const sourceText = await sourceTextOf(bytes, input.mimeType);

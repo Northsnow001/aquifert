@@ -148,10 +148,24 @@ async function finishConversion(session: StudioSession, bytes: Buffer, instructi
     };
     await storePdf(next, 1);
     logStudio("convert-ok", next, { version: 1 });
+    await import("@/lib/document-studio/setup-store")
+      .then(({ logStudioOutcome }) =>
+        logStudioOutcome({
+          sessionId: next.id,
+          kind: next.kind,
+          filename: next.filename,
+          outcome: issues.length ? "issues" : "converted",
+          detail: summary || converted.version.note,
+        }),
+      )
+      .catch(() => undefined);
     return saveStudioSession(next);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not convert that document.";
     logStudio("convert-fail", session, { error: message.slice(0, 180) });
+    await import("@/lib/document-studio/setup-store")
+      .then(({ logStudioOutcome }) => logStudioOutcome({ sessionId: session.id, kind: session.kind, filename: session.filename, outcome: "failed", detail: message }))
+      .catch(() => undefined);
     return saveStudioSession({
       ...session,
       busyAt: null,
@@ -294,6 +308,9 @@ export async function askStudio(
       };
       await storePdf(next, nextN);
       logStudio("convert-ok", next, { version: nextN });
+      await import("@/lib/document-studio/setup-store")
+        .then(({ logStudioOutcome }) => logStudioOutcome({ sessionId: next.id, kind: next.kind, filename: next.filename, outcome: version.issues.length ? "issues" : "converted", detail: converted.summary }))
+        .catch(() => undefined);
       return saveStudioSession(next);
     }
     const revised = await reviseStudioVersion({
@@ -323,10 +340,16 @@ export async function askStudio(
     };
     await storePdf(next, revised.version.n);
     logStudio("iterate-ok", next, { version: revised.version.n });
+    await import("@/lib/document-studio/setup-store")
+      .then(({ logStudioOutcome }) => logStudioOutcome({ sessionId: next.id, kind: next.kind, filename: next.filename, outcome: revised.version.issues.length ? "issues" : "converted", detail: revised.summary }))
+      .catch(() => undefined);
     return saveStudioSession(next);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not update that document.";
     logStudio("iterate-fail", busy, { error: message.slice(0, 180) });
+    await import("@/lib/document-studio/setup-store")
+      .then(({ logStudioOutcome }) => logStudioOutcome({ sessionId: busy.id, kind: busy.kind, filename: busy.filename, outcome: "failed", detail: message }))
+      .catch(() => undefined);
     return saveStudioSession({
       ...busy,
       busyAt: null,
@@ -537,6 +560,12 @@ export async function saveStudioIntoSystem(
   const next = await saveStudioSession({ ...session, savedAt: saved.at, saved, dealId: deal.id, updatedAt: now() });
   if (pdf) await putLibraryFile(`studio-${session.id}-saved`, `aquifert-${session.kind}.pdf`, pdf, "application/pdf");
   logStudio("save", next, { dealId: deal.id, section, version: current.n, actor });
+  await import("@/lib/document-studio/setup-store")
+    .then(async ({ keepStudioExample, logStudioOutcome }) => {
+      await keepStudioExample({ kind: session.kind, filename: session.filename, version: current, actor });
+      await logStudioOutcome({ sessionId: session.id, kind: session.kind, filename: session.filename, outcome: "saved", detail: `Saved version ${current.n}` });
+    })
+    .catch(() => undefined);
   const sectionLabel = section === "negotiation" ? "Trade Negotiation" : "Trade Execution";
   const certificate = session.kind === "coa" || session.kind === "tds";
   return {

@@ -94,7 +94,8 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
   const queued = new Set(existing.filter((ask) => ask.status === "queued").map((ask) => ask.supplierId));
   const finished = existing.some((ask) => ask.status !== "queued");
   if ((finished || asText(extras.match_outcome) === "no_match") && queued.size === 0 && !input?.resendFailed) {
-    return { sent: 0, failed: 0, skipped: 0, total: 0, code: copy.code, alreadyProcessed: true, unresolved: false, blocked: false };
+    const channels = await import("@/lib/email-enquiries/supplier-channels").then(({ notifyMatchedSuppliers }) => notifyMatchedSuppliers(rfqId)).catch(() => ({ reached: 0 }));
+    return { sent: channels.reached, failed: 0, skipped: 0, total: 0, code: copy.code, alreadyProcessed: true, unresolved: false, blocked: false };
   }
   const [catalogue, capabilities, suppliers] = await Promise.all([loadCatalogue(), loadCapabilities(), listTradeSuppliers()]);
   const alerts = () => import("@/lib/trade/admin-alerts");
@@ -261,10 +262,14 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
     actor: "system",
     rfqId,
   }).catch(() => undefined);
-  if (sent > 0) {
+  const channels = await import("@/lib/email-enquiries/supplier-channels").then(({ notifyMatchedSuppliers }) => notifyMatchedSuppliers(rfqId)).catch(() => ({ reached: 0, emailed: 0, whatsapped: 0 }));
+  const reached = Math.max(sent, channels.reached);
+  if (reached > 0) {
+    const latest = await getTradeRfqRecord(rfqId);
+    const latestExtras = latest?.extras && typeof latest.extras === "object" && !Array.isArray(latest.extras) ? (latest.extras as Record<string, unknown>) : extras;
     await patchTradeRfq(rfqId, {
       status: "rfq_sent",
-      extras: { ...extras, match_outcome: "sent", fanout_at: extras.fanout_at || new Date().toISOString() },
+      extras: { ...latestExtras, match_outcome: "sent", fanout_at: latestExtras.fanout_at || extras.fanout_at || new Date().toISOString() },
     });
   }
   await alerts()
@@ -273,10 +278,10 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
       product: productName,
       quantity: copy.quantity,
       matched: targets.length,
-      sent,
+      sent: reached,
       failed,
       outcome: failed ? `${failed} failed after retry` : "sent",
     }))
     .catch(() => undefined);
-  return { sent, failed, skipped: summary.held, total: suppliers.length, code: copy.code, alreadyProcessed: false, unresolved: false, blocked: false };
+  return { sent: reached, failed, skipped: summary.held, total: suppliers.length, code: copy.code, alreadyProcessed: false, unresolved: false, blocked: false };
 }

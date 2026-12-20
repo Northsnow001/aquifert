@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, Play, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -129,6 +130,9 @@ export function DocumentStudioStart({
           Upload a supplier document, write the instruction, then press play.
           <br />
           I will rebuild it as an Aquifert version.
+        </p>
+        <p className="mt-3">
+          <Link href="/admin/desk/studio/setup" className="text-[13px] font-semibold text-[#1f7a4d] no-underline">Document Studio setup</Link>
         </p>
       </div>
 

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin-access";
 import { askStudio, deleteStudioSession, listStudioTrades, replyWithoutFile, saveStudioIntoSystem, selectStudioVersion, startStudioFromDeal, startStudioSample, startStudioSession, studioKindOf } from "@/lib/document-studio/session";
+import { keepStudioCorrection, publishStudioRules, saveStudioTestRules } from "@/lib/document-studio/setup-store";
+import { convertStudioFile, SAMPLE_TEXT } from "@/lib/document-studio/convert";
 import type { StudioSection, StudioSession } from "@/lib/document-studio/types";
 import { getSession } from "@/lib/session";
 
@@ -144,5 +146,51 @@ export async function saveStudioAction(input: {
     return { ok: true, message: saved.message, href: saved.href || `/admin/desk/${input.dealId}`, session: saved.session };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Could not save that document." };
+  }
+}
+
+export async function saveStudioRulesAction(formData: FormData) {
+  await requireAdmin();
+  await saveStudioTestRules(String(formData.get("rules") ?? ""));
+  revalidatePath("/admin/desk/studio/setup");
+}
+
+export async function publishStudioRulesAction(formData: FormData) {
+  await requireAdmin();
+  const rules = String(formData.get("rules") ?? "").trim();
+  if (rules) await saveStudioTestRules(rules);
+  await publishStudioRules();
+  revalidatePath("/admin/desk/studio/setup");
+}
+
+export async function keepStudioCorrectionAction(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  await keepStudioCorrection(String(formData.get("rule") ?? ""));
+  revalidatePath("/admin/desk/studio/setup");
+  if (id) revalidatePath(`/admin/desk/studio/${id}`);
+}
+
+export async function tryStudioRulesAction(rules: string): Promise<{ ok: true; summary: string } | { ok: false; message: string }> {
+  await requireAdmin();
+  await saveStudioTestRules(rules);
+  revalidatePath("/admin/desk/studio/setup");
+  try {
+    const { PDFDocument, StandardFonts } = await import("pdf-lib");
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([595, 842]);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    SAMPLE_TEXT.coa.split("\n").forEach((line, index) => page.drawText(line.slice(0, 90), { x: 48, y: 780 - index * 18, size: 12, font }));
+    const converted = await convertStudioFile({
+      kind: "coa",
+      bytes: Buffer.from(await doc.save()),
+      mimeType: "application/pdf",
+      filename: "studio-rules-sample.pdf",
+      instruction: "Convert this sample with the test rules.",
+      rulesMode: "test",
+    });
+    return { ok: true, summary: converted.summary || converted.version.note };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "The test conversion did not finish." };
   }
 }

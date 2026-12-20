@@ -1,7 +1,7 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { deskUsesAgent, forwardToN8n, n8nWechatInboundUrl } from "@/lib/desk-engine";
 import { wechatSignatureMatches } from "@/lib/wechat/inbound";
-import { handleWechatXml } from "@/lib/wechat/receive";
+import { handleSupplierEmailOnboarding, handleWechatXml } from "@/lib/wechat/receive";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -36,7 +36,10 @@ export async function POST(req: NextRequest) {
   after(async () => {
     try {
       if (deskUsesAgent("wechat")) await handleWechatXml(xml);
-      else await forwardToN8n(n8nWechatInboundUrl(), xml, "text/xml; charset=utf-8");
+      else {
+        const collected = await handleSupplierEmailOnboarding(xml);
+        if (!collected.handled) await forwardToN8n(n8nWechatInboundUrl(), xml, "text/xml; charset=utf-8");
+      }
     } catch (error) {
       console.error("[wechat inbound]", error instanceof Error ? error.message : error);
     }

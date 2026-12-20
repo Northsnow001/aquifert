@@ -66,6 +66,7 @@ describe("supplier onboarding and matching", () => {
       "onboard",
       "Northsnow Chemicals",
       "Ada Okonkwo, sales",
+      "ada@mill.example",
       "Urea, DAP",
       "5000 MT month",
       "skip",
@@ -84,6 +85,7 @@ describe("supplier onboarding and matching", () => {
     assert.equal(last.write?.kind, "onboarding");
     assert.equal(last.reply.includes("waiting for approval"), true);
     if (last.write?.kind !== "onboarding") return;
+    assert.equal(last.write.email, "ada@mill.example");
     assert.equal(last.write.products.length, 2);
     const urea = last.write.products.find((item) => item.productId === "urea");
     const dap = last.write.products.find((item) => item.productId === "dap");
@@ -318,9 +320,51 @@ describe("supplier onboarding and matching", () => {
     assert.equal(named.state?.step, "contact");
     const returned = say({ text: "Ada Okonkwo, sales", id: "b3", state: named.state, now: LATER });
     assert.equal(returned.write, null);
-    assert.equal(returned.state?.step, "products");
+    assert.equal(returned.state?.step, "email");
     assert.equal(returned.state?.companyName, "Northsnow Chemicals");
-    assert.match(returned.reply, /Which products/);
+    assert.match(returned.reply, /email/i);
+    const mailed = say({ text: "ada@mill.example", id: "b4", state: returned.state, now: LATER });
+    assert.equal(mailed.state?.step, "products");
+    assert.equal(mailed.state?.email, "ada@mill.example");
+    assert.match(mailed.reply, /Which products/);
+  });
+
+  test("n8n onboarding intercept keeps catalogue chat and collects a missing email", () => {
+    const listed = supplierTurn({
+      now: NOW,
+      messageId: "n1",
+      openId: "wx-1",
+      text: "list",
+      supplier: { id: "s1", status: "active", approved: true, email: "" },
+      state: null,
+      catalogue,
+      capabilities: [],
+      onlyEmailOnboarding: true,
+    });
+    assert.equal(listed.handled, false);
+    const asked = supplierTurn({
+      now: NOW,
+      messageId: "n2",
+      openId: "wx-1",
+      text: "hello there",
+      supplier: { id: "s1", status: "active", approved: true, email: "" },
+      state: null,
+      catalogue,
+      capabilities: [],
+      onlyEmailOnboarding: true,
+    });
+    assert.equal(asked.handled, true);
+    assert.match(asked.reply, /email/i);
+  });
+
+  test("a registered supplier with no email is asked for one before other chat", () => {
+    const supplier = { id: "s1", status: "active" as const, approved: true, email: "" };
+    const asked = say({ text: "hello there", id: "e1", supplier });
+    assert.match(asked.reply, /email/i);
+    const saved = say({ text: "desk@mill.example", id: "e2", supplier, state: asked.state });
+    assert.equal(saved.write?.kind, "email");
+    if (saved.write?.kind !== "email") return;
+    assert.equal(saved.write.email, "desk@mill.example");
   });
 
   test("a product name that is not exactly one catalogue id matches nobody", () => {

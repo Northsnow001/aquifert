@@ -103,7 +103,7 @@ function conversationFrom(row: Record<string, unknown>): Conversation | null {
   const expiresAt = text(row.expires_at) || text(partial.expiresAt);
   if (expiresAt && Date.parse(expiresAt) < Date.now()) return null;
   const ids = list(row.message_ids);
-  return { ...(partial as Conversation), openId: text(row.wechat_openid), messageIds: ids.length ? ids : list(partial.messageIds), expiresAt };
+  return { ...(partial as Conversation), email: text(partial.email), openId: text(row.wechat_openid), messageIds: ids.length ? ids : list(partial.messageIds), expiresAt };
 }
 
 async function loadConversation(openId: string): Promise<{ state: Conversation | null; missing: boolean }> {
@@ -153,10 +153,10 @@ export async function appendSupplierAudit(input: Audit & { actor: string; openId
 async function supplierExtras(id: string) {
   const db = dataClient();
   if (!db) throw new Error(DATA_OFFLINE);
-  const { data, error } = await db.from("trade_suppliers").select("extras, status, company_name, wechat_openid").eq("id", id).maybeSingle();
+  const { data, error } = await db.from("trade_suppliers").select("extras, status, company_name, wechat_openid, email").eq("id", id).maybeSingle();
   if (error) throw databaseError("read supplier", error);
   const row = (data ?? {}) as Record<string, unknown>;
-  return { extras: extrasOf(row.extras), status: text(row.status), companyName: text(row.company_name), openId: text(row.wechat_openid) };
+  return { extras: extrasOf(row.extras), status: text(row.status), companyName: text(row.company_name), openId: text(row.wechat_openid), email: text(row.email) };
 }
 
 async function saveExtras(id: string, extras: Record<string, unknown>, patch: Record<string, unknown>) {
@@ -227,6 +227,7 @@ async function writeOnboarding(input: {
   companyName: string;
   contactName: string;
   contactRole: string;
+  email: string;
   products: DraftProduct[];
 }) {
   const db = dataClient();
@@ -243,6 +244,7 @@ async function writeOnboarding(input: {
         code: String(code),
         company_name: input.companyName,
         contact_name: input.contactName || null,
+        email: input.email || null,
         wechat_openid: input.openId,
         status: "inactive",
         onboarding_status: "subscribed",
@@ -278,6 +280,7 @@ async function writeOnboarding(input: {
     }, {
       company_name: input.companyName || current.companyName,
       contact_name: input.contactName || null,
+      email: input.email || current.email || null,
     });
   }
   return supplierId;
@@ -299,13 +302,13 @@ async function writePause(supplierId: string, paused: boolean) {
   }, {});
 }
 
-export async function applySupplierWechatTurn(input: { openId: string; messageId: string; text: string; now?: string }) {
+export async function applySupplierWechatTurn(input: { openId: string; messageId: string; text: string; now?: string; onlyEmailOnboarding?: boolean }) {
   const now = input.now ?? new Date().toISOString();
   const openId = input.openId.trim();
   const supplier = openId ? await getTradeSupplierByWechatOpenid(openId) : null;
   const [catalogue, capabilities, conversation] = await Promise.all([loadCatalogue(), loadCapabilities(), loadConversation(openId)]);
   const status: SupplierStatus = supplier?.matchStatus ?? "pending_approval";
-  const view = supplier ? { id: supplier.id, status, approved: status === "active" || status === "opted_out" } : null;
+  const view = supplier ? { id: supplier.id, status, approved: status === "active" || status === "opted_out", email: supplier.email || "" } : null;
   if (catalogue.missing || capabilities.missing || conversation.missing) {
     const preview = supplierTurn({
       now,
@@ -316,6 +319,7 @@ export async function applySupplierWechatTurn(input: { openId: string; messageId
       state: null,
       catalogue: catalogue.rows,
       capabilities: [],
+      onlyEmailOnboarding: input.onlyEmailOnboarding,
     });
     if (!preview.handled) return { handled: false as const, reply: "", duplicate: false, approval: null, handoff: false, supplierId: supplier?.id || "" };
     return { handled: true as const, reply: "That could not be saved. Please try again shortly.", duplicate: false, approval: null, handoff: false, supplierId: supplier?.id || "" };
@@ -330,6 +334,7 @@ export async function applySupplierWechatTurn(input: { openId: string; messageId
     state: conversation.state,
     catalogue: catalogue.rows,
     capabilities: named,
+    onlyEmailOnboarding: input.onlyEmailOnboarding,
   });
   if (!turn.handled || turn.duplicate) {
     return { handled: turn.handled, reply: turn.reply, duplicate: turn.duplicate, approval: null, handoff: false, supplierId: supplier?.id || "" };
@@ -339,8 +344,12 @@ export async function applySupplierWechatTurn(input: { openId: string; messageId
   if (turn.write) {
     try {
       if (turn.write.kind === "onboarding") {
-        supplierId = await writeOnboarding({ openId, companyName: turn.write.companyName, contactName: turn.write.contactName, contactRole: turn.write.contactRole, products: turn.write.products });
+        supplierId = await writeOnboarding({ openId, companyName: turn.write.companyName, contactName: turn.write.contactName, contactRole: turn.write.contactRole, email: turn.write.email, products: turn.write.products });
         approval = { companyName: turn.write.companyName, contact: [turn.write.contactName, turn.write.contactRole].filter(Boolean).join(", "), products: namesOf(turn.write.products, catalogue.rows).join(", ") };
+      } else if (turn.write.kind === "email") {
+        if (!supplierId) throw new Error("No supplier for this email.");
+        const current = await supplierExtras(supplierId);
+        await saveExtras(supplierId, current.extras, { email: turn.write.email });
       } else if (turn.write.kind === "catalogue") {
         if (!supplierId) throw new Error("No supplier for this catalogue change.");
         const change = turn.write.change;

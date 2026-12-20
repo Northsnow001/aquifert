@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, Play, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { askStudioAction, deleteStudioAction, listStudioTradesAction, saveStudioAction, selectStudioVersionAction } from "@/app/admin/(console)/desk/studio/actions";
+import { askStudioAction, deleteStudioAction, keepStudioCorrectionAction, listStudioTradesAction, saveStudioAction, selectStudioVersionAction } from "@/app/admin/(console)/desk/studio/actions";
 import { currentStudioVersion, defaultSaveSection, saveAllowed, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
 import { splitBodyTables } from "@/lib/document-studio/tables";
 import type { StudioSection, StudioSession, StudioTable, StudioVersion } from "@/lib/document-studio/types";
@@ -290,6 +290,12 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
             <Download className="h-4 w-4" />
             Download a copy
           </a>
+          <form action={keepStudioCorrectionAction}>
+            <input type="hidden" name="id" value={live.id} />
+            <input type="hidden" name="rule" value={[...live.messages].reverse().find((message) => message.role === "user")?.text || ""} />
+            <button type="submit" className="inline-flex h-10 items-center rounded-full border border-border bg-white px-4 text-[13px] font-semibold text-ink">Keep last correction as a rule</button>
+          </form>
+          <Link href="/admin/desk/studio/setup" className="inline-flex h-10 items-center rounded-full px-3 text-[13px] font-semibold text-[#1f7a4d] no-underline">Setup</Link>
         </div>
         <p className="mt-2 text-[12px] text-mid">
           {live.versions.length ? `Showing v${versionN} of ${live.versions.length}` : "No Aquifert version yet"}

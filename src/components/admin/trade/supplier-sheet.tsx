@@ -165,7 +165,7 @@ export function SupplierSheet({
                 <input id="sup-phone" value={draft.phone} onChange={(event) => set("phone", event.target.value)} className={`${field} h-10 w-full`} placeholder="+86 …" />
               </Field>
             </div>
-            <Field id="sup-email" title="Email" hint="Used as the WeChat QR scene so we can link their OpenID after they follow.">
+              <Field id="sup-email" title="Email" hint="Quote requests go to this address. It is also the WeChat QR scene so we can link their OpenID after they follow.">
               <input id="sup-email" type="email" required value={draft.email} onChange={(event) => set("email", event.target.value)} className={`${field} h-10 w-full`} />
             </Field>
           </section>

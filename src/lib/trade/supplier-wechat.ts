@@ -44,11 +44,12 @@ export type PendingChange = {
 export type Conversation = {
   openId: string;
   workflow: "onboarding" | "catalogue";
-  step: "company_name" | "contact" | "products" | "pick" | "capacity" | "confirm";
+  step: "company_name" | "contact" | "email" | "products" | "pick" | "capacity" | "confirm";
   capacityField: CapacityField;
   companyName: string;
   contactName: string;
   contactRole: string;
+  email: string;
   products: DraftProduct[];
   productIndex: number;
   options: CatalogueProduct[];
@@ -70,7 +71,8 @@ export type Turn = {
   duplicate: boolean;
   write:
     | null
-    | { kind: "onboarding"; companyName: string; contactName: string; contactRole: string; products: DraftProduct[] }
+    | { kind: "onboarding"; companyName: string; contactName: string; contactRole: string; email: string; products: DraftProduct[] }
+    | { kind: "email"; email: string }
     | { kind: "catalogue"; change: PendingChange; product: DraftProduct | null }
     | { kind: "pause"; paused: boolean };
   audits: Audit[];
@@ -92,6 +94,7 @@ const empty = (openId: string, now: string, workflow: Conversation["workflow"]):
   companyName: "",
   contactName: "",
   contactRole: "",
+  email: "",
   products: [],
   productIndex: 0,
   options: [],
@@ -190,6 +193,7 @@ function summary(state: Conversation) {
     "Please confirm:",
     `Company: ${state.companyName}`,
     `Contact: ${[state.contactName, state.contactRole].filter(Boolean).join(", ")}`,
+    `Email: ${state.email}`,
     ...state.products.map(productLine),
     "Reply confirm, edit, or cancel.",
   ].join("\n");
@@ -225,26 +229,72 @@ function capacityAsk(product: DraftProduct, field: CapacityField) {
   return `Load ports or regions for ${product.name}, or skip.`;
 }
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function supplierEmailOf(text: string) {
+  const value = text.trim().toLowerCase();
+  return EMAIL.test(value) ? value : "";
+}
+
+function blankEmail(supplier: { email?: string } | null) {
+  return Boolean(supplier && supplier.email !== undefined && !supplier.email.trim());
+}
+
+function askEmail(state: Conversation | null, input: { now: string; messageId: string; openId: string }, text: string): Turn | null {
+  const email = supplierEmailOf(text);
+  if (email) {
+    return {
+      handled: true,
+      reply: "Thank you. Quote requests will also go to that email.",
+      state: state ? idle(touch(state, input.now, input.messageId)) : null,
+      duplicate: false,
+      write: { kind: "email", email },
+      audits: [{ action: "supplier.email", entity: input.openId, before: "", after: email, source: "onboarding" }],
+      gap: "",
+    };
+  }
+  if (state?.step === "email" && state.workflow === "catalogue") {
+    return reply(touch(state, input.now, input.messageId), "Please send the email address we should use for quote requests.");
+  }
+  return null;
+}
+
 export function supplierTurn(input: {
   now: string;
   messageId: string;
   openId: string;
   text: string;
-  supplier: { id: string; status: SupplierStatus; approved: boolean } | null;
+  supplier: { id: string; status: SupplierStatus; approved: boolean; email?: string } | null;
   state: Conversation | null;
   catalogue: CatalogueProduct[];
   capabilities: Capability[];
+  onlyEmailOnboarding?: boolean;
 }): Turn {
   const text = input.text.trim();
   if (input.messageId && input.state?.messageIds.includes(input.messageId)) {
     return { handled: true, reply: "", state: input.state, duplicate: true, write: null, audits: [], gap: "" };
   }
   const expired = Boolean(input.state && Date.parse(input.state.expiresAt) < Date.parse(input.now));
-  const state = expired ? null : input.state;
+  const state = expired ? null : input.state ? { ...input.state, email: input.state.email || "" } : null;
+  if (input.onlyEmailOnboarding) {
+    const onboardingNow = state?.workflow === "onboarding" || (!input.supplier && onboardingKeyword(text));
+    const collectingEmail = blankEmail(input.supplier) && (Boolean(supplierEmailOf(text)) || state?.step === "email" || classify(text) === "unclear");
+    if (!onboardingNow && !collectingEmail) {
+      return { handled: false, reply: "", state, duplicate: false, write: null, audits: [], gap: "" };
+    }
+  }
   if (expired && !input.supplier && !onboardingKeyword(text)) {
     return { handled: true, reply: "That conversation expired. Reply onboard to start again.", state: null, duplicate: false, write: null, audits: [], gap: "" };
   }
   if (state?.workflow === "onboarding") return onboarding({ ...input, state }, text);
+  if (blankEmail(input.supplier) && !quoteLike(text)) {
+    const collected = askEmail(state, input, text);
+    if (collected) return collected;
+    if (classify(text) === "unclear" || input.supplier?.status === "pending_approval") {
+      const next = touch(state ?? empty(input.openId, input.now, "catalogue"), input.now, input.messageId);
+      return reply({ ...next, workflow: "catalogue", step: "email" }, "Please send the email address we should use for quote requests.");
+    }
+  }
   if (state?.workflow === "catalogue" && state.step === "pick") return pickCatalogue({ ...input, state }, text);
   if (state?.workflow === "catalogue" && state.step === "capacity") return readCapacity(touch(state, input.now, input.messageId), text);
   if (state?.pending) return confirmPending({ ...input, state: touch(state, input.now, input.messageId) }, text);
@@ -308,7 +358,12 @@ function onboarding(input: { now: string; messageId: string; openId: string; cat
   if (state.step === "contact") {
     const [name, role] = text.split(",").map((item) => item.trim());
     if (!name || name.length < 2) return reply(state, "Who should we contact, and what is their role?");
-    return reply({ ...state, contactName: name, contactRole: role || "", step: "products" }, "Which products can you supply?");
+    return reply({ ...state, contactName: name, contactRole: role || "", step: "email" }, "What email should we use for quote requests?");
+  }
+  if (state.step === "email") {
+    const email = supplierEmailOf(text);
+    if (!email) return reply(state, "Please send a valid email address for quote requests.");
+    return reply({ ...state, email, step: "products" }, "Which products can you supply?");
   }
   if (state.step === "pick") return pickProduct(input.catalogue, state, text);
   if (state.step === "products") return absorbNames(input.catalogue, state, text);
@@ -316,6 +371,9 @@ function onboarding(input: { now: string; messageId: string; openId: string; cat
   if (/^edit\b/i.test(text)) return reply({ ...state, step: "products", products: [], productIndex: 0, remainder: [] }, "Which products can you supply?");
   if (isCancel(text)) {
     return { handled: true, reply: "Onboarding cancelled. Nothing was saved.", state: idle(state), duplicate: false, write: null, audits: [{ action: "onboarding.cancelled", entity: input.openId, before: state.step, after: "", source: "onboarding" }], gap: "" };
+  }
+  if (isConfirm(text) && !state.email) {
+    return reply({ ...state, step: "email" }, "What email should we use for quote requests?");
   }
   if (isConfirm(text)) {
     return {
@@ -328,6 +386,7 @@ function onboarding(input: { now: string; messageId: string; openId: string; cat
         companyName: state.companyName,
         contactName: state.contactName,
         contactRole: state.contactRole,
+        email: state.email,
         products: state.products.filter((item) => item.done),
       },
       audits: [{ action: "supplier.pending", entity: input.openId, before: "", after: state.companyName, source: "onboarding" }],

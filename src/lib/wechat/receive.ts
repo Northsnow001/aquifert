@@ -107,6 +107,23 @@ async function handleText(event: WechatXmlEvent) {
   return { kind: "text" as const, millId: turn.millId };
 }
 
+/** When n8n still answers WeChat, onboarding and a missing supplier email are handled here so quote requests can go by email. */
+export async function handleSupplierEmailOnboarding(xml: string) {
+  const event = parseWechatXml(xml);
+  if (!wechatTextEvent(event)) return { handled: false as const };
+  const supplier = await getTradeSupplierByWechatOpenid(event.openid);
+  const messageId = event.msgId || `${event.openid}:${event.createTime}:${event.content}`;
+  const turn = await applySupplierWechatTurn({ openId: event.openid, messageId, text: event.content, onlyEmailOnboarding: true });
+  if (!turn.handled) return { handled: false as const };
+  if (turn.reply) await outbound(event.openid, turn.supplierId || supplier?.id, turn.reply, { agent: "supplier-wechat", duplicate: turn.duplicate });
+  if (turn.approval) {
+    await import("@/lib/trade/admin-alerts")
+      .then(({ notifySupplierApprovalRequest }) => notifySupplierApprovalRequest({ company: turn.approval?.companyName || "", contact: turn.approval?.contact || "", products: turn.approval?.products || "", openId: event.openid }))
+      .catch(() => undefined);
+  }
+  return { handled: true as const };
+}
+
 export async function handleWechatXml(xml: string) {
   const event = parseWechatXml(xml);
   if (wechatFollowEvent(event)) return handleFollow(event);
