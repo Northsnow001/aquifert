@@ -176,12 +176,12 @@ export function DocumentStudioStart({
         <button type="button" disabled={pending} onClick={() => { setKind("coa"); fileRef.current?.click(); }} className="rounded-2xl border border-border bg-white p-5 text-left">
           <FileText className="h-5 w-5 text-[#1f7a4d]" />
           <p className="mt-4 text-[16px] font-semibold text-ink">Upload your COA and convert it to the Aquifert version</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-mid">Certificate of analysis rebuilt on the Aquifert Independent Certificate of Analysis template.</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-mid">Write the instruction for the Aquifert version. The conversion follows that instruction.</p>
         </button>
         <button type="button" disabled={pending} onClick={() => { setKind("tds"); fileRef.current?.click(); }} className="rounded-2xl border border-border bg-white p-5 text-left">
           <FileText className="h-5 w-5 text-[#1f7a4d]" />
           <p className="mt-4 text-[16px] font-semibold text-ink">Upload your TDS and convert it to the Aquifert version</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-mid">Technical data sheet with specification table in Aquifert layout.</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-mid">Write the instruction for the Aquifert version. The conversion follows that instruction.</p>
         </button>
         <div className="rounded-2xl border border-border bg-white p-5">
           <Upload className="h-5 w-5 text-[#1f7a4d]" />

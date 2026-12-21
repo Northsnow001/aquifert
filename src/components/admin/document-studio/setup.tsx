@@ -22,13 +22,13 @@ export function DocumentStudioSetup({ setup }: { setup: StudioSetup }) {
       </p>
       <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.03em] text-ink">Document Studio setup</h1>
       <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-mid">
-        Keep the conversion rules, the accepted examples, and the conversion log. Test rules stay off live conversions until you publish them.
+        Keep the conversion log and the accepted examples. Document Studio follows the instruction written on the conversion.
       </p>
 
       <section className="mt-8 rounded-2xl border border-border bg-white p-5">
         <h2 className="text-[16px] font-semibold text-ink">Conversion rules</h2>
         <p className="mt-1 text-[13px] text-mid">
-          {setup.rules.published ? `Live rules published ${setup.rules.publishedAt || ""}.` : "No custom rules are live yet. Live conversions use the built-in rules until you publish."}
+          These notes are stored here. The conversion follows the instruction written on the document.
         </p>
         <form action={saveStudioRulesAction} className="mt-4 space-y-3">
           <textarea name="rules" value={rules} onChange={(event) => setRules(event.target.value)} rows={8} className={textarea} />
@@ -51,7 +51,7 @@ export function DocumentStudioSetup({ setup }: { setup: StudioSetup }) {
                 })
               }
             >
-              Try the test rules
+              Try a sample conversion
             </button>
           </div>
         </form>
@@ -60,7 +60,7 @@ export function DocumentStudioSetup({ setup }: { setup: StudioSetup }) {
 
       <section className="mt-6 rounded-2xl border border-border bg-white p-5">
         <h2 className="text-[16px] font-semibold text-ink">Accepted examples</h2>
-        <p className="mt-1 text-[13px] text-mid">A conversion kept when it is saved into the Aquifert system. Later conversions of the same type follow that layout.</p>
+        <p className="mt-1 text-[13px] text-mid">A conversion kept when it is saved into the Aquifert system. Later conversions follow the instruction written on that document.</p>
         {setup.examples.length ? (
           <ul className="mt-4 space-y-3">
             {setup.examples.map((example) => (

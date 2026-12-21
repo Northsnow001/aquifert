@@ -1,15 +1,13 @@
 import "server-only";
 
 import { extractWithGemini, geminiKey } from "@/lib/aquibot-engine/gemini";
-import { applyResolvedDates, resolveRelativeDates, studioKindLabel, templateKind, versionHasContent } from "@/lib/document-studio/rules";
+import { applyResolvedDates, resolveRelativeDates, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
 import { bodyWithoutTables, tablesFromBody, tablesOf } from "@/lib/document-studio/tables";
-import { studioTrainingBlock, type StudioExample } from "@/lib/document-studio/setup";
 import type { StudioKind, StudioMessage, StudioVersion } from "@/lib/document-studio/types";
 import { readFile } from "fs/promises";
 import path from "path";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { extractPdfText } from "@/lib/trade-execution/certificate-pdf";
-import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, parseSupplierDocument } from "@/lib/trade-execution/certificate-template";
 import { rebrandSupplierText } from "@/lib/trade-execution/document-convert";
 import { splitBodyTables, type StudioTable } from "@/lib/document-studio/tables";
 
@@ -63,30 +61,23 @@ export function studioPrompt(input: {
   history?: StudioMessage[];
   extraName?: string;
   extraText?: string;
-  rules?: string;
-  examples?: StudioExample[];
 }) {
-  const sheet = templateKind(input.kind);
-  const labels = sheet === "coa" ? COA_TEMPLATE_FIELDS.join(", ") : sheet === "tds" ? TDS_TEMPLATE_FIELDS.join(", ") : "the headings on the document";
   const history = (input.history ?? [])
     .slice(-16)
     .map((message) => `${message.role === "user" ? "Desk" : "Studio"}: ${message.text}`)
     .join("\n");
   return [
-    "You convert supplier trade documents into an Aquifert version.",
+    "You convert a supplier trade document into an Aquifert version.",
     "The supplier file is attached to this request. Read the attached file. Also read the extracted text below when it is present.",
+    "Follow the desk instruction exactly. That instruction decides the layout, headings, wording, and what to keep or change.",
+    "Do not apply a certificate template, a data-sheet template, or any other standing layout.",
+    "Keep the supplier document's own structure unless the desk instruction asks for a different structure.",
     "Do not say the document is empty when the attached file or the extracted text contains product, test, or commercial data.",
-    "Read only what is on the document. Do not invent a result, a quantity, a date, or a party.",
-    "Remove the supplier name, logo, address, email, phone, and website. The issuer is Aquifert Limited.",
-    "If a value is blank, looks like a postcode, or does not match the other lines, say so in issues. Do not silently correct a measured result.",
-    "If the uploaded file is a different document type from the selected type, say so in the summary and issues. Do not invent the missing fields for the selected type.",
-    "Apply every desk-supplied value exactly. Resolve relative dates such as today to a calendar date. Never leave the word Today in a field.",
-    studioTrainingBlock({ rules: input.rules || "", examples: input.examples ?? [], kind: input.kind }),
+    "Do not invent a result, a quantity, a date, or a party that is not on the document or in the desk instruction.",
+    "Resolve relative dates such as today to a calendar date. Never leave the word Today in a field.",
     `Document type: ${studioKindLabel(input.kind, input.otherName)}.`,
-    sheet
-      ? `Return fields using these labels: ${labels}. For COA Results, one line per test: item | unit | specification | result | method | mdl. For TDS Specification and Physical, one line per row: item | unit | specification.`
-      : "Put the Aquifert wording in body, keeping the figures from the supplier file. List blank commercial fields such as vessel or B/L number in issues.",
-    "When the desk asks for a table, or the document already has a table or checklist, return it in tables as structured rows. Do not flatten a requested table into a plain list or pipe text.",
+    "Put the converted document in body. Keep tables in tables as structured rows, using the headings from the document or from the desk instruction.",
+    "Use fields only for headings the desk instruction or the document itself uses. Do not add template fields that are not on the document.",
     "Each table needs headers and rows. Example: {\"title\":\"Documentation Schedule\",\"headers\":[\"No\",\"Document\",\"Issued by\"],\"rows\":[[\"1\",\"Sales contract\",\"Seller\"]]}.",
     input.sourceText.trim() ? `Extracted supplier text:\n${input.sourceText.trim().slice(0, 20000)}` : "No extracted text was available. Read the attached file visually.",
     input.extraName ? `A second file is attached to this request: ${input.extraName}. Use it with the desk instruction. Read that attached file as well as the supplier file.` : "",
@@ -107,21 +98,7 @@ export async function sourceTextOf(bytes: Buffer, mimeType: string) {
   return "";
 }
 
-function fallbackVersion(kind: StudioKind, sourceText: string, n: number): StudioVersion | null {
-  const sheet = templateKind(kind);
-  if (sheet && sourceText.trim().length >= 20) {
-    const parsed = parseSupplierDocument(sheet, sourceText);
-    const version = applyResolvedDates({
-      n,
-      at: now(),
-      note: "Read the supplier file and rebuilt the Aquifert version.",
-      fields: parsed.fields,
-      body: "",
-      issues: parsed.removed.length ? ["Supplier identifying lines were removed from the Aquifert version."] : [],
-      suggestions: [],
-    });
-    return versionHasContent(version) ? version : null;
-  }
+function fallbackVersion(_kind: StudioKind, sourceText: string, n: number): StudioVersion | null {
   const body = rebrandSupplierText(sourceText, {}).trim();
   if (body.length < 20) return null;
   const tables = tablesFromBody(body);
@@ -165,7 +142,7 @@ async function readStudioDocument(input: {
       extraFiles: input.extra
         ? [{ data: Buffer.from(Uint8Array.from(input.extra.bytes)), mimeType: input.extra.mimeType || "application/pdf", displayName: input.extra.filename }]
         : undefined,
-      prompt: studioPrompt({ ...input, ...(await import("@/lib/document-studio/setup-store").then(({ studioPromptExtras }) => studioPromptExtras(input.kind, input.rulesMode || "live"))) }),
+      prompt: studioPrompt(input),
       fast: false,
       json: true,
     });
@@ -231,13 +208,6 @@ export async function reviseStudioVersion(input: {
   return readStudioDocument({ ...input, bytes, sourceText, extraName: input.extra?.filename, extraText });
 }
 
-function resultRows(value: string) {
-  return value
-    .split("\n")
-    .map((line) => line.split("|").map((part) => part.trim()))
-    .filter((parts) => parts[0]);
-}
-
 const pdfSafe = (value: string) =>
   value
     .replace(/≥/g, ">=")
@@ -250,7 +220,6 @@ const pdfSafe = (value: string) =>
 
 /** Builds the downloadable copy from the same Aquifert version shown on screen. */
 export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, reference: string, otherName?: string) {
-  const sheet = templateKind(kind);
   const doc = await PDFDocument.create();
   doc.setTitle(studioKindLabel(kind, otherName));
   doc.setAuthor("Aquifert Limited");
@@ -269,7 +238,7 @@ export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, 
   const pageH = 841.89;
   let page = doc.addPage([pageW, pageH]);
   let y = pageH - 36;
-  const title = sheet === "coa" ? "Independent Certificate of Analysis" : sheet === "tds" ? "Technical Data Sheet" : studioKindLabel(kind, otherName);
+  const title = studioKindLabel(kind, otherName);
   const paintHead = () => {
     page.drawRectangle({ x: 0, y: pageH - 8, width: pageW, height: 8, color: green });
     if (logo) page.drawImage(logo, { x: 40, y: pageH - 42, width: 86, height: 22 });
@@ -283,11 +252,10 @@ export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, 
     paintHead();
   };
   paintHead();
-  const skip = new Set(["Results", "Specification", "Physical"]);
-  for (const field of version.fields.filter((item) => !skip.has(item.label))) {
+  for (const field of version.fields) {
     ensure(16);
     page.drawText(pdfSafe(field.label).slice(0, 28), { x: 40, y, size: 9, font, color: mid });
-    page.drawText(pdfSafe(field.value || "Not set").slice(0, 62), { x: 200, y, size: 9, font: bold, color: navy });
+    page.drawText(pdfSafe(field.value).slice(0, 62), { x: 200, y, size: 9, font: bold, color: navy });
     y -= 16;
   }
   const drawTable = (table: StudioTable) => {
@@ -311,14 +279,6 @@ export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, 
     for (const row of table.rows) drawRow(table.headers.map((_, index) => row[index] || ""), false);
     y -= 8;
   };
-  const results = version.fields.find((field) => field.label === "Results" || field.label === "Specification")?.value ?? "";
-  const rows = resultRows(results);
-  if (rows.length) {
-    drawTable({
-      headers: sheet === "coa" ? ["No", "Test item", "Unit", "Specification", "Result"] : ["No", "Test item", "Unit", "Specification"],
-      rows: rows.map((parts, index) => (sheet === "coa" ? [String(index + 1), parts[0], parts[1] || "", parts[2] || "", parts[3] || ""] : [String(index + 1), parts[0], parts[1] || "", parts[2] || ""])),
-    });
-  }
   for (const block of splitBodyTables(version.body)) {
     if (block.type === "table") drawTable(block.table);
     else {

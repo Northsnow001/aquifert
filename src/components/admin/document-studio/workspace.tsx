@@ -10,13 +10,6 @@ import { currentStudioVersion, defaultSaveSection, saveAllowed, studioKindLabel,
 import { splitBodyTables } from "@/lib/document-studio/tables";
 import type { StudioSection, StudioSession, StudioTable, StudioVersion } from "@/lib/document-studio/types";
 
-function rowsOf(value: string) {
-  return value
-    .split("\n")
-    .map((line) => line.split("|").map((part) => part.trim()))
-    .filter((parts) => parts[0]);
-}
-
 function StudioTableView({ table }: { table: StudioTable }) {
   return (
     <div className="mt-4 overflow-x-auto">
@@ -48,54 +41,21 @@ function StudioTableView({ table }: { table: StudioTable }) {
 }
 
 function Preview({ session, version }: { session: StudioSession; version: StudioVersion }) {
-  const sheet = session.kind === "coa" || session.kind === "final_coa" ? "coa" : session.kind === "tds" || session.kind === "final_tds" ? "tds" : null;
-  const results = version.fields.find((field) => field.label === "Results" || field.label === "Specification")?.value ?? "";
-  const rows = rowsOf(results);
-  const flagged = version.issues.join(" ").toLowerCase();
   return (
     <article className="overflow-hidden rounded-2xl border border-[#9FC9AE] bg-white">
       <div className="h-1.5 bg-[#1f7a4d]" />
       <div className="px-6 py-5">
         <img src="/brand/logo-v2.png" alt="Aquifert" className="h-7" />
-        <h2 className="mt-4 bg-[#0b1f33] px-4 py-2 text-center text-[15px] font-semibold text-white">
-          {sheet === "coa" ? "Independent Certificate of Analysis" : sheet === "tds" ? "Technical Data Sheet" : studioKindLabel(session.kind, session.otherName)}
-        </h2>
-        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-[13px]">
-          {version.fields
-            .filter((field) => field.label !== "Results" && field.label !== "Specification" && field.label !== "Physical")
-            .map((field) => (
-              <div key={field.label} className="flex justify-between gap-3 border-b border-[#eef2f0] py-1">
+        <h2 className="mt-4 text-[16px] font-semibold text-ink">{studioKindLabel(session.kind, session.otherName)}</h2>
+        {version.fields.length ? (
+          <dl className="mt-4 grid gap-y-2 text-[13px]">
+            {version.fields.map((field) => (
+              <div key={field.label} className="border-b border-[#eef2f0] py-1">
                 <dt className="text-mid">{field.label}</dt>
-                <dd className={`font-semibold ${field.value ? "text-ink" : "text-[#b42318]"}`}>{field.value || "Not set"}</dd>
+                <dd className="mt-0.5 whitespace-pre-wrap font-semibold text-ink">{field.value}</dd>
               </div>
             ))}
-        </dl>
-        {rows.length ? (
-          <table className="mt-4 w-full text-left text-[12px]">
-            <thead>
-              <tr className="bg-[#0b1f33] text-white">
-                <th className="px-2 py-1.5">No</th>
-                <th className="px-2 py-1.5">Test item</th>
-                <th className="px-2 py-1.5">Unit</th>
-                <th className="px-2 py-1.5">Specification</th>
-                {sheet === "coa" ? <th className="px-2 py-1.5">Result</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((parts, index) => {
-                const hot = flagged.includes(parts[0].toLowerCase()) || parts.some((part) => /singapore|449526/i.test(part));
-                return (
-                  <tr key={`${parts[0]}-${index}`} className={hot ? "bg-[#fde8e6]" : index % 2 ? "bg-[#f7faf8]" : ""}>
-                    <td className="px-2 py-1.5">{index + 1}</td>
-                    <td className="px-2 py-1.5">{parts[0]}</td>
-                    <td className="px-2 py-1.5">{parts[1] || ""}</td>
-                    <td className="px-2 py-1.5">{parts[2] || ""}</td>
-                    {sheet === "coa" ? <td className="px-2 py-1.5">{parts[3] || ""}</td> : null}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          </dl>
         ) : null}
         {splitBodyTables(version.body).map((block, index) =>
           block.type === "table" ? (

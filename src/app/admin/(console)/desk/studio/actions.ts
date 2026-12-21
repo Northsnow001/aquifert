@@ -186,7 +186,7 @@ export async function tryStudioRulesAction(rules: string): Promise<{ ok: true; s
       bytes: Buffer.from(await doc.save()),
       mimeType: "application/pdf",
       filename: "studio-rules-sample.pdf",
-      instruction: "Convert this sample with the test rules.",
+      instruction: "Convert this sample into an Aquifert version. Keep the figures from the sample.",
       rulesMode: "test",
     });
     return { ok: true, summary: converted.summary || converted.version.note };

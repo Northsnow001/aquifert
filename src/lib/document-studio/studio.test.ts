@@ -121,7 +121,16 @@ test("an attached iteration file is named in the Document Studio prompt", () => 
   const source = readFileSync(new URL("./convert.ts", import.meta.url), "utf8");
   assert.match(source, /A second file is attached to this request/);
   assert.match(source, /extraFiles/);
-  assert.match(source, /return it in tables as structured rows/);
+  assert.match(source, /Keep tables in tables as structured rows/);
+});
+
+test("Document Studio conversion follows the desk instruction and does not apply a certificate template", () => {
+  const source = readFileSync(new URL("./convert.ts", import.meta.url), "utf8");
+  assert.match(source, /Follow the desk instruction exactly/);
+  assert.match(source, /Do not apply a certificate template/);
+  assert.doesNotMatch(source, /Independent Certificate of Analysis/);
+  assert.doesNotMatch(source, /COA_TEMPLATE_FIELDS/);
+  assert.doesNotMatch(source, /studioTrainingBlock/);
 });
 
 test("internal prompt files stay off the Document Studio list", () => {

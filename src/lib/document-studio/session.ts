@@ -141,7 +141,7 @@ async function finishConversion(session: StudioSession, bytes: Buffer, instructi
       versions: [converted.version],
       messages: [
         ...session.messages,
-        { role: "studio", text: summary || `Rebuilt this ${studioKindLabel(session.kind, session.otherName)} on the Aquifert template.`, at: now() },
+        { role: "studio", text: summary || `Rebuilt this ${studioKindLabel(session.kind, session.otherName)} from the desk instruction.`, at: now() },
       ],
       updatedAt: now(),
     };
