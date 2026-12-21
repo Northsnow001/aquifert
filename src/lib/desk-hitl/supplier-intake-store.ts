@@ -3,12 +3,15 @@ import "server-only";
 import { randomBytes } from "crypto";
 import { getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
-import { putLibraryFile, readLibraryFile, removeLibraryFiles } from "@/lib/data/files";
+import { libraryStoredName, putLibraryFile, readLibraryFile, removeLibraryFiles } from "@/lib/data/files";
 import type { DeskDeal, DeskMessage, DeskOffer, SupplierAnswer, SupplierRequestLink } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { brandedHtml, brandedText, DESK_EMAIL, type EmailBlock } from "@/lib/email/brand";
 import { supplierReplyDelivery } from "@/lib/desk-hitl/supplier-email";
-import { answerFor, fieldValue, firmOfferReplyAsk, FORM_SLOT_LABEL, formPath, SLOT_LABEL, SLOT_TEMPLATE, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadTypeError, type FinalSlot, type IntakeKind, type IntakeSlot, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { answerFor, fieldValue, firmOfferRequestLetter, FORM_SLOT_LABEL, formPath, restoredSupplierAnswer, sameSupplierUpload, SLOT_LABEL, SLOT_TEMPLATE, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadContentType, uploadTypeError, withCertificateAnswer, type FinalSlot, type IntakeKind, type IntakeSlot, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { letterHtml } from "@/lib/email-enquiries/rfq-copy";
+import { extractRfqCode } from "@/lib/trade/rfq-code";
+import { formatSupplierReply } from "@/lib/desk-hitl/supplier-email";
 import { photoDisplayName } from "@/lib/desk-hitl/photo-name";
 import { bothFinalUploaded, FINAL_CERT } from "@/lib/trade-execution/final-documents";
 
@@ -111,6 +114,53 @@ async function mailSupplier(input: { to: string; subject: string; heading: strin
   return { ok: true as const };
 }
 
+async function mailFirmOfferRequest(to: string, subject: string, text: string) {
+  const { sendEnquiryMailboxEmail } = await import("@/lib/mailer");
+  const mailed = await sendEnquiryMailboxEmail({
+    kind: "supplier-firm-offer-request",
+    to,
+    subject,
+    text,
+    html: letterHtml(text),
+  });
+  if (mailed.status === "failed") return { error: mailed.error || "The email was not sent." };
+  if (mailed.status === "held") return { error: "Email is not connected. Nothing was sent." };
+  return { ok: true as const };
+}
+
+/** A supplier reply to the firm-offer request, read from the enquiry mailbox, is kept on that trade. */
+export async function fileSupplierFirmOfferReply(input: { from: string; subject: string; text: string }) {
+  const from = input.from.trim().toLowerCase();
+  if (!from.includes("@")) return false;
+  const letter = `${input.subject}\n${input.text}`;
+  if (!/firm offer/i.test(letter)) return false;
+  const code = extractRfqCode(letter);
+  const deals = await listRecords(DESK_DEALS);
+  const matches = deals.flatMap((deal) =>
+    deal.status === "closed"
+      ? []
+      : deal.offers
+          .filter((offer) => offer.firmOfferRequest && (offer.supplierEmail || offer.firmOfferRequest.sentTo || "").trim().toLowerCase() === from)
+          .map((offer) => ({ deal, offer })),
+  );
+  const found = (code ? matches.find((item) => extractRfqCode(item.deal.requestId) === code || displayRfqCode(item.deal.requestId) === displayRfqCode(code)) : null) ?? (matches.length === 1 ? matches[0] : null);
+  if (!found) return false;
+  const body = formatSupplierReply(input.text, input.subject).body || input.text.trim();
+  if (!body) return false;
+  const already = (found.offer.messages ?? []).some((row) => row.text.trim() === body && Date.now() - Date.parse(row.at) < 15 * 60 * 1000);
+  if (already) return true;
+  const offers = patchOffer(found.deal, found.offer.id, (item) => ({
+    ...item,
+    messages: [...(item.messages ?? []), { id: idOf("sup"), at: now(), from: "supplier" as const, channel: "email" as const, text: body }],
+  }));
+  await save({
+    ...found.deal,
+    offers,
+    messages: [...found.deal.messages, message(`${found.offer.supplierName} replied with a firm offer.`)],
+  });
+  return true;
+}
+
 export async function emailSupplierRequest(input: { id: string; offerId: string; kind: IntakeKind; again?: boolean; email?: string; actor: string }) {
   const deal = await getRecord(DESK_DEALS, input.id);
   if (!deal) return { error: "That shortlist was not found." };
@@ -126,53 +176,43 @@ export async function emailSupplierRequest(input: { id: string; offerId: string;
   const url = `${origin()}${formPath(link.token)}`;
   const reference = displayRfqCode(deal.requestId);
   const product = offer.product || deal.product || "the product";
-  const firmAsk = firmOfferReplyAsk({
+  const firmAsk = firmOfferRequestLetter({
     supplierName: offer.supplierName,
     reference,
     product,
     quantity: deal.quantityMt ? `${deal.quantityMt} MT` : "",
   });
-  const sent = await mailSupplier(
-    input.kind === "quality"
-      ? {
-          to,
-          kind: "supplier-quality-request",
-          subject: `${reference} | Please upload ${FORM_SLOT_LABEL.coa}, ${FORM_SLOT_LABEL.tds} and product photos`,
-          heading: `Documents for ${product}`,
-          preheader: `One form for ${FORM_SLOT_LABEL.coa}, ${FORM_SLOT_LABEL.tds} and product photos. ${reference}.`,
-          blocks: [
-            { kind: "text", html: `Hello ${escapeHtml(offer.supplierName)},<br><br>Please upload three documents for ${escapeHtml(reference)} · ${escapeHtml(product)}${deal.quantityMt ? ` · ${escapeHtml(String(deal.quantityMt))} MT` : ""}. They go in one form. You can send one now and use this same link later for the rest.` },
-            { kind: "steps", title: "Upload each of these", items: [FORM_SLOT_LABEL.coa, FORM_SLOT_LABEL.tds, FORM_SLOT_LABEL.photos] },
-            { kind: "button", label: again ? "Open the same form" : "Upload the documents", href: url },
-            { kind: "note", html: again ? "This is the same link as the first email. Your next upload is reviewed on the trade." : "Keep this link. If we ask again, it will be the same address." },
-          ],
-        }
-      : input.kind === "final_quality"
-        ? {
-            to,
-            kind: "supplier-final-quality-request",
-            subject: `${reference} | Please upload Final COA and Final TDS`,
-            heading: `Final documents for ${product}`,
-            preheader: `One form for Final COA and Final TDS. ${reference}.`,
-            blocks: [
-              { kind: "text", html: `Hello ${escapeHtml(offer.supplierName)},<br><br>Please upload the Final COA and Final TDS for ${escapeHtml(reference)} · ${escapeHtml(product)}. These are the final documents for this trade. Typical certificates stay on their own link.` },
-              { kind: "steps", title: "Upload each of these", items: [FORM_SLOT_LABEL.final_coa, FORM_SLOT_LABEL.final_tds] },
-              { kind: "button", label: again ? "Open the same form" : "Upload Final COA and Final TDS", href: url },
-              { kind: "note", html: `If the button does not open, use this link: ${escapeHtml(url)}. ${again ? "This is the same link as the first email." : "Keep this link. If we ask again, it will be the same address."}` },
-            ],
-          }
-        : {
-            to,
-            kind: "supplier-firm-offer-request",
-            subject: `${reference} | Please reply with your firm offer`,
-            heading: `Firm offer for ${product}`,
-            preheader: `Reply to this email with your firm offer for ${reference}.`,
-            blocks: [
-              { kind: "text", html: escapeHtml(firmAsk).replace(/\n/g, "<br>") },
-              { kind: "note", html: "Reply to this email. The firm offer is read from your reply, and we can keep writing on this thread." },
-            ],
-          },
-  );
+  const sent = input.kind === "firm_offer"
+    ? await mailFirmOfferRequest(to, `${reference} | Please reply with your firm offer`, firmAsk)
+    : await mailSupplier(
+        input.kind === "quality"
+          ? {
+              to,
+              kind: "supplier-quality-request",
+              subject: `${reference} | Please upload ${FORM_SLOT_LABEL.coa}, ${FORM_SLOT_LABEL.tds} and product photos`,
+              heading: `Documents for ${product}`,
+              preheader: `One form for ${FORM_SLOT_LABEL.coa}, ${FORM_SLOT_LABEL.tds} and product photos. ${reference}.`,
+              blocks: [
+                { kind: "text", html: `Hello ${escapeHtml(offer.supplierName)},<br><br>Please upload three documents for ${escapeHtml(reference)} · ${escapeHtml(product)}${deal.quantityMt ? ` · ${escapeHtml(String(deal.quantityMt))} MT` : ""}. They go in one form. You can send one now and use this same link later for the rest.` },
+                { kind: "steps", title: "Upload each of these", items: [FORM_SLOT_LABEL.coa, FORM_SLOT_LABEL.tds, FORM_SLOT_LABEL.photos] },
+                { kind: "button", label: again ? "Open the same form" : "Upload the documents", href: url },
+                { kind: "note", html: again ? "This is the same link as the first email. Your next upload is reviewed on the trade." : "Keep this link. If we ask again, it will be the same address." },
+              ],
+            }
+          : {
+              to,
+              kind: "supplier-final-quality-request",
+              subject: `${reference} | Please upload Final COA and Final TDS`,
+              heading: `Final documents for ${product}`,
+              preheader: `One form for Final COA and Final TDS. ${reference}.`,
+              blocks: [
+                { kind: "text", html: `Hello ${escapeHtml(offer.supplierName)},<br><br>Please upload the Final COA and Final TDS for ${escapeHtml(reference)} · ${escapeHtml(product)}. These are the final documents for this trade. Typical certificates stay on their own link.` },
+                { kind: "steps", title: "Upload each of these", items: [FORM_SLOT_LABEL.final_coa, FORM_SLOT_LABEL.final_tds] },
+                { kind: "button", label: again ? "Open the same form" : "Upload Final COA and Final TDS", href: url },
+                { kind: "note", html: `If the button does not open, use this link: ${escapeHtml(url)}. ${again ? "This is the same link as the first email." : "Keep this link. If we ask again, it will be the same address."}` },
+              ],
+            },
+      );
   if (!("ok" in sent)) return sent;
   const openid = await supplierWechat(offer, to);
   const what = input.kind === "quality" ? "the COA, TDS and product photos" : input.kind === "final_quality" ? "the Final COA and Final TDS" : "the firm offer";
@@ -288,24 +328,27 @@ export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok:
   const { deal, offer } = found;
   const request = input.slot === "firm_offer" ? offer.firmOfferRequest : offer.qualityRequest;
   if (!request) return { error: "This link is no longer active." };
-  const destination = request.round === 2 ? "trade_execution" : "close_trade";
   const filename = input.filename.replace(/[^\w.\- ()&]+/g, "_").slice(0, 80) || `document.${FILE_TYPES[contentType]}`;
   const photoId = input.slot === "photos" ? `supply-${offer.id}-photos-${Date.now().toString(36)}` : intakeFileId(offer.id, input.slot);
   await putLibraryFile(photoId, filename, input.bytes, contentType);
+  const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
+  const liveOffer = latest.offers.find((item) => item.id === offer.id) ?? offer;
+  const liveRequest = input.slot === "firm_offer" ? liveOffer.firmOfferRequest : liveOffer.qualityRequest;
+  if (!liveRequest) return { error: "This link is no longer active." };
   const answer: SupplierAnswer = {
     at: now(),
-    round: request.round,
-    destination,
+    round: liveRequest.round,
+    destination: liveRequest.round === 2 ? "trade_execution" : "close_trade",
     filename,
     contentType,
     fields: cleanFields(input.fields),
     note: input.note.trim().slice(0, 800),
   };
   const href = input.slot === "photos"
-    ? `/admin/desk/${deal.id}/supply-file/${offer.id}/photos?file=${encodeURIComponent(photoId)}`
-    : `/admin/desk/${deal.id}/supply-file/${offer.id}/${input.slot === "firm_offer" ? "firm-offer" : input.slot}`;
+    ? `/admin/desk/${latest.id}/supply-file/${liveOffer.id}/photos?file=${encodeURIComponent(photoId)}`
+    : `/admin/desk/${latest.id}/supply-file/${liveOffer.id}/${input.slot === "firm_offer" ? "firm-offer" : input.slot}`;
   const doc = { filename, href, receivedAt: answer.at, fileId: photoId };
-  const offers = patchOffer(deal, offer.id, (item) => {
+  const offers = patchOffer(latest, liveOffer.id, (item) => {
     if (input.slot === "firm_offer") {
       return { ...item, firmOfferAnswer: answer, documents: { ...(item.documents ?? {}), firmOffer: doc } };
     }
@@ -319,19 +362,19 @@ export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok:
     };
   });
   const saved = await save({
-    ...deal,
+    ...latest,
     offers,
     messages: [
-      ...deal.messages,
+      ...latest.messages,
       message(
-        `${offer.supplierName} uploaded ${SLOT_LABEL[input.slot]} on the form.${destination === "trade_execution" ? " It is on Trade execution." : " It is on this Trade Negotiation record."}`,
+        `${liveOffer.supplierName} uploaded ${SLOT_LABEL[input.slot]} on the form.${answer.destination === "trade_execution" ? " It is on Trade execution." : " It is on this Trade Negotiation record."}`,
       ),
     ],
   });
   if (!saved) return { error: "The file was stored, but the trade could not be updated." };
   if (input.slot === "coa" || input.slot === "tds") await mirrorToExecution(saved, answer, input.bytes, input.slot === "coa" ? "COA" : "TDS");
-  await rememberOnSupplier(saved, offer, input.slot, photoId, filename);
-  if (destination === "trade_execution") await settleSupplierTrade(saved);
+  await rememberOnSupplier(saved, liveOffer, input.slot, photoId, filename);
+  if (answer.destination === "trade_execution") await settleSupplierTrade(saved);
   return { ok: true };
 }
 
@@ -349,29 +392,34 @@ export async function acceptFinalUpload(input: FinalUpload): Promise<{ ok: true 
   const filename = input.filename.replace(/[^\w.\- ()&]+/g, "_").slice(0, 80) || `document.${FILE_TYPES[contentType]}`;
   const fileId = intakeFileId(offer.id, input.slot);
   await putLibraryFile(fileId, filename, input.bytes, contentType);
+  const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
+  const liveOffer = latest.offers.find((item) => item.id === offer.id) ?? offer;
+  const liveRequest = liveOffer.finalQualityRequest;
+  if (!liveRequest) return { error: "This link is no longer active." };
+  if (bothFinalUploaded(liveOffer)) return { error: "This link is no longer active." };
   const answer: SupplierAnswer = {
     at: now(),
-    round: request.round,
+    round: liveRequest.round,
     destination: "trade_execution",
     filename,
     contentType,
     fields: cleanFields(input.fields),
     note: input.note.trim().slice(0, 800),
   };
-  const href = `/admin/desk/${deal.id}/supply-file/${offer.id}/${input.slot}`;
-  const offers = patchOffer(deal, offer.id, (item) => ({
+  const href = `/admin/desk/${latest.id}/supply-file/${liveOffer.id}/${input.slot}`;
+  const offers = patchOffer(latest, liveOffer.id, (item) => ({
     ...item,
     documents: { ...(item.documents ?? {}), [input.slot]: { filename, href, receivedAt: answer.at, fileId } },
     finalQualityAnswers: { ...(item.finalQualityAnswers ?? {}), [input.slot]: answer },
   }));
   const saved = await save({
-    ...deal,
+    ...latest,
     offers,
-    messages: [...deal.messages, message(`${offer.supplierName} uploaded ${SLOT_LABEL[input.slot]} on the final-document form. Typical certificates were left as they were.`)],
+    messages: [...latest.messages, message(`${liveOffer.supplierName} uploaded ${SLOT_LABEL[input.slot]} on the final-document form. Typical certificates were left as they were.`)],
   });
   if (!saved) return { error: "The file was stored, but the trade could not be updated." };
   await mirrorToExecution(saved, answer, input.bytes, FINAL_CERT[input.slot]);
-  await rememberOnSupplier(saved, offer, input.slot, fileId, filename);
+  await rememberOnSupplier(saved, liveOffer, input.slot, fileId, filename);
   return { ok: true };
 }
 
@@ -401,14 +449,13 @@ export async function reviseCertificate(input: { id: string; slot: "coa" | "tds"
   if (blocked.length) return { error: `Supplier identity is still in the Aquifert copy (${blocked.join(", ")}). Remove it, then save.` };
   const { CERTIFICATE_PARSER } = await import("@/lib/trade-execution/certificate-template");
   const answer = { ...current, fields: cleanFields(fields), review: { ...(current.review ?? { removed: [] }), saved: true, parsed: true, parser: CERTIFICATE_PARSER } };
-  const offers = patchOffer(deal, offer.id, (item) => ({
-    ...item,
-    qualityAnswers: { ...(item.qualityAnswers ?? {}), [input.slot]: answer },
-  }));
+  const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
+  const liveOffer = latest.offers.find((item) => item.id === offer.id) ?? offer;
+  const offers = patchOffer(latest, liveOffer.id, (item) => withCertificateAnswer(item, input.slot, answer));
   const saved = await save({
-    ...deal,
+    ...latest,
     offers,
-    messages: [...deal.messages, message(`${input.actor} edited the Aquifert ${SLOT_LABEL[input.slot]} copy. The supplier original was left as uploaded.`)],
+    messages: [...latest.messages, message(`${input.actor} edited the Aquifert ${SLOT_LABEL[input.slot]} copy. The supplier original was left as uploaded.`)],
   });
   if (!saved) return { error: "The copy could not be saved." };
   const original = await readLibraryFile({ id: intakeFileId(offer.id, input.slot), storedName: current.filename }).catch(() => null);
@@ -654,13 +701,13 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
     const original = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename }).catch(() => null);
     const built = await structuredCopy(parserSlot, answer, original ? new Uint8Array(original) : null, liveOffer.supplierName, saved, latest.product || liveOffer.product || "");
     if (!current || dirty) {
-      const offers = patchOffer(latest, liveOffer.id, (item) => ({
-        ...item,
-        ...(slot === "coa" || slot === "tds"
-          ? { qualityAnswers: { ...(item.qualityAnswers ?? {}), [slot]: built.answer } }
-          : { finalQualityAnswers: { ...(item.finalQualityAnswers ?? {}), [slot]: built.answer } }),
-      }));
-      await save({ ...latest, offers });
+      const fresh = (await getRecord(DESK_DEALS, deal.id)) ?? latest;
+      const freshOffer = fresh.offers.find((item) => item.id === liveOffer.id);
+      const live = freshOffer ? answerFor(freshOffer, slot) : null;
+      if (freshOffer && sameSupplierUpload(live, answer)) {
+        const offers = patchOffer(fresh, freshOffer.id, (item) => withCertificateAnswer(item, slot, built.answer));
+        await save({ ...fresh, offers });
+      }
     }
     await putLibraryFile(storageId, filename, built.bytes, "application/pdf");
     return built.bytes;
@@ -740,17 +787,69 @@ export async function acceptSupplierPhotos(input: {
     await rememberOnSupplier(deal, offer, "photos", photoId, filename);
   }
   if (!last) return { error: "Add at least one photo." };
-  const offers = patchOffer(deal, offer.id, (item) => ({
+  const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
+  const liveOffer = latest.offers.find((item) => item.id === offer.id) ?? offer;
+  const stored = [...(liveOffer.documents?.photos ?? [])];
+  for (const photo of photos) {
+    if (!stored.some((item) => item.fileId && item.fileId === photo.fileId)) stored.push(photo);
+  }
+  const offers = patchOffer(latest, liveOffer.id, (item) => ({
     ...item,
-    documents: { ...(item.documents ?? {}), photos },
+    documents: { ...(item.documents ?? {}), photos: stored },
     qualityAnswers: { ...(item.qualityAnswers ?? {}), photos: last! },
   }));
   const saved = await save({
-    ...deal,
+    ...latest,
     offers,
-    messages: [...deal.messages, message(`${offer.supplierName} uploaded ${input.files.length} product photo${input.files.length === 1 ? "" : "s"}.`)],
+    messages: [...latest.messages, message(`${liveOffer.supplierName} uploaded ${input.files.length} product photo${input.files.length === 1 ? "" : "s"}.`)],
   });
   return saved ? { ok: true } : { error: "The photos were stored, but the trade could not be updated." };
+}
+
+const RESTORE_SLOTS = ["coa", "tds", "final_coa", "final_tds"] as const;
+
+/** Puts a stored supplier file back on the trade when a later save dropped the record of it. */
+export async function restoreMissingUploads(deal: DeskDeal): Promise<DeskDeal> {
+  const missing: Array<{ offerId: string; slot: (typeof RESTORE_SLOTS)[number]; filename: string; contentType: string; at: string }> = [];
+  for (const offer of deal.offers ?? []) {
+    for (const slot of RESTORE_SLOTS) {
+      if (answerFor(offer, slot)) continue;
+      const request = slot === "final_coa" || slot === "final_tds" ? offer.finalQualityRequest : offer.qualityRequest;
+      if (!request) continue;
+      const doc = offer.documents?.[slot];
+      const filename = doc?.filename || (await libraryStoredName(intakeFileId(offer.id, slot)).catch(() => null));
+      if (!filename) continue;
+      missing.push({
+        offerId: offer.id,
+        slot,
+        filename,
+        contentType: uploadContentType(filename),
+        at: doc?.receivedAt || now(),
+      });
+    }
+  }
+  if (!missing.length) return deal;
+  const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
+  let changed = false;
+  const offers = latest.offers.map((offer) => {
+    let next = offer;
+    for (const item of missing) {
+      if (item.offerId !== offer.id || answerFor(next, item.slot)) continue;
+      const request = item.slot === "final_coa" || item.slot === "final_tds" ? next.finalQualityRequest : next.qualityRequest;
+      if (!request) continue;
+      const destination = item.slot === "final_coa" || item.slot === "final_tds" || request.round === 2 ? "trade_execution" : "close_trade";
+      const answer = restoredSupplierAnswer({ request, filename: item.filename, contentType: item.contentType, destination, at: item.at });
+      const fileId = intakeFileId(offer.id, item.slot);
+      const doc = { filename: item.filename, href: `/admin/desk/${latest.id}/supply-file/${offer.id}/${item.slot}`, receivedAt: answer.at, fileId };
+      next = item.slot === "coa" || item.slot === "tds"
+        ? { ...next, documents: { ...(next.documents ?? {}), [item.slot]: doc }, qualityAnswers: { ...(next.qualityAnswers ?? {}), [item.slot]: answer } }
+        : { ...next, documents: { ...(next.documents ?? {}), [item.slot]: doc }, finalQualityAnswers: { ...(next.finalQualityAnswers ?? {}), [item.slot]: answer } };
+      changed = true;
+    }
+    return next;
+  });
+  if (!changed) return latest;
+  return (await save({ ...latest, offers })) ?? latest;
 }
 
 async function mirrorToExecution(deal: DeskDeal, answer: SupplierAnswer, bytes: Uint8Array, type: "COA" | "TDS" | "FINAL_COA" | "FINAL_TDS", ready?: Uint8Array) {

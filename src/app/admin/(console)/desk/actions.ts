@@ -33,6 +33,7 @@ import {
   returnNegotiationToFirmOffer,
   removeFoAttachment,
   saveFirmOfferDraft,
+  saveFirmOfferOrder,
   savePiDraft,
   saveSalesContractDraft,
   sendDeskReply,
@@ -353,6 +354,10 @@ async function firmOfferMail(id: string, values: PiEditorValues, subject: string
     const stored = withFiles.firmOffer?.order;
     if (!stored) return { error: "No firm offer on this deal yet." };
     const order = body.trim() ? fillBlankOrderFromLetter(stored, body) : stored;
+    if (order.form_grade !== stored.form_grade || order.inspection !== stored.inspection || order.load_port !== stored.load_port) {
+      const kept = await saveFirmOfferOrder(id, order);
+      if ("error" in kept) return kept;
+    }
     const letterBody = body.trim() ? fillBlankOfferLines(ensureOfferLines(body, order), order) : "";
     const drafted = await saveFirmEmail({ id, subject, note, body: letterBody, actor });
     if (drafted && "error" in drafted) return drafted;

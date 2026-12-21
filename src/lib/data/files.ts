@@ -22,6 +22,12 @@ export function ownedLibraryBytes(bytes: Uint8Array) {
   return Buffer.from(bytes.byteLength ? Uint8Array.from(bytes) : []);
 }
 
+/** The stored object name for this record, or null when nothing is stored. */
+export async function libraryStoredName(id: string): Promise<string | null> {
+  const names = (await listLibraryNames(id)).filter((name) => name && !name.startsWith(".") && name !== ".emptyFolderPlaceholder");
+  return names[0] ?? null;
+}
+
 async function listLibraryNames(id: string) {
   const db = dataClient();
   if (!db) {

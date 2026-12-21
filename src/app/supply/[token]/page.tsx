@@ -8,6 +8,7 @@ import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { SupplierForm } from "./form";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 export const metadata: Metadata = { title: "Upload documents | Aquifert", robots: { index: false, follow: false } };
 
 const ADDRESS = "Aquifert Ltd · 71-75 Shelton Street, London WC2H 9JQ";

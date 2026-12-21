@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DOCX_MIME, firmOfferReplyAsk, resolveUploadType, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed } from "@/lib/desk-hitl/supplier-intake";
+import { DOCX_MIME, firmOfferReplyAsk, firmOfferRequestLetter, resolveUploadType, restoredSupplierAnswer, sameSupplierUpload, supplierFormWechatText, supplierOpenIdForEmail, uploadAllowed, uploadContentType, withCertificateAnswer } from "@/lib/desk-hitl/supplier-intake";
+import type { DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types";
 
 describe("supplierFormWechatText", () => {
   it("sends the same form link, with no buyer price", () => {
@@ -53,6 +54,10 @@ describe("firmOfferReplyAsk", () => {
     assert.match(text, /RFQ#111/);
     assert.doesNotMatch(text, /upload/i);
     assert.doesNotMatch(text, /supply\//);
+    const letter = firmOfferRequestLetter({ supplierName: "Harbour Mill", reference: "RFQ#111", product: "AgricGlow", quantity: "1000 MT" });
+    assert.match(letter, /Hello Harbour Mill,/);
+    assert.match(letter, /Kind regards,\nAquifert/);
+    assert.doesNotMatch(letter, /Transparent Global Fertiliser|Supplier documents|aquifert\.com/);
   });
 });
 
@@ -85,5 +90,40 @@ describe("supplier document files", () => {
     assert.equal(uploadAllowed("tds", "application/pdf"), true);
     assert.equal(uploadAllowed("photos", DOCX_MIME), false);
     assert.equal(uploadAllowed("photos", "image/jpeg"), true);
+  });
+
+  it("keeps the TDS on the offer when the Aquifert COA review is written", () => {
+    const coa: SupplierAnswer = { at: "2026-12-21T10:00:00.000Z", round: 1, destination: "close_trade", filename: "coa.pdf", contentType: "application/pdf", fields: [], note: "" };
+    const tds: SupplierAnswer = { at: "2026-12-21T10:00:05.000Z", round: 1, destination: "close_trade", filename: "tds.pdf", contentType: "application/pdf", fields: [], note: "" };
+    const offer = {
+      id: "offer-1",
+      supplierName: "Harbour Mill",
+      unitPrice: 1,
+      currency: "USD",
+      incoterm: "FOB",
+      quantityMt: 1,
+      loadPort: "",
+      destination: "",
+      receivedAt: coa.at,
+      notes: "",
+      qualityAnswers: { coa, tds },
+    } as DeskOffer;
+    const reviewed = withCertificateAnswer(offer, "coa", { ...coa, fields: [{ label: "Product", value: "Urea" }] });
+    assert.equal(reviewed.qualityAnswers?.coa?.fields[0]?.value, "Urea");
+    assert.equal(reviewed.qualityAnswers?.tds?.filename, "tds.pdf");
+    assert.equal(sameSupplierUpload(reviewed.qualityAnswers?.tds ?? null, tds), true);
+  });
+
+  it("can put a stored TDS back from the file name", () => {
+    const answer = restoredSupplierAnswer({
+      request: { token: "abc", sentAt: "2026-12-21T09:00:00.000Z", sentTo: "mill@harbour.test", round: 1, resentAt: null },
+      filename: "Urea TDS.pdf",
+      contentType: uploadContentType("Urea TDS.pdf"),
+      destination: "close_trade",
+      at: "2026-12-21T10:00:05.000Z",
+    });
+    assert.equal(answer.filename, "Urea TDS.pdf");
+    assert.equal(answer.contentType, "application/pdf");
+    assert.equal(answer.destination, "close_trade");
   });
 });

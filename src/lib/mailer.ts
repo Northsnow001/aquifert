@@ -4,6 +4,7 @@ import nodemailer from "nodemailer";
 import { clearRecords, getRecord, listRecords, putRecords } from "@/lib/data/records";
 import { OUTBOX } from "@/lib/data/tables";
 import type { DeliverySettings } from "@/lib/desk-settings/types";
+import { enquiryMailboxAddress, enquiryMailboxLogin } from "@/lib/email-enquiries/mailbox-settings";
 import { formatSender, mailFailureMessage, normaliseSmtpSecret, resendFailureMessage } from "@/lib/mail-failure";
 
 export type MailKind =
@@ -89,14 +90,16 @@ function replyAddress(delivery: DeliverySettings, to: string, override?: string)
   return reply;
 }
 
-function smtpTransport(authMethod?: "LOGIN") {
-  const port = Number(process.env.SMTP_PORT) || 587;
-  const user = normaliseSmtpSecret(process.env.SMTP_USER);
-  const pass = normaliseSmtpSecret(process.env.SMTP_PASS);
+type SmtpAccount = { host: string; port: number; user: string; pass: string };
+
+function smtpTransport(authMethod?: "LOGIN", account?: SmtpAccount) {
+  const port = account?.port || Number(process.env.SMTP_PORT) || 587;
+  const user = normaliseSmtpSecret(account?.user || process.env.SMTP_USER);
+  const pass = normaliseSmtpSecret(account?.pass || process.env.SMTP_PASS);
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST?.trim(),
+    host: account?.host || process.env.SMTP_HOST?.trim(),
     port,
-    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE.trim().toLowerCase() === "true" : port === 465,
+    secure: account ? port === 465 : process.env.SMTP_SECURE ? process.env.SMTP_SECURE.trim().toLowerCase() === "true" : port === 465,
     requireTLS: port === 587,
     auth: user ? { user, pass } : undefined,
     ...(authMethod ? { authMethod } : {}),
@@ -111,7 +114,7 @@ function loginRejected(error: unknown) {
   return (error as { responseCode?: number }).responseCode === 535 || /\b535\b/.test(error.message);
 }
 
-async function sendWithSmtp(message: Message, delivery: DeliverySettings, from: string) {
+async function sendWithSmtp(message: Message, delivery: DeliverySettings, from: string, account?: SmtpAccount) {
   const letter = {
     from: formatSender(delivery, from),
     to: message.to,
@@ -133,10 +136,10 @@ async function sendWithSmtp(message: Message, delivery: DeliverySettings, from: 
       : {}),
   };
   try {
-    await smtpTransport().sendMail(letter);
+    await smtpTransport(undefined, account).sendMail(letter);
   } catch (error) {
     if (!loginRejected(error)) throw error;
-    await smtpTransport("LOGIN").sendMail(letter);
+    await smtpTransport("LOGIN", account).sendMail(letter);
   }
 }
 
@@ -212,6 +215,51 @@ export async function sendEmail(
     console.error("[mailer] could not record the email", error);
   }
   return providerId ? { ...entry, providerId } : entry;
+}
+
+/** Firm-offer request to a supplier. Sent from the enquiry mailbox, as a plain letter. */
+export async function sendEnquiryMailboxEmail(message: {
+  kind: MailKind;
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<OutboxEntry> {
+  const login = enquiryMailboxLogin();
+  const from = enquiryMailboxAddress();
+  const entry: OutboxEntry = {
+    id: `mail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    at: new Date().toISOString(),
+    kind: message.kind,
+    to: message.to,
+    subject: message.subject,
+    status: "held",
+    html: message.html,
+  };
+  if (!login) {
+    entry.status = "failed";
+    entry.error = "The enquiry mailbox password is not set. Nothing was sent.";
+  } else {
+    try {
+      await sendWithSmtp(
+        { ...message, replyTo: from },
+        { fromName: "Aquifert", replyTo: from },
+        from,
+        { host: "smtp.hostinger.com", port: 465, user: login.user, pass: login.pass },
+      );
+      entry.status = "sent";
+    } catch (error) {
+      entry.status = "failed";
+      console.error("[mail]", error);
+      entry.error = mailFailureMessage(error);
+    }
+  }
+  try {
+    await putRecords(OUTBOX, [entry]);
+  } catch (error) {
+    console.error("[mailer] could not record the email", error);
+  }
+  return entry;
 }
 
 /** Resend's latest event for a message it already accepted. Null when the provider has no update yet. */

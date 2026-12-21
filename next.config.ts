@@ -16,8 +16,8 @@ const nextConfig: NextConfig = {
   env,
   serverExternalPackages: ["unpdf", "imapflow", "mailparser"],
   experimental: {
-    // TELEX thumbnails ride along with the editor form.
-    serverActions: { bodySizeLimit: "4mb" },
+    // One supplier file can be 4 MB. The request also carries the form fields.
+    serverActions: { bodySizeLimit: "4.5mb" },
   },
   outputFileTracingIncludes: {
     "/admin/import/plugin": ["./wordpress/aquifert-export/**/*"],

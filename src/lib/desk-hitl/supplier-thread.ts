@@ -51,16 +51,17 @@ function repliesFor(offer: DeskOffer, deal: DeskDeal, thread: { direction: strin
 
 /** Copies WeChat replies already received onto the supplier thread for this trade. */
 export async function attachSupplierWechatReplies(deal: DeskDeal): Promise<DeskDeal> {
+  const current = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
   let changed = false;
   const offers: DeskOffer[] = [];
-  for (const offer of deal.offers ?? []) {
+  for (const offer of current.offers ?? []) {
     const openid = await openIdFor(offer).catch(() => "");
     if (!openid) {
       offers.push(offer);
       continue;
     }
     const thread = await listTradeThread({ channel: "wechat", address: openid }).catch(() => []);
-    const additions = repliesFor(offer, deal, thread);
+    const additions = repliesFor(offer, current, thread);
     if (!additions.length && offer.wechatOpenId === openid) {
       offers.push(offer);
       continue;
@@ -69,8 +70,21 @@ export async function attachSupplierWechatReplies(deal: DeskDeal): Promise<DeskD
     const messages = [...(offer.messages ?? []), ...additions].sort((a, b) => a.at.localeCompare(b.at));
     offers.push({ ...offer, wechatOpenId: openid, messages });
   }
-  if (!changed) return deal;
-  const next = { ...deal, offers, updatedAt: new Date().toISOString() };
+  if (!changed) return current;
+  const latest = (await getRecord(DESK_DEALS, current.id)) ?? current;
+  const merged = latest.offers.map((offer) => {
+    const attached = offers.find((item) => item.id === offer.id);
+    if (!attached) return offer;
+    const seen = new Set((offer.messages ?? []).map((message) => message.text.trim()));
+    const extra = (attached.messages ?? []).filter((message) => message.text.trim() && !seen.has(message.text.trim()));
+    if (!extra.length && offer.wechatOpenId === attached.wechatOpenId) return offer;
+    return {
+      ...offer,
+      wechatOpenId: attached.wechatOpenId || offer.wechatOpenId,
+      messages: [...(offer.messages ?? []), ...extra].sort((a, b) => a.at.localeCompare(b.at)),
+    };
+  });
+  const next = { ...latest, offers: merged, updatedAt: new Date().toISOString() };
   await putRecords(DESK_DEALS, [next]);
-  return (await getRecord(DESK_DEALS, deal.id)) ?? next;
+  return (await getRecord(DESK_DEALS, current.id)) ?? next;
 }

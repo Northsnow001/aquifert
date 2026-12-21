@@ -9,6 +9,9 @@ import { fileSupplierRfqReply } from "@/lib/trade/file-supplier-reply";
 export async function routeEnquiryMailboxMail(input: { from: string; subject: string; text: string }) {
   const from = input.from.trim();
   const letter = `${input.subject}\n${input.text}`;
+  const { fileSupplierFirmOfferReply } = await import("@/lib/desk-hitl/supplier-intake-store");
+  const firmOffer = await fileSupplierFirmOfferReply({ from, subject: input.subject, text: input.text }).catch(() => false);
+  if (firmOffer) return { handled: true as const, kind: "supplier" as const };
   const supplier = await getTradeSupplierByEmail(from).catch(() => null);
   if (supplier) {
     const filed = await fileSupplierRfqReply({

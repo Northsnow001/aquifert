@@ -79,17 +79,25 @@ function firmOfferFields(order: FirmOrderDraft): OfferLine[] {
   ];
 }
 
-/** A blank inspection or load port on the stored offer is filled from the letter the desk can already see. */
-export function fillBlankOrderFromLetter(order: FirmOrderDraft, body: string): FirmOrderDraft {
+function letterValue(body: string, label: string) {
   const lines = body.replace(/\r\n/g, "\n").split("\n");
-  const read = (label: string) => {
-    const line = lines.find((item) => labelOn(item) === label);
-    return line ? line.slice(label.length).trim() : "";
-  };
+  const at = lines.findIndex((item) => labelOn(item) === label);
+  if (at < 0) return "";
+  const parts = [lines[at]!.slice(label.length).trim()];
+  for (let index = at + 1; index < lines.length && /^\s+\S/.test(lines[index] ?? ""); index += 1) {
+    parts.push((lines[index] ?? "").trim());
+  }
+  return parts.filter(Boolean).join("\n");
+}
+
+/** Blank stored fields, and the specification written on the letter, are taken from the letter the desk can already see. */
+export function fillBlankOrderFromLetter(order: FirmOrderDraft, body: string): FirmOrderDraft {
+  const specification = letterValue(body, "Specifications:");
   return {
     ...order,
-    inspection: text(order.inspection) || read("Inspection:"),
-    load_port: text(order.load_port) || read("Load port:"),
+    form_grade: specification || text(order.form_grade),
+    inspection: text(order.inspection) || letterValue(body, "Inspection:"),
+    load_port: text(order.load_port) || letterValue(body, "Load port:"),
   };
 }
 
@@ -140,8 +148,7 @@ function labelOn(line: string) {
   return OFFER_LABELS.find((item) => line.startsWith(item) && (line.length === item.length || line[item.length] === " ")) ?? null;
 }
 
-/** Each labelled line in the letter takes the full value now written in the matching box. */
-export function fillBlankOfferLines(body: string, order: FirmOrderDraft): string {
+function offerLinesFrom(body: string, order: FirmOrderDraft, replace: (label: string, written: string) => boolean) {
   const fromOrder = new Map(firmOfferFields(order).map((field) => [field.label, field.value.trim()]));
   const lines = body.replace(/\r\n/g, "\n").split("\n");
   const out: string[] = [];
@@ -152,12 +159,59 @@ export function fillBlankOfferLines(body: string, order: FirmOrderDraft): string
       out.push(line);
       continue;
     }
-    while (index + 1 < lines.length && /^\s+\S/.test(lines[index + 1] ?? "")) index += 1;
+    const written = line.slice(label.length).trim();
+    const continuations: string[] = [];
+    while (index + 1 < lines.length && /^\s+\S/.test(lines[index + 1] ?? "")) {
+      index += 1;
+      continuations.push(lines[index] ?? "");
+    }
+    if (!replace(label, written || continuations.length ? written || " " : "")) {
+      out.push(line, ...continuations);
+      continue;
+    }
     const value = fromOrder.get(label) ?? "";
     out.push(value ? offerLine(label, value) : label);
   }
+  return out.join("\n");
+}
+
+function withGreeting(body: string, order: FirmOrderDraft) {
   const who = firstName(order.buyer?.name ?? null);
-  return out.join("\n").replace(/^Hi(?:[^\n,]*)?,/m, who ? `Hi ${who},` : "Hi,");
+  return body.replace(/^Hi(?:[^\n,]*)?,/m, who ? `Hi ${who},` : "Hi,");
+}
+
+/** A blank labelled line is filled from the stored offer. A line the desk has already written is kept. */
+export function fillBlankOfferLines(body: string, order: FirmOrderDraft): string {
+  return offerLinesFrom(body, order, (_label, written) => !written);
+}
+
+const FIELD_LABELS: Record<string, readonly string[]> = {
+  product: ["Product:"],
+  quantityMt: ["Quantity:"],
+  unitPrice: ["Price:"],
+  packing: ["Packing:"],
+  incoterm: ["Destination:", "Price:", "Insurance:"],
+  loadPort: ["Load port:"],
+  inspection: ["Inspection:"],
+  dischargePort: ["Destination:", "Price:"],
+  origin: ["Origin:"],
+  shipping: ["Shipment Period:"],
+  freeDays: ["Free Days:"],
+  law: ["Law:"],
+  validity: ["Validity:"],
+  paymentTerms: ["Payment terms:"],
+};
+
+/** The letter lines that follow one firm-offer box. */
+export function offerLabelsForField(field: string) {
+  return { labels: FIELD_LABELS[field] ?? [], greeting: field === "buyerName" };
+}
+
+/** Write the current offer boxes onto the matching letter lines, and leave every other line as the desk wrote it. */
+export function writeOfferLines(body: string, order: FirmOrderDraft, labels: readonly string[], greeting = false) {
+  const wanted = new Set(labels);
+  const next = offerLinesFrom(body, order, (label) => wanted.has(label));
+  return greeting ? withGreeting(next, order) : next;
 }
 
 function opening(order: FirmOrderDraft, note: string) {

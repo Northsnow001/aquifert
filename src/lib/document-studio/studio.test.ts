@@ -127,6 +127,8 @@ test("an attached iteration file is named in the Document Studio prompt", () => 
 test("Document Studio conversion follows the desk instruction and does not apply a certificate template", () => {
   const source = readFileSync(new URL("./convert.ts", import.meta.url), "utf8");
   assert.match(source, /Follow the desk instruction exactly/);
+  assert.match(source, /The desk instruction overrides any previous Aquifert version/);
+  assert.match(source, /Do not copy the previous Aquifert version/);
   assert.match(source, /Do not apply a certificate template/);
   assert.doesNotMatch(source, /Independent Certificate of Analysis/);
   assert.doesNotMatch(source, /COA_TEMPLATE_FIELDS/);

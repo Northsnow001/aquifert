@@ -10,10 +10,11 @@ import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
 import { applyBuyerTermAnswer, applyMargin, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, contractAlreadySent, editedIndicationPrice, emptyExecution, firmOfferNextAsk, fromEmailAddress, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, parseTradeForkChoice, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, tradeForkQuestion, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
-import { ensureAquifertCertificate } from "@/lib/desk-hitl/supplier-intake-store";
+import { ensureAquifertCertificate, restoreMissingUploads } from "@/lib/desk-hitl/supplier-intake-store";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, DeskPi, DeskReplyFile, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, firmOfferFromNegotiation, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
+import type { FirmOrderDraft } from "@/lib/firm-order/types";
 import { formatSupplierReply } from "@/lib/desk-hitl/supplier-email";
 import { storeReplyFiles } from "@/lib/trade/inbound-files";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -242,12 +243,18 @@ export async function deskNavCounts(): Promise<{ total: number; waiting: number;
 export async function getDeskDeal(id: string) {
   const deal = await getRecord(DESK_DEALS, id);
   if (!deal) return null;
-  let withRequest = await copyRequestTerms(deal);
+  let withRequest = await restoreMissingUploads(deal).catch((error) => {
+    console.error("[desk] a stored supplier file could not be put back", error);
+    return deal;
+  });
+  withRequest = await copyRequestTerms(withRequest);
   try {
     if (withRequest.execution?.confirmedAt && withRequest.buyerPrice != null && withRequest.firmOffer?.status !== "sent" && !withRequest.firmOffer) {
-      withRequest = (await save(parkFirmOffer(withRequest))) ?? withRequest;
+      const latest = (await getRecord(DESK_DEALS, id)) ?? withRequest;
+      withRequest = (await save(parkFirmOffer(latest))) ?? latest;
     } else if (withRequest.buyerEmail && withRequest.firmOffer?.order && !withRequest.firmOffer.order.buyer.email) {
-      withRequest = (await save(applyBuyerEmail(withRequest, withRequest.buyerEmail))) ?? withRequest;
+      const latest = (await getRecord(DESK_DEALS, id)) ?? withRequest;
+      withRequest = (await save(applyBuyerEmail(latest, latest.buyerEmail || withRequest.buyerEmail))) ?? latest;
     }
     withRequest = await preloadFirmOfferQuality(withRequest);
     const { attachSupplierWechatReplies } = await import("@/lib/desk-hitl/supplier-thread");
@@ -267,21 +274,26 @@ async function copyRequestTerms(deal: DeskDeal) {
   const shipmentWindow = deal.shipmentWindow || terms.shipmentWindow || deal.execution?.shipmentWindow || "";
   const incotermChanged = Boolean(buyerIncoterm) && buyerIncoterm !== deal.incoterm;
   if (!incotermChanged && packing === deal.packing && shipmentWindow === deal.shipmentWindow) return deal;
-  const draft = deal.indicationDraft?.text ? fillBlankRequestLines(deal.indicationDraft.text, packing, shipmentWindow) : "";
+  const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
+  const latestConfirmed = Boolean(latest.execution?.confirmedAt && (latest.execution.incoterm || "").trim());
+  const latestIncoterm = latestConfirmed ? latest.execution!.incoterm.trim() : incoterm || latest.incoterm;
+  const latestPacking = latest.packing || packing;
+  const latestWindow = latest.shipmentWindow || shipmentWindow;
+  const draft = latest.indicationDraft?.text ? fillBlankRequestLines(latest.indicationDraft.text, latestPacking, latestWindow) : "";
   const next: DeskDeal = {
-    ...deal,
-    incoterm: buyerIncoterm || deal.incoterm,
-    packing,
-    shipmentWindow,
-    execution: deal.execution
+    ...latest,
+    incoterm: latestIncoterm || latest.incoterm,
+    packing: latestPacking,
+    shipmentWindow: latestWindow,
+    execution: latest.execution
       ? {
-          ...deal.execution,
-          incoterm: confirmed ? deal.execution.incoterm : buyerIncoterm || deal.execution.incoterm,
-          packing: deal.execution.packing || packing,
-          shipmentWindow: deal.execution.shipmentWindow || shipmentWindow,
+          ...latest.execution,
+          incoterm: latestConfirmed ? latest.execution.incoterm : latestIncoterm || latest.execution.incoterm,
+          packing: latest.execution.packing || latestPacking,
+          shipmentWindow: latest.execution.shipmentWindow || latestWindow,
         }
-      : deal.execution,
-    indicationDraft: deal.indicationDraft && draft && draft !== deal.indicationDraft.text ? { ...deal.indicationDraft, text: draft } : deal.indicationDraft,
+      : latest.execution,
+    indicationDraft: latest.indicationDraft && draft && draft !== latest.indicationDraft.text ? { ...latest.indicationDraft, text: draft } : latest.indicationDraft,
   };
   return (await save(next)) ?? next;
 }
@@ -1997,6 +2009,17 @@ export async function saveFirmOfferDraft(
       sentTo: prior?.sentTo ?? null,
       order,
     },
+  };
+  return (await save(next))!;
+}
+
+export async function saveFirmOfferOrder(id: string, order: FirmOrderDraft): Promise<DeskDeal | { error: string }> {
+  const deal = await getRecord(DESK_DEALS, id);
+  if (!deal?.firmOffer) return { error: "No firm offer on this deal yet." };
+  if (deal.status === "closed") return { error: "This request is closed." };
+  const next: DeskDeal = {
+    ...deal,
+    firmOffer: { ...deal.firmOffer, order, updatedAt: now() },
   };
   return (await save(next))!;
 }

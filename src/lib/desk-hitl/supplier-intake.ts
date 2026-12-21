@@ -1,4 +1,4 @@
-import type { DeskDeal, DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types";
+import type { DeskDeal, DeskOffer, SupplierAnswer, SupplierRequestLink } from "@/lib/desk-hitl/types";
 
 export const QUALITY_SLOTS = ["coa", "tds", "photos"] as const;
 export type QualitySlot = (typeof QUALITY_SLOTS)[number];
@@ -107,6 +107,42 @@ export function uploadTypeError(slot: IntakeSlot) {
   return "Use a PDF or an image (JPG, PNG, WebP, GIF).";
 }
 
+/** The stored file name is enough to show the upload again when the trade record lost it. */
+export function uploadContentType(filename: string) {
+  return resolveUploadType(filename, "") || "application/pdf";
+}
+
+/** A certificate review belongs to the upload that was read. A newer file stays as the supplier sent it. */
+export function sameSupplierUpload(live: SupplierAnswer | null, seen: Pick<SupplierAnswer, "filename" | "at">) {
+  return Boolean(live && live.filename === seen.filename && live.at === seen.at);
+}
+
+/** Puts one Aquifert review on the offer and leaves the other supplier files where they are. */
+export function withCertificateAnswer(offer: DeskOffer, slot: "coa" | "tds" | FinalSlot, answer: SupplierAnswer): DeskOffer {
+  if (slot === "coa" || slot === "tds") {
+    return { ...offer, qualityAnswers: { ...(offer.qualityAnswers ?? {}), [slot]: answer } };
+  }
+  return { ...offer, finalQualityAnswers: { ...(offer.finalQualityAnswers ?? {}), [slot]: answer } };
+}
+
+export function restoredSupplierAnswer(input: {
+  request: SupplierRequestLink;
+  filename: string;
+  contentType: string;
+  destination: SupplierAnswer["destination"];
+  at?: string;
+}): SupplierAnswer {
+  return {
+    at: input.at || new Date().toISOString(),
+    round: input.request.round,
+    destination: input.destination,
+    filename: input.filename,
+    contentType: input.contentType,
+    fields: [],
+    note: "",
+  };
+}
+
 /** The WeChat openid on the suppliers table for this email. Names are not used. */
 export function supplierOpenIdForEmail(rows: { email: string; wechatOpenid?: string | null }[], email: string) {
   const want = email.trim().toLowerCase();
@@ -142,4 +178,9 @@ export function firmOfferReplyAsk(input: { supplierName: string; reference: stri
     "Write the firm offer in your reply. Include product, quantity, price, currency, incoterm, load port, packing, shipment window, payment terms and validity.",
     "We will read the firm offer from this email. You can keep replying on this same thread.",
   ].join("\n");
+}
+
+/** Plain letter for the supplier. No designed layout. */
+export function firmOfferRequestLetter(input: { supplierName: string; reference: string; product: string; quantity?: string }) {
+  return `${firmOfferReplyAsk(input)}\n\nKind regards,\nAquifert`;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ensureOfferLines, fillBlankOfferLines, fillBlankOrderFromLetter, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, firmOfferMissing } from "@/lib/firm-order/offer-email";
+import { ensureOfferLines, fillBlankOfferLines, fillBlankOrderFromLetter, firmOfferEmailDocument, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, firmOfferMissing, writeOfferLines } from "@/lib/firm-order/offer-email";
 import { parseFirmOrder } from "@/lib/firm-order/types";
 
 describe("firmOfferEmailDocument", () => {
@@ -78,21 +78,32 @@ describe("firmOfferEmailDocument", () => {
     assert.match(merged, /Free Days:\s+14/);
     assert.match(merged, /Law:\s+English law/);
     assert.match(merged, /Validity:\s+7 days/);
-    const partial = letter.replace(/Origin:\s+Any origin/, "Origin:          C").replace(/Law:\s*$/m, "Law:              B");
+    const partial = letter.replace(/Origin:\s+Any origin/, "Origin:").replace(/Law:\s+English law/, "Law:");
     const completed = fillBlankOfferLines(partial, { ...filled, origin: "China", law: "British" });
     assert.match(completed, /Origin:\s+China/);
-    assert.doesNotMatch(completed, /Origin:\s+C\b/);
     assert.match(completed, /Law:\s+British/);
-    assert.doesNotMatch(completed, /Law:\s+B\b/);
+    const revised = letter.replace(/Specifications:\s+high grade/, "Specifications:   Nitrogen 27% min, moisture 0.5% max");
+    const kept = fillBlankOfferLines(revised, filled);
+    assert.match(kept, /Nitrogen 27% min, moisture 0\.5% max/);
+    assert.doesNotMatch(kept, /Specifications:\s+high grade/);
+    const mailed = firmOfferEmailFromMarkdown(kept);
+    assert.match(mailed.text, /Nitrogen 27% min, moisture 0\.5% max/);
+    assert.match(mailed.html, /Nitrogen 27% min, moisture 0\.5% max/);
+    const synced = writeOfferLines(revised, { ...filled, quantity_mt: 900 }, ["Quantity:"]);
+    assert.match(synced, /Quantity:\s+900MTS/);
+    assert.match(synced, /Nitrogen 27% min, moisture 0\.5% max/);
     const missing = firmOfferMissing(filled, letter);
     assert.equal(missing.includes("Free Days"), false);
     assert.equal(missing.includes("Law"), false);
     assert.equal(missing.includes("Validity"), false);
-    assert.equal(firmOfferMissing({ ...filled, validity: "" }, letter).includes("Validity"), true);
+    assert.equal(firmOfferMissing({ ...filled, validity: "" }, merged).includes("Validity"), false);
+    assert.equal(firmOfferMissing({ ...filled, validity: "" }, merged.replace(/Validity:\s+7 days/, "Validity:")).includes("Validity"), true);
     const shown = letter.replace(/Inspection:\s+SGS/, "Inspection:       SGS");
     const blank = { ...filled, inspection: "", load_port: "" };
     const recovered = fillBlankOrderFromLetter(blank, shown);
     assert.equal(recovered.inspection, "SGS");
+    const specified = fillBlankOrderFromLetter({ ...filled, form_grade: "high grade" }, revised);
+    assert.equal(specified.form_grade, "Nitrogen 27% min, moisture 0.5% max");
     const older = shown.replace(/Load port:.*\n\n?/, "");
     const restored = ensureOfferLines(older, { ...recovered, load_port: "Qingdao" });
     assert.match(restored, /Load port:\s+Qingdao/);

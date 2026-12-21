@@ -66,10 +66,12 @@ export function studioPrompt(input: {
     .slice(-16)
     .map((message) => `${message.role === "user" ? "Desk" : "Studio"}: ${message.text}`)
     .join("\n");
+  const rebuild = /do not use any other template|exactly as (?:it'?s|it is) represented|convert this/i.test(input.instruction);
   return [
     "You convert a supplier trade document into an Aquifert version.",
     "The supplier file is attached to this request. Read the attached file. Also read the extracted text below when it is present.",
     "Follow the desk instruction exactly. That instruction decides the layout, headings, wording, and what to keep or change.",
+    "The desk instruction overrides any previous Aquifert version and any earlier reply in this conversation.",
     "Do not apply a certificate template, a data-sheet template, or any other standing layout.",
     "Keep the supplier document's own structure unless the desk instruction asks for a different structure.",
     "Do not say the document is empty when the attached file or the extracted text contains product, test, or commercial data.",
@@ -82,7 +84,8 @@ export function studioPrompt(input: {
     input.sourceText.trim() ? `Extracted supplier text:\n${input.sourceText.trim().slice(0, 20000)}` : "No extracted text was available. Read the attached file visually.",
     input.extraName ? `A second file is attached to this request: ${input.extraName}. Use it with the desk instruction. Read that attached file as well as the supplier file.` : "",
     input.extraText?.trim() ? `Extracted text from the attached file:\n${input.extraText.trim().slice(0, 20000)}` : "",
-    input.current ? `Current Aquifert version:\n${JSON.stringify({ fields: input.current.fields, body: input.current.body, tables: input.current.tables ?? [] })}` : "",
+    input.current && !rebuild ? `Current Aquifert version:\n${JSON.stringify({ fields: input.current.fields, body: input.current.body, tables: input.current.tables ?? [] })}` : "",
+    rebuild ? "Rebuild from the supplier file and the desk instruction. Do not copy the previous Aquifert version." : "",
     history ? `Conversation so far:\n${history}` : "",
     input.instruction ? `Desk instruction: ${resolveRelativeDates(input.instruction)}` : "Convert this file now.",
     'Reply with JSON only: {"summary":"","issues":[],"suggestions":[],"fields":[{"label":"","value":""}],"body":"","tables":[{"title":"","headers":[""],"rows":[[""]]}]}',

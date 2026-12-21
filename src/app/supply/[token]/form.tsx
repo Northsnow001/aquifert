@@ -138,16 +138,41 @@ export function SupplierForm({
       className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        const body = new FormData(event.currentTarget);
-        body.set("token", token);
+        const form = new FormData(event.currentTarget);
         start(async () => {
-          const result = await submitSupplierForm(body);
-          if (!result.ok) {
-            setNote(result.message);
+          const received: string[] = [];
+          try {
+            for (const slot of slots) {
+              const files = form.getAll(slot).filter((item): item is File => item instanceof File && item.size > 0);
+              if (files.length === 0) continue;
+              const batches = slot === "photos" ? files.map((file) => [file]) : [files];
+              for (const batch of batches) {
+                const body = new FormData();
+                body.set("token", token);
+                for (const file of batch) body.append(slot, file);
+                for (const [key, value] of form.entries()) {
+                  if (key.startsWith(`${slot}:`)) body.set(key, value);
+                }
+                const result = await submitSupplierForm(body);
+                if (!result.ok) {
+                  setNote(received.length ? `${received.join(" and ")} received. ${FORM_SLOT_LABEL[slot]} was not received. ${result.message}` : result.message);
+                  if (received.length) router.refresh();
+                  return;
+                }
+                if (!received.includes(FORM_SLOT_LABEL[slot])) received.push(FORM_SLOT_LABEL[slot]);
+              }
+            }
+          } catch {
+            setNote(received.length ? `${received.join(" and ")} received. The next file was not received. Send that file again on its own.` : "The file could not be sent. Try again with one file.");
+            if (received.length) router.refresh();
+            return;
+          }
+          if (received.length === 0) {
+            setNote("Add at least one file. You can come back to this same link for the others.");
             return;
           }
           setNote("");
-          setDone(result.received);
+          setDone(received);
           window.scrollTo({ top: 0, behavior: "smooth" });
         });
       }}
