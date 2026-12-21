@@ -104,6 +104,7 @@ export type TradeSupplier = {
   notes: string;
   createdAt: string;
   updatedAt: string;
+  whatsappOnboarding?: import("@/lib/whatsapp/supplier-channel").WhatsAppOnboarding;
 };
 
 export type TradeBuyerDraft = {

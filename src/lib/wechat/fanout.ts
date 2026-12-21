@@ -4,16 +4,12 @@ import {
   getTradeRfqDesk,
   getTradeRfqRecord,
   listTradeSuppliers,
-  logTradeMessage,
-  markSupplierLastRfq,
   patchTradeRfq,
-  saveSupplierChatState,
   upsertRfqAsk,
 } from "@/lib/trade/store";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { appendSupplierAudit, loadCapabilities, loadCatalogue } from "@/lib/trade/supplier-wechat-store";
-import { deliveryOutcome, exclusionSummary, matchSuppliers, resolveProduct, supplierNoticeText } from "@/lib/trade/supplier-wechat";
-import { sendWechatTemplate, sendWechatText } from "@/lib/wechat/send";
+import { exclusionSummary, matchSuppliers, resolveProduct } from "@/lib/trade/supplier-wechat";
 
 function asText(value: unknown) {
   return value == null ? "" : String(value).trim();
@@ -24,10 +20,6 @@ function qtyLabel(value: unknown) {
   if (!raw) return "";
   const n = raw.replace(/,/g, "").match(/(\d+(?:\.\d+)?)/);
   return n ? `${n[1]}MT` : raw;
-}
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export function rfqAskCopy(rfq: Record<string, unknown>) {
@@ -67,25 +59,7 @@ export function rfqAskCopy(rfq: Record<string, unknown>) {
   };
 }
 
-async function deliverNotice(openid: string, copy: ReturnType<typeof rfqAskCopy>, notice: string) {
-  let error = "";
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const template = await sendWechatTemplate(openid, copy);
-    let ok = template.ok;
-    error = template.ok ? "" : template.error;
-    if (!ok) {
-      const text = await sendWechatText(openid, notice);
-      ok = text.ok;
-      error = [error, text.ok ? "" : text.error].filter(Boolean).join(" · ");
-    }
-    const outcome = deliveryOutcome(attempt, ok);
-    if (outcome.done) return { ok, error, attempts: attempt };
-    await sleep(300 * attempt);
-  }
-  return { ok: false, error, attempts: 3 };
-}
-
-export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boolean }) {
+export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boolean; overrides?: Record<string, "whatsapp" | "email" | "wechat"> }) {
   const rfq = await getTradeRfqRecord(rfqId);
   if (!rfq) throw new Error("Buyer request not found.");
   const copy = rfqAskCopy(rfq);
@@ -94,7 +68,7 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
   const queued = new Set(existing.filter((ask) => ask.status === "queued").map((ask) => ask.supplierId));
   const finished = existing.some((ask) => ask.status !== "queued");
   if ((finished || asText(extras.match_outcome) === "no_match") && queued.size === 0 && !input?.resendFailed) {
-    const channels = await import("@/lib/email-enquiries/supplier-channels").then(({ notifyMatchedSuppliers }) => notifyMatchedSuppliers(rfqId)).catch(() => ({ reached: 0 }));
+    const channels = await import("@/lib/email-enquiries/supplier-channels").then(({ notifyMatchedSuppliers }) => notifyMatchedSuppliers(rfqId, { resendFailed: input?.resendFailed, overrides: input?.overrides })).catch(() => ({ reached: 0 }));
     return { sent: channels.reached, failed: 0, skipped: 0, total: 0, code: copy.code, alreadyProcessed: true, unresolved: false, blocked: false };
   }
   const [catalogue, capabilities, suppliers] = await Promise.all([loadCatalogue(), loadCapabilities(), listTradeSuppliers()]);
@@ -178,80 +152,9 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
       .catch(() => undefined);
     return { sent: 0, failed: 0, skipped: summary.held, total: suppliers.length, code: copy.code, alreadyProcessed: false, unresolved: false, blocked: false };
   }
-  const notice = supplierNoticeText({
-    code: copy.tradeId,
-    product: productName,
-    quantity: copy.quantity,
-    destination: asText(rfq.destination_port) || asText(rfq.destination_country),
-    timing: asText(rfq.shipment_window),
-    deadline: asText(rfq.validity_requested),
-  });
-  let sent = 0;
-  let failed = 0;
   for (const target of targets) {
-    const mill = suppliers.find((item) => item.id === target.supplierId);
-    const openid = mill?.wechatOpenid?.trim() || "";
     const askExtras = { tradeId: copy.tradeId, capacity_unconfirmed: target.capacityUnconfirmed, idempotency_key: `${rfqId}:${target.supplierId}` };
-    try {
-      await upsertRfqAsk({ rfqId, supplierId: target.supplierId, status: "queued", extras: askExtras });
-      if (!openid) {
-        await upsertRfqAsk({ rfqId, supplierId: target.supplierId, status: "failed", error: "No WeChat ID", extras: askExtras });
-        failed += 1;
-        continue;
-      }
-      const delivery = await deliverNotice(openid, { ...copy, product: productName }, notice);
-      await logTradeMessage({
-        direction: "out",
-        channel: "wechat",
-        supplierId: target.supplierId,
-        rfqId,
-        toAddress: openid,
-        body: notice,
-        payload: { event: "rfq_fanout", agent: "wechat-rfq-fanout", error: delivery.ok ? undefined : delivery.error, attempts: delivery.attempts, tradeId: copy.tradeId },
-      });
-      await upsertRfqAsk({
-        rfqId,
-        supplierId: target.supplierId,
-        status: delivery.ok ? "sent" : "failed",
-        error: delivery.ok ? "" : delivery.error,
-        extras: askExtras,
-      });
-      if (delivery.ok) {
-        sent += 1;
-        await saveSupplierChatState(target.supplierId, {
-          stage: "awaiting_previous_quote",
-          quoteType: "previous",
-          rfqId: copy.code,
-          missingFields: [],
-          followUpCount: 0,
-          captured: {},
-        }).catch(() => undefined);
-        await markSupplierLastRfq(target.supplierId, copy.code).catch(() => undefined);
-      } else {
-        failed += 1;
-        await alerts()
-          .then(({ notifySupplierMatchRun }) => notifySupplierMatchRun({
-            requestId: copy.tradeId,
-            product: productName,
-            quantity: copy.quantity,
-            matched: targets.length,
-            sent,
-            failed: 1,
-            outcome: `WeChat failed for one supplier after ${delivery.attempts} attempts. ${delivery.error}`,
-          }))
-          .catch(() => undefined);
-      }
-    } catch (error) {
-      failed += 1;
-      await upsertRfqAsk({
-        rfqId,
-        supplierId: target.supplierId,
-        status: "failed",
-        error: error instanceof Error ? error.message : "Send failed",
-        extras: askExtras,
-      }).catch(() => undefined);
-    }
-    await sleep(80);
+    await upsertRfqAsk({ rfqId, supplierId: target.supplierId, status: "queued", extras: askExtras }).catch(() => undefined);
   }
   await appendSupplierAudit({
     action: "rfq.matched",
@@ -262,8 +165,9 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
     actor: "system",
     rfqId,
   }).catch(() => undefined);
-  const channels = await import("@/lib/email-enquiries/supplier-channels").then(({ notifyMatchedSuppliers }) => notifyMatchedSuppliers(rfqId)).catch(() => ({ reached: 0, emailed: 0, whatsapped: 0 }));
-  const reached = Math.max(sent, channels.reached);
+  const channels = await import("@/lib/email-enquiries/supplier-channels").then(({ notifyMatchedSuppliers }) => notifyMatchedSuppliers(rfqId, { resendFailed: input?.resendFailed, overrides: input?.overrides })).catch(() => ({ reached: 0, emailed: 0, whatsapped: 0, unreachable: targets.length }));
+  const reached = channels.reached;
+  const failed = channels.unreachable ?? 0;
   if (reached > 0) {
     const latest = await getTradeRfqRecord(rfqId);
     const latestExtras = latest?.extras && typeof latest.extras === "object" && !Array.isArray(latest.extras) ? (latest.extras as Record<string, unknown>) : extras;
@@ -280,7 +184,7 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
       matched: targets.length,
       sent: reached,
       failed,
-      outcome: failed ? `${failed} failed after retry` : "sent",
+      outcome: failed ? `${failed} unreachable or failed` : "sent",
     }))
     .catch(() => undefined);
   return { sent: reached, failed, skipped: summary.held, total: suppliers.length, code: copy.code, alreadyProcessed: false, unresolved: false, blocked: false };

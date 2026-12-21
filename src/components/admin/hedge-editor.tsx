@@ -6,6 +6,8 @@ import { ArrowDown, ArrowUp, ClipboardPaste, Copy, Eye, FilePlus2, Plus, Save, T
 import { toast } from "sonner";
 import { deleteHedgeReport, saveHedgeReport } from "@/app/admin/(console)/actions";
 import { btnDanger, btnPrimary, btnSecondary, field, input, label, textarea } from "@/components/admin/ui";
+import { DraftBanner } from "@/components/admin/aq-content/draft-banner";
+import { useAqDraft } from "@/components/admin/aq-content/use-aq-draft";
 import { HedgeMatrix } from "@/components/hub/hedge-matrix";
 import {
   deskNow,
@@ -50,6 +52,16 @@ export function HedgeEditor({ initial, reports, openPaste }: { initial: HedgeRep
   const [pasteOpen, setPasteOpen] = useState(Boolean(openPaste));
   const [showPreview, setShowPreview] = useState(true);
   const [pending, startTransition] = useTransition();
+  const draftState = useMemo(() => ({ report }), [report]);
+  const draft = useAqDraft({
+    kind: "hedge",
+    itemId: report.id || "new",
+    publishedAt: report.id ? report.updatedAt : null,
+    state: draftState,
+    apply: (state) => {
+      if (state.report && typeof state.report === "object") setReport(state.report as HedgeReport);
+    },
+  });
 
   const update = (mutate: (draft: HedgeReport) => HedgeReport) => {
     setReport((current) => mutate(current));
@@ -70,6 +82,8 @@ export function HedgeEditor({ initial, reports, openPaste }: { initial: HedgeRep
         return;
       }
       setDirty(false);
+      const { publishAqDraftAction } = await import("@/app/admin/(console)/aq-drafts/actions");
+      await publishAqDraftAction("hedge", result.id);
       toast.success(report.status === "published" ? "Saved. Members see this report on the hub." : "Draft saved. Members do not see it yet.");
       if (result.id !== report.id) setReport((current) => ({ ...current, id: result.id }));
       router.replace(`/admin/hedge?id=${result.id}`);
@@ -137,6 +151,18 @@ export function HedgeEditor({ initial, reports, openPaste }: { initial: HedgeRep
 
   return (
     <div className="flex flex-col gap-5">
+      <DraftBanner
+        label={draft.label}
+        offer={draft.offer}
+        conflict={draft.conflict}
+        versions={draft.versions}
+        onRestore={draft.restoreOffer}
+        onDismiss={draft.dismissOffer}
+        onKeepMine={draft.keepMine}
+        onKeepTheirs={draft.keepTheirs}
+        onRestoreVersion={(version) => void draft.restoreVersion(version)}
+        onDiscard={() => void draft.discard()}
+      />
       <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-b border-border bg-bg/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
         <select
           aria-label="Load a report"

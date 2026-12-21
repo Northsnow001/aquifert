@@ -5,6 +5,8 @@ import { Eye, ImagePlus, Loader2, Paperclip, Trash2, X } from "lucide-react";
 import { saveTelex } from "@/app/admin/(console)/actions";
 import { DocEditor } from "@/components/admin/doc-editor";
 import { PendingButton } from "@/components/admin/form-controls";
+import { DraftBanner } from "@/components/admin/aq-content/draft-banner";
+import { useAqDraft } from "@/components/admin/aq-content/use-aq-draft";
 import { TelexDocumentsField, docRows, type DocRow } from "@/components/admin/telex-documents-field";
 import { Markdown } from "@/components/hub/markdown";
 import { btnPrimary, btnSecondary, field, input, label } from "@/components/admin/ui";
@@ -86,6 +88,45 @@ export function TelexEditor({ item, knownTags, defaultAuthor }: { item?: TelexIt
 
   const paragraphs = useMemo(() => splitParagraphs(body), [body]);
   const docsUploading = docs.some((row) => row.state === "sending");
+  const draftState = useMemo(
+    () => ({
+      headline,
+      body,
+      status,
+      access,
+      publishedAt,
+      tags,
+      thumbLink,
+      documents: docs.flatMap((row) => (row.state === "ready" && row.doc ? [{ id: row.doc.id, name: row.doc.name, title: row.doc.title, size: row.doc.size }] : [])),
+    }),
+    [headline, body, status, access, publishedAt, tags, thumbLink, docs],
+  );
+  const draft = useAqDraft({
+    kind: "telex",
+    itemId: item?.id ?? "new",
+    publishedAt: item?.publishedAt ?? null,
+    state: draftState,
+    uploading: docsUploading || thumbBusy,
+    apply: (state) => {
+      if (typeof state.headline === "string") setHeadline(state.headline);
+      if (typeof state.body === "string") setBody(state.body);
+      if (state.status === "published" || state.status === "draft" || state.status === "private") setStatus(state.status);
+      if (state.access === "public" || state.access === "growth" || state.access === "enterprise") setAccess(state.access);
+      if (typeof state.publishedAt === "string") setPublishedAt(state.publishedAt);
+      if (Array.isArray(state.tags)) setTags(state.tags.filter((tag): tag is string => typeof tag === "string"));
+      if (typeof state.thumbLink === "string") setThumbLink(state.thumbLink);
+      if (Array.isArray(state.documents)) {
+        setDocs(
+          state.documents.flatMap((row) => {
+            if (!row || typeof row !== "object") return [];
+            const doc = row as { id?: string; name?: string; title?: string; size?: number };
+            if (!doc.id || !doc.name) return [];
+            return [{ key: doc.id, doc: { id: doc.id, name: doc.name, title: doc.title || doc.name, size: doc.size || 0 }, fileName: doc.name, size: doc.size || 0, progress: 100, state: "ready" as const, saved: true }];
+          }),
+        );
+      }
+    },
+  });
   const readyDocs = docs.flatMap((row) => (row.state === "ready" && row.doc ? [row.doc] : []));
   const product = telexProduct({ headline, paragraphs, tags });
 
@@ -178,6 +219,9 @@ export function TelexEditor({ item, knownTags, defaultAuthor }: { item?: TelexIt
     <form
       ref={formRef}
       action={saveTelex}
+      onSubmitCapture={() => {
+        void import("@/app/admin/(console)/aq-drafts/actions").then(({ publishAqDraftAction }) => publishAqDraftAction("telex", item?.id ?? "new"));
+      }}
       onSubmit={(event) => {
         if (!body.trim()) {
           event.preventDefault();
@@ -196,6 +240,20 @@ export function TelexEditor({ item, knownTags, defaultAuthor }: { item?: TelexIt
       <input type="hidden" name="access" value={access} />
       <input type="hidden" name="tags" value={tags.join(",")} />
 
+      <div className="lg:col-span-2">
+        <DraftBanner
+          label={draft.label}
+          offer={draft.offer}
+          conflict={draft.conflict}
+          versions={draft.versions}
+          onRestore={draft.restoreOffer}
+          onDismiss={draft.dismissOffer}
+          onKeepMine={draft.keepMine}
+          onKeepTheirs={draft.keepTheirs}
+          onRestoreVersion={(version) => void draft.restoreVersion(version)}
+          onDiscard={() => void draft.discard()}
+        />
+      </div>
       <div className="flex min-w-0 flex-col gap-5">
         <section className="rounded-2xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgba(26,58,92,0.05)]">
           <label className={label} htmlFor="headline">

@@ -26,6 +26,8 @@ export type DocRow = {
   message?: string;
   /** Already listed on the saved flash. */
   saved: boolean;
+  /** Kept so a failed upload can be retried without choosing the file again. */
+  file?: File;
 };
 
 export const docRows = (documents: TelexDocument[] = []): DocRow[] =>
@@ -107,6 +109,7 @@ export function TelexDocumentsField({ telexId, rows, setRows }: { telexId?: stri
         state: "error" in checked ? "error" : "sending",
         message: "error" in checked ? checked.error : undefined,
         saved: false,
+        file,
       };
       return { file, row };
     });
@@ -115,8 +118,15 @@ export function TelexDocumentsField({ telexId, rows, setRows }: { telexId?: stri
     for (const { file, row } of queued) {
       if (row.state === "error") continue;
       const result = await uploadDocument(file, (progress) => patch(row.key, { progress }));
-      patch(row.key, result.ok ? { doc: result.document, state: "ready", progress: 100 } : { state: "error", message: result.message });
+      patch(row.key, result.ok ? { doc: result.document, state: "ready", progress: 100, file: undefined } : { state: "error", message: result.message, file });
     }
+  };
+
+  const retry = async (row: DocRow) => {
+    if (!row.file) return;
+    patch(row.key, { state: "sending", progress: 0, message: undefined });
+    const result = await uploadDocument(row.file, (progress) => patch(row.key, { progress }));
+    patch(row.key, result.ok ? { doc: result.document, state: "ready", progress: 100, file: undefined } : { state: "error", message: result.message });
   };
 
   const remove = (row: DocRow) => {
@@ -182,6 +192,11 @@ export function TelexDocumentsField({ telexId, rows, setRows }: { telexId?: stri
                     >
                       <Eye className="h-4 w-4" />
                     </a>
+                  ) : null}
+                  {row.state === "error" && row.file ? (
+                    <button type="button" onClick={() => void retry(row)} className="rounded-md px-2 py-1 text-[12px] font-semibold text-blue hover:bg-s2">
+                      Retry
+                    </button>
                   ) : null}
                   {row.state !== "sending" ? (
                     <button type="button" onClick={() => remove(row)} aria-label={`Remove ${row.doc?.title ?? row.fileName}`} className="rounded-md p-1.5 text-dim hover:bg-s2 hover:text-danger">

@@ -11,6 +11,7 @@ import { TradeLive } from "@/components/admin/trade/live-table";
 import { btnDanger, btnPrimary, btnSecondary } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
 import { ONBOARDING_LABEL, type OnboardingStatus, type TradeSupplier } from "@/lib/trade/types";
+import { missingChannel, onboardingOf } from "@/lib/whatsapp/supplier-channel";
 
 const TONE: Record<OnboardingStatus, string> = {
   to_invite: "bg-[#fff6e5] text-[#9a5b00]",
@@ -19,7 +20,7 @@ const TONE: Record<OnboardingStatus, string> = {
   skipped: "bg-s2 text-mid",
 };
 
-type Filter = "all" | OnboardingStatus;
+type Filter = "all" | OnboardingStatus | "missing_channel";
 
 function initials(row: TradeSupplier) {
   const source = row.companyName || row.contactName || row.code;
@@ -128,9 +129,27 @@ export function SuppliersBoard({ initial }: { initial: TradeSupplier[] }) {
           const waiting = rows.filter((row) => row.onboardingStatus === "to_invite").length;
           const invited = rows.filter((row) => row.onboardingStatus === "invited").length;
           const onWechat = rows.filter((row) => row.onboardingStatus === "subscribed" || row.wechatOpenid).length;
+          const missing = rows.filter((row) =>
+            missingChannel({
+              approved: row.matchStatus === "active",
+              email: row.email,
+              wechatOpenid: row.wechatOpenid,
+              onboarding: onboardingOf(row.whatsappOnboarding, row.whatsappE164 || ""),
+            }),
+          ).length;
           const needle = query.trim().toLowerCase();
           const visible = rows.filter((row) => {
-            if (filter !== "all" && row.onboardingStatus !== filter) return false;
+            if (filter === "missing_channel") {
+              if (
+                !missingChannel({
+                  approved: row.matchStatus === "active",
+                  email: row.email,
+                  wechatOpenid: row.wechatOpenid,
+                  onboarding: onboardingOf(row.whatsappOnboarding, row.whatsappE164 || ""),
+                })
+              )
+                return false;
+            } else if (filter !== "all" && row.onboardingStatus !== filter) return false;
             if (!needle) return true;
             return [row.companyName, row.contactName, row.email, row.code, row.country, row.productsSupplied].join(" ").toLowerCase().includes(needle);
           });
@@ -143,6 +162,7 @@ export function SuppliersBoard({ initial }: { initial: TradeSupplier[] }) {
                   { label: "Waiting invite", value: waiting },
                   { label: "Invite sent", value: invited },
                   { label: "On WeChat", value: onWechat },
+                  { label: "No usable channel", value: missing },
                 ].map((stat) => (
                   <div key={stat.label} className="rounded-2xl border border-border bg-white px-4 py-3.5 shadow-[0_1px_0_rgb(16_38_59/0.04)]">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">{stat.label}</p>
@@ -169,6 +189,7 @@ export function SuppliersBoard({ initial }: { initial: TradeSupplier[] }) {
                         ["to_invite", "To invite"],
                         ["invited", "Invite sent"],
                         ["subscribed", "On WeChat"],
+                        ["missing_channel", "No channel"],
                       ] as const
                     ).map(([id, name]) => (
                       <button
@@ -248,7 +269,7 @@ export function SuppliersBoard({ initial }: { initial: TradeSupplier[] }) {
                               aria-label="Select all visible suppliers"
                             />
                           </th>
-                          {["Supplier", "Contact", "Products", "WeChat", "Status", ""].map((head) => (
+                          {["Supplier", "Contact", "Products", "WeChat", "WhatsApp", "Status", ""].map((head) => (
                             <th key={head || "actions"} className="px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">
                               {head}
                             </th>
@@ -299,6 +320,16 @@ export function SuppliersBoard({ initial }: { initial: TradeSupplier[] }) {
                               ) : (
                                 <span className="text-[12.5px] text-dim">Pending follow</span>
                               )}
+                            </td>
+                            <td className="px-5 py-3.5 text-[12.5px] text-mid">
+                              {(() => {
+                                const wa = onboardingOf(row.whatsappOnboarding, row.whatsappE164 || "");
+                                if (!wa.number) return "Number missing";
+                                if (!wa.consent) return "Consent missing";
+                                if (!wa.verified) return "Not verified";
+                                if (wa.optedOut) return "Opted out";
+                                return wa.state.replace("_", " ");
+                              })()}
                             </td>
                             <td className="px-5 py-3.5">
                               <Status value={row.onboardingStatus} />

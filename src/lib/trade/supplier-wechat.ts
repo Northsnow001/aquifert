@@ -706,17 +706,20 @@ export function exclusionSummary(exclusions: { reason: string }[]) {
   return { held: held.length, text: text || "no supplier holds this product" };
 }
 
-export function supplierNoticeText(input: { code: string; product: string; quantity: string; destination: string; timing: string; deadline: string }) {
+export function supplierNoticeText(input: { code: string; product: string; quantity: string; destination: string; timing: string; deadline: string; packing?: string; incoterm?: string; specification?: string }) {
   const show = (value: string) => value.trim() || "to be confirmed";
   return [
     `Aquifert enquiry ${input.code}`,
     `Product: ${show(input.product)}`,
+    input.specification?.trim() ? `Specification: ${input.specification.trim()}` : "",
     `Quantity: ${show(input.quantity)}`,
+    input.packing?.trim() ? `Packing: ${input.packing.trim()}` : "",
+    input.incoterm?.trim() ? `Incoterm: ${input.incoterm.trim()}` : "",
     `Destination: ${show(input.destination)}`,
     `Timing: ${show(input.timing)}`,
     `Quote deadline: ${show(input.deadline)}`,
     "Reply with this enquiry number, your price, and terms — or NO OFFER.",
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 export function deliveryOutcome(attempt: number, ok: boolean) {

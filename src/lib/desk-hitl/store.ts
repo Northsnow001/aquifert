@@ -2477,6 +2477,16 @@ export async function messageSupplier(input: { id: string; offerId: string; chan
   const text = input.text.trim();
   if (!text) return { error: "Write a message first." };
   if (input.channel !== "email" && input.channel !== "wechat" && input.channel !== "whatsapp") return { error: "Choose email, WeChat or WhatsApp." };
+  const { supplierMessageBlock } = await import("@/lib/whatsapp/supplier-channel");
+  const blocked = supplierMessageBlock({
+    text,
+    buyerCompany: deal.buyerCompany,
+    buyerContact: deal.buyerName,
+    buyerEmail: deal.buyerEmail,
+    buyerPrice: deal.buyerPrice ?? null,
+    margin: deal.marginPerMt ?? null,
+  });
+  if (blocked) return { error: blocked };
   let delivery = "Saved on the trade.";
   if (input.channel === "email") {
     const to = offer.supplierEmail?.trim() || "";
@@ -2511,10 +2521,14 @@ export async function messageSupplier(input: { id: string; offerId: string; chan
     const openid = offer.wechatOpenId?.trim() || "";
     const suppliers = await listTradeSuppliers().catch(() => []);
     const supplier = suppliers.find((item) => (email && item.email.trim().toLowerCase() === email) || (openid && item.wechatOpenid === openid));
-    const phone = supplier?.whatsappE164?.trim() || "";
+    const { whatsappRoutable, onboardingOf } = await import("@/lib/whatsapp/supplier-channel");
+    const onboarding = onboardingOf(supplier?.whatsappOnboarding, supplier?.whatsappE164 || "");
+    const gate = whatsappRoutable({ approved: supplier?.matchStatus === "active", onboarding });
+    if (!gate.ok) return { error: gate.reason };
+    const phone = onboarding.number || supplier?.whatsappE164?.trim() || "";
     if (!phone) return { error: "This supplier has no WhatsApp number on file." };
     const sent = await sendWhatsAppText(phone, text);
-    if (!sent.ok) return { error: sent.error || "WhatsApp did not accept the message." };
+    if (!sent.ok) return { error: sent.error || "WhatsApp did not accept the message. The composed message is still here." };
     await logTradeMessage({
       direction: "out",
       channel: "whatsapp",

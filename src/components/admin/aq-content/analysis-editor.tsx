@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { saveAnalysisNote } from "@/app/admin/(console)/aq-content/actions";
 import { ANALYSIS_PRODUCTS, ANALYSIS_REGIONS, DEFAULT_AUTHOR, type TelexOption } from "@/components/admin/aq-content/options";
+import { DraftBanner } from "@/components/admin/aq-content/draft-banner";
 import { MarkdownField, StatusToggle } from "@/components/admin/aq-content/shared";
+import { useAqDraft } from "@/components/admin/aq-content/use-aq-draft";
 import { btnPrimary, field, input, label } from "@/components/admin/ui";
 import type { AnalysisNote, PublishState } from "@/lib/aq-modules/types";
 import { formatStamp, slugify } from "@/lib/content-types";
@@ -53,6 +55,30 @@ export function AnalysisEditor({
   const [author, setAuthor] = useState(note?.author ?? DEFAULT_AUTHOR);
   const [related, setRelated] = useState<string[]>(note?.relatedTelexIds ?? []);
   const [telexQuery, setTelexQuery] = useState("");
+  const draftState = useMemo(
+    () => ({ title, slug: slugEdited ? slugDraft : slugify(title), products, regions, body, status, publishedAt, author, related }),
+    [title, slugDraft, slugEdited, products, regions, body, status, publishedAt, author, related],
+  );
+  const draft = useAqDraft({
+    kind: "analysis",
+    itemId: note?.id ?? "new",
+    publishedAt: note?.publishedAt ?? null,
+    state: draftState,
+    apply: (state) => {
+      if (typeof state.title === "string") setTitle(state.title);
+      if (typeof state.slug === "string") {
+        setSlugDraft(state.slug);
+        setSlugEdited(true);
+      }
+      if (Array.isArray(state.products)) setProducts(state.products.filter((item): item is string => typeof item === "string"));
+      if (Array.isArray(state.regions)) setRegions(state.regions.filter((item): item is string => typeof item === "string"));
+      if (typeof state.body === "string") setBody(state.body);
+      if (state.status === "draft" || state.status === "published") setStatus(state.status);
+      if (typeof state.publishedAt === "string") setPublishedAt(state.publishedAt);
+      if (typeof state.author === "string") setAuthor(state.author);
+      if (Array.isArray(state.related)) setRelated(state.related.filter((item): item is string => typeof item === "string"));
+    },
+  });
 
   const slugValue = slugEdited ? slugDraft : slugify(title);
   const slug = slugify(slugValue).replace(/^-+|-+$/g, "");
@@ -85,6 +111,8 @@ export function AnalysisEditor({
       }
       setSlugDraft(result.slug);
       setSlugEdited(true);
+      const { publishAqDraftAction } = await import("@/app/admin/(console)/aq-drafts/actions");
+      await publishAqDraftAction("analysis", result.id);
       toast.success(status === "published" ? "Published. Members see this note on the hub now." : "Draft saved. Members do not see it until you publish.");
       if (note) router.refresh();
       else router.replace(`/admin/analysis/${result.id}`);
@@ -101,6 +129,20 @@ export function AnalysisEditor({
         save();
       }}
     >
+      <div className="lg:col-span-2">
+        <DraftBanner
+          label={draft.label}
+          offer={draft.offer}
+          conflict={draft.conflict}
+          versions={draft.versions}
+          onRestore={draft.restoreOffer}
+          onDismiss={draft.dismissOffer}
+          onKeepMine={draft.keepMine}
+          onKeepTheirs={draft.keepTheirs}
+          onRestoreVersion={(version) => void draft.restoreVersion(version)}
+          onDiscard={() => void draft.discard()}
+        />
+      </div>
       <div className="flex min-w-0 flex-col gap-5">
         <section className={panel}>
           <label className={label} htmlFor="title">

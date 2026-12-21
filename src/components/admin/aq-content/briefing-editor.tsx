@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { saveBriefingIssue } from "@/app/admin/(console)/aq-content/actions";
 import { SUMMARY_LIMIT } from "@/components/admin/aq-content/options";
+import { DraftBanner } from "@/components/admin/aq-content/draft-banner";
 import { MarkdownField, StatusToggle } from "@/components/admin/aq-content/shared";
+import { useAqDraft } from "@/components/admin/aq-content/use-aq-draft";
 import { btnPrimary, field, input, label, textarea } from "@/components/admin/ui";
 import type { BriefingIssue, PublishState } from "@/lib/aq-modules/types";
 
@@ -20,6 +22,20 @@ export function BriefingEditor({ issue, defaultDate }: { issue?: BriefingIssue; 
   const [body, setBody] = useState(issue?.body ?? "");
   const [status, setStatus] = useState<PublishState>(issue?.status ?? "draft");
   const over = summary.length > SUMMARY_LIMIT;
+  const draftState = useMemo(() => ({ title, date, summary, body, status }), [title, date, summary, body, status]);
+  const draft = useAqDraft({
+    kind: "briefing",
+    itemId: issue?.id ?? "new",
+    publishedAt: issue?.date ?? null,
+    state: draftState,
+    apply: (state) => {
+      if (typeof state.title === "string") setTitle(state.title);
+      if (typeof state.date === "string") setDate(state.date);
+      if (typeof state.summary === "string") setSummary(state.summary);
+      if (typeof state.body === "string") setBody(state.body);
+      if (state.status === "draft" || state.status === "published") setStatus(state.status);
+    },
+  });
 
   const save = () =>
     start(async () => {
@@ -28,6 +44,8 @@ export function BriefingEditor({ issue, defaultDate }: { issue?: BriefingIssue; 
         toast.error(result.message);
         return;
       }
+      const { publishAqDraftAction } = await import("@/app/admin/(console)/aq-drafts/actions");
+      await publishAqDraftAction("briefing", result.id);
       toast.success(status === "published" ? "Published. Members see this issue on the hub now." : "Draft saved. Members do not see it until you publish.");
       if (issue) router.refresh();
       else router.replace(`/admin/briefing/${result.id}`);
@@ -43,6 +61,20 @@ export function BriefingEditor({ issue, defaultDate }: { issue?: BriefingIssue; 
         save();
       }}
     >
+      <div className="lg:col-span-2">
+        <DraftBanner
+          label={draft.label}
+          offer={draft.offer}
+          conflict={draft.conflict}
+          versions={draft.versions}
+          onRestore={draft.restoreOffer}
+          onDismiss={draft.dismissOffer}
+          onKeepMine={draft.keepMine}
+          onKeepTheirs={draft.keepTheirs}
+          onRestoreVersion={(version) => void draft.restoreVersion(version)}
+          onDiscard={() => void draft.discard()}
+        />
+      </div>
       <section className={`${panel} min-w-0`}>
         <label className={label} htmlFor="title">
           Title

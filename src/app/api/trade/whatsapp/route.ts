@@ -3,6 +3,8 @@ import { deskUsesAgent, forwardToN8n, n8nWhatsAppInboundUrl } from "@/lib/desk-e
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { handleWhatsAppInbound } from "@/lib/whatsapp/receive";
 import { receiveSupplierWhatsAppQuote } from "@/lib/whatsapp/supplier-quote";
+import { claimWhatsAppSid } from "@/lib/whatsapp/inbound-store";
+import { formParams, twilioSignatureOk } from "@/lib/whatsapp/twilio-sign";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -19,10 +21,21 @@ function escapeXml(value: string) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+function webhookUrls(req: NextRequest) {
+  const path = "/api/trade/whatsapp";
+  return [
+    process.env.WHATSAPP_WEBHOOK_URL?.trim() || "",
+    req.url.split("?")[0],
+    `${req.nextUrl.origin}${path}`,
+    `https://www.aquifert.com${path}`,
+  ].filter(Boolean);
+}
+
 async function parseInbound(req: NextRequest) {
   const type = req.headers.get("content-type") || "";
   if (type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")) {
     const form = await req.formData();
+    const params = formParams(form);
     return {
       from: String(form.get("From") || ""),
       body: String(form.get("Body") || ""),
@@ -30,7 +43,10 @@ async function parseInbound(req: NextRequest) {
       waId: String(form.get("WaId") || ""),
       to: String(form.get("To") || ""),
       messageSid: String(form.get("MessageSid") || form.get("SmsSid") || ""),
+      mediaUrl: String(form.get("MediaUrl0") || ""),
+      mediaType: String(form.get("MediaContentType0") || ""),
       twilio: true,
+      params,
     };
   }
   const json = (await req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -41,18 +57,42 @@ async function parseInbound(req: NextRequest) {
     waId: "",
     to: "",
     messageSid: "",
+    mediaUrl: "",
+    mediaType: "",
     twilio: false,
+    params: {} as Record<string, string>,
   };
+}
+
+function twilioVerified(req: NextRequest, params: Record<string, string>) {
+  const token = process.env.TWILIO_AUTH_TOKEN?.trim() || "";
+  const signature = req.headers.get("x-twilio-signature") || "";
+  if (!token) return false;
+  return webhookUrls(req).some((url) => twilioSignatureOk(token, url, params, signature));
 }
 
 /** Twilio WhatsApp inbound, or n8n JSON { phone, text }. Point Twilio → https://www.aquifert.com/api/trade/whatsapp */
 export async function POST(req: NextRequest) {
   const inbound = await parseInbound(req);
+  if (inbound.twilio && !twilioVerified(req, inbound.params)) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 403 });
+  }
   if (!inbound.twilio && !deskHitlAuthorized(req)) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
+  if (inbound.messageSid) {
+    const fresh = await claimWhatsAppSid(inbound.messageSid).catch(() => true);
+    if (!fresh) return inbound.twilio ? twiml() : NextResponse.json({ ok: true, duplicate: true });
+  }
   const supplierQuote = async (deliver: boolean) =>
-    receiveSupplierWhatsAppQuote({ from: inbound.from, body: inbound.body, deliver }).catch(() => ({ handled: false as const, reply: "" }));
+    receiveSupplierWhatsAppQuote({
+      from: inbound.from,
+      body: inbound.body,
+      deliver,
+      mediaUrl: inbound.mediaUrl,
+      mediaType: inbound.mediaType,
+      messageSid: inbound.messageSid,
+    }).catch(() => ({ handled: false as const, reply: "" }));
   if (!deskUsesAgent("whatsapp")) {
     if (inbound.twilio) {
       const payload = JSON.stringify({

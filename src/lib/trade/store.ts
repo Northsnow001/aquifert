@@ -22,6 +22,7 @@ import { formatOfferCode, mondayOf } from "@/lib/trade/offer-code";
 import { rfqLookupKeys } from "@/lib/trade/rfq-code";
 import { ONBOARDING_STATUSES, RFQ_ASK_STATUSES } from "@/lib/trade/types";
 import { matchStatusFromRow } from "@/lib/trade/supplier-wechat";
+import { onboardingOf, type WhatsAppOnboarding } from "@/lib/whatsapp/supplier-channel";
 import { resolveCapturedRfq } from "@/lib/trade/captured-rfq";
 
 const text = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
@@ -71,6 +72,7 @@ function supplierFrom(row: Record<string, unknown>): TradeSupplier {
     notes: text(row.notes),
     createdAt: text(row.created_at),
     updatedAt: text(row.updated_at),
+    whatsappOnboarding: onboardingOf(extrasOf(row).whatsapp, text(row.whatsapp_e164)),
   };
 }
 
@@ -146,7 +148,7 @@ export async function getTradeSupplierByWhatsApp(phone: string): Promise<TradeSu
   const mills = await listTradeSuppliers();
   return (
     mills.find((mill) => {
-      const theirs = (mill.whatsappE164 || "").replace(/\D/g, "");
+      const theirs = (mill.whatsappE164 || mill.whatsappOnboarding?.number || "").replace(/\D/g, "");
       return Boolean(theirs && (theirs === digits || theirs.endsWith(digits) || digits.endsWith(theirs)));
     }) ?? null
   );
@@ -210,7 +212,20 @@ export async function updateTradeSupplier(id: string, input: TradeSupplierDraft)
   if (!body.onboarding_status) delete patch.onboarding_status;
   const { data, error } = await db.from("trade_suppliers").update(patch).eq("id", id).select("*").single();
   if (error) throw databaseError("update supplier", error);
-  return supplierFrom(data as Record<string, unknown>);
+  const saved = supplierFrom(data as Record<string, unknown>);
+  const nextNumber = (saved.whatsappE164 || "").replace(/\D/g, "");
+  const current = saved.whatsappOnboarding;
+  if (current && nextNumber && nextNumber !== current.number.replace(/\D/g, "")) {
+    await saveSupplierWhatsApp(id, {
+      ...current,
+      number: saved.whatsappE164 || "",
+      verified: false,
+      verifiedAt: null,
+      state: current.optedOut ? "opted_out" : current.invitedAt ? "invited" : "not_invited",
+    });
+    return (await getTradeSupplier(id)) ?? saved;
+  }
+  return saved;
 }
 
 export async function linkSupplierWechatFollow(input: { openid: string; email: string; joinedAt?: string }) {
@@ -314,6 +329,19 @@ export async function getSupplierChatState(id: string): Promise<WechatChatState>
     followUpCount: Number(chat.followUpCount) || 0,
     captured: chat.captured && typeof chat.captured === "object" ? (chat.captured as Record<string, unknown>) : {},
   };
+}
+
+export async function saveSupplierWhatsApp(id: string, onboarding: WhatsAppOnboarding) {
+  const db = dataClient();
+  if (!db) throw new Error(DATA_OFFLINE);
+  const { data, error: readError } = await db.from("trade_suppliers").select("extras").eq("id", id).maybeSingle();
+  if (readError) throw databaseError("read supplier extras", readError);
+  const extras = { ...((data?.extras as Record<string, unknown> | null) ?? {}), whatsapp: onboarding };
+  const { error } = await db
+    .from("trade_suppliers")
+    .update({ extras, whatsapp_e164: onboarding.number || null, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw databaseError("save supplier WhatsApp", error);
 }
 
 export async function saveSupplierChatState(id: string, state: WechatChatState) {

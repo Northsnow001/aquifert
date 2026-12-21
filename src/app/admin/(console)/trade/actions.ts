@@ -335,6 +335,9 @@ export async function sendSupplierThreadAction(input: { supplierId: string; chan
   try {
     const supplier = await getTradeSupplier(input.supplierId);
     if (!supplier) return { ok: false as const, error: "That supplier was not found." };
+    const { supplierMessageBlock } = await import("@/lib/whatsapp/supplier-channel");
+    const blocked = supplierMessageBlock({ text });
+    if (blocked) return { ok: false as const, error: blocked };
     if (input.channel === "email") {
       const to = supplier.email.trim();
       if (!to.includes("@")) return { ok: false as const, error: "This supplier has no email on file." };
@@ -352,11 +355,17 @@ export async function sendSupplierThreadAction(input: { supplierId: string; chan
       if (mailed.status !== "sent") return { ok: false as const, error: mailed.error || "The email was not sent." };
       await logTradeMessage({ direction: "out", channel: "email", supplierId: supplier.id, toAddress: to, body: text, payload: { source: "desk" } });
     } else if (input.channel === "whatsapp") {
-      const phone = supplier.whatsappE164?.trim() || "";
+      const { onboardingOf, supplierMessageBlock, whatsappRoutable } = await import("@/lib/whatsapp/supplier-channel");
+      const blocked = supplierMessageBlock({ text });
+      if (blocked) return { ok: false as const, error: blocked };
+      const onboarding = onboardingOf(supplier.whatsappOnboarding, supplier.whatsappE164 || "");
+      const gate = whatsappRoutable({ approved: supplier.matchStatus === "active", onboarding });
+      if (!gate.ok) return { ok: false as const, error: gate.reason };
+      const phone = onboarding.number || supplier.whatsappE164?.trim() || "";
       if (!phone) return { ok: false as const, error: "This supplier has no WhatsApp number on file." };
       const sent = await sendWhatsAppText(phone, text);
-      if (!sent.ok) return { ok: false as const, error: sent.error || "WhatsApp did not accept the message." };
-      await logTradeMessage({ direction: "out", channel: "whatsapp", supplierId: supplier.id, toAddress: phone, body: text, payload: { source: "desk" } });
+      if (!sent.ok) return { ok: false as const, error: sent.error || "WhatsApp did not accept the message. The composed message is still here." };
+      await logTradeMessage({ direction: "out", channel: "whatsapp", supplierId: supplier.id, toAddress: phone, body: text, payload: { source: "desk", sid: sent.sid, status: sent.providerStatus } });
     } else {
       const openid = supplier.wechatOpenid?.trim() || "";
       if (!openid) return { ok: false as const, error: "This supplier has no WeChat id yet." };
@@ -508,15 +517,59 @@ export async function rejectSupplierMatchAction(id: string, reason: string) {
   }
 }
 
-export async function fanOutRfqAction(id: string, resendFailed = false) {
+export async function fanOutRfqAction(id: string, resendFailed = false, overrides?: Record<string, "whatsapp" | "email" | "wechat">) {
   await requireAdmin();
   try {
-    const result = await fanOutBuyerRfq(id, { resendFailed });
+    const result = await fanOutBuyerRfq(id, { resendFailed, overrides });
     refresh();
     return { ok: true as const, ...result };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "Could not send this request to suppliers." };
   }
+}
+
+export async function planRfqRoutesAction(id: string) {
+  await requireAdmin();
+  try {
+    const { planRfqRoutes } = await import("@/lib/email-enquiries/supplier-channels");
+    return { ok: true as const, routes: await planRfqRoutes(id) };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not plan supplier channels.", routes: [] };
+  }
+}
+
+export async function saveSupplierWhatsAppAction(input: {
+  id: string;
+  number: string;
+  preferredChannels: ("whatsapp" | "email" | "wechat")[];
+  multiChannel: boolean;
+  consent: boolean;
+  consentSource: string;
+}) {
+  const user = await requireAdmin();
+  const { saveWhatsAppDetails } = await import("@/lib/whatsapp/supplier-onboard-store");
+  const result = await saveWhatsAppDetails({ ...input, actor: user.email });
+  if ("error" in result && result.error) return { ok: false as const, error: result.error };
+  refresh();
+  return { ok: true as const };
+}
+
+export async function inviteSupplierWhatsAppAction(id: string) {
+  const user = await requireAdmin();
+  const { inviteSupplierWhatsApp } = await import("@/lib/whatsapp/supplier-onboard-store");
+  const result = await inviteSupplierWhatsApp({ id, actor: user.email });
+  if ("error" in result && result.error) return { ok: false as const, error: result.error };
+  refresh();
+  return { ok: true as const };
+}
+
+export async function recordSupplierWhatsAppConsentAction(id: string, source: string) {
+  const user = await requireAdmin();
+  const { recordWhatsAppConsent } = await import("@/lib/whatsapp/supplier-onboard-store");
+  const result = await recordWhatsAppConsent({ id, actor: user.email, source });
+  if ("error" in result && result.error) return { ok: false as const, error: result.error };
+  refresh();
+  return { ok: true as const };
 }
 
 export async function listDevQuoteRfqsAction() {

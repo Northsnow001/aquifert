@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 import { createSupplierAction, updateSupplierAction } from "@/app/admin/(console)/trade/actions";
 import { btnPrimary, btnSecondary, field, label, textarea } from "@/components/admin/ui";
+import { WhatsAppOnboard } from "@/components/admin/trade/whatsapp-onboard";
 import type { TradeSupplier, TradeSupplierDraft } from "@/lib/trade/types";
 
 const empty: TradeSupplierDraft = {
@@ -202,6 +203,7 @@ export function SupplierSheet({
                 autoComplete="off"
               />
             </Field>
+            {existing ? <WhatsAppOnboard supplier={existing} /> : null}
             {creating ? (
               <label className="flex items-start gap-2.5 text-[13.5px] text-ink">
                 <input type="checkbox" className="mt-1" checked={Boolean(draft.inviteNow)} onChange={(event) => set("inviteNow", event.target.checked)} />

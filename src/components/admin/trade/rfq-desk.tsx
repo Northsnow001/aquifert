@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { FlaskConical, MessageCircle, Radio, X } from "lucide-react";
 import { toast } from "sonner";
-import { fanOutRfqAction, generateDevQuotesAction, getRfqDeskAction } from "@/app/admin/(console)/trade/actions";
+import { fanOutRfqAction, generateDevQuotesAction, getRfqDeskAction, planRfqRoutesAction } from "@/app/admin/(console)/trade/actions";
 import { SupplierThread } from "@/components/admin/trade/supplier-thread";
 import { btnGhost, btnPrimary, btnSecondary } from "@/components/admin/ui";
 import { formatStamp } from "@/lib/content-types";
@@ -72,6 +72,8 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
   const [quoteTarget, setQuoteTarget] = useState(3);
   const [error, setError] = useState("");
   const [thread, setThread] = useState<TradeRfqAsk | null>(null);
+  const [routes, setRoutes] = useState<{ supplierId: string; companyName: string; channels: string[]; reason: string; unreachable: boolean }[]>([]);
+  const [overrides, setOverrides] = useState<Record<string, "whatsapp" | "email" | "wechat">>({});
 
   const load = () => {
     getRfqDeskAction(rfqId).then((result) => {
@@ -82,6 +84,9 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
       setError("");
       setDesk(result.desk);
       setDevTools(result.devTools);
+    });
+    planRfqRoutesAction(rfqId).then((result) => {
+      if (result.ok) setRoutes(result.routes);
     });
   };
 
@@ -108,7 +113,7 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
 
   const send = (resendFailed: boolean) => {
     start(async () => {
-      const result = await fanOutRfqAction(rfqId, resendFailed);
+      const result = await fanOutRfqAction(rfqId, resendFailed, overrides);
       if (!result.ok) {
         toast.error(result.error);
         return;
@@ -167,6 +172,40 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
                 {fact("Status", desk.status.replaceAll("_", " "))}
                 {fact("Opened", desk.createdAt ? formatStamp(desk.createdAt) : "")}
               </section>
+
+              {routes.length ? (
+                <section className="mt-5 rounded-2xl border border-border bg-white p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">Channel for each supplier</p>
+                  <ul className="mt-2 space-y-2">
+                    {routes.map((route) => (
+                      <li key={route.supplierId} className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                        <span className="font-semibold text-ink">{route.companyName}</span>
+                        <span className="text-mid">{route.unreachable ? route.reason : route.channels.join(", ") || "No channel"}</span>
+                        <select
+                          aria-label={`Channel for ${route.companyName}`}
+                          className="h-8 rounded-lg border border-border bg-white px-2 text-[12.5px]"
+                          value={overrides[route.supplierId] ?? ""}
+                          onChange={(event) => {
+                            const value = event.target.value as "whatsapp" | "email" | "wechat" | "";
+                            setOverrides((current) => {
+                              const next = { ...current };
+                              if (!value) delete next[route.supplierId];
+                              else next[route.supplierId] = value;
+                              return next;
+                            });
+                          }}
+                        >
+                          <option value="">Preferred</option>
+                          <option value="whatsapp">WhatsApp</option>
+                          <option value="email">Email</option>
+                          <option value="wechat">WeChat</option>
+                        </select>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-[12px] text-dim">Each supplier is reached once, on the preferred usable channel, unless you choose another.</p>
+                </section>
+              ) : null}
 
               <div className="mt-5 flex flex-wrap items-center gap-2">
                 <button type="button" className={btnPrimary} disabled={pending} onClick={() => send(false)}>
