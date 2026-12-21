@@ -87,6 +87,13 @@ export function DocumentsTable({ trade, documents, onToggleVisible, onAction }: 
                         ) : (
                           <Button variant="secondary" size="sm" disabled>View</Button>
                         )}{' '}
+                        {doc.href ? (
+                          <Button variant="secondary" size="sm" asChild>
+                            <a href={`${doc.href}${doc.href.includes("?") ? "&" : "?"}download=1`}>Download</a>
+                          </Button>
+                        ) : (
+                          <Button variant="secondary" size="sm" disabled>Download</Button>
+                        )}{' '}
                         <Button variant={action === 'Send' ? 'blue' : 'secondary'} size="sm" onClick={() => onAction(doc, action)}>
                           {action}
                         </Button>

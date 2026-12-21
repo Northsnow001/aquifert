@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/admin/ui";
 import { DealRecord } from "@/components/admin/desk/deal-record";
 import { CloseTradeBoard } from "@/components/admin/close-trade/board";
@@ -43,6 +43,9 @@ export default async function DeskDealPage({ params, searchParams }: { params: P
   if (opened.requestId) await refreshDeskShortlistByRequestId(opened.requestId).catch(() => undefined);
   const deal = forView((await getDeskDeal(id)) ?? opened);
   const messagingBuyer = conversation === "buyer";
+  if (!messagingBuyer && (snapshot.ids.has(deal.id) || dealInExecution(deal))) {
+    redirect(`/admin/desk/execution/${deal.id}`);
+  }
   if (stage === "execution") {
     const docs = tab === "docs" || tab === "history" ? tab : "details";
     return (
@@ -54,7 +57,7 @@ export default async function DeskDealPage({ params, searchParams }: { params: P
   if (tradeFlags().closeTrade || messagingBuyer) {
     return (
       <DeskShortlistsShell>
-        <CloseTradeBoard deal={deal} template={settings.indicationTemplate} step={effectiveStep(snapshot.steps, snapshot.ids.has(deal.id) || dealInExecution(deal))} audits={snapshot.audits} />
+        <CloseTradeBoard deal={deal} template={settings.indicationTemplate} step={effectiveStep(snapshot.steps, snapshot.ids.has(deal.id) || dealInExecution(deal))} audits={snapshot.audits} initialTab={tab === "docs" ? "docs" : tab === "history" ? "history" : "details"} />
       </DeskShortlistsShell>
     );
   }

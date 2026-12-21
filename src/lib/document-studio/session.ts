@@ -423,10 +423,9 @@ export async function listStudioTrades() {
         status: deal.status,
         stage,
       };
-      const other: StudioSection = stage === "execution" ? "negotiation" : "execution";
-      return [row, { ...row, stage: other }];
+      return [row];
     })
-    .slice(0, 160);
+    .slice(0, 80);
 }
 
 function existingOnTrade(deal: DeskDeal, section: StudioSection, docId: string) {
@@ -512,11 +511,17 @@ export async function saveStudioIntoSystem(
   if (!dealId) throw new Error("Choose the trade.");
   if (!saveAllowed(session.kind, section)) throw new Error("Choose Trade Negotiation or Trade Execution.");
   const docId = saveDocId(session.kind, session.otherName);
-  if (sameSave(session.saved, { section, dealId, docId, version: current.n })) {
-    return { session, message: `Already saved to ${session.saved?.href ? "that trade" : "the Aquifert system"}.`, href: session.saved?.href || `/admin/desk/${dealId}` };
-  }
   const deal = await getDeskDeal(dealId);
   if (!deal) throw new Error("That trade was not found.");
+  const stage = studioTradeStage(deal, await executionIds());
+  const href = stage === "execution" ? `/admin/desk/execution/${deal.id}` : `/admin/desk/${deal.id}?tab=docs`;
+  if (sameSave(session.saved, { section, dealId, docId, version: current.n })) {
+    return { session, message: `Already saved to ${session.saved?.href ? "that trade" : "the Aquifert system"}.`, href };
+  }
+  if (!stage) throw new Error("That trade is closed.");
+  if (section !== stage) {
+    throw new Error(stage === "execution" ? "This trade has moved to Trade execution. Save the document there." : "This trade is still in Trade Negotiation. Save the document there.");
+  }
   if (existingOnTrade(deal, section, docId) && !input?.replace) {
     return { session, needsReplace: true as const, message: "This trade already has that document. Replace it, or keep the existing copy." };
   }
@@ -548,8 +553,8 @@ export async function saveStudioIntoSystem(
     const listed = new Set(["coa", "tds", "final_coa", "final_tds", "purchase_order", "documentary_instructions", "packing_list"]);
     await storeAquifertCopy(deal, docId, pdf, listed.has(docId) ? undefined : studioKindLabel(session.kind, session.otherName));
   }
-  const stage = studioTradeStage(deal, await executionIds());
-  const href = stage === "execution" || section === "execution" ? `/admin/desk/execution/${deal.id}` : `/admin/desk/${deal.id}`;
+  const stored = await getDeskDeal(deal.id);
+  if (!stored?.aquifertCopies?.some((item) => item.docId === docId)) throw new Error("The document was not stored on that trade.");
   const saved = {
     section,
     dealId: deal.id,
@@ -570,7 +575,7 @@ export async function saveStudioIntoSystem(
     .catch(() => undefined);
   return {
     session: next,
-    message: `Saved ${studioKindLabel(session.kind, session.otherName)} version ${current.n} to the Documents tab on ${displayRfqCode(deal.requestId)}.`,
+    message: `Saved ${studioKindLabel(session.kind, session.otherName)} version ${current.n} to the Documents tab on ${displayRfqCode(deal.requestId)}. Open that trade to view or download it. When the trade moves to Trade execution, the same copy stays on the execution Documents list.`,
     href,
   };
 }

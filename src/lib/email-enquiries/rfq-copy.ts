@@ -2,7 +2,7 @@ import { displayRfqCode } from "@/lib/trade/rfq-code";
 import type { EnquiryRfqFields } from "@/lib/email-enquiries/rfq-fields";
 
 function shownQuantity(quantity: string) {
-  const n = Number(String(quantity).replace(/,/g, ""));
+  const n = Number(String(quantity).replace(/,/g, "").replace(/[^\d.]/g, ""));
   if (!Number.isFinite(n) || n <= 0) return quantity.trim();
   return `${n.toLocaleString("en-GB")} MT`;
 }

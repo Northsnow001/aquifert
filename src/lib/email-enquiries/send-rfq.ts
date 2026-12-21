@@ -81,9 +81,9 @@ async function buyerForEnquiry(thread: EmailThread, product: string) {
   const email = thread.buyerEmail.trim().toLowerCase();
   if (!email.includes("@")) return null;
   const existing = await getTradeBuyerByEmail(email).catch(() => null);
-  if (existing) return existing;
+  if (existing?.id) return existing;
   try {
-    return await insertTradeBuyer({
+    const created = await insertTradeBuyer({
       companyName: thread.company.trim() || thread.buyerName.trim() || email,
       contactName: thread.buyerName.trim() || email,
       jobTitle: "",
@@ -95,9 +95,16 @@ async function buyerForEnquiry(thread: EmailThread, product: string) {
       productsOfInterest: product,
       notes: `Created from email enquiry ${thread.reference}`,
     });
+    if (created.id) return created;
   } catch {
-    return getTradeBuyerByEmail(email).catch(() => null);
+    // The address may already be on the buyer list under another spelling.
   }
+  const again = await getTradeBuyerByEmail(email).catch(() => null);
+  return again?.id ? again : null;
+}
+
+function filedCode(code: string) {
+  return /rfq#?\s*\d+/i.test(code) ? code : "";
 }
 
 /** Files the enquiry as an RFQ, emails the buyer the summary, and asks matched suppliers on email, WeChat and WhatsApp. */
@@ -113,42 +120,50 @@ export async function sendEnquiryRfq(thread: EmailThread, messages: EmailMessage
   const namedRfq = /rfq#?\s*\d+/i.test(thread.enquiryRef) ? thread.enquiryRef : "";
   let rfqId = namedRfq ? await findRfqIdByCode(namedRfq).catch(() => null) : null;
   let code = thread.enquiryRef;
-  if (rfqId) {
-    await patchTradeRfq(rfqId, {
-      productLabel: fields.product,
-      specification: fields.specification,
-      quantityMt: fields.quantity,
-      packing: fields.packing,
-      destinationPort: port,
-      destinationCountry: country,
-      incoterm: fields.incoterm,
-      shipmentWindow: fields.shipment,
-    });
-    const current = await getTradeRfqRecord(rfqId);
-    const extras = extrasOf(current);
-    if (extras.match_outcome === "no_match") {
-      delete extras.match_outcome;
-      await patchTradeRfq(rfqId, { extras });
+  try {
+    if (rfqId) {
+      await patchTradeRfq(rfqId, {
+        productLabel: fields.product,
+        specification: fields.specification,
+        quantityMt: fields.quantity,
+        packing: fields.packing,
+        destinationPort: port,
+        destinationCountry: country,
+        incoterm: fields.incoterm,
+        shipmentWindow: fields.shipment,
+      });
+      const current = await getTradeRfqRecord(rfqId);
+      const extras = extrasOf(current);
+      if (extras.match_outcome === "no_match") {
+        delete extras.match_outcome;
+        await patchTradeRfq(rfqId, { extras });
+      }
+      code = String(current?.code || code);
+    } else {
+      const saved = await insertWhatsAppRfq({
+        buyerId: buyer.id,
+        productLabel: fields.product,
+        specification: fields.specification,
+        quantityMt: fields.quantity,
+        packing: fields.packing,
+        destinationPort: port,
+        destinationCountry: country,
+        incoterm: fields.incoterm,
+        shipmentWindow: fields.shipment,
+        rawMessage: latestBuyerText(messages, thread.id),
+        status: "open",
+        sourceChannel: "email",
+        extras: { email_enquiry: thread.reference },
+      });
+      rfqId = saved.id;
+      code = saved.code;
     }
-    code = String(current?.code || code);
-  } else {
-    const saved = await insertWhatsAppRfq({
-      buyerId: buyer.id,
-      productLabel: fields.product,
-      specification: fields.specification,
-      quantityMt: fields.quantity,
-      packing: fields.packing,
-      destinationPort: port,
-      destinationCountry: country,
-      incoterm: fields.incoterm,
-      shipmentWindow: fields.shipment,
-      rawMessage: latestBuyerText(messages, thread.id),
-      status: "open",
-      sourceChannel: "email",
-      extras: { email_enquiry: thread.reference },
-    });
-    rfqId = saved.id;
-    code = saved.code;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "The RFQ could not be saved.";
+    return { ok: false as const, note: reason, requestId: filedCode(thread.enquiryRef) };
+  }
+  if (!rfqId || !filedCode(code)) {
+    return { ok: false as const, note: "The RFQ number could not be created. Wait a moment and try again.", requestId: "" };
   }
 
   const buyerMail = await emailBuyerSummary({
@@ -158,14 +173,22 @@ export async function sendEnquiryRfq(thread: EmailThread, messages: EmailMessage
     buyerEmail: buyer.email || thread.buyerEmail,
     buyerName: buyer.contactName || buyer.companyName || thread.buyerName,
     fields,
-  });
-  const sent = await fanOutBuyerRfq(rfqId);
-  const channels = sent.blocked || sent.unresolved ? { emailed: 0, whatsapped: 0, reached: 0 } : await notifyMatchedSuppliers(rfqId);
-  const reached = Math.max(channels.reached, sent.sent);
+  }).catch(() => ({ sent: false, letter: "", subject: "" }));
+  const sent = await fanOutBuyerRfq(rfqId).catch(() => null);
+  const channels = sent?.blocked || sent?.unresolved
+    ? { emailed: 0, whatsapped: 0, reached: 0 }
+    : await notifyMatchedSuppliers(rfqId).catch(() => ({ emailed: 0, whatsapped: 0, reached: 0 }));
+  const reached = Math.max(channels.reached, sent?.sent ?? 0);
+  const requestId = filedCode(code) || code;
+  const note = sent
+    ? noteFor(sent, requestId, buyerMail.sent, reached)
+    : reached > 0
+      ? `${displayRfqCode(requestId)} was sent to ${reached} supplier${reached === 1 ? "" : "s"} who offer this product.${buyerMail.sent ? " The buyer was emailed the request summary." : " The buyer summary email was not sent."}`
+      : `${displayRfqCode(requestId)} was filed.${buyerMail.sent ? " The buyer was emailed the request summary." : " The buyer summary email was not sent."} The supplier notice did not finish. Open the RFQ and send it again.`;
   return {
-    ok: reached > 0 || Boolean(sent.alreadyProcessed) || buyerMail.sent,
-    note: noteFor(sent, code, buyerMail.sent, reached),
-    requestId: code,
+    ok: Boolean(filedCode(requestId)),
+    note,
+    requestId,
     buyerMail: buyerMail.letter ? { subject: buyerMail.subject, text: buyerMail.letter, sent: buyerMail.sent } : null,
   };
 }

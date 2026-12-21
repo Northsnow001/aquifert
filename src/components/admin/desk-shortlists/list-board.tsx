@@ -39,7 +39,7 @@ export function ShortlistBoard({ deals, closedCount, heading, openQuery }: { dea
         <div>
           <span className="ds-eyb">TRADE BOOK</span>
           <h1>{heading?.title ?? "Desk shortlists"}</h1>
-          <p className="ds-lead">{heading?.lead ?? "A shortlist opens after three unique supplier quotes, or after 24 hours with whatever we have. Each one runs through three phases: negotiation and firm offer, trade execution, then trade tracking."}</p>
+          <p className="ds-lead">{heading?.lead ?? "A shortlist opens on the first supplier quote, and later quotes are added to the same trade. Each one runs through three phases: negotiation and firm offer, trade execution, then trade tracking."}</p>
         </div>
         {!heading && open.length > 0 ? (
           <button

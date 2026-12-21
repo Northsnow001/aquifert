@@ -41,15 +41,14 @@ export function pickDeskShortlist(input: {
     seen.add(quote.supplierId);
     unique.push(quote);
   }
-  const now = input.now ?? Date.now();
-  const start = Date.parse(input.fanoutAt || "");
-  const waitOver = Number.isFinite(start) && now - start >= DESK_QUOTE_WAIT_MS;
   const ranked = unique.slice(0, DESK_QUOTE_TARGET);
-  if (unique.length >= DESK_QUOTE_TARGET) {
-    return { promote: true as const, reason: "three_quotes" as const, offers: ranked, allOffers: every };
+  if (unique.length >= 1) {
+    return {
+      promote: true as const,
+      reason: unique.length >= DESK_QUOTE_TARGET ? ("three_quotes" as const) : ("first_quote" as const),
+      offers: ranked,
+      allOffers: every,
+    };
   }
-  if (unique.length >= 1 && waitOver) {
-    return { promote: true as const, reason: "wait_elapsed" as const, offers: ranked, allOffers: every };
-  }
-  return { promote: false as const, reason: unique.length ? ("waiting" as const) : ("none" as const), offers: every, allOffers: every };
+  return { promote: false as const, reason: "none" as const, offers: every, allOffers: every };
 }

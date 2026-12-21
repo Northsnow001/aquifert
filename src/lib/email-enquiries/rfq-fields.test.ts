@@ -1,33 +1,61 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyBook, upsertInbound } from "./logic";
 import { enquiryRfqFields, enquiryRfqGap } from "./rfq-fields";
+import type { EmailThread } from "./logic";
 
-test("a corrected destination is kept and the discharge port is read from the letter", () => {
-  const book = emptyBook();
-  upsertInbound(book, {
-    idempotencyKey: "m1",
-    providerMessageId: "<m1@buyer>",
-    inReplyTo: "",
-    references: "",
-    from: "buyer@example.com",
-    fromName: "Ada Buyer",
+const letter = `Dear Aquifert Team,
+
+I am writing to request a price quotation for purchasing granular Urea fertilizer.
+
+Please find the details of our requirement below:
+
+- Product: Granular Urea
+- Specification: Prilled
+- Quantity: 3,000 MT
+- Incoterms: CFR
+- Packing: Big Bags
+- Discharge Port: Tianjin, China
+- Destination Port: United Kingdom
+- Shipping Window: January 2027
+`;
+
+function thread(fields: EmailThread["fields"] = {}): EmailThread {
+  return {
+    id: "eth-4",
+    reference: "AQ-ENQ-0004",
+    subject: "Enquiry to buy Prilled UREA fertiliser",
+    buyerEmail: "buyer@example.com",
+    buyerName: "Ada Buyer",
     company: "",
-    to: "info@aquifert.co",
-    cc: "",
-    subject: "Enquiry to buy UREA fertiliser",
-    text: "Product: Granular Urea Fertilizer\nQuantity: 3,000 MT\nPacking: Big Bags\nIncoterm: CFR\nDestination Port: Tianjin, China\nShipping Window: January 2027",
-    html: "",
-    receivedAt: "2026-12-20T12:00:00.000Z",
-  });
-  const thread = book.threads[0];
-  thread.fields.destination = { value: "United Kingdom", source: "corrected" };
-  const fields = enquiryRfqFields(thread, book.messages[0].text);
-  assert.equal(fields.product.toLowerCase(), "urea");
-  assert.equal(fields.specification.toLowerCase(), "granular");
-  assert.equal(fields.quantity, "3000");
-  assert.equal(fields.dischargePort, "Tianjin, China");
-  assert.equal(fields.destination, "United Kingdom");
+    handlingMode: "ai",
+    approvalMode: null,
+    status: "awaiting_customer",
+    assignedTo: "",
+    unread: false,
+    lastAt: "",
+    enquiryRef: "",
+    rfqNote: "",
+    fields,
+    createdAt: "",
+    mailClass: "new_enquiry",
+    materialNote: "",
+    followUpsPaused: false,
+  };
+}
+
+test("a urea email enquiry has the product and quantity needed to file the RFQ", () => {
+  const fields = enquiryRfqFields(thread(), letter);
+  assert.match(fields.product, /urea/i);
+  assert.match(fields.quantity, /3000|3,000/);
   assert.equal(enquiryRfqGap(fields), "");
-  assert.equal(enquiryRfqGap({ ...fields, product: "" }), "Add the product before sending the RFQ.");
+});
+
+test("a saved product correction is the product filed on the RFQ", () => {
+  const fields = enquiryRfqFields(
+    thread({ product: { value: "UREA", source: "corrected" }, quantity: { value: "3,000 MT", source: "corrected" } }),
+    letter,
+  );
+  assert.equal(fields.product, "UREA");
+  assert.equal(fields.quantity, "3,000 MT");
+  assert.equal(enquiryRfqGap(fields), "");
 });

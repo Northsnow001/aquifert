@@ -31,8 +31,8 @@ function millStub(ask: TradeRfqAsk): TradeSupplier {
     code: "",
     companyName: ask.companyName,
     contactName: ask.contactName,
-    email: "",
-    whatsappE164: null,
+    email: ask.email || "",
+    whatsappE164: ask.whatsappE164 ?? null,
     wechatOpenid: ask.wechatOpenid,
     country: "",
     address: "",
@@ -182,7 +182,7 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
                   {sent} sent · {quoted} quoted · {failed} failed
                 </p>
                 <p className="w-full text-[12px] text-dim">
-                  Matt sees this after 3 unique supplier quotes, or after 24 hours with at least one.
+                  The first supplier quote opens Trade Negotiation. Later quotes are added to the same trade.
                 </p>
               </div>
               {devTools ? (
@@ -220,6 +220,8 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
                           {ask.unitPrice ? ` · ${ask.unitPrice} USD/MT` : ""}
                           {ask.incoterm ? ` ${ask.incoterm}` : ""}
                           {ask.loadPort ? ` ${ask.loadPort}` : ""}
+                          {ask.sentAt ? ` · asked ${formatStamp(ask.sentAt)}` : ""}
+                          {ask.quoteAt ? ` · replied ${formatStamp(ask.quoteAt)}` : ""}
                         </p>
                         {ask.error ? <p className="mt-0.5 text-[12px] text-danger">{ask.error}</p> : null}
                       </div>
@@ -228,7 +230,7 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
                       </span>
                       <button type="button" className={btnGhost} onClick={() => setThread(ask)}>
                         <MessageCircle className="h-3.5 w-3.5" />
-                        Chat
+                        Follow up
                       </button>
                     </li>
                   ))

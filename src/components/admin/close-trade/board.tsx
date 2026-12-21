@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { handNegotiationToAgentAction, returnNegotiationToFirmOfferAction, selectSupplierOfferAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
 import { DeskLiveRefresh } from "@/components/admin/desk-shortlists/live-refresh";
+import { DocumentsTab } from "@/components/admin/desk-shortlists/records";
+import { tradeFiles } from "@/components/admin/desk-shortlists/present";
 import { NegotiationFirmOffer, PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
 import { buyerLabel, buyerMessages, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { CloseTradeHistory } from "@/components/trade-design/features/close-trade/CloseTradeHistory";
@@ -113,9 +115,10 @@ function deskTrade(deal: DeskDeal): DeskTrade {
   };
 }
 
-export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[] }) {
+export function CloseTradeBoard({ deal, template, step, audits, initialTab }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[]; initialTab?: "details" | "docs" | "history" }) {
   const router = useRouter();
-  const [tab, setTab] = useState("details");
+  const [tab, setTab] = useState(initialTab ?? "details");
+  const docCount = tradeFiles(deal).length;
   const savedOfferId = deal.selectedOfferId ?? "";
   const [offerId, setOfferId] = useState(savedOfferId);
   useEffect(() => {
@@ -179,11 +182,15 @@ export function CloseTradeBoard({ deal, template, step, audits }: { deal: DeskDe
       <DeskLiveRefresh />
       <Breadcrumb items={[{ label: "Trade Negotiation", to: "/admin/desk" }, { label: trade.reference, mono: true }]} />
       <DeskTradeHeader trade={trade} />
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs value={tab} onValueChange={(value) => setTab(value === "docs" || value === "history" ? value : "details")}>
         <TabsList aria-label="Trade Negotiation sections">
           <TabsTrigger value="details">Details</TabsTrigger>
+          <TabsTrigger value="docs">Documents ({docCount})</TabsTrigger>
           <TabsTrigger value="history">History and audit</TabsTrigger>
         </TabsList>
+        <TabsContent value="docs">
+          <DocumentsTab deal={deal} />
+        </TabsContent>
         <TabsContent value="details" className="flex flex-col gap-5">
           {deal.status === "negotiating" ? <NegotiatePanel deal={deal} /> : null}
           <SupplierQuotesTable deal={deal} quotes={quotes} activeId={offerId} onUse={chooseSupplier} />

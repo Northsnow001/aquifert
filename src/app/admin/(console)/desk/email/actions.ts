@@ -214,7 +214,7 @@ export async function sendThreadRfq(formData: FormData) {
     const row = current.threads.find((item) => item.id === threadId);
     if (row) {
       row.rfqNote = sent.note;
-      if (sent.ok && sent.requestId) row.enquiryRef = sent.requestId;
+      if (sent.requestId && /rfq#?\s*\d+/i.test(sent.requestId)) row.enquiryRef = sent.requestId;
       if (sent.ok) row.status = "handed_over";
     }
     if (sent.ok && "buyerMail" in sent && sent.buyerMail?.text) {
@@ -244,6 +244,8 @@ export async function sendThreadRfq(formData: FormData) {
     return { book: current, result: null };
   });
   refresh(threadId);
+  revalidatePath("/admin/desk/inquiries");
+  revalidatePath("/admin/desk");
 }
 
 export async function retryThreadSend(formData: FormData) {

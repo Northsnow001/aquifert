@@ -344,6 +344,7 @@ export async function upsertShortlist(body: unknown): Promise<DeskDeal | { error
   const at = existing?.at ?? now();
   const offers = mergeOffers(parsed.offers, existing?.offers);
   const deal: DeskDeal = {
+    ...(existing ?? {}),
     id,
     at,
     updatedAt: now(),
@@ -407,7 +408,7 @@ export async function upsertShortlist(body: unknown): Promise<DeskDeal | { error
             buyer: deal.buyerName || deal.buyerCompany || deal.buyerPhone,
             quantityMt: deal.quantityMt != null ? `${deal.quantityMt} MT` : "",
             destination: deal.destination,
-            reason: deal.offers.length >= 3 ? "three_quotes" : "wait_elapsed",
+            reason: deal.offers.length >= 3 ? "three_quotes" : "first_quote",
             offers: deal.offers.map((offer) => ({
               supplierId: offer.id,
               supplierName: offer.supplierName,

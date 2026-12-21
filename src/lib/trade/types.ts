@@ -204,6 +204,8 @@ export type TradeRfqAsk = {
   product?: string;
   productType?: string;
   channel?: string;
+  email?: string;
+  whatsappE164?: string | null;
 };
 
 export type TradeRfqActivity = {

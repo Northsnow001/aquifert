@@ -891,13 +891,16 @@ export async function skipSupplierInvite(id: string) {
 export async function getTradeRfqRecord(id: string) {
   const db = dataClient();
   if (!db) return null;
-  const { data, error } = await db
+  const narrow = await db
     .from("trade_rfqs")
     .select(
       "id, code, status, product_id, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, origin_preference, validity_requested, shipment_window, raw_message, extras, buyer_id, source_channel, created_at, updated_at",
     )
     .eq("id", id)
     .maybeSingle();
+  const { data, error } = narrow.error && missingColumn(narrow.error)
+    ? await db.from("trade_rfqs").select("*").eq("id", id).maybeSingle()
+    : narrow;
   if (error) throw databaseError("load buyer request", error);
   return data ? (data as Record<string, unknown>) : null;
 }
@@ -925,9 +928,15 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
     ),
   ];
   const { data: suppliers } = supplierIds.length
-    ? await db.from("trade_suppliers").select("id, company_name, contact_name, wechat_openid").in("id", supplierIds)
+    ? await db.from("trade_suppliers").select("id, company_name, contact_name, wechat_openid, email, whatsapp_e164").in("id", supplierIds)
     : { data: [] };
   const millMap = Object.fromEntries((suppliers ?? []).map((row) => [text(row.id), row as Record<string, unknown>]));
+  const sentAtBySupplier = new Map<string, string>();
+  for (const row of asks ?? []) {
+    const supplierId = text((row as { supplier_id?: string }).supplier_id);
+    const sentAt = text((row as { sent_at?: string }).sent_at);
+    if (supplierId && sentAt) sentAtBySupplier.set(supplierId, sentAt);
+  }
   const quoteRowsBySupplier = new Map<string, Record<string, unknown>[]>();
   for (const row of quoteRows) {
     const supplierId = text(row.supplier_id);
@@ -954,7 +963,7 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
         wechatOpenid: text(mill.wechat_openid) || null,
         status: noOffer ? "no_offer" : "quoted",
         error: "",
-        sentAt: null,
+        sentAt: sentAtBySupplier.get(supplierId) || null,
         unitPrice: noOffer ? null : num(row.unit_price),
         quantityMt: num(row.quantity_mt),
         incoterm: text(row.incoterm),
@@ -963,6 +972,8 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
         product,
         productType,
         channel: text(row.source_channel) || "WeChat",
+        email: text(mill.email),
+        whatsappE164: text(mill.whatsapp_e164) || null,
       });
     });
   }
@@ -981,6 +992,8 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
       status: askStatus(r.status),
       error: text(r.error),
       sentAt: text(r.sent_at) || null,
+      email: text(mill.email),
+      whatsappE164: text(mill.whatsapp_e164) || null,
       unitPrice: null,
       quantityMt: null,
       incoterm: "",
@@ -1269,10 +1282,18 @@ export async function getTradeBuyerByEmail(email: string): Promise<TradeBuyer | 
   if (!db) return null;
   const key = email.trim().toLowerCase();
   if (!key) return null;
-  const { data, error } = await db.from("trade_buyers").select("*").eq("email", key).maybeSingle();
-  if (error) throw databaseError("read buyer by email", error);
-  if (data) return buyerFrom(data as Record<string, unknown>);
-  const buyers = await listTradeBuyers();
+  const exact = await db.from("trade_buyers").select("*").eq("email", key).limit(2);
+  if (!exact.error) {
+    const row = (exact.data ?? []).find((item) => text((item as Record<string, unknown>).email).trim().toLowerCase() === key);
+    if (row) return buyerFrom(row as Record<string, unknown>);
+  }
+  const pattern = key.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+  const loose = await db.from("trade_buyers").select("*").ilike("email", pattern).limit(5);
+  if (!loose.error) {
+    const row = (loose.data ?? []).find((item) => text((item as Record<string, unknown>).email).trim().toLowerCase() === key);
+    if (row) return buyerFrom(row as Record<string, unknown>);
+  }
+  const buyers = await listTradeBuyers().catch(() => [] as TradeBuyer[]);
   return buyers.find((buyer) => buyer.email.trim().toLowerCase() === key) ?? null;
 }
 

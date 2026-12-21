@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InquiryChat } from "@/components/admin/desk-inquiries/inquiry-chat";
+import { EnquirySuppliers } from "@/components/admin/trade/enquiry-suppliers";
 import { btnPrimary, Card, CardHeader, PageHeader, Pill } from "@/components/admin/ui";
 import { listDeskDeals } from "@/lib/desk-hitl/store";
-import { RFQ_ASK_LABEL } from "@/lib/trade/types";
 import { getTradeRfqDesk } from "@/lib/trade/store";
+import { formatStamp } from "@/lib/content-types";
 import { rfqStatusLabel } from "@/lib/desk-inquiries/model";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
@@ -37,13 +38,13 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
       <PageHeader
         crumbs={[{ href: "/admin/desk/inquiries", label: "Enquiries" }]}
         title={displayRfqCode(desk.code) || "AI enquiry"}
-        description="Reply to the buyer on WhatsApp from this page. Supplier choice and margin stay on the shortlist once quotes are in."
+        description="Reply to the buyer on WhatsApp from this page. The first supplier quote opens Trade Negotiation, and later quotes are added to the same trade."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone="teal">AI Agent · WhatsApp</Pill>
             <Pill>{rfqStatusLabel(desk.status)}</Pill>
             {deal ? (
-              <Link href={`/admin/desk/${deal.id}`} className={btnPrimary}>
+              <Link href={`/admin/desk/${deal.id}?tab=docs`} className={btnPrimary}>
                 Continue on shortlist
               </Link>
             ) : null}
@@ -65,33 +66,7 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader title="Supplier responses" meta={`${quoted.length} contacted`} />
-            {quoted.length === 0 ? (
-              <p className="px-5 py-8 text-[13.5px] text-mid">No suppliers have been asked yet. The fan-out writes quotes here, and the shortlist opens once they arrive.</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {quoted.map((ask) => (
-                  <li key={ask.id} className="px-5 py-3">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <p className="text-[13.5px] font-semibold text-ink">{ask.companyName}</p>
-                      <span className="text-[12px] text-dim">{RFQ_ASK_LABEL[ask.status]}</span>
-                    </div>
-                    <p className="mt-1 text-[13px] text-mid">
-                      {ask.unitPrice ? `${ask.unitPrice} USD/MT` : "No price yet"}
-                      {ask.quantityMt ? ` · ${ask.quantityMt} MT` : desk.quantityMt ? ` · ${desk.quantityMt} MT` : ""}
-                      {ask.channel ? ` · ${ask.channel}` : ""}
-                      {ask.quoteAt ? ` · ${ask.quoteAt.slice(0, 16).replace("T", " ")}` : ""}
-                      {ask.incoterm ? ` · ${ask.incoterm}` : ""}
-                      {ask.loadPort ? ` · ${ask.loadPort}` : ""}
-                    </p>
-                    <p className="mt-1 text-[12.5px] text-dim">
-                      {ask.product || desk.productLabel || "Product not stored"}
-                      {" · "}
-                      {ask.productType || desk.specification || "Product type not stored"}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <EnquirySuppliers asks={quoted} />
           </Card>
           <Card>
             <CardHeader title="Workflow activity" meta="Messages the WeChat and WhatsApp workflows wrote for this request." />
@@ -103,6 +78,7 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
                   <li key={item.id} className="rounded-2xl bg-s2 px-3 py-2 text-[13px] text-ink">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-dim">
                       {item.direction === "out" ? "Sent" : "Received"} · {item.channel}
+                      {item.createdAt ? ` · ${formatStamp(item.createdAt)}` : ""}
                     </p>
                     <p className="mt-1 whitespace-pre-wrap">{item.body}</p>
                   </li>

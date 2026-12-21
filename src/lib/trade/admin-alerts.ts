@@ -75,13 +75,15 @@ export async function notifyDeskShortlist(input: {
   buyer: string;
   quantityMt: string;
   destination: string;
-  reason: "three_quotes" | "wait_elapsed";
+  reason: "first_quote" | "three_quotes" | "wait_elapsed";
   offers: DeskCandidate[];
 }) {
   const why =
     input.reason === "three_quotes"
       ? "Three unique supplier quotes are in. The first three by time are on Matt's desk."
-      : "24 hours passed with at least one quote. Whatever we have is on Matt's desk.";
+      : input.reason === "first_quote"
+        ? "The first supplier quote is in. The enquiry is now in Trade Negotiation, and later quotes will be added to the same trade."
+        : "24 hours passed with at least one quote. Whatever we have is on Matt's desk.";
   await mailAdmins({
     kind: "desk-shortlist-admin",
     subject: `Desk shortlist — ${displayRfqCode(input.requestId)} — ${input.product}`,

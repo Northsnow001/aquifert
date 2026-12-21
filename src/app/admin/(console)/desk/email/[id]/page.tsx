@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { approveDraft, correctThreadField, handThreadOver, rejectDraft, replyOnThread, retryThreadSend, sendThreadRfq, setThreadHandling } from "@/app/admin/(console)/desk/email/actions";
 import { PendingButton } from "@/components/admin/form-controls";
@@ -6,6 +7,7 @@ import { extractEnquiryFields } from "@/lib/email-enquiries/draft-reply";
 import { readEmailBook } from "@/lib/email-enquiries/store";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const FIELDS = [
   ["product", "Product"],
@@ -117,6 +119,12 @@ export default async function EmailThreadPage({ params }: { params: Promise<{ id
               <PendingButton className={btnPrimary} type="submit" pendingLabel="Sending RFQ…">Send RFQ to suppliers</PendingButton>
               <p className="mt-2 text-[12px] leading-relaxed text-dim">This creates the RFQ number, emails the buyer the request summary, and asks the suppliers who offer this product by email, WeChat and WhatsApp. The buyer is not named to suppliers, and no price is sent.</p>
               {thread.rfqNote ? <p className="mt-2 text-[12.5px] leading-relaxed text-ink">{thread.rfqNote}</p> : null}
+              {thread.enquiryRef && /rfq#?\s*\d+/i.test(thread.enquiryRef) ? (
+                <p className="mt-2 text-[12.5px] leading-relaxed text-ink">
+                  Filed as {thread.enquiryRef}.{" "}
+                  <Link href="/admin/desk/inquiries" className="font-semibold text-ink underline">Open Enquiries</Link>
+                </p>
+              ) : null}
             </form>
             <div className="space-y-3 px-5 py-4">
               {FIELDS.map(([name, label]) => (

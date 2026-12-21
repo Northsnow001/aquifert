@@ -65,9 +65,11 @@ export async function loadCatalogue(): Promise<{ rows: CatalogueProduct[]; missi
 export async function loadCapabilities(): Promise<{ rows: Capability[]; missing: boolean }> {
   const db = dataClient();
   if (!db) return { rows: [], missing: true };
-  const { data, error } = await db
+  const narrow = await db
     .from("trade_supplier_capabilities")
     .select("supplier_id, product_id, product_category, capacity_quantity, capacity_unit, capacity_period, min_order_quantity, load_regions, status, source, valid_from, valid_to");
+  const missingColumn = narrow.error && (narrow.error.code === "42703" || narrow.error.code === "PGRST204" || /column .+ does not exist/i.test(narrow.error.message));
+  const { data, error } = missingColumn ? await db.from("trade_supplier_capabilities").select("*") : narrow;
   if (error) {
     if (isMissingTable(error)) return { rows: [], missing: true };
     throw databaseError("load supplier capabilities", error);

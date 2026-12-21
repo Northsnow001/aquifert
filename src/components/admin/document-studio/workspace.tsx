@@ -350,7 +350,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-[#0b1f33]/40 p-4 sm:items-center">
           <div role="dialog" aria-labelledby="studio-save-title" className="w-full max-w-lg rounded-2xl border border-border bg-white p-5 shadow-[0_24px_60px_-28px_rgb(16_38_59/0.55)]">
             <h2 id="studio-save-title" className="text-[18px] font-semibold text-ink">Save into Aquifert system</h2>
-            <p className="mt-2 text-[13.5px] text-mid">Choose Trade Negotiation or Trade Execution, then the RFQ. The latest Aquifert version is saved on that trade’s Documents tab.</p>
+            <p className="mt-2 text-[13.5px] text-mid">Choose the stage the trade is in, then the RFQ. The latest Aquifert version is saved on that trade’s Documents tab, with View and Download. When a negotiation trade moves to Trade execution, the same copy stays on the execution Documents list.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -376,7 +376,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
                 Trade Execution
               </button>
             </div>
-            {section === "negotiation" ? <p className="mt-3 text-[13px] text-mid">The saved copy appears on the Documents tab of the chosen RFQ.</p> : null}
+            <p className="mt-3 text-[13px] text-mid">{section === "execution" ? "Only trades already in Trade execution are listed. The saved copy appears on that trade’s Documents tab." : "Only trades still in Trade Negotiation are listed. The saved copy appears on that trade’s Documents tab."}</p>
             <input value={tradeQuery} onChange={(event) => setTradeQuery(event.target.value)} placeholder="Find a trade" className="mt-4 h-10 w-full rounded-xl border border-border px-3 text-[13.5px] outline-none" />
             <ul className="mt-3 max-h-56 overflow-auto divide-y divide-border rounded-xl border border-border">
               {shownTrades.map((trade) => (
@@ -411,6 +411,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
                       setLive(result.session);
                       setSaveOpen(false);
                       toast.success(result.message);
+                      router.push(result.href);
                     })
                   }
                 >
@@ -440,6 +441,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
                       setLive(result.session);
                       setSaveOpen(false);
                       toast.success(result.message);
+                      router.push(result.href);
                     })
                   }
                 >

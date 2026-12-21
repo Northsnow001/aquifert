@@ -204,6 +204,7 @@ function FileRow({ deal, file }: { deal: DeskDeal; file: TradeFile & { sentAt?: 
         <div className="ds-doc-actions">
           <div className="ds-doc-tools">
             {file.href ? <a className="ds-doc-chip" href={file.href} target="_blank" rel="noreferrer">View</a> : null}
+            {deal.aquifertCopies?.some((item) => item.docId === file.id) ? <a className="ds-doc-chip" href={`/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(file.id)}?download=1`}>Download</a> : null}
             {deal.aquifertCopies?.some((item) => item.docId === file.id) ? <a className="ds-doc-chip" href={`/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer">Aquifert copy</a> : null}
             {AQ_TEMPLATE.has(file.id) || canConvert(deal, file) ? <button type="button" className="ds-doc-chip" disabled={pending} onClick={() => {
               if (!canConvert(deal, file)) {

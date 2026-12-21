@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DESK_QUOTE_WAIT_MS, deskStillOpenForQuotes, pickDeskShortlist, type DeskCandidate } from "@/lib/trade/desk-closer-logic";
+import { deskStillOpenForQuotes, pickDeskShortlist, type DeskCandidate } from "@/lib/trade/desk-closer-logic";
 
 function quote(partial: Partial<DeskCandidate> & { supplierId: string; unitPrice: number }): DeskCandidate {
   return {
@@ -17,14 +17,27 @@ function quote(partial: Partial<DeskCandidate> & { supplierId: string; unitPrice
 }
 
 describe("pickDeskShortlist", () => {
-  test("waits until three unique suppliers have quoted", () => {
+  test("moves the enquiry into trade negotiation on the first supplier quote", () => {
+    const picked = pickDeskShortlist({
+      quotes: [quote({ supplierId: "a", unitPrice: 400 })],
+      fanoutAt: "2026-11-22T08:00:00.000Z",
+      now: Date.parse("2026-11-22T10:00:00.000Z"),
+    });
+    assert.equal(picked.promote, true);
+    assert.equal(picked.reason, "first_quote");
+    assert.equal(picked.offers.length, 1);
+    assert.equal(picked.allOffers.length, 1);
+  });
+
+  test("keeps later supplier quotes on the same shortlist", () => {
     const picked = pickDeskShortlist({
       quotes: [quote({ supplierId: "a", unitPrice: 400 }), quote({ supplierId: "b", unitPrice: 410 })],
       fanoutAt: "2026-11-22T08:00:00.000Z",
       now: Date.parse("2026-11-22T10:00:00.000Z"),
     });
-    assert.equal(picked.promote, false);
-    assert.equal(picked.reason, "waiting");
+    assert.equal(picked.promote, true);
+    assert.equal(picked.reason, "first_quote");
+    assert.deepEqual(picked.allOffers.map((row) => row.supplierId), ["a", "b"]);
   });
 
   test("moves the first three quotes to the desk", () => {
@@ -49,15 +62,15 @@ describe("pickDeskShortlist", () => {
     assert.deepEqual(picked.allOffers.map((row) => row.supplierId), ["a", "a", "b", "c", "d"]);
   });
 
-  test("after 24 hours sends whatever unique quotes we have", () => {
+  test("does not wait 24 hours before the first quote opens the desk", () => {
     const fanoutAt = "2026-11-21T08:00:00.000Z";
     const picked = pickDeskShortlist({
       quotes: [quote({ supplierId: "a", unitPrice: 400 })],
       fanoutAt,
-      now: Date.parse(fanoutAt) + DESK_QUOTE_WAIT_MS,
+      now: Date.parse(fanoutAt) + 60_000,
     });
     assert.equal(picked.promote, true);
-    assert.equal(picked.reason, "wait_elapsed");
+    assert.equal(picked.reason, "first_quote");
     assert.equal(picked.offers.length, 1);
   });
 
