@@ -66,15 +66,17 @@ export async function saveDocUpload(token: string, file: File): Promise<{ ok: tr
   if (!contentType) return { error: "Upload a PDF or an image." };
   const fresh = (await getRecord(DESK_DEALS, found.deal.id)) ?? found.deal;
   const link = fresh.docUploads?.find((item) => item.token === found.link.token) ?? found.link;
+  const { keepManualVersion } = await import("@/lib/trade-execution/sop-versions");
+  const kept = await keepManualVersion(fresh, link.docId);
   const fileId = `manual-${fresh.id}-${link.docId.replace(/[^\w.-]+/g, "_").slice(0, 80)}`;
   const bytes = new Uint8Array(await file.arrayBuffer());
   await putLibraryFile(fileId, filename, bytes, contentType);
   const uploaded: DeskManualFile = { docId: link.docId, fileId, filename, contentType, uploadedAt: new Date().toISOString() };
   const who = link.party === "buyer" ? "buyer" : "supplier";
   const next: DeskDeal = {
-    ...fresh,
+    ...kept,
     updatedAt: uploaded.uploadedAt,
-    manualFiles: [uploaded, ...(fresh.manualFiles ?? []).filter((item) => item.docId !== link.docId)],
+    manualFiles: [uploaded, ...(kept.manualFiles ?? []).filter((item) => item.docId !== link.docId)],
     messages: [...fresh.messages, { id: `msg-${Date.now().toString(36)}`, at: uploaded.uploadedAt, from: "system", channel: "email", text: `The ${who} uploaded ${link.title} (${filename}). It is on the document row.` }],
   };
   await putRecords(DESK_DEALS, [next]);

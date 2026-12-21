@@ -184,6 +184,7 @@ export async function startStudioSession(input: {
   dealId?: string;
   offerId?: string;
   slot?: "coa" | "tds";
+  docId?: string;
 }) {
   const uploaded = ownedLibraryBytes(input.bytes);
   if (uploaded.byteLength <= 0) throw new Error("That file is empty.");
@@ -202,6 +203,7 @@ export async function startStudioSession(input: {
     dealId: input.dealId,
     offerId: input.offerId,
     slot: input.slot,
+    docId: input.docId,
     messages: [{ role: "user", text: input.instruction?.trim() || `Convert this ${studioKindLabel(input.kind, input.otherName)} to the Aquifert version.`, at: now() }],
     versions: [],
     savedAt: null,
@@ -240,6 +242,31 @@ export async function startStudioFromDeal(input: { dealId: string; offerId: stri
     dealId: deal.id,
     offerId: offer.id,
     slot: input.slot,
+    docId: input.slot,
+  });
+}
+
+export async function startStudioFromChecklist(input: { dealId: string; docId: string }) {
+  const deal = await getDeskDeal(input.dealId);
+  if (!deal) throw new Error("That trade was not found.");
+  const offer = selectedOffer(deal);
+  if ((input.docId === "coa" || input.docId === "tds") && offer && answerFor(offer, input.docId)) {
+    return startStudioFromDeal({ dealId: deal.id, offerId: offer.id, slot: input.docId });
+  }
+  const manual = deal.manualFiles?.find((item) => item.docId === input.docId);
+  if (!manual) throw new Error("Upload the supplier original on this row first.");
+  const bytes = await readLibraryFile({ id: manual.fileId, storedName: manual.filename });
+  if (!bytes?.byteLength) throw new Error("The supplier file is missing from storage.");
+  const mapped = input.docId === "packing_list" ? { kind: "packing_list" as const } : input.docId === "coa" || input.docId === "draft_coa" || input.docId === "original_coa" ? { kind: "coa" as const } : input.docId === "tds" ? { kind: "tds" as const } : { kind: "other" as const, otherName: input.docId.replaceAll("_", " ") };
+  return startStudioSession({
+    kind: mapped.kind,
+    otherName: "otherName" in mapped ? mapped.otherName : undefined,
+    filename: manual.filename,
+    contentType: manual.contentType,
+    bytes: Buffer.from(bytes),
+    dealId: deal.id,
+    offerId: offer?.id,
+    docId: input.docId,
   });
 }
 
@@ -481,18 +508,20 @@ async function saveStudioCertificateOnQuote(deal: DeskDeal, slot: "coa" | "tds",
 }
 
 async function storeAquifertCopy(deal: DeskDeal, docId: string, bytes: Uint8Array, customTitle?: string) {
+  const { keepCopyVersion } = await import("@/lib/trade-execution/sop-versions");
+  const kept = await keepCopyVersion(deal, docId);
   const filename = `aquifert-${docId.replace(/[^\w.-]+/g, "_")}.pdf`;
   const fileId = `aquifert-doc-${deal.id}-${docId.replace(/[^\w.-]+/g, "_").slice(0, 40)}`;
   await putLibraryFile(fileId, filename, bytes, "application/pdf");
   const converted: DeskAquifertCopy = { docId, fileId, filename, contentType: "application/pdf", convertedAt: now() };
-  const customDocuments = customTitle && !(deal.customDocuments ?? []).some((item) => item.id === docId)
-    ? [...(deal.customDocuments ?? []), { id: docId, title: customTitle, party: "supplier" as const, createdAt: now() }]
-    : deal.customDocuments;
+  const customDocuments = customTitle && !(kept.customDocuments ?? []).some((item) => item.id === docId)
+    ? [...(kept.customDocuments ?? []), { id: docId, title: customTitle, party: "supplier" as const, createdAt: now() }]
+    : kept.customDocuments;
   await putRecords(DESK_DEALS, [{
-    ...deal,
+    ...kept,
     updatedAt: converted.convertedAt,
     customDocuments,
-    aquifertCopies: [converted, ...(deal.aquifertCopies ?? []).filter((item) => item.docId !== docId)],
+    aquifertCopies: [converted, ...(kept.aquifertCopies ?? []).filter((item) => item.docId !== docId)],
   }]);
 }
 
@@ -510,7 +539,7 @@ export async function saveStudioIntoSystem(
   if (!section) throw new Error("Choose Trade Negotiation or Trade Execution.");
   if (!dealId) throw new Error("Choose the trade.");
   if (!saveAllowed(session.kind, section)) throw new Error("Choose Trade Negotiation or Trade Execution.");
-  const docId = saveDocId(session.kind, session.otherName);
+  const docId = session.docId || saveDocId(session.kind, session.otherName);
   const deal = await getDeskDeal(dealId);
   if (!deal) throw new Error("That trade was not found.");
   const stage = studioTradeStage(deal, await executionIds());

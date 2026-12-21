@@ -32,4 +32,13 @@ describe("buyer document visibility", () => {
     assert.match(buyerShareBlock(row, "purchase_order"), /supplier cost/);
     assert.equal(buyerShown(row, "purchase_order"), false);
   });
+
+  it("never shows a supplier original that still needs an Aquifert copy", () => {
+    const row = deal({
+      buyerVisible: { supplier_sales_contract: true },
+      manualFiles: [{ docId: "supplier_sales_contract", fileId: "f", filename: "mill-contract.pdf", contentType: "application/pdf", uploadedAt: "" }],
+    });
+    assert.match(buyerShareBlock(row, "supplier_sales_contract"), /Aquifert copy|supplier cost/);
+    assert.equal(buyerShown(row, "supplier_sales_contract"), false);
+  });
 });

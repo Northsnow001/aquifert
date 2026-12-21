@@ -21,12 +21,14 @@ import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { CADENCE_FREQUENCIES, type CadenceFrequency, type DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { documentCatalogue, type CatalogDoc } from "@/lib/trade-execution/documents";
+import { ExecutionGuide } from "@/components/admin/trade-execution/execution-guide";
 import { FinalDocumentsPanel } from "@/components/admin/trade-execution/final-documents-panel";
 import { TradeCompletedPanel } from "@/components/admin/trade-execution/trade-completed-panel";
 import { finalAnswer } from "@/lib/trade-execution/final-documents";
 import type { AuditRow, CertificateRow } from "@/lib/trade-execution/persist";
 import { normaliseRules, type RedactionRule as StoredRule } from "@/lib/trade-execution/rules";
 import { isTrackerStep } from "@/lib/trade-execution/tracker";
+import type { SopKyc } from "@/lib/trade-execution/sop";
 
 const GROUPS: Record<CatalogDoc["group"], DocGroupKey> = {
   "Contract and payment": "contract",
@@ -63,9 +65,24 @@ function designRules(raw: unknown): RedactionRule[] {
   return normaliseRules(incoming).map((rule) => ({ key: rule.field, label: rule.label, action: rule.action, locked: rule.locked }));
 }
 
-export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { deal: DeskDeal; step: number | null; visible: Record<string, boolean>; certs: CertificateRow[]; audits: AuditRow[] }) {
+const SOP_FROM_TABLE: Record<string, string> = {
+  proforma_invoice: "proforma_invoice",
+  sales_contract: "sales_contract",
+  purchase_order: "purchase_order",
+  documentary_instructions: "documentary_instructions",
+  supplier_proforma: "supplier_proforma",
+  coa: "coa",
+  tds: "tds",
+  coo: "coo",
+  packing_list: "packing_list",
+  commercial_invoice: "commercial_invoice",
+  bill_of_lading: "draft_bl",
+};
+
+export function ExecutionWorkspace({ deal, step, visible, certs, audits, kyc }: { deal: DeskDeal; step: number | null; visible: Record<string, boolean>; certs: CertificateRow[]; audits: AuditRow[]; kyc: SopKyc }) {
   const router = useRouter();
   const [tab, setTab] = useState<WorkspaceTab>("documents");
+  const [guideMail, setGuideMail] = useState<{ docId: string; action: "Request" | "Send" | "Chase" } | null>(null);
   const [sendTo, setSendTo] = useState<"buyer" | "supplier">("buyer");
   const [draftRules, setDraftRules] = useState<Partial<Record<CertificateType, RedactionRule[]>>>({});
   const [, start] = useTransition();
@@ -157,7 +174,13 @@ export function ExecutionWorkspace({ deal, step, visible, certs, audits }: { dea
         <TabsContent value="documents">
           <div className="flex flex-col gap-4">
             <FinalDocumentsPanel deal={deal} certs={certs} run={run} />
-            <DocumentsTab trade={trade} actions={actions} goTo={goTo} />
+            <ExecutionGuide deal={deal} kyc={kyc} composeRequest={guideMail} onComposeHandled={() => setGuideMail(null)} />
+            <DocumentsTab trade={trade} actions={actions} goTo={goTo} onGuideAction={(docId, action) => {
+              const mapped = SOP_FROM_TABLE[docId];
+              if (!mapped || (action !== "Request" && action !== "Send" && action !== "Chase")) return;
+              setGuideMail({ docId: mapped, action });
+              setTab("documents");
+            }} />
           </div>
         </TabsContent>
         <TabsContent value="certificates">

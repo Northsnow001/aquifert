@@ -16,9 +16,10 @@ interface DocumentsTabProps {
   trade: ExecutionTrade;
   actions: ExecutionActions;
   goTo: (tab: 'certificates' | 'send', recipient?: 'buyer' | 'supplier') => void;
+  onGuideAction?: (docId: string, action: DocumentAction) => void;
 }
 
-export function DocumentsTab({ trade, actions, goTo }: DocumentsTabProps) {
+export function DocumentsTab({ trade, actions, goTo, onGuideAction }: DocumentsTabProps) {
   const [filter, setFilter] = useState<DocFilter>('all');
   const visibleCount = trade.documents.filter((d) => d.buyerVisible && !visibilityLock(d, trade)).length;
 
@@ -35,8 +36,10 @@ export function DocumentsTab({ trade, actions, goTo }: DocumentsTabProps) {
 
   const handleAction = (doc: ExecutionDocument, action: DocumentAction) => {
     if (action === 'Make Aquifert copy') goTo('certificates');
-    if (action === 'Send') goTo('send', buyerCopyOf(doc, trade).status === 'ready' ? 'buyer' : 'supplier');
-    // TODO: Chase and Resend call the messaging API.
+    if (action === 'Send' || action === 'Request' || action === 'Chase') {
+      if (onGuideAction) onGuideAction(doc.id, action);
+      else if (action === 'Send') goTo('send', buyerCopyOf(doc, trade).status === 'ready' ? 'buyer' : 'supplier');
+    }
   };
 
   return (
@@ -63,8 +66,7 @@ export function DocumentsTab({ trade, actions, goTo }: DocumentsTabProps) {
             ]}
           />
           <div className="flex flex-wrap gap-2">
-            {/* TODO: upload to private storage. */}
-            <Button variant="secondary"><Plus />Upload a document</Button>
+            <Button variant="secondary" onClick={() => document.getElementById("execution-checklist")?.scrollIntoView({ behavior: "smooth" })}><Plus />Upload a document</Button>
             <Button variant="blue" onClick={() => goTo('send')}>Send documents</Button>
           </div>
         </CardHeader>

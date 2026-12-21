@@ -55,6 +55,8 @@ export type StudioSession = {
   dealId?: string;
   offerId?: string;
   slot?: "coa" | "tds";
+  /** Checklist row this conversion belongs to, when it was sent from trade execution. */
+  docId?: string;
   messages: StudioMessage[];
   versions: StudioVersion[];
   currentVersion?: number;

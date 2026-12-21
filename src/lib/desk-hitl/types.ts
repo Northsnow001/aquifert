@@ -289,6 +289,8 @@ export type DeskDeal = {
   customDocuments?: DeskCustomDocument[];
   /** Which document rows the buyer can open. Absent means a sent firm offer, proforma or sales contract stays visible. */
   buyerVisible?: Record<string, boolean>;
+  /** Steps 0-15 of trade execution. Absent until the desk opens the guide. */
+  executionSop?: import("@/lib/trade-execution/sop").ExecutionSop | null;
 };
 
 export type DeskCustomDocument = {

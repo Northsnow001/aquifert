@@ -15,14 +15,14 @@ interface DocumentsTableProps {
   onAction: (doc: ExecutionDocument, action: DocumentAction) => void;
 }
 
-export type DocumentAction = 'Send' | 'Chase' | 'Resend' | 'Make Aquifert copy';
+export type DocumentAction = 'Send' | 'Chase' | 'Request' | 'Make Aquifert copy';
 
 function actionFor(doc: ExecutionDocument, trade: ExecutionTrade): DocumentAction {
   const buyer = buyerCopyOf(doc, trade);
   if (doc.certificate && !trade.approved[doc.certificate]) return 'Make Aquifert copy';
   if (buyer.status === 'ready' || doc.supplierCopy.status === 'ready') return 'Send';
   if (buyer.status === 'after_loading' || doc.supplierCopy.status === 'requested') return 'Chase';
-  return 'Resend';
+  return 'Request';
 }
 
 const GROUPS: DocGroupKey[] = ['contract', 'supplier', 'quality', 'shipping'];

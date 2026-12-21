@@ -20,6 +20,11 @@ export function SendTab({ trade, actions, initialRecipient = 'buyer' }: SendTabP
   const [recipient, setRecipient] = useState<SendRecipient>(initialRecipient);
   const [picked, setPicked] = useState<Set<string>>(new Set(DEFAULT_PICKS[initialRecipient]));
   const [sentMessage, setSentMessage] = useState<string | null>(null);
+  const [to, setTo] = useState(initialRecipient === 'buyer' ? trade.buyer.email : trade.supplier.email);
+  const [subject, setSubject] = useState(`${trade.reference} | ${trade.shortLabel} | ${initialRecipient === 'buyer' ? 'Documents' : 'Order documents'}`);
+  const [body, setBody] = useState(initialRecipient === 'buyer'
+    ? `Dear ${trade.buyer.name},\n\nPlease find attached the latest documents for your ${trade.shortLabel} order (${trade.reference}). We will send the shipping documents as soon as loading completes.\n\nBest regards,\nAquifert Team`
+    : `Dear ${trade.supplier.name} team,\n\nPlease find attached our documents for ${trade.reference}. Kindly confirm receipt and send the COA, COO, TDS and loading schedule.\n\nBest regards,\nAquifert Team`);
   const isBuyer = recipient === 'buyer';
   const party = isBuyer ? trade.buyer : trade.supplier;
 
@@ -36,6 +41,11 @@ export function SendTab({ trade, actions, initialRecipient = 'buyer' }: SendTabP
     setRecipient(next);
     setPicked(new Set(DEFAULT_PICKS[next]));
     setSentMessage(null);
+    setTo(next === 'buyer' ? trade.buyer.email : trade.supplier.email);
+    setSubject(`${trade.reference} | ${trade.shortLabel} | ${next === 'buyer' ? 'Documents' : 'Order documents'}`);
+    setBody(next === 'buyer'
+      ? `Dear ${trade.buyer.name},\n\nPlease find attached the latest documents for your ${trade.shortLabel} order (${trade.reference}). We will send the shipping documents as soon as loading completes.\n\nBest regards,\nAquifert Team`
+      : `Dear ${trade.supplier.name} team,\n\nPlease find attached our documents for ${trade.reference}. Kindly confirm receipt and send the COA, COO, TDS and loading schedule.\n\nBest regards,\nAquifert Team`);
   };
 
   const toggle = (id: string) => {
@@ -53,7 +63,7 @@ export function SendTab({ trade, actions, initialRecipient = 'buyer' }: SendTabP
     const what = attachments.join(", ") || "the selected documents";
     const ok = window.confirm(`Send ${what} to ${who}?\n\nThis is the last check. A supplier document must not go to the buyer, and a buyer document must not go to the supplier.`);
     if (!ok) return;
-    actions.deliver({ recipient, to: party.email, subject: `${trade.reference} | ${trade.shortLabel} | ${isBuyer ? 'Documents' : 'Order documents'}`, body: isBuyer ? `Dear ${trade.buyer.name}, please find the documents for this trade.` : `Please find the order documents for ${trade.reference}.`, ids: [...picked] });
+    actions.deliver({ recipient, to, subject, body, ids: [...picked] });
     actions.log({ at: 'Just now', channel: 'Email', actor: 'You', area: 'Documents', what: `Sent ${attachments.length} documents to ${party.name}`, detail: attachments.join(', '), highlight: true });
     setSentMessage(`Sent ${attachments.length} documents to ${party.name}. It shows in History.`);
   };
@@ -64,14 +74,13 @@ export function SendTab({ trade, actions, initialRecipient = 'buyer' }: SendTabP
       <div className="grid items-start gap-4 lg:grid-cols-[5fr_6fr]">
         <DocumentPicker recipientLabel={recipient} documents={documents} picked={picked} onToggle={toggle} />
         <EmailComposer
-          to={party.email}
+          to={to}
           recipientName={party.name}
-          subject={`${trade.reference} | ${trade.shortLabel} | ${isBuyer ? 'Documents' : 'Order documents'}`}
-          body={
-            isBuyer
-              ? `Dear ${trade.buyer.name},\n\nPlease find attached the latest documents for your ${trade.shortLabel} order (${trade.reference}). We will send the shipping documents as soon as loading completes.\n\nBest regards,\nAquifert Team`
-              : `Dear ${trade.supplier.name} team,\n\nPlease find attached our documents for ${trade.reference}. Kindly confirm receipt and send the COA, COO, TDS and loading schedule.\n\nBest regards,\nAquifert Team`
-          }
+          subject={subject}
+          body={body}
+          onTo={setTo}
+          onSubject={setSubject}
+          onBody={setBody}
           attachments={attachments}
           guards={
             isBuyer

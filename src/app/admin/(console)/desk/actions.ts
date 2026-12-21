@@ -953,11 +953,13 @@ export async function uploadTradeDocumentAction(formData: FormData): Promise<{ o
   const lower = filename.toLowerCase();
   const contentType = lower.endsWith(".pdf") ? "application/pdf" : lower.endsWith(".png") ? "image/png" : lower.endsWith(".webp") ? "image/webp" : lower.endsWith(".gif") ? "image/gif" : lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" : "";
   if (!contentType) return { ok: false, message: "Upload a PDF or an image." };
+  const { keepManualVersion } = await import("@/lib/trade-execution/sop-versions");
+  const kept = await keepManualVersion(deal, docId);
   const fileId = `manual-${id}-${docId.replace(/[^\w.-]+/g, "_").slice(0, 80)}`;
   const bytes = new Uint8Array(await file.arrayBuffer());
   await putLibraryFile(fileId, filename, bytes, contentType);
   const uploaded: DeskManualFile = { docId, fileId, filename, contentType, uploadedAt: new Date().toISOString() };
-  await putRecords(DESK_DEALS, [{ ...deal, updatedAt: uploaded.uploadedAt, manualFiles: [uploaded, ...(deal.manualFiles ?? []).filter((item) => item.docId !== docId)] }]);
+  await putRecords(DESK_DEALS, [{ ...kept, updatedAt: uploaded.uploadedAt, manualFiles: [uploaded, ...(kept.manualFiles ?? []).filter((item) => item.docId !== docId)] }]);
   refreshDeal(id);
   return { ok: true };
 }

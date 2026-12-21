@@ -25,7 +25,8 @@ export async function readBuyerShare(deal: DeskDeal, docId: string): Promise<{ f
     return { filename: `aquifert-${label}.pdf`, content: Buffer.from(bytes), contentType: "application/pdf" };
   }
   const manual = deal.manualFiles?.find((file) => file.docId === docId);
-  if (manual && docId !== "proforma" && docId !== "packing_list" && docId !== "commercial_invoice") {
+  const supplierOriginal = ["coa", "tds", "final_coa", "final_tds", "packing_list", "commercial_invoice", "coo", "draft_bl", "draft_coa", "draft_coo", "phytosanitary", "declarations", "free_export", "quality_certificate", "quantity_certificate", "original_coa", "original_bl", "supplier_sales_contract", "supplier_proforma", "proforma"].includes(docId);
+  if (manual && !supplierOriginal) {
     const bytes = await readLibraryFile({ id: manual.fileId, storedName: manual.filename });
     if (!bytes) return null;
     return { filename: manual.filename, content: bytes, contentType: manual.contentType || "application/pdf" };

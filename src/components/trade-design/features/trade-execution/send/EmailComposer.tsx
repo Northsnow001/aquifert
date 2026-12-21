@@ -11,24 +11,25 @@ interface EmailComposerProps {
   attachments: string[];
   guards: string[];
   recipientName: string;
+  sending?: boolean;
+  onTo: (value: string) => void;
+  onSubject: (value: string) => void;
+  onBody: (value: string) => void;
   onSend: () => void;
 }
 
 /** Email preview with attachments and the safety checks (the server re-runs them). */
-export function EmailComposer({ to, subject, body, attachments, guards, recipientName, onSend }: EmailComposerProps) {
+export function EmailComposer({ to, subject, body, attachments, guards, recipientName, sending, onTo, onSubject, onBody, onSend }: EmailComposerProps) {
   return (
     <Card className="overflow-hidden">
       <CardHeader>
         <CardTitle className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-blue">Email</CardTitle>
         <Badge tone="blue">{attachments.length} attachments</Badge>
       </CardHeader>
-      <div className="flex flex-col gap-3 px-5 py-4" key={to}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="To" htmlFor="mail-to"><Input id="mail-to" type="email" defaultValue={to} /></Field>
-          <Field label="Cc" htmlFor="mail-cc"><Input id="mail-cc" defaultValue="Aquifert desk" /></Field>
-        </div>
-        <Field label="Subject" htmlFor="mail-subject"><Input id="mail-subject" className="font-mono text-[13px]" defaultValue={subject} /></Field>
-        <Field label="Message" htmlFor="mail-body"><Textarea id="mail-body" defaultValue={body} /></Field>
+      <div className="flex flex-col gap-3 px-5 py-4">
+        <Field label="To" htmlFor="mail-to"><Input id="mail-to" type="email" value={to} onChange={(event) => onTo(event.target.value)} /></Field>
+        <Field label="Subject" htmlFor="mail-subject"><Input id="mail-subject" className="font-mono text-[13px]" value={subject} onChange={(event) => onSubject(event.target.value)} /></Field>
+        <Field label="Message" htmlFor="mail-body"><Textarea id="mail-body" value={body} onChange={(event) => onBody(event.target.value)} /></Field>
         <div>
           <p className="mb-2 text-eyebrow uppercase text-ink-muted">Attached</p>
           {attachments.length === 0 ? (
@@ -54,11 +55,7 @@ export function EmailComposer({ to, subject, body, attachments, guards, recipien
         </ul>
       </div>
       <CardFooter>
-        {/* TODO: send a copy to the signed-in desk user. */}
-        <Button variant="secondary">Send to my email first</Button>
-        {/* TODO: schedule through the jobs API. */}
-        <Button variant="secondary">Schedule</Button>
-        <Button variant="blue" onClick={onSend} disabled={attachments.length === 0}>Send to {recipientName}</Button>
+        <Button variant="blue" onClick={onSend} disabled={attachments.length === 0 || sending}>Send to {recipientName}</Button>
       </CardFooter>
     </Card>
   );

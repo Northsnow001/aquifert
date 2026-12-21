@@ -1,8 +1,8 @@
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 
-const SUPPLIER_COST = new Set(["purchase_order", "purchase_contract", "documentary_instructions"]);
-const NEEDS_COPY = new Set(["coa", "tds", "final_coa", "final_tds", "packing_list", "commercial_invoice"]);
+const SUPPLIER_COST = new Set(["purchase_order", "purchase_contract", "documentary_instructions", "supplier_sales_contract", "supplier_proforma"]);
+const NEEDS_COPY = new Set(["coa", "tds", "final_coa", "final_tds", "packing_list", "commercial_invoice", "coo", "draft_bl", "draft_coa", "draft_coo", "phytosanitary", "declarations", "free_export", "quality_certificate", "quantity_certificate", "original_coa", "original_bl", "supplier_sales_contract", "supplier_proforma"]);
 
 function hasCopy(deal: DeskDeal, docId: string) {
   return Boolean(deal.aquifertCopies?.some((item) => item.docId === docId));
