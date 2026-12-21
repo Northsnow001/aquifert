@@ -8,7 +8,7 @@ import { enquiryMailboxAddress } from "@/lib/email-enquiries/mailbox-settings";
 import { notifyMatchedSuppliers } from "@/lib/email-enquiries/supplier-channels";
 import { sendEmail } from "@/lib/mailer";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
-import { findRfqIdByCode, getTradeBuyerByEmail, getTradeRfqRecord, insertWhatsAppRfq, logTradeMessage, patchTradeRfq } from "@/lib/trade/store";
+import { findRfqIdByCode, getTradeBuyerByEmail, getTradeRfqRecord, insertTradeBuyer, insertWhatsAppRfq, logTradeMessage, patchTradeRfq } from "@/lib/trade/store";
 import { fanOutBuyerRfq } from "@/lib/wechat/fanout";
 
 function latestBuyerText(messages: EmailMessage[], threadId: string) {
@@ -77,17 +77,41 @@ async function emailBuyerSummary(input: {
   return { sent: mailed.status === "sent", letter, subject };
 }
 
+async function buyerForEnquiry(thread: EmailThread, product: string) {
+  const email = thread.buyerEmail.trim().toLowerCase();
+  if (!email.includes("@")) return null;
+  const existing = await getTradeBuyerByEmail(email).catch(() => null);
+  if (existing) return existing;
+  try {
+    return await insertTradeBuyer({
+      companyName: thread.company.trim() || thread.buyerName.trim() || email,
+      contactName: thread.buyerName.trim() || email,
+      jobTitle: "",
+      email,
+      phone: "",
+      country: "",
+      address: "",
+      buyerType: "",
+      productsOfInterest: product,
+      notes: `Created from email enquiry ${thread.reference}`,
+    });
+  } catch {
+    return getTradeBuyerByEmail(email).catch(() => null);
+  }
+}
+
 /** Files the enquiry as an RFQ, emails the buyer the summary, and asks matched suppliers on email, WeChat and WhatsApp. */
 export async function sendEnquiryRfq(thread: EmailThread, messages: EmailMessage[]) {
   const fields = enquiryRfqFields(thread, latestBuyerText(messages, thread.id));
   const gap = enquiryRfqGap(fields);
   if (gap) return { ok: false as const, note: gap, requestId: thread.enquiryRef };
-  const buyer = await getTradeBuyerByEmail(thread.buyerEmail).catch(() => null);
-  if (!buyer) return { ok: false as const, note: "This sender is not a buyer on the list. The RFQ was not sent.", requestId: thread.enquiryRef };
+  const buyer = await buyerForEnquiry(thread, fields.product);
+  if (!buyer) return { ok: false as const, note: "The buyer record could not be created from this email. The RFQ was not sent.", requestId: "" };
 
   const port = fields.dischargePort || fields.destination;
   const country = fields.destination && fields.destination !== port ? fields.destination : "";
-  let rfqId = thread.enquiryRef ? await findRfqIdByCode(thread.enquiryRef).catch(() => null) : null;
+  const namedRfq = /rfq#?\s*\d+/i.test(thread.enquiryRef) ? thread.enquiryRef : "";
+  let rfqId = namedRfq ? await findRfqIdByCode(namedRfq).catch(() => null) : null;
   let code = thread.enquiryRef;
   if (rfqId) {
     await patchTradeRfq(rfqId, {

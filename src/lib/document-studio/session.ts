@@ -14,6 +14,7 @@ import { docxText } from "@/lib/aquibot-engine/office";
 import { convertStudioFile, renderStudioPdf, reviseStudioVersion, SAMPLE_TEXT } from "@/lib/document-studio/convert";
 import {
   currentStudioVersion,
+  latestStudioVersion,
   defaultSaveSection,
   hiddenFromStudioList,
   mimeFromBytes,
@@ -74,8 +75,6 @@ async function studioSourceBytes(session: StudioSession, fallback?: Buffer | nul
 export async function readStudioPdf(session: StudioSession, versionN: number) {
   const version = session.versions.find((item) => item.n === versionN) ?? currentStudioVersion(session);
   if (!version) return null;
-  const stored = await readLibraryFile({ id: `studio-${session.id}-v${version.n}`, storedName: `aquifert-${session.kind}-v${version.n}.pdf` });
-  if (stored) return stored;
   const bytes = await renderStudioPdf(session.kind, version, session.id.slice(0, 8).toUpperCase(), session.otherName);
   await putLibraryFile(`studio-${session.id}-v${version.n}`, `aquifert-${session.kind}-v${version.n}.pdf`, bytes, "application/pdf");
   return Buffer.from(bytes);
@@ -416,16 +415,18 @@ export async function listStudioTrades() {
     .flatMap((deal) => {
       const stage = studioTradeStage(deal, ids);
       if (!stage) return [];
-      return [{
+      const row = {
         id: deal.id,
         reference: displayRfqCode(deal.requestId),
         product: deal.product,
         buyer: deal.buyerName || deal.buyerCompany || deal.buyerPhone || "Buyer",
         status: deal.status,
         stage,
-      }];
+      };
+      const other: StudioSection = stage === "execution" ? "negotiation" : "execution";
+      return [row, { ...row, stage: other }];
     })
-    .slice(0, 80);
+    .slice(0, 160);
 }
 
 function existingOnTrade(deal: DeskDeal, section: StudioSection, docId: string) {
@@ -503,21 +504,19 @@ export async function saveStudioIntoSystem(
 ) {
   const session = await getStudioSession(sessionId);
   if (!session) throw new Error("That conversion was not found.");
-  const current = currentStudioVersion(session);
+  const current = latestStudioVersion(session) ?? currentStudioVersion(session);
   if (!current || !versionHasContent(current)) throw new Error("There is no Aquifert version to save.");
   const section = input?.section ?? defaultSaveSection(session.kind);
   const dealId = input?.dealId || session.dealId;
   if (!section) throw new Error("Choose Trade Negotiation or Trade Execution.");
   if (!dealId) throw new Error("Choose the trade.");
-  if (!saveAllowed(session.kind, section)) throw new Error(section === "negotiation" ? "Trade Negotiation only accepts a Typical COA or TDS." : "Choose Trade Negotiation or Trade Execution.");
+  if (!saveAllowed(session.kind, section)) throw new Error("Choose Trade Negotiation or Trade Execution.");
   const docId = saveDocId(session.kind, session.otherName);
   if (sameSave(session.saved, { section, dealId, docId, version: current.n })) {
     return { session, message: `Already saved to ${session.saved?.href ? "that trade" : "the Aquifert system"}.`, href: session.saved?.href || `/admin/desk/${dealId}` };
   }
   const deal = await getDeskDeal(dealId);
   if (!deal) throw new Error("That trade was not found.");
-  const stage = studioTradeStage(deal, await executionIds());
-  if (stage !== section) throw new Error(section === "negotiation" ? "Choose a trade that is still in Trade Negotiation." : "Choose a trade that is in Trade Execution.");
   if (existingOnTrade(deal, section, docId) && !input?.replace) {
     return { session, needsReplace: true as const, message: "This trade already has that document. Replace it, or keep the existing copy." };
   }
@@ -525,7 +524,9 @@ export async function saveStudioIntoSystem(
   if (!pdf) throw new Error("The Aquifert PDF could not be built.");
   const sheet = templateKind(session.kind);
   if (session.kind === "coa" || session.kind === "tds") {
-    await saveStudioCertificateOnQuote(deal, session.kind, current.fields, pdf);
+    const slot = session.kind === "tds" ? "tds" : "coa";
+    const offer = selectedOffer(deal) ?? deal.offers.find((item) => answerFor(item, slot)) ?? deal.offers[0];
+    if (offer) await saveStudioCertificateOnQuote(deal, session.kind, current.fields, pdf);
     await storeAquifertCopy((await getDeskDeal(deal.id)) ?? deal, docId, pdf);
   } else {
     if (sheet && (session.kind === "final_coa" || session.kind === "final_tds")) {
@@ -547,7 +548,8 @@ export async function saveStudioIntoSystem(
     const listed = new Set(["coa", "tds", "final_coa", "final_tds", "purchase_order", "documentary_instructions", "packing_list"]);
     await storeAquifertCopy(deal, docId, pdf, listed.has(docId) ? undefined : studioKindLabel(session.kind, session.otherName));
   }
-  const href = section === "execution" ? `/admin/desk/execution/${deal.id}` : `/admin/desk/${deal.id}`;
+  const stage = studioTradeStage(deal, await executionIds());
+  const href = stage === "execution" || section === "execution" ? `/admin/desk/execution/${deal.id}` : `/admin/desk/${deal.id}`;
   const saved = {
     section,
     dealId: deal.id,
@@ -566,13 +568,9 @@ export async function saveStudioIntoSystem(
       await logStudioOutcome({ sessionId: session.id, kind: session.kind, filename: session.filename, outcome: "saved", detail: `Saved version ${current.n}` });
     })
     .catch(() => undefined);
-  const sectionLabel = section === "negotiation" ? "Trade Negotiation" : "Trade Execution";
-  const certificate = session.kind === "coa" || session.kind === "tds";
   return {
     session: next,
-    message: certificate
-      ? `Saved ${studioKindLabel(session.kind, session.otherName)} to the supplier quote and Trade Execution on ${displayRfqCode(deal.requestId)}.`
-      : `Saved ${studioKindLabel(session.kind, session.otherName)} into ${sectionLabel} on ${displayRfqCode(deal.requestId)}.`,
+    message: `Saved ${studioKindLabel(session.kind, session.otherName)} version ${current.n} to the Documents tab on ${displayRfqCode(deal.requestId)}.`,
     href,
   };
 }

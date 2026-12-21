@@ -214,7 +214,7 @@ export async function sendThreadRfq(formData: FormData) {
     const row = current.threads.find((item) => item.id === threadId);
     if (row) {
       row.rfqNote = sent.note;
-      if (sent.requestId) row.enquiryRef = sent.requestId;
+      if (sent.ok && sent.requestId) row.enquiryRef = sent.requestId;
       if (sent.ok) row.status = "handed_over";
     }
     if (sent.ok && "buyerMail" in sent && sent.buyerMail?.text) {

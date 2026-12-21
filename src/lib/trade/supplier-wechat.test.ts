@@ -4,6 +4,7 @@ import {
   deliveryOutcome,
   exclusionSummary,
   matchSuppliers,
+  resolveProduct,
   type Capability,
   type CatalogueProduct,
   type Conversation,
@@ -365,6 +366,11 @@ describe("supplier onboarding and matching", () => {
     assert.equal(saved.write?.kind, "email");
     if (saved.write?.kind !== "email") return;
     assert.equal(saved.write.email, "desk@mill.example");
+  });
+
+  test("UREA and a longer urea name resolve to the one catalogue product", () => {
+    assert.equal(resolveProduct(catalogue, "UREA").kind, "one");
+    assert.equal(resolveProduct(catalogue, "Granular Urea Fertilizer").kind, "one");
   });
 
   test("a product name that is not exactly one catalogue id matches nobody", () => {

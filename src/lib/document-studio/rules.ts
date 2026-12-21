@@ -55,8 +55,11 @@ export function saveDocId(kind: StudioKind, otherName?: string) {
 }
 
 export function saveAllowed(kind: StudioKind, section: StudioSection) {
-  if (section === "negotiation") return kind === "coa" || kind === "tds";
-  return section === "execution" && Boolean(kind);
+  return Boolean(kind) && (section === "negotiation" || section === "execution");
+}
+
+export function latestStudioVersion(session: Pick<StudioSession, "versions">) {
+  return session.versions.reduce<(typeof session.versions)[number] | null>((latest, item) => (!latest || item.n > latest.n ? item : latest), null);
 }
 
 export function sameSave(saved: StudioSave | null | undefined, next: { section: StudioSection; dealId: string; docId: string; version: number }) {

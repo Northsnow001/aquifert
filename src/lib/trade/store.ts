@@ -1271,7 +1271,9 @@ export async function getTradeBuyerByEmail(email: string): Promise<TradeBuyer | 
   if (!key) return null;
   const { data, error } = await db.from("trade_buyers").select("*").eq("email", key).maybeSingle();
   if (error) throw databaseError("read buyer by email", error);
-  return data ? buyerFrom(data as Record<string, unknown>) : null;
+  if (data) return buyerFrom(data as Record<string, unknown>);
+  const buyers = await listTradeBuyers();
+  return buyers.find((buyer) => buyer.email.trim().toLowerCase() === key) ?? null;
 }
 
 export async function insertTradeBuyer(input: TradeBuyerDraft) {

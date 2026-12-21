@@ -286,7 +286,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
             <Save className="h-4 w-4" />
             Save into Aquifert system
           </button>
-          <a href={`/admin/desk/studio/${live.id}/file?v=${versionN}&download=1`} className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-[13px] font-semibold text-ink no-underline">
+          <a href={`/admin/desk/studio/${live.id}/file?download=1`} className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-[13px] font-semibold text-ink no-underline">
             <Download className="h-4 w-4" />
             Download a copy
           </a>
@@ -350,7 +350,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-[#0b1f33]/40 p-4 sm:items-center">
           <div role="dialog" aria-labelledby="studio-save-title" className="w-full max-w-lg rounded-2xl border border-border bg-white p-5 shadow-[0_24px_60px_-28px_rgb(16_38_59/0.55)]">
             <h2 id="studio-save-title" className="text-[18px] font-semibold text-ink">Save into Aquifert system</h2>
-            <p className="mt-2 text-[13.5px] text-mid">Choose Trade Negotiation or Trade Execution, then the trade.</p>
+            <p className="mt-2 text-[13.5px] text-mid">Choose Trade Negotiation or Trade Execution, then the RFQ. The latest Aquifert version is saved on that trade’s Documents tab.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -376,8 +376,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
                 Trade Execution
               </button>
             </div>
-            {!negotiationOpen ? <p className="mt-3 text-[13px] text-mid">Trade Negotiation only accepts a Typical COA or TDS.</p> : null}
-            {section === "negotiation" ? <p className="mt-3 text-[13px] text-mid">Save writes the Typical COA or TDS to the supplier quote and to Trade Execution.</p> : null}
+            {section === "negotiation" ? <p className="mt-3 text-[13px] text-mid">The saved copy appears on the Documents tab of the chosen RFQ.</p> : null}
             <input value={tradeQuery} onChange={(event) => setTradeQuery(event.target.value)} placeholder="Find a trade" className="mt-4 h-10 w-full rounded-xl border border-border px-3 text-[13.5px] outline-none" />
             <ul className="mt-3 max-h-56 overflow-auto divide-y divide-border rounded-xl border border-border">
               {shownTrades.map((trade) => (

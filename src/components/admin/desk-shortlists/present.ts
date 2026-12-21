@@ -361,6 +361,30 @@ export function tradeFiles(deal: DeskDeal): TradeFile[] {
   if (offer?.documents?.tds) files.push(cert("tds", "TDS", offer.documents.tds));
   if (offer?.documents?.final_coa) files.push(cert("final_coa", "Final COA", offer.documents.final_coa));
   if (offer?.documents?.final_tds) files.push(cert("final_tds", "Final TDS", offer.documents.final_tds));
+  for (const copy of deal.aquifertCopies ?? []) {
+    const href = `/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(copy.docId)}`;
+    const existing = files.find((file) => file.id === copy.docId);
+    if (existing) {
+      existing.href = href;
+      existing.status = "Aquifert copy saved";
+      existing.at = copy.convertedAt || existing.at;
+      existing.action = "View";
+    } else {
+      const custom = deal.customDocuments?.find((item) => item.id === copy.docId);
+      files.push({
+        id: copy.docId,
+        group: custom?.party === "buyer" ? "Buyer" : copy.docId === "coa" || copy.docId === "tds" || copy.docId === "final_coa" || copy.docId === "final_tds" ? "Certificates" : "Supplier",
+        title: custom?.title || copy.filename.replace(/\.pdf$/i, "") || "Aquifert copy",
+        reference,
+        party: custom?.party === "buyer" ? buyerLabel(deal) : offer?.supplierName || "Aquifert",
+        direction: "Outbound",
+        status: "Aquifert copy saved",
+        at: copy.convertedAt || null,
+        href,
+        action: "View",
+      });
+    }
+  }
   for (const file of deal.foPack?.attachments ?? []) {
     files.push({
       id: file.id,

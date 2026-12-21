@@ -125,6 +125,12 @@ export function resolveProduct(catalogue: CatalogueProduct[], written: string) {
   const hits = catalogue.filter((item) => norm(item.name) === name || item.synonyms.some((synonym) => norm(synonym) === name));
   if (hits.length === 1) return { kind: "one" as const, product: hits[0] };
   if (hits.length > 1) return { kind: "ambiguous" as const, options: hits };
+  const contained = catalogue.filter((item) => {
+    const names = [item.name, ...item.synonyms].map(norm).filter((part) => part.length >= 3);
+    return names.some((part) => name === part || name.includes(part) || part.includes(name));
+  });
+  if (contained.length === 1) return { kind: "one" as const, product: contained[0] };
+  if (contained.length > 1) return { kind: "ambiguous" as const, options: contained };
   return { kind: "unknown" as const };
 }
 

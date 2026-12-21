@@ -67,8 +67,8 @@ test("Typical COA defaults to Trade Negotiation and Final COA defaults to Trade 
   assert.equal(defaultSaveSection("packing_list"), "execution");
   assert.equal(saveAllowed("coa", "negotiation"), true);
   assert.equal(saveAllowed("tds", "negotiation"), true);
-  assert.equal(saveAllowed("final_coa", "negotiation"), false);
-  assert.equal(saveAllowed("documentary_instructions", "negotiation"), false);
+  assert.equal(saveAllowed("final_coa", "negotiation"), true);
+  assert.equal(saveAllowed("documentary_instructions", "negotiation"), true);
   assert.equal(saveAllowed("final_coa", "execution"), true);
   assert.equal(saveAllowed("documentary_instructions", "execution"), true);
   assert.equal(saveDocId("final_coa"), "final_coa");

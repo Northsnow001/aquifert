@@ -5,9 +5,13 @@ import { applyResolvedDates, resolveRelativeDates, studioKindLabel, templateKind
 import { bodyWithoutTables, tablesFromBody, tablesOf } from "@/lib/document-studio/tables";
 import { studioTrainingBlock, type StudioExample } from "@/lib/document-studio/setup";
 import type { StudioKind, StudioMessage, StudioVersion } from "@/lib/document-studio/types";
+import { readFile } from "fs/promises";
+import path from "path";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { extractPdfText } from "@/lib/trade-execution/certificate-pdf";
-import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, modelFromFields, parseSupplierDocument, renderCertificatePdf } from "@/lib/trade-execution/certificate-template";
-import { buildRebrandedPdf, rebrandSupplierText } from "@/lib/trade-execution/document-convert";
+import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS, parseSupplierDocument } from "@/lib/trade-execution/certificate-template";
+import { rebrandSupplierText } from "@/lib/trade-execution/document-convert";
+import { splitBodyTables, type StudioTable } from "@/lib/document-studio/tables";
 
 const now = () => new Date().toISOString();
 
@@ -227,14 +231,110 @@ export async function reviseStudioVersion(input: {
   return readStudioDocument({ ...input, bytes, sourceText, extraName: input.extra?.filename, extraText });
 }
 
+function resultRows(value: string) {
+  return value
+    .split("\n")
+    .map((line) => line.split("|").map((part) => part.trim()))
+    .filter((parts) => parts[0]);
+}
+
+const pdfSafe = (value: string) =>
+  value
+    .replace(/≥/g, ">=")
+    .replace(/≤/g, "<=")
+    .replace(/[–—]/g, "-")
+    .replace(/[“”]/g, "\"")
+    .replace(/[‘’]/g, "'")
+    .replace(/[^\n\r\t\x20-\x7E]/g, " ")
+    .replace(/[ \t]{2,}/g, " ");
+
+/** Builds the downloadable copy from the same Aquifert version shown on screen. */
 export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, reference: string, otherName?: string) {
   const sheet = templateKind(kind);
-  if (sheet) {
-    const fields = version.fields.length ? version.fields : [{ label: "Commodity", value: version.body || "Not set" }];
-    return renderCertificatePdf(modelFromFields(sheet, fields));
+  const doc = await PDFDocument.create();
+  doc.setTitle(studioKindLabel(kind, otherName));
+  doc.setAuthor("Aquifert Limited");
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  let logo: Awaited<ReturnType<typeof doc.embedPng>> | null = null;
+  try {
+    logo = await doc.embedPng(await readFile(path.join(process.cwd(), "public", "brand", "logo-v2.png")));
+  } catch {
+    logo = null;
   }
-  const text = version.body || version.fields.map((field) => `${field.label}: ${field.value}`).join("\n");
-  return buildRebrandedPdf({ title: studioKindLabel(kind, otherName), reference, text: text || "Not set", tables: version.tables });
+  const navy = rgb(11 / 255, 31 / 255, 51 / 255);
+  const green = rgb(31 / 255, 122 / 255, 77 / 255);
+  const mid = rgb(0.35, 0.4, 0.46);
+  const pageW = 595.28;
+  const pageH = 841.89;
+  let page = doc.addPage([pageW, pageH]);
+  let y = pageH - 36;
+  const title = sheet === "coa" ? "Independent Certificate of Analysis" : sheet === "tds" ? "Technical Data Sheet" : studioKindLabel(kind, otherName);
+  const paintHead = () => {
+    page.drawRectangle({ x: 0, y: pageH - 8, width: pageW, height: 8, color: green });
+    if (logo) page.drawImage(logo, { x: 40, y: pageH - 42, width: 86, height: 22 });
+    page.drawRectangle({ x: 40, y: pageH - 78, width: pageW - 80, height: 22, color: navy });
+    page.drawText(pdfSafe(title).slice(0, 70), { x: 48, y: pageH - 72, size: 11, font: bold, color: rgb(1, 1, 1) });
+    y = pageH - 100;
+  };
+  const ensure = (need: number) => {
+    if (y - need >= 48) return;
+    page = doc.addPage([pageW, pageH]);
+    paintHead();
+  };
+  paintHead();
+  const skip = new Set(["Results", "Specification", "Physical"]);
+  for (const field of version.fields.filter((item) => !skip.has(item.label))) {
+    ensure(16);
+    page.drawText(pdfSafe(field.label).slice(0, 28), { x: 40, y, size: 9, font, color: mid });
+    page.drawText(pdfSafe(field.value || "Not set").slice(0, 62), { x: 200, y, size: 9, font: bold, color: navy });
+    y -= 16;
+  }
+  const drawTable = (table: StudioTable) => {
+    if (!table.headers.length) return;
+    const width = pageW - 80;
+    const col = width / table.headers.length;
+    const drawRow = (cells: string[], header: boolean) => {
+      ensure(18);
+      page.drawRectangle({ x: 40, y: y - 6, width, height: 16, color: header ? navy : rgb(0.97, 0.98, 0.97) });
+      cells.forEach((cell, index) => {
+        page.drawText(pdfSafe(cell).slice(0, 28), { x: 44 + index * col, y, size: 8, font: header ? bold : font, color: header ? rgb(1, 1, 1) : navy });
+      });
+      y -= 16;
+    };
+    if (table.title) {
+      ensure(16);
+      page.drawText(pdfSafe(table.title).slice(0, 80), { x: 40, y, size: 10, font: bold, color: navy });
+      y -= 16;
+    }
+    drawRow(table.headers, true);
+    for (const row of table.rows) drawRow(table.headers.map((_, index) => row[index] || ""), false);
+    y -= 8;
+  };
+  const results = version.fields.find((field) => field.label === "Results" || field.label === "Specification")?.value ?? "";
+  const rows = resultRows(results);
+  if (rows.length) {
+    drawTable({
+      headers: sheet === "coa" ? ["No", "Test item", "Unit", "Specification", "Result"] : ["No", "Test item", "Unit", "Specification"],
+      rows: rows.map((parts, index) => (sheet === "coa" ? [String(index + 1), parts[0], parts[1] || "", parts[2] || "", parts[3] || ""] : [String(index + 1), parts[0], parts[1] || "", parts[2] || ""])),
+    });
+  }
+  for (const block of splitBodyTables(version.body)) {
+    if (block.type === "table") drawTable(block.table);
+    else {
+      for (const line of block.text.split("\n")) {
+        ensure(14);
+        if (line.trim()) page.drawText(pdfSafe(line).slice(0, 100), { x: 40, y, size: 9, font, color: navy });
+        y -= 13;
+      }
+    }
+  }
+  for (const table of version.tables ?? []) drawTable(table);
+  if (!version.fields.length && !version.body.trim() && !(version.tables ?? []).length) {
+    page.drawText(pdfSafe(reference), { x: 40, y, size: 9, font, color: mid });
+  }
+  page.drawText("www.aquifert.com  |  71-75 Shelton Street, London WC2H 9JQ, United Kingdom", { x: 40, y: 28, size: 8, font, color: mid });
+  return new Uint8Array(await doc.save());
 }
 
 export const SAMPLE_TEXT: Record<StudioKind, string> = {
