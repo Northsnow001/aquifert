@@ -6,6 +6,7 @@ import { isAdminUser } from "@/lib/admin-access";
 import { getSession } from "@/lib/session";
 import { inviteBuyerById, inviteBuyersWaiting, inviteSupplierById, inviteSuppliersWaiting } from "@/lib/trade/invite";
 import { deleteBookRow, deleteBookRows, saveBookRow } from "@/lib/trade/book-store";
+import { deleteCatalogueProduct, renameCatalogueProduct, saveCatalogueProduct } from "@/lib/trade/product-catalogue-store";
 import {
   deleteTradeBuyers,
   deleteTradeSuppliers,
@@ -446,6 +447,39 @@ export async function deleteBookRowAction(slug: string, id: string) {
     return { ok: true as const };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "Could not delete the row." };
+  }
+}
+
+export async function saveCatalogueProductAction(input: { id: string | null; product: string; specification: string; notes: string }) {
+  await requireAdmin();
+  try {
+    const row = await saveCatalogueProduct(input);
+    refresh();
+    return { ok: true as const, id: row.id };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not save the product." };
+  }
+}
+
+export async function renameCatalogueProductAction(from: string, to: string) {
+  await requireAdmin();
+  try {
+    await renameCatalogueProduct(from, to);
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not rename the product." };
+  }
+}
+
+export async function deleteCatalogueProductAction(product: string) {
+  await requireAdmin();
+  try {
+    const deleted = await deleteCatalogueProduct(product);
+    refresh();
+    return { ok: true as const, deleted };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not delete the product." };
   }
 }
 

@@ -13,6 +13,7 @@ import {
   supplierNoticeText,
   supplierTurn,
 } from "./supplier-wechat";
+import { familyCatalogue } from "./product-family";
 
 const NOW = "2026-12-16T12:00:00.000Z";
 const LATER = "2026-12-18T12:00:00.000Z";
@@ -446,6 +447,73 @@ describe("supplier onboarding and matching", () => {
     assert.equal(started.handled, true);
     assert.match(started.reply, /Who should we contact/);
     assert.equal(started.state?.invited, true);
+  });
+
+  test("NPK is accepted as the product name and does not ask for a specification", () => {
+    const grades = familyCatalogue([
+      { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+      { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+      { id: "map", name: "MAP", category: "", synonyms: [] },
+      { id: "map-g", name: "MAP 11-52", category: "", synonyms: [] },
+      { id: "mcp", name: "MCP 21%", category: "", synonyms: [] },
+    ]);
+    const supplier = { id: "s1", status: "active" as const, approved: true, email: "desk@mill.example" };
+    const asked = supplierTurn({
+      now: NOW,
+      messageId: "n1",
+      openId: "wx-1",
+      text: "add NPK",
+      supplier,
+      state: null,
+      catalogue: grades,
+      capabilities: [cap({ supplierId: "s1", productId: grades.find((item) => item.name === "MAP")?.id || "map", productName: "MAP" })],
+    });
+    assert.equal(asked.reply.includes("Which product do you mean?"), false);
+    assert.match(asked.reply, /Add NPK|NPK/);
+    const begun = beginInvitedOnboarding({
+      openId: "wx-1",
+      now: NOW,
+      companyName: "Northsnow Chemicals",
+      contactName: "Mill Desk",
+      email: "desk@mill.example",
+      linked: true,
+    });
+    const contact = supplierTurn({
+      now: NOW,
+      messageId: "n2",
+      openId: "wx-1",
+      text: "Mill Desk, sales",
+      supplier,
+      state: begun.state,
+      catalogue: familyCatalogue([
+        { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+        { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        { id: "dap", name: "DAP", category: "", synonyms: [] },
+        { id: "urea", name: "Urea", category: "", synonyms: [] },
+        { id: "map", name: "MAP 11-52", category: "", synonyms: [] },
+        { id: "mcp", name: "MCP 21%", category: "", synonyms: [] },
+      ]),
+      capabilities: [],
+    });
+    const invited = supplierTurn({
+      now: NOW,
+      messageId: "n3",
+      openId: "wx-1",
+      text: "DAP, NPK, UREA",
+      supplier,
+      state: contact.state,
+      catalogue: familyCatalogue([
+        { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+        { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        { id: "dap", name: "DAP", category: "", synonyms: [] },
+        { id: "urea", name: "Urea", category: "", synonyms: [] },
+        { id: "map", name: "MAP 11-52", category: "", synonyms: [] },
+        { id: "mcp", name: "MCP 21%", category: "", synonyms: [] },
+      ]),
+      capabilities: [],
+    });
+    assert.equal(invited.reply.includes("Which product do you mean?"), false);
+    assert.match(invited.reply, /Capacity for DAP/);
   });
 
   test("a stated capacity update is confirmed before it is written", () => {

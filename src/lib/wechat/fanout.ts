@@ -10,6 +10,7 @@ import {
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { appendSupplierAudit, loadCapabilities, loadCatalogue } from "@/lib/trade/supplier-wechat-store";
 import { exclusionSummary, matchSuppliers, resolveProduct } from "@/lib/trade/supplier-wechat";
+import { familyCatalogue, familyIdFor, mapCapabilitiesToFamily } from "@/lib/trade/product-family";
 
 function asText(value: unknown) {
   return value == null ? "" : String(value).trim();
@@ -87,10 +88,11 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
       .catch(() => undefined);
     return { sent: 0, failed: 0, skipped: 0, total: suppliers.length, code: copy.code, alreadyProcessed: false, unresolved: true, blocked: true };
   }
-  let productId = asText(rfq.product_id);
-  let productName = catalogue.rows.find((item) => item.id === productId)?.name || "";
+  const families = familyCatalogue(catalogue.rows);
+  let productId = familyIdFor(catalogue.rows, asText(rfq.product_id), copy.product);
+  let productName = families.find((item) => item.id === productId)?.name || "";
   if (!productId) {
-    const found = resolveProduct(catalogue.rows, copy.product);
+    const found = resolveProduct(families, copy.product);
     if (found.kind === "one") {
       productId = found.product.id;
       productName = found.product.name;
@@ -111,8 +113,8 @@ export async function fanOutBuyerRfq(rfqId: string, input?: { resendFailed?: boo
       .catch(() => undefined);
     return { sent: 0, failed: 0, skipped: 0, total: suppliers.length, code: copy.code, alreadyProcessed: false, unresolved: true, blocked: false };
   }
-  productName = productName || catalogue.rows.find((item) => item.id === productId)?.name || copy.product;
-  const named = capabilities.rows.map((item) => ({ ...item, productName: catalogue.rows.find((product) => product.id === item.productId)?.name || item.productName }));
+  productName = productName || families.find((item) => item.id === productId)?.name || copy.product;
+  const named = mapCapabilitiesToFamily(catalogue.rows, capabilities.rows).map((item) => ({ ...item, productName: families.find((product) => product.id === item.productId)?.name || item.productName }));
   const quantity = Number(String(rfq.quantity_mt ?? "").replace(/,/g, ""));
   const matched = matchSuppliers({
     rfqId,

@@ -17,6 +17,7 @@ import {
   type DraftProduct,
   type SupplierStatus,
 } from "@/lib/trade/supplier-wechat";
+import { familyCatalogue, mapCapabilitiesToFamily, splitCatalogueName } from "@/lib/trade/product-family";
 import { sendWechatText } from "@/lib/wechat/send";
 
 /**
@@ -219,7 +220,10 @@ async function syncLine(supplierId: string) {
     .eq("status", "active");
   if (error) throw databaseError("list supplier capabilities", error);
   const catalogue = await loadCatalogue();
-  const names = (data ?? []).map((row) => catalogue.rows.find((item) => item.id === text((row as Record<string, unknown>).product_id))?.name || "").filter(Boolean);
+  const names = [...new Set((data ?? []).map((row) => {
+    const name = catalogue.rows.find((item) => item.id === text((row as Record<string, unknown>).product_id))?.name || "";
+    return name ? splitCatalogueName(name).product : "";
+  }).filter(Boolean))];
   await setSupplierProducts(supplierId, names.join(", "));
 }
 
@@ -344,6 +348,14 @@ export async function beginInvitedSupplierOnboarding(openId: string, now = new D
 
 async function writeCatalogue(supplierId: string, product: DraftProduct, status: "active" | "removed") {
   await upsertCapability({ supplierId, product, status, source: "catalogue_chat", actor: supplierId });
+  if (status === "removed") {
+    const catalogue = await loadCatalogue();
+    const family = familyCatalogue(catalogue.rows).find((item) => item.id === product.productId || item.memberIds.includes(product.productId));
+    for (const memberId of family?.memberIds ?? []) {
+      if (memberId === product.productId) continue;
+      await upsertCapability({ supplierId, product: { ...product, productId: memberId }, status: "removed", source: "catalogue_chat", actor: supplierId });
+    }
+  }
   await syncLine(supplierId);
 }
 
@@ -365,6 +377,7 @@ export async function applySupplierWechatTurn(input: { openId: string; messageId
   const [catalogue, capabilities, conversation] = await Promise.all([loadCatalogue(), loadCapabilities(), loadConversation(openId)]);
   const status: SupplierStatus = supplier?.matchStatus ?? "pending_approval";
   const view = supplier ? { id: supplier.id, status, approved: status === "active" || status === "opted_out", email: supplier.email || "", companyName: supplier.companyName || "", contactName: supplier.contactName || "" } : null;
+  const families = familyCatalogue(catalogue.rows);
   if (catalogue.missing || capabilities.missing || conversation.missing) {
     const preview = supplierTurn({
       now,
@@ -373,14 +386,17 @@ export async function applySupplierWechatTurn(input: { openId: string; messageId
       text: input.text,
       supplier: view,
       state: null,
-      catalogue: catalogue.rows,
+      catalogue: families,
       capabilities: [],
       onlyEmailOnboarding: input.onlyEmailOnboarding,
     });
     if (!preview.handled) return { handled: false as const, reply: "", duplicate: false, approval: null, handoff: false, supplierId: supplier?.id || "" };
     return { handled: true as const, reply: "That could not be saved. Please try again shortly.", duplicate: false, approval: null, handoff: false, supplierId: supplier?.id || "" };
   }
-  const named = capabilities.rows.map((item) => ({ ...item, productName: item.productName || catalogue.rows.find((product) => product.id === item.productId)?.name || item.productId }));
+  const named = mapCapabilitiesToFamily(catalogue.rows, capabilities.rows).map((item) => ({
+    ...item,
+    productName: families.find((product) => product.id === item.productId)?.name || splitCatalogueName(item.productName || "").product || item.productId,
+  }));
   const turn = supplierTurn({
     now,
     messageId: input.messageId,
@@ -388,7 +404,7 @@ export async function applySupplierWechatTurn(input: { openId: string; messageId
     text: input.text,
     supplier: view,
     state: conversation.state,
-    catalogue: catalogue.rows,
+    catalogue: families,
     capabilities: named,
     onlyEmailOnboarding: input.onlyEmailOnboarding,
   });

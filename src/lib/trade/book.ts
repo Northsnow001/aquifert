@@ -48,7 +48,7 @@ export const BOOK_SPECS: BookSpec[] = [
     table: "trade_products",
     title: "Products",
     sheet: "Products",
-    description: "Fertiliser catalogue used on RFQs and quotes.",
+    description: "Fertiliser products and their specifications, used on RFQs and quotes.",
     identity: "uuid",
     fields: [
       { key: "code", label: "Product ID", type: "text", list: true },

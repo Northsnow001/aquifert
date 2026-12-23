@@ -7,6 +7,7 @@ import { sendEmail } from "@/lib/mailer";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { matchSuppliers, resolveProduct, supplierNoticeText } from "@/lib/trade/supplier-wechat";
 import { loadCapabilities, loadCatalogue } from "@/lib/trade/supplier-wechat-store";
+import { familyCatalogue, familyIdFor, mapCapabilitiesToFamily } from "@/lib/trade/product-family";
 import {
   getTradeBuyer,
   getTradeRfqDesk,
@@ -63,9 +64,10 @@ export async function planRfqRoutes(rfqId: string) {
   let supplierIds = (desk?.asks ?? []).map((ask) => ask.supplierId);
   if (!supplierIds.length) {
     const [catalogue, capabilities] = await Promise.all([loadCatalogue(), loadCapabilities()]);
-    let productId = String(rfq.product_id || "");
+    const families = familyCatalogue(catalogue.rows);
+    let productId = familyIdFor(catalogue.rows, String(rfq.product_id || ""), String(rfq.product_label || ""));
     if (!productId) {
-      const found = resolveProduct(catalogue.rows, String(rfq.product_label || ""));
+      const found = resolveProduct(families, String(rfq.product_label || ""));
       if (found.kind === "one") productId = found.product.id;
     }
     const quantity = Number(String(rfq.quantity_mt ?? "").replace(/,/g, ""));
@@ -76,7 +78,7 @@ export async function planRfqRoutes(rfqId: string) {
       region: String(rfq.origin_preference || ""),
       now: new Date().toISOString(),
       suppliers: mills.map((mill) => ({ id: mill.id, status: mill.matchStatus })),
-      capabilities: capabilities.rows,
+      capabilities: mapCapabilitiesToFamily(catalogue.rows, capabilities.rows),
       already: [],
     });
     supplierIds = matched.matches.map((item) => item.supplierId);
