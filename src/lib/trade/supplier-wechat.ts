@@ -46,6 +46,7 @@ export type Conversation = {
   workflow: "onboarding" | "catalogue";
   step: "company_name" | "contact" | "email" | "products" | "pick" | "capacity" | "confirm";
   capacityField: CapacityField;
+  invited: boolean;
   companyName: string;
   contactName: string;
   contactRole: string;
@@ -72,6 +73,7 @@ export type Turn = {
   write:
     | null
     | { kind: "onboarding"; companyName: string; contactName: string; contactRole: string; email: string; products: DraftProduct[] }
+    | { kind: "invited"; contactName: string; contactRole: string; email: string; products: DraftProduct[] }
     | { kind: "email"; email: string }
     | { kind: "catalogue"; change: PendingChange; product: DraftProduct | null }
     | { kind: "pause"; paused: boolean };
@@ -91,6 +93,7 @@ const empty = (openId: string, now: string, workflow: Conversation["workflow"]):
   workflow,
   step: workflow === "onboarding" ? "company_name" : "products",
   capacityField: "quantity",
+  invited: false,
   companyName: "",
   contactName: "",
   contactRole: "",
@@ -246,6 +249,58 @@ function blankEmail(supplier: { email?: string } | null) {
   return Boolean(supplier && supplier.email !== undefined && !supplier.email.trim());
 }
 
+export function needsInvitedOnboarding(
+  supplier: { id: string; status: SupplierStatus } | null,
+  capabilities: Capability[],
+) {
+  if (!supplier || supplier.status !== "active") return false;
+  return !capabilities.some((item) => item.supplierId === supplier.id && item.status === "active");
+}
+
+export function invitedOnboardingPrompt(state: Conversation) {
+  if (state.step === "company_name") return "What is your company name?";
+  if (state.step === "contact") {
+    const current = state.contactName.trim() ? ` Current contact: ${state.contactName.trim()}.` : "";
+    return `Who should we contact, and what is their role?${current}`;
+  }
+  if (state.step === "email") return "What email should we use for quote requests?";
+  if (state.step === "products") return "Which products can you supply?";
+  if (state.step === "pick") return `Which product do you mean?\n${numbered(state.options)}`;
+  if (state.step === "capacity") {
+    const product = state.products[state.productIndex];
+    return product ? capacityAsk(product, state.capacityField) : "Which products can you supply?";
+  }
+  return summary(state);
+}
+
+export function beginInvitedOnboarding(input: {
+  openId: string;
+  now: string;
+  companyName: string;
+  contactName: string;
+  email: string;
+  linked?: boolean;
+}): { state: Conversation; reply: string } {
+  const state = empty(input.openId, input.now, "onboarding");
+  state.invited = true;
+  state.companyName = input.companyName.trim();
+  state.contactName = input.contactName.trim();
+  state.email = input.email.trim().toLowerCase();
+  state.step = state.companyName ? "contact" : "company_name";
+  const prompt = invitedOnboardingPrompt(state);
+  if (!input.linked) return { state, reply: prompt };
+  return {
+    state,
+    reply: [
+      "You are now linked to Aquifert Ltd. Please confirm the details below so quote requests can reach you.",
+      "",
+      "您已绑定 Aquifert Ltd。请确认以下信息，以便接收询盘。",
+      "",
+      prompt,
+    ].join("\n"),
+  };
+}
+
 function askEmail(state: Conversation | null, input: { now: string; messageId: string; openId: string }, text: string): Turn | null {
   const email = supplierEmailOf(text);
   if (email) {
@@ -270,7 +325,7 @@ export function supplierTurn(input: {
   messageId: string;
   openId: string;
   text: string;
-  supplier: { id: string; status: SupplierStatus; approved: boolean; email?: string } | null;
+  supplier: { id: string; status: SupplierStatus; approved: boolean; email?: string; companyName?: string; contactName?: string } | null;
   state: Conversation | null;
   catalogue: CatalogueProduct[];
   capabilities: Capability[];
@@ -281,11 +336,13 @@ export function supplierTurn(input: {
     return { handled: true, reply: "", state: input.state, duplicate: true, write: null, audits: [], gap: "" };
   }
   const expired = Boolean(input.state && Date.parse(input.state.expiresAt) < Date.parse(input.now));
-  const state = expired ? null : input.state ? { ...input.state, email: input.state.email || "" } : null;
+  const state = expired ? null : input.state ? { ...input.state, email: input.state.email || "", invited: Boolean(input.state.invited) } : null;
+  const invitedNow = Boolean(state?.workflow === "onboarding" && state.invited);
+  const startInvited = needsInvitedOnboarding(input.supplier, input.capabilities) && !invitedNow;
   if (input.onlyEmailOnboarding) {
-    const onboardingNow = state?.workflow === "onboarding" || (!input.supplier && onboardingKeyword(text));
-    const collectingEmail = blankEmail(input.supplier) && (Boolean(supplierEmailOf(text)) || state?.step === "email" || classify(text) === "unclear");
-    if (!onboardingNow && !collectingEmail) {
+    const onboardingNow = invitedNow || state?.workflow === "onboarding" || (!input.supplier && onboardingKeyword(text));
+    const collectingEmail = blankEmail(input.supplier) && !startInvited && (Boolean(supplierEmailOf(text)) || state?.step === "email" || classify(text) === "unclear");
+    if (!onboardingNow && !collectingEmail && !startInvited) {
       return { handled: false, reply: "", state, duplicate: false, write: null, audits: [], gap: "" };
     }
   }
@@ -293,6 +350,16 @@ export function supplierTurn(input: {
     return { handled: true, reply: "That conversation expired. Reply onboard to start again.", state: null, duplicate: false, write: null, audits: [], gap: "" };
   }
   if (state?.workflow === "onboarding") return onboarding({ ...input, state }, text);
+  if (startInvited && input.supplier) {
+    const begun = beginInvitedOnboarding({
+      openId: input.openId,
+      now: input.now,
+      companyName: input.supplier.companyName || "",
+      contactName: input.supplier.contactName || "",
+      email: input.supplier.email || "",
+    });
+    return reply(touch(begun.state, input.now, input.messageId), begun.reply);
+  }
   if (blankEmail(input.supplier) && !quoteLike(text)) {
     const collected = askEmail(state, input, text);
     if (collected) return collected;
@@ -355,16 +422,19 @@ function clarify(input: { now: string; messageId: string; openId: string; suppli
 function onboarding(input: { now: string; messageId: string; openId: string; catalogue: CatalogueProduct[]; state: Conversation }, text: string): Turn {
   const state = touch(input.state, input.now, input.messageId);
   if (state.step !== "company_name" && state.step !== "contact" && /^cancel$/i.test(text.trim())) {
-    return { handled: true, reply: "Onboarding cancelled. Nothing was saved.", state: idle(state), duplicate: false, write: null, audits: [{ action: "onboarding.cancelled", entity: input.openId, before: state.step, after: "", source: "onboarding" }], gap: "" };
+    const replyText = state.invited ? "Reply when you are ready to list the products you supply." : "Onboarding cancelled. Nothing was saved.";
+    return { handled: true, reply: replyText, state: idle(state), duplicate: false, write: null, audits: [{ action: "onboarding.cancelled", entity: input.openId, before: state.step, after: "", source: "onboarding" }], gap: "" };
   }
   if (state.step === "company_name") {
     if (text.length < 2) return reply(state, "What is your company name?");
-    return reply({ ...state, companyName: text, step: "contact" }, "Who should we contact, and what is their role? For example: Ada Okonkwo, sales.");
+    return reply({ ...state, companyName: text, step: "contact" }, invitedOnboardingPrompt({ ...state, companyName: text, step: "contact" }));
   }
   if (state.step === "contact") {
     const [name, role] = text.split(",").map((item) => item.trim());
-    if (!name || name.length < 2) return reply(state, "Who should we contact, and what is their role?");
-    return reply({ ...state, contactName: name, contactRole: role || "", step: "email" }, "What email should we use for quote requests?");
+    if (!name || name.length < 2) return reply(state, invitedOnboardingPrompt(state));
+    const next = { ...state, contactName: name, contactRole: role || "" };
+    if (state.invited && state.email) return reply({ ...next, step: "products" }, "Which products can you supply?");
+    return reply({ ...next, step: "email" }, "What email should we use for quote requests?");
   }
   if (state.step === "email") {
     const email = supplierEmailOf(text);
@@ -376,10 +446,30 @@ function onboarding(input: { now: string; messageId: string; openId: string; cat
   if (state.step === "capacity") return readCapacity(state, text);
   if (/^edit\b/i.test(text)) return reply({ ...state, step: "products", products: [], productIndex: 0, remainder: [] }, "Which products can you supply?");
   if (isCancel(text)) {
-    return { handled: true, reply: "Onboarding cancelled. Nothing was saved.", state: idle(state), duplicate: false, write: null, audits: [{ action: "onboarding.cancelled", entity: input.openId, before: state.step, after: "", source: "onboarding" }], gap: "" };
+    const replyText = state.invited ? "Reply when you are ready to list the products you supply." : "Onboarding cancelled. Nothing was saved.";
+    return { handled: true, reply: replyText, state: idle(state), duplicate: false, write: null, audits: [{ action: "onboarding.cancelled", entity: input.openId, before: state.step, after: "", source: "onboarding" }], gap: "" };
   }
   if (isConfirm(text) && !state.email) {
     return reply({ ...state, step: "email" }, "What email should we use for quote requests?");
+  }
+  if (isConfirm(text) && state.invited) {
+    const products = state.products.filter((item) => item.done);
+    if (!products.length) return reply({ ...state, step: "products" }, "Which products can you supply?");
+    return {
+      handled: true,
+      reply: "Thank you. Your products are saved. You will receive quote requests for the products you listed.",
+      state: idle(state),
+      duplicate: false,
+      write: {
+        kind: "invited",
+        contactName: state.contactName,
+        contactRole: state.contactRole,
+        email: state.email,
+        products,
+      },
+      audits: [{ action: "supplier.invited_onboarded", entity: input.openId, before: "", after: products.map((item) => item.name).join(", "), source: "onboarding" }],
+      gap: "",
+    };
   }
   if (isConfirm(text)) {
     return {

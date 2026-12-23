@@ -6,6 +6,9 @@ import {
   setSupplierProducts,
 } from "@/lib/trade/store";
 import {
+  beginInvitedOnboarding,
+  invitedOnboardingPrompt,
+  needsInvitedOnboarding,
   supplierTurn,
   type Audit,
   type Capability,
@@ -105,7 +108,7 @@ function conversationFrom(row: Record<string, unknown>): Conversation | null {
   const expiresAt = text(row.expires_at) || text(partial.expiresAt);
   if (expiresAt && Date.parse(expiresAt) < Date.now()) return null;
   const ids = list(row.message_ids);
-  return { ...(partial as Conversation), email: text(partial.email), openId: text(row.wechat_openid), messageIds: ids.length ? ids : list(partial.messageIds), expiresAt };
+  return { ...(partial as Conversation), email: text(partial.email), invited: Boolean(partial.invited), openId: text(row.wechat_openid), messageIds: ids.length ? ids : list(partial.messageIds), expiresAt };
 }
 
 async function loadConversation(openId: string): Promise<{ state: Conversation | null; missing: boolean }> {
@@ -288,6 +291,57 @@ async function writeOnboarding(input: {
   return supplierId;
 }
 
+async function writeInvitedOnboarding(input: {
+  supplierId: string;
+  openId: string;
+  contactName: string;
+  contactRole: string;
+  email: string;
+  products: DraftProduct[];
+}) {
+  const current = await supplierExtras(input.supplierId);
+  await saveExtras(input.supplierId, {
+    ...current.extras,
+    contact_role: input.contactRole || current.extras.contact_role || "",
+    invited_onboarded_at: new Date().toISOString(),
+  }, {
+    contact_name: input.contactName || null,
+    email: input.email || current.email || null,
+  });
+  for (const product of input.products) {
+    await upsertCapability({ supplierId: input.supplierId, product, status: "active", source: "onboarding", actor: input.openId });
+  }
+  await syncLine(input.supplierId);
+}
+
+export async function beginInvitedSupplierOnboarding(openId: string, now = new Date().toISOString()) {
+  const id = openId.trim();
+  if (!id) return { started: false as const, reply: "" };
+  const supplier = await getTradeSupplierByWechatOpenid(id);
+  if (!supplier) return { started: false as const, reply: "" };
+  const [capabilities, conversation] = await Promise.all([loadCapabilities(), loadConversation(id)]);
+  if (capabilities.missing || conversation.missing) return { started: false as const, reply: "" };
+  const named = capabilities.rows.map((item) => ({ ...item, productName: item.productName || item.productId }));
+  if (!needsInvitedOnboarding({ id: supplier.id, status: supplier.matchStatus }, named)) {
+    return { started: false as const, reply: "" };
+  }
+  const current = conversation.state;
+  if (current?.workflow === "onboarding" && current.invited && Date.parse(current.expiresAt) >= Date.parse(now)) {
+    return { started: true as const, reply: invitedOnboardingPrompt(current), supplierId: supplier.id };
+  }
+  const begun = beginInvitedOnboarding({
+    openId: id,
+    now,
+    companyName: supplier.companyName,
+    contactName: supplier.contactName,
+    email: supplier.email,
+    linked: true,
+  });
+  await saveConversation(begun.state, supplier.id);
+  await appendSupplierAudit({ action: "supplier.invited_started", entity: supplier.id, before: "", after: "contact", source: "onboarding", actor: supplier.id, openId: id });
+  return { started: true as const, reply: begun.reply, supplierId: supplier.id };
+}
+
 async function writeCatalogue(supplierId: string, product: DraftProduct, status: "active" | "removed") {
   await upsertCapability({ supplierId, product, status, source: "catalogue_chat", actor: supplierId });
   await syncLine(supplierId);
@@ -310,7 +364,7 @@ export async function applySupplierWechatTurn(input: { openId: string; messageId
   const supplier = openId ? await getTradeSupplierByWechatOpenid(openId) : null;
   const [catalogue, capabilities, conversation] = await Promise.all([loadCatalogue(), loadCapabilities(), loadConversation(openId)]);
   const status: SupplierStatus = supplier?.matchStatus ?? "pending_approval";
-  const view = supplier ? { id: supplier.id, status, approved: status === "active" || status === "opted_out", email: supplier.email || "" } : null;
+  const view = supplier ? { id: supplier.id, status, approved: status === "active" || status === "opted_out", email: supplier.email || "", companyName: supplier.companyName || "", contactName: supplier.contactName || "" } : null;
   if (catalogue.missing || capabilities.missing || conversation.missing) {
     const preview = supplierTurn({
       now,
@@ -348,6 +402,9 @@ export async function applySupplierWechatTurn(input: { openId: string; messageId
       if (turn.write.kind === "onboarding") {
         supplierId = await writeOnboarding({ openId, companyName: turn.write.companyName, contactName: turn.write.contactName, contactRole: turn.write.contactRole, email: turn.write.email, products: turn.write.products });
         approval = { companyName: turn.write.companyName, contact: [turn.write.contactName, turn.write.contactRole].filter(Boolean).join(", "), products: namesOf(turn.write.products, catalogue.rows).join(", ") };
+      } else if (turn.write.kind === "invited") {
+        if (!supplierId) throw new Error("No supplier for this invited onboarding.");
+        await writeInvitedOnboarding({ supplierId, openId, contactName: turn.write.contactName, contactRole: turn.write.contactRole, email: turn.write.email, products: turn.write.products });
       } else if (turn.write.kind === "email") {
         if (!supplierId) throw new Error("No supplier for this email.");
         const current = await supplierExtras(supplierId);

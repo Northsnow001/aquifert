@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 import {
   deliveryOutcome,
   exclusionSummary,
+  beginInvitedOnboarding,
   matchSuppliers,
   resolveProduct,
   type Capability,
@@ -43,7 +44,7 @@ function cap(partial: Partial<Capability> & Pick<Capability, "supplierId" | "pro
 function say(input: {
   text: string;
   id: string;
-  supplier?: { id: string; status: SupplierStatus; approved: boolean } | null;
+  supplier?: { id: string; status: SupplierStatus; approved: boolean; email?: string; companyName?: string; contactName?: string } | null;
   state?: Conversation | null;
   capabilities?: Capability[];
   now?: string;
@@ -59,6 +60,8 @@ function say(input: {
     capabilities: input.capabilities ?? [],
   });
 }
+
+const listed = [cap({ supplierId: "s1", productId: "urea", productName: "Urea", capacity: 5000 })];
 
 describe("supplier onboarding and matching", () => {
   test("onboards two products, one capacity blank, and matches nothing before approval", () => {
@@ -168,13 +171,13 @@ describe("supplier onboarding and matching", () => {
 
   test("add then confirm reaches the next RFQ, and no leaves a removal unchanged", () => {
     const supplier = { id: "s1", status: "active" as const, approved: true };
-    const added = say({ text: "add MOP", id: "a1", supplier });
+    const added = say({ text: "add MOP", id: "a1", supplier, capabilities: listed });
     assert.equal(added.write, null);
     assert.equal(added.state?.step, "capacity");
-    const quantity = say({ text: "5000 MT month", id: "a2", supplier, state: added.state });
-    const min = say({ text: "skip", id: "a3", supplier, state: quantity.state });
-    const ports = say({ text: "skip", id: "a4", supplier, state: min.state });
-    const confirmed = say({ text: "confirm", id: "a5", supplier, state: ports.state });
+    const quantity = say({ text: "5000 MT month", id: "a2", supplier, state: added.state, capabilities: listed });
+    const min = say({ text: "skip", id: "a3", supplier, state: quantity.state, capabilities: listed });
+    const ports = say({ text: "skip", id: "a4", supplier, state: min.state, capabilities: listed });
+    const confirmed = say({ text: "confirm", id: "a5", supplier, state: ports.state, capabilities: listed });
     assert.equal(confirmed.write?.kind, "catalogue");
     if (confirmed.write?.kind !== "catalogue") return;
     assert.equal(confirmed.write.change.intent, "add_product");
@@ -218,14 +221,14 @@ describe("supplier onboarding and matching", () => {
 
   test("an ambiguous name waits for a number and an unknown name creates no capability", () => {
     const supplier = { id: "s1", status: "active" as const, approved: true };
-    const ambiguous = say({ text: "add phosphate", id: "p1", supplier });
+    const ambiguous = say({ text: "add phosphate", id: "p1", supplier, capabilities: listed });
     assert.match(ambiguous.reply, /1\. MAP/);
     assert.match(ambiguous.reply, /2\. TSP/);
     assert.equal(ambiguous.write, null);
-    const picked = say({ text: "2", id: "p2", supplier, state: ambiguous.state });
+    const picked = say({ text: "2", id: "p2", supplier, state: ambiguous.state, capabilities: listed });
     assert.equal(picked.write, null);
     assert.match(picked.reply, /TSP/);
-    const unknown = say({ text: "add kryptonite", id: "p3", supplier });
+    const unknown = say({ text: "add kryptonite", id: "p3", supplier, capabilities: listed });
     assert.equal(unknown.write, null);
     assert.equal(unknown.audits[0]?.action, "catalogue_gap");
     assert.match(unknown.reply, /cannot be added/);
@@ -331,7 +334,7 @@ describe("supplier onboarding and matching", () => {
   });
 
   test("n8n onboarding intercept keeps catalogue chat and collects a missing email", () => {
-    const listed = supplierTurn({
+    const listedTurn = supplierTurn({
       now: NOW,
       messageId: "n1",
       openId: "wx-1",
@@ -339,10 +342,10 @@ describe("supplier onboarding and matching", () => {
       supplier: { id: "s1", status: "active", approved: true, email: "" },
       state: null,
       catalogue,
-      capabilities: [],
+      capabilities: listed,
       onlyEmailOnboarding: true,
     });
-    assert.equal(listed.handled, false);
+    assert.equal(listedTurn.handled, false);
     const asked = supplierTurn({
       now: NOW,
       messageId: "n2",
@@ -351,7 +354,7 @@ describe("supplier onboarding and matching", () => {
       supplier: { id: "s1", status: "active", approved: true, email: "" },
       state: null,
       catalogue,
-      capabilities: [],
+      capabilities: listed,
       onlyEmailOnboarding: true,
     });
     assert.equal(asked.handled, true);
@@ -360,9 +363,9 @@ describe("supplier onboarding and matching", () => {
 
   test("a registered supplier with no email is asked for one before other chat", () => {
     const supplier = { id: "s1", status: "active" as const, approved: true, email: "" };
-    const asked = say({ text: "hello there", id: "e1", supplier });
+    const asked = say({ text: "hello there", id: "e1", supplier, capabilities: listed });
     assert.match(asked.reply, /email/i);
-    const saved = say({ text: "desk@mill.example", id: "e2", supplier, state: asked.state });
+    const saved = say({ text: "desk@mill.example", id: "e2", supplier, state: asked.state, capabilities: listed });
     assert.equal(saved.write?.kind, "email");
     if (saved.write?.kind !== "email") return;
     assert.equal(saved.write.email, "desk@mill.example");
@@ -381,13 +384,68 @@ describe("supplier onboarding and matching", () => {
 
   test("two unclear replies ask once and then hand off, while a quote falls through", () => {
     const supplier = { id: "s1", status: "active" as const, approved: true };
-    const first = say({ text: "hello there", id: "u1", supplier });
+    const first = say({ text: "hello there", id: "u1", supplier, capabilities: listed });
     assert.match(first.reply, /add a product/);
-    const second = say({ text: "still hello", id: "u2", supplier, state: first.state });
+    const second = say({ text: "still hello", id: "u2", supplier, state: first.state, capabilities: listed });
     assert.match(second.reply, /Aquifert desk/);
     assert.equal(second.write, null);
-    const quote = say({ text: "rfq#066 Urea 380 usd", id: "u3", supplier });
+    const quote = say({ text: "rfq#066 Urea 380 usd", id: "u3", supplier, capabilities: listed });
     assert.equal(quote.handled, false);
+  });
+
+  test("an email-link supplier is asked the missing questions and saved products decide the RFQ", () => {
+    const begun = beginInvitedOnboarding({
+      openId: "wx-1",
+      now: NOW,
+      companyName: "Northsnow Chemicals",
+      contactName: "Mill Desk",
+      email: "desk@mill.example",
+      linked: true,
+    });
+    assert.match(begun.reply, /Who should we contact/);
+    assert.equal(begun.state.invited, true);
+    assert.equal(begun.state.step, "contact");
+    const supplier = { id: "s1", status: "active" as const, approved: true, email: "desk@mill.example", companyName: "Northsnow Chemicals", contactName: "Mill Desk" };
+    const contact = say({ text: "Mill Desk, sales", id: "i1", supplier, state: begun.state });
+    assert.match(contact.reply, /Which products/);
+    const products = say({ text: "Urea", id: "i2", supplier, state: contact.state });
+    const quantity = say({ text: "5000 MT month", id: "i3", supplier, state: products.state });
+    const min = say({ text: "200", id: "i4", supplier, state: quantity.state });
+    const ports = say({ text: "Qingdao", id: "i5", supplier, state: min.state });
+    assert.match(ports.reply, /Please confirm/);
+    const confirmed = say({ text: "confirm", id: "i6", supplier, state: ports.state });
+    assert.equal(confirmed.write?.kind, "invited");
+    assert.equal(confirmed.reply.includes("waiting for approval"), false);
+    if (confirmed.write?.kind !== "invited") return;
+    assert.equal(confirmed.write.contactRole, "sales");
+    assert.equal(confirmed.write.products.length, 1);
+    assert.equal(confirmed.write.products[0]?.productId, "urea");
+    assert.equal(confirmed.write.products[0]?.capacity, 5000);
+    assert.equal(confirmed.write.products[0]?.minOrder, 200);
+    assert.deepEqual(confirmed.write.products[0]?.regions, ["Qingdao"]);
+    const capabilities = confirmed.write.products.map((item) => cap({ supplierId: "s1", productId: item.productId, productName: item.name, capacity: item.capacity, unit: item.unit, period: item.period, minOrder: item.minOrder, regions: item.regions }));
+    const urea = matchSuppliers({ rfqId: "rfq-urea", productId: "urea", quantity: 1000, region: "", now: NOW, suppliers: [{ id: "s1", status: "active" }], capabilities, already: [] });
+    const mop = matchSuppliers({ rfqId: "rfq-mop", productId: "mop", quantity: 1000, region: "", now: NOW, suppliers: [{ id: "s1", status: "active" }], capabilities, already: [] });
+    assert.deepEqual(urea.matches.map((item) => item.supplierId), ["s1"]);
+    assert.deepEqual(mop.matches, []);
+    assert.equal(mop.exclusions[0]?.reason, "product");
+  });
+
+  test("n8n intercept starts invited product questions when the email-link supplier has no catalogue yet", () => {
+    const started = supplierTurn({
+      now: NOW,
+      messageId: "v1",
+      openId: "wx-1",
+      text: "hello",
+      supplier: { id: "s1", status: "active", approved: true, email: "desk@mill.example", companyName: "Northsnow Chemicals", contactName: "Mill Desk" },
+      state: null,
+      catalogue,
+      capabilities: [],
+      onlyEmailOnboarding: true,
+    });
+    assert.equal(started.handled, true);
+    assert.match(started.reply, /Who should we contact/);
+    assert.equal(started.state?.invited, true);
   });
 
   test("a stated capacity update is confirmed before it is written", () => {

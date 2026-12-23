@@ -1,7 +1,7 @@
 import "server-only";
 
 import { parseWechatFollow } from "@/lib/trade/invite-rules";
-import { applySupplierWechatTurn } from "@/lib/trade/supplier-wechat-store";
+import { applySupplierWechatTurn, beginInvitedSupplierOnboarding } from "@/lib/trade/supplier-wechat-store";
 import { onboardingKeyword } from "@/lib/trade/supplier-wechat";
 import { getTradeSupplierByWechatOpenid, linkSupplierWechatFollow, logTradeMessage } from "@/lib/trade/store";
 import { runKnownSupplierTurn, runUnknownSupplierTurn, threadFor } from "@/lib/wechat/agent-runner";
@@ -46,8 +46,13 @@ async function handleFollow(event: WechatXmlEvent) {
     email: parsed.email,
     joinedAt: joinedAt(event.createTime),
   });
-  if (result.ok && event.event === "subscribe") {
-    await sendWechatText(parsed.openid, LINKED).catch(() => null);
+  if (result.ok) {
+    const begun = await beginInvitedSupplierOnboarding(parsed.openid).catch(() => ({ started: false as const, reply: "" }));
+    if (begun.started && begun.reply) {
+      await outbound(parsed.openid, result.supplier.id, begun.reply, { agent: "supplier-wechat", kind: "invited_onboarding" });
+    } else if (event.event === "subscribe") {
+      await sendWechatText(parsed.openid, LINKED).catch(() => null);
+    }
   }
   return { kind: "follow" as const, linked: result.ok, unmatched: "unmatched" in result ? result.unmatched : false };
 }
@@ -107,7 +112,7 @@ async function handleText(event: WechatXmlEvent) {
   return { kind: "text" as const, millId: turn.millId };
 }
 
-/** When n8n still answers WeChat, onboarding and a missing supplier email are handled here so quote requests can go by email. */
+/** When n8n still answers WeChat, self-register, invited product questions, and a missing supplier email are handled here. */
 export async function handleSupplierEmailOnboarding(xml: string) {
   const event = parseWechatXml(xml);
   if (!wechatTextEvent(event)) return { handled: false as const };

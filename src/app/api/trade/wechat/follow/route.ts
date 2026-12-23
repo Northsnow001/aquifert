@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { parseWechatFollow } from "@/lib/trade/invite-rules";
-import { linkSupplierWechatFollow } from "@/lib/trade/store";
+import { linkSupplierWechatFollow, logTradeMessage } from "@/lib/trade/store";
+import { beginInvitedSupplierOnboarding } from "@/lib/trade/supplier-wechat-store";
+import { sendWechatText } from "@/lib/wechat/send";
 
 export const runtime = "nodejs";
 
@@ -33,6 +35,18 @@ export async function POST(req: NextRequest) {
     if (!result.ok) {
       return NextResponse.json({ ok: false, unmatched: "unmatched" in result, error: result.error }, { status: 404 });
     }
+    const begun = await beginInvitedSupplierOnboarding(parsed.openid).catch(() => ({ started: false as const, reply: "" }));
+    if (begun.started && begun.reply) {
+      const sent = await sendWechatText(parsed.openid, begun.reply);
+      await logTradeMessage({
+        direction: "out",
+        channel: "wechat",
+        supplierId: result.supplier.id,
+        toAddress: parsed.openid,
+        body: begun.reply,
+        payload: { kind: "invited_onboarding", error: sent.ok ? undefined : sent.error },
+      }).catch(() => undefined);
+    }
     return NextResponse.json({
       ok: true,
       linked: true,
@@ -40,6 +54,7 @@ export async function POST(req: NextRequest) {
       code: result.supplier.code,
       companyName: result.supplier.companyName,
       onboardingStatus: result.supplier.onboardingStatus,
+      invitedOnboarding: begun.started,
     });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Link failed" }, { status: 500 });
