@@ -9,7 +9,7 @@ import { AdminTopbar } from "./AdminTopbar";
 export function AdminShell({ user, counts, children }: { user: { name: string; email: string; initial: string }; counts: AdminCounts; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <div className="aq-zero flex min-h-screen bg-page text-ink">
+    <div className="aq-zero flex min-h-screen bg-[#f4f6f8] text-ink">
       <aside className="sticky top-0 hidden h-screen w-[280px] shrink-0 lg:block"><AdminSidebar user={user} counts={counts} /></aside>
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
         <DialogContent className="left-0 top-0 h-full max-w-[300px] translate-x-0 translate-y-0 rounded-none p-0">

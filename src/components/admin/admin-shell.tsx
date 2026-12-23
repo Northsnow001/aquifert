@@ -182,7 +182,7 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
   ];
 
   return (
-    <AdminFrame user={user} groups={canPreviewAqZero(user.email) ? groups : groups.filter((group) => group.title !== "AQ Zero")} theme={theme}>
+    <AdminFrame user={user} groups={canPreviewAqZero(user) ? groups : groups.filter((group) => group.title !== "AQ Zero")} theme={theme}>
       {children}
       <DeskMessageAlerts />
     </AdminFrame>

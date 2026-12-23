@@ -11,7 +11,7 @@ export default async function AqZeroAdminLayout({ children }: { children: React.
   const user = await getSession();
   if (!user) redirect("/login?redirect_to=/admin/aq-zero");
   if (!isAdminUser(user)) redirect("/hub");
-  if (!canPreviewAqZero(user.email)) redirect("/admin");
+  if (!canPreviewAqZero(user)) redirect("/admin");
   const [quotes, prices, products, settings] = await Promise.all([
     listWeeklyQuotes().catch(() => []),
     listLivePrices().catch(() => []),

@@ -11,7 +11,7 @@ import { getSession } from "@/lib/session";
 
 async function actor() {
   const user = await getSession();
-  if (!user || !isAdminUser(user) || !canPreviewAqZero(user.email)) redirect("/admin");
+  if (!user || !isAdminUser(user) || !canPreviewAqZero(user)) redirect("/admin");
   return user.id;
 }
 

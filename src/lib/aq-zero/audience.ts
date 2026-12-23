@@ -1,6 +1,9 @@
-/** The new AQ Zero hub and admin tools. Everyone else keeps the existing plan page. */
-const AQ_ZERO_PREVIEW_EMAILS = new Set(["ayodeji.ogunmola09@gmail.com", "kaytoba49@gmail.com"]);
+import { isAdminUser } from "@/lib/admin-access";
 
-export function canPreviewAqZero(email: string | null | undefined) {
-  return Boolean(email && AQ_ZERO_PREVIEW_EMAILS.has(email.trim().toLowerCase()));
+/** AQ Zero desk tools and the subscriber view are open to every admin. */
+export function canPreviewAqZero(user: { email?: string | null; admin?: boolean } | string | null | undefined) {
+  if (!user) return false;
+  if (typeof user === "string") return isAdminUser({ email: user });
+  if (!user.email) return Boolean(user.admin);
+  return isAdminUser({ email: user.email, admin: user.admin });
 }

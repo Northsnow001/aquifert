@@ -17,7 +17,7 @@ const ITEMS = [
 export function ZeroSideNav({ offerCount, nextRelease }: { offerCount: number; nextRelease: string }) {
   const path = usePathname();
   return (
-    <nav aria-label="AQ Zero" className="flex flex-col gap-4 lg:sticky lg:top-6">
+    <nav aria-label="AQ Zero" className="flex flex-col gap-4">
       <div className="hidden items-center gap-3 px-2 lg:flex">
         <span className="flex size-10 items-center justify-center rounded-xl bg-navy font-extrabold text-white" aria-hidden="true">Z</span>
         <span>
