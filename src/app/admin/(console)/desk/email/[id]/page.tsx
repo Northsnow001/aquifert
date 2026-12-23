@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { approveDraft, correctThreadField, handThreadOver, rejectDraft, replyOnThread, retryThreadSend, sendThreadRfq, setThreadHandling } from "@/app/admin/(console)/desk/email/actions";
+import { approveDraft, correctThreadField, handThreadOver, rejectDraft, replyOnThread, retryThreadSend, setThreadHandling } from "@/app/admin/(console)/desk/email/actions";
+import { SendEnquiryRfq } from "@/components/admin/desk-inquiries/send-enquiry-rfq";
 import { PendingButton } from "@/components/admin/form-controls";
 import { Card, CardHeader, PageHeader, btnGhost, btnPrimary, input, textarea } from "@/components/admin/ui";
 import { extractEnquiryFields } from "@/lib/email-enquiries/draft-reply";
@@ -114,18 +114,7 @@ export default async function EmailThreadPage({ params }: { params: Promise<{ id
           </Card>
           <Card>
             <CardHeader title="Extracted fields" meta="A correction is kept when the same email is read again." />
-            <form action={sendThreadRfq} className="border-b border-border px-5 py-4">
-              <input type="hidden" name="threadId" value={thread.id} />
-              <PendingButton className={btnPrimary} type="submit" pendingLabel="Sending RFQ…">Send RFQ to suppliers</PendingButton>
-              <p className="mt-2 text-[12px] leading-relaxed text-dim">This creates the RFQ number, emails the buyer the request summary, and asks the suppliers who offer this product by email, WeChat and WhatsApp. The buyer is not named to suppliers, and no price is sent.</p>
-              {thread.rfqNote ? <p className="mt-2 text-[12.5px] leading-relaxed text-ink">{thread.rfqNote}</p> : null}
-              {thread.enquiryRef && /rfq#?\s*\d+/i.test(thread.enquiryRef) ? (
-                <p className="mt-2 text-[12.5px] leading-relaxed text-ink">
-                  Filed as {thread.enquiryRef}.{" "}
-                  <Link href="/admin/desk/inquiries" className="font-semibold text-ink underline">Open Enquiries</Link>
-                </p>
-              ) : null}
-            </form>
+            <SendEnquiryRfq threadId={thread.id} enquiryRef={thread.enquiryRef} rfqNote={thread.rfqNote || ""} />
             <div className="space-y-3 px-5 py-4">
               {FIELDS.map(([name, label]) => (
                 <form key={name} action={correctThreadField} className="space-y-1">

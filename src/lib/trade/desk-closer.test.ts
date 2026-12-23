@@ -56,7 +56,7 @@ describe("pickDeskShortlist", () => {
     assert.equal(picked.reason, "three_quotes");
     assert.deepEqual(
       picked.offers.map((row) => row.supplierId),
-      ["a", "b", "c"],
+      ["a", "b", "c", "d"],
     );
     assert.equal(picked.allOffers.length, 5);
     assert.deepEqual(picked.allOffers.map((row) => row.supplierId), ["a", "a", "b", "c", "d"]);
@@ -95,7 +95,7 @@ describe("pickDeskShortlist", () => {
     assert.equal(picked.promote, true);
     assert.deepEqual(
       picked.offers.map((row) => row.supplierName),
-      ["Whorl Fert", "Campbell", "Matthew Limited"],
+      ["Whorl Fert", "Campbell", "Matthew Limited", "Northsnow"],
     );
   });
 
@@ -114,7 +114,7 @@ describe("pickDeskShortlist", () => {
     assert.equal(picked.promote, true);
     assert.deepEqual(
       picked.offers.map((row) => row.supplierName),
-      ["Whorl Fert", "Northsnow", "MATT Ltd"],
+      ["Whorl Fert", "Northsnow", "MATT Ltd", "Matthew Limited", "Campbell"],
     );
   });
 

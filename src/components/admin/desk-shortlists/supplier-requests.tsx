@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { deleteProductPhotoAction, emailSupplierRequestAction, renameProductPhotoAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
 import { CertificateFileActions } from "@/components/admin/document-studio/file-actions";
 import { shownFileName } from "@/lib/desk-hitl/photo-name";
-import { answerFor, DOCX_MIME, fieldValue, fileHref, firmOfferGaps, formPath, missingLabels, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
+import { answerFor, DOCX_MIME, fieldValue, fileHref, formPath, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS } from "@/lib/trade-execution/certificate-template";
 import type { DeskDeal, DeskOffer, SupplierAnswer } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -92,7 +92,7 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
                     Send to buyer
                   </button>
                 ) : null}
-                {answerFor(offer, slot) && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} compact /> : null}
+                {answerFor(offer, slot) && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} compact original /> : null}
                 <strong>{statusOf(offer, slot, Boolean(quality))}</strong>
               </span>
             </li>
@@ -159,13 +159,6 @@ export function SupplierReplyBoard({ deal, offer, onlyExecution = false }: { dea
 
 const PREVIEW_HEIGHT = 640;
 
-function copyRevision(answer: SupplierAnswer) {
-  const text = answer.fields.map((field) => `${field.label}\n${field.value}`).join("\n");
-  let hash = 2166136261;
-  for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
-  return (hash >>> 0).toString(36);
-}
-
 function DocumentView({ href, answer, height = 480 }: { href: string; answer: SupplierAnswer; height?: number }) {
   const name = answer.filename.toLowerCase();
   const pdf = answer.contentType === "application/pdf" || name.endsWith(".pdf");
@@ -195,75 +188,45 @@ function ReplyColumns({ deal, offer, slot, answer }: { deal: DeskDeal; offer: De
     const photos = offer.documents?.photos?.length ? offer.documents.photos : [{ filename: answer.filename, href, receivedAt: answer.at }];
     return <PhotoStrip title={SLOT_LABEL[slot]} note={where} photos={photos} dealId={deal.id} offerId={offer.id} />;
   }
-  const branded = slot === "coa" || slot === "tds" ? `${href}?brand=aquifert&v=${copyRevision(answer)}` : "";
-  const gaps = slot === "firm_offer" ? firmOfferGaps(deal, answer) : missingLabels(slot, answer);
-  const template = SLOT_TEMPLATE[slot];
+  const buyerCopy = deal.aquifertCopies?.find((item) => item.docId === slot);
   return (
     <section>
       <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{SLOT_LABEL[slot]}</h3>
       {slot === "coa" || slot === "tds" ? (
         <div style={{ margin: "0 0 10px" }}>
-          <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} compact />
+          <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} compact original />
         </div>
       ) : null}
       <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>
         {where}
-        {answer.destination === "trade_execution" ? <a href={`/admin/desk/${deal.id}?stage=execution`} style={{ marginLeft: 8 }}>Open Trade execution</a> : null}
+        {answer.destination === "trade_execution" ? <a href={`/admin/desk/execution/${deal.id}`} style={{ marginLeft: 8 }}>Open Trade execution</a> : null}
       </p>
-      {branded && (slot === "coa" || slot === "tds") ? (
-        <div style={{ display: "grid", gap: 16 }}>
-          <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", alignItems: "stretch" }}>
-            <div>
-              <p style={eyebrow}>Supplier original</p>
-              <DocumentView href={href} answer={answer} height={PREVIEW_HEIGHT} />
-            </div>
-            <div>
-              <p style={{ ...eyebrow, color: "#0E5B45" }}>Aquifert copy</p>
-              <iframe key={branded} title="Aquifert copy" src={branded} style={{ width: "100%", height: PREVIEW_HEIGHT, border: "1px solid #9FC9AE", borderRadius: 12, background: "#fff" }} />
-            </div>
-          </div>
-          <CertificateEdit key={`${answer.at}:${answer.fields.map((field) => field.value).join("\n")}`} deal={deal} slot={slot} answer={answer} />
-        </div>
-      ) : <DocumentView href={href} answer={answer} />}
-      {branded ? null : <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: 12 }}>
-        <article style={paper}>
-          <p style={eyebrow}>Supplier response</p>
-          <dl style={{ margin: 0 }}>
-            {answer.fields.map((field) => (
-              <div key={field.label} style={row}>
-                <dt style={dt}>{field.label}</dt>
-                <dd style={{ margin: 0 }}>{field.value}</dd>
-              </div>
-            ))}
-          </dl>
-          {answer.note ? <p style={{ margin: "10px 0 0", fontSize: 13 }}>{answer.note}</p> : null}
-          <p style={{ margin: "12px 0 0" }}>
-            <a href={href}>{answer.filename}</a>
-          </p>
-        </article>
-        <article style={{ ...paper, border: "1.5px solid #9FC9AE" }}>
-          <p style={{ ...eyebrow, color: "#0E5B45" }}>Template</p>
-          <dl style={{ margin: 0 }}>
-            {template.map((label) => {
-              const value = fieldValue(answer, label);
-              return (
-                <div key={label} style={{ ...row, background: value ? "transparent" : "#F6F5F1" }}>
-                  <dt style={dt}>{label}</dt>
-                  <dd style={{ margin: 0 }}>{value || "—"}</dd>
-                </div>
-              );
-            })}
-          </dl>
-        </article>
-        <article style={paper}>
-          <p style={eyebrow}>Missing</p>
-          {gaps.length === 0 ? <p style={{ margin: 0 }}>Nothing missing. The response covers the template.</p> : (
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {gaps.map((gap) => <li key={gap}>{gap}</li>)}
-            </ul>
-          )}
-        </article>
-      </div>}
+      <p style={eyebrow}>Supplier original</p>
+      <DocumentView href={href} answer={answer} height={PREVIEW_HEIGHT} />
+      <p style={{ margin: "10px 0 0" }}>
+        <a href={href} target="_blank" rel="noreferrer">View supplier file</a>
+        {" · "}
+        <a href={`${href}${href.includes("?") ? "&" : "?"}download=1`}>Download supplier file</a>
+      </p>
+      {buyerCopy ? (
+        <p style={{ margin: "10px 0 0", fontSize: 13 }}>
+          Buyer copy saved.{" "}
+          <a href={`/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(buyerCopy.docId)}`} target="_blank" rel="noreferrer">View buyer copy</a>
+          {" · "}
+          <a href={`/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(buyerCopy.docId)}?download=1`}>Download buyer copy</a>
+          {slot === "coa" || slot === "tds" ? (
+            <>
+              {" · "}
+              <button type="button" style={{ ...btn, minHeight: 28 }} onClick={() => {
+                void sendQualityToBuyerAction({ id: deal.id, offerId: offer.id, slots: [slot] }).then((result) => {
+                  if (!result.ok) toast.error(result.message);
+                  else toast.success(result.message);
+                });
+              }}>Send to buyer</button>
+            </>
+          ) : null}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -275,6 +238,7 @@ function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; n
   const [openHref, setOpenHref] = useState<string | null>(null);
   const [confirmHref, setConfirmHref] = useState<string | null>(null);
   const [rename, setRename] = useState("");
+  const [shown, setShown] = useState(false);
   const visible = photos.filter((item) => !gone.includes(item.href));
   const openIndex = visible.findIndex((item) => item.href === openHref);
   const open = openIndex >= 0 ? visible[openIndex] : null;
@@ -337,7 +301,10 @@ function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; n
   return (
     <section>
       <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{title}</h3>
-      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{visible.length} photo{visible.length === 1 ? "" : "s"}. The bin on a photo deletes it. Click the bin again to confirm.</p>
+      <p style={{ margin: "0 0 10px", fontSize: 13, color: "#5c6b73" }}>{note}</p>
+      <button type="button" style={btn} onClick={() => setShown((value) => !value)}>{shown ? "Hide product photos" : `Show product photos (${visible.length})`}</button>
+      {shown ? <>
+      <p style={{ margin: "10px 0", fontSize: 13, color: "#5c6b73" }}>{visible.length} photo{visible.length === 1 ? "" : "s"}. The bin on a photo deletes it. Click the bin again to confirm.</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {visible.map((item) => (
           <div key={item.href} style={{ position: "relative", width: 88, height: 88 }}>
@@ -384,6 +351,7 @@ function PhotoStrip({ title, note, photos, dealId, offerId }: { title: string; n
           </div>
         </figure>
       ) : null}
+      </> : null}
     </section>
   );
 }

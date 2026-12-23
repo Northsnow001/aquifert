@@ -161,6 +161,7 @@ export async function publishStudioRulesAction(formData: FormData) {
   if (rules) await saveStudioTestRules(rules);
   await publishStudioRules();
   revalidatePath("/admin/desk/studio/setup");
+  revalidatePath("/admin/desk/studio");
 }
 
 export async function keepStudioCorrectionAction(formData: FormData) {

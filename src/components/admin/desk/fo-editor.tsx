@@ -22,7 +22,7 @@ import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/d
 import { firmOfferMismatches, firmOfferSubject } from "@/lib/desk-hitl/gates";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
-import { fillBlankOrderFromLetter, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter, offerLabelsForField, writeOfferLines } from "@/lib/firm-order/offer-email";
+import { fillBlankOrderFromLetter, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, offerLabelsForField, writeOfferLines } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type DeskDeal, type FoAttachmentKind } from "@/lib/desk-hitl/types";
 
 const emptyValues: PiEditorValues = {
@@ -81,9 +81,9 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<FoAttachmentKind>("coa");
-  const opening = deal.firmEmail?.note || "";
+  const opening = "";
   const [subject, setSubject] = useState(deal.firmEmail?.subject || firmOfferSubject(deal));
-  const [note, setNote] = useState(opening);
+  const note = "";
   const [values, setValues] = useState<PiEditorValues>(() => {
     const v = order ? valuesFromPi(order) : emptyValues;
     return {
@@ -98,7 +98,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
     if (!order) return saved;
     const seeded = valuesFromPi(order);
     const fresh = letterFrom(order, { ...seeded, buyerName: seeded.buyerName || deal.buyerName || "", buyerEmail: seeded.buyerEmail || deal.buyerEmail || "", buyerPhone: seeded.buyerPhone || deal.buyerPhone || "" }, opening);
-    return saved && isCurrentFirmOfferLetter(saved) ? saved : fresh || saved;
+    return saved || fresh;
   });
   const review = useMemo(() => (body.trim() ? firmOfferEmailFromMarkdown(body).html : ""), [body]);
   if (!order || deal.status === "waiting_desk") return null;
@@ -120,7 +120,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
 
   const save = () => {
     start(async () => {
-      const result = await saveFirmOfferDraftAction({ id: deal.id, values });
+      const result = await saveFirmOfferDraftAction({ id: deal.id, values, subject, note: "", body });
       if (!result.ok) {
         toast.error(result.message);
         return;
@@ -372,10 +372,6 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
             <div>
               <label className={label} htmlFor="fo-subject">Subject</label>
               <input id="fo-subject" className={`${input} mt-1`} value={subject} onChange={(event) => setSubject(event.target.value)} />
-            </div>
-            <div>
-              <label className={label} htmlFor="fo-note">Personal note</label>
-              <textarea id="fo-note" rows={3} className={`${textarea} mt-1`} value={note} onChange={(event) => setNote(event.target.value)} />
             </div>
             <div className="flex flex-wrap gap-2">
               <button

@@ -65,6 +65,10 @@ export async function fileSupplierRfqReply(input: {
     extras: { rfq_code: parsed.rfqCode },
   });
 
+  const { considerRfqForDesk } = await import("@/lib/trade/desk-closer");
+  await considerRfqForDesk(rfqId).catch((error) => {
+    console.error("[desk promote]", error instanceof Error ? error.message : error);
+  });
   const deal = await getDeskDeal(dealIdFor(parsed.rfqCode)).catch(() => null);
   if (deal) {
     const { addQuotesToDeskDeal } = await import("@/lib/desk-hitl/store");

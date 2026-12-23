@@ -3,6 +3,7 @@ import "server-only";
 import { extractWithGemini, geminiKey } from "@/lib/aquibot-engine/gemini";
 import { applyResolvedDates, resolveRelativeDates, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
 import { bodyWithoutTables, tablesFromBody, tablesOf } from "@/lib/document-studio/tables";
+import { studioPromptExtras } from "@/lib/document-studio/setup-store";
 import type { StudioKind, StudioMessage, StudioVersion } from "@/lib/document-studio/types";
 import { readFile } from "fs/promises";
 import path from "path";
@@ -12,6 +13,11 @@ import { rebrandSupplierText } from "@/lib/trade-execution/document-convert";
 import { splitBodyTables, type StudioTable } from "@/lib/document-studio/tables";
 
 const now = () => new Date().toISOString();
+
+async function studioRulesFor(kind: StudioKind, mode: "live" | "test" = "live") {
+  const extras = await studioPromptExtras(kind, mode).catch(() => null);
+  return extras?.rules?.trim() || "";
+}
 
 function parseJson(text: string) {
   const trimmed = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
@@ -61,6 +67,7 @@ export function studioPrompt(input: {
   history?: StudioMessage[];
   extraName?: string;
   extraText?: string;
+  rules?: string;
 }) {
   const history = (input.history ?? [])
     .slice(-16)
@@ -73,6 +80,8 @@ export function studioPrompt(input: {
     "Follow the desk instruction exactly. That instruction decides the layout, headings, wording, and what to keep or change.",
     "The desk instruction overrides any previous Aquifert version and any earlier reply in this conversation.",
     "Do not apply a certificate template, a data-sheet template, or any other standing layout.",
+    input.rules?.trim() ? `Standing conversion rules:\n${input.rules.trim()}` : "",
+    "The desk instruction overrides the standing conversion rules when they conflict. Do not restore a certificate template from the standing rules.",
     "Keep the supplier document's own structure unless the desk instruction asks for a different structure.",
     "Do not say the document is empty when the attached file or the extracted text contains product, test, or commercial data.",
     "Do not invent a result, a quantity, a date, or a party that is not on the document or in the desk instruction.",
@@ -132,6 +141,7 @@ async function readStudioDocument(input: {
   extraText?: string;
   next: number;
   rulesMode?: "live" | "test";
+  rules?: string;
 }) {
   if (!geminiKey()) throw new Error("Set GEMINI_API_KEY on the server to convert documents.");
   if (input.bytes.byteLength <= 0) throw new Error("Could not open the supplier file for conversion. The original is still on this conversation.");
@@ -145,7 +155,7 @@ async function readStudioDocument(input: {
       extraFiles: input.extra
         ? [{ data: Buffer.from(Uint8Array.from(input.extra.bytes)), mimeType: input.extra.mimeType || "application/pdf", displayName: input.extra.filename }]
         : undefined,
-      prompt: studioPrompt(input),
+      prompt: studioPrompt({ ...input, rules: input.rules || (await studioRulesFor(input.kind, input.rulesMode)) }),
       fast: false,
       json: true,
     });

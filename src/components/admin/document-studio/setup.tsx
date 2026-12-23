@@ -22,13 +22,13 @@ export function DocumentStudioSetup({ setup }: { setup: StudioSetup }) {
       </p>
       <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.03em] text-ink">Document Studio setup</h1>
       <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-mid">
-        Keep the conversion log and the accepted examples. Document Studio follows the instruction written on the conversion.
+        Keep the conversion log and the accepted examples. Published rules apply on the next conversion. The instruction written on the document still decides the layout.
       </p>
 
       <section className="mt-8 rounded-2xl border border-border bg-white p-5">
         <h2 className="text-[16px] font-semibold text-ink">Conversion rules</h2>
         <p className="mt-1 text-[13px] text-mid">
-          These notes are stored here. The conversion follows the instruction written on the document.
+          Publish these rules so the next conversion uses them. Attaching a reference file with a prompt creates a new version. The desk instruction overrides the rules when they conflict.
         </p>
         <form action={saveStudioRulesAction} className="mt-4 space-y-3">
           <textarea name="rules" value={rules} onChange={(event) => setRules(event.target.value)} rows={8} className={textarea} />

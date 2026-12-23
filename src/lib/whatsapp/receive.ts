@@ -145,6 +145,9 @@ async function continueKnown(input: {
   if (desk && "event" in desk && desk.event === "choose_trade") {
     return { reply: "", buyerId: buyer.id, desk: true };
   }
+  if (desk && "event" in desk && desk.event === "desk" && "reply" in desk && desk.reply) {
+    return { reply: String(desk.reply), buyerId: buyer.id, desk: true };
+  }
   if (desk && "freshTrade" in desk && desk.freshTrade) {
     const turn = await runKnownBuyerTurn({ buyer, text: input.text, messages: [], phase: "rfq" });
     await outbound(input.phone, buyer.id, turn.reply, { agent: turn.agent, rfqCode: turn.rfqCode, route: turn.route, freshTrade: true }, input.deliver);
@@ -182,9 +185,12 @@ async function continueKnown(input: {
     ((desk && "event" in desk && desk.event === "firm_interest") ||
       (desk && "status" in desk && desk.status === "firm_interest" && !desk.mattThread));
   if (fo) {
-    const turn = await runKnownBuyerTurn({ buyer, text: input.text, messages, phase: "post_yes" });
-    await outbound(input.phone, buyer.id, turn.reply, { agent: turn.agent, route: turn.route, rfqCode: turn.rfqCode }, input.deliver);
-    return { reply: turn.reply, buyerId: buyer.id, desk: true };
+    const confirmed = /^(yes|yep|yeah|ok|okay|sure|confirm(?:ed)?|proceed|go ahead)\b/i.test(input.text.trim());
+    const reply = confirmed
+      ? "Thank you. The desk will send the firm offer."
+      : "Please confirm you want to proceed at the agreed price. Reply YES and the desk will send the firm offer.";
+    await outbound(input.phone, buyer.id, reply, { event: "firm_offer_confirm", route: "firm_offer_ready" }, input.deliver);
+    return { reply, buyerId: buyer.id, desk: true };
   }
   if (desk && "event" in desk && desk.event !== "chat") return { reply: "", buyerId: buyer.id, desk: true };
   if (!newRfqPhase && !wake && latest && deskOwnsBuyerChat(String(latest.status || ""))) {

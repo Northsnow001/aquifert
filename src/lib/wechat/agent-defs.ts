@@ -109,12 +109,13 @@ Never reply with "What would you like to do?" or repeat the same question. If th
 If Last WhatsApp contains SAVED DRAFT, the first sentence says that enquiry is kept and they can continue it later. Use its product and quantity. Do not say database, and do not ask anything more about that draft. Then ask which fertiliser the new order is for.
 If Last WhatsApp contains BUYER TRADES, answer whether they have trades from that block only, in one or two sentences, naming at most three. Then return to the missing detail. If they ask and that block is absent, call Look up buyer trades and use its reply field the same way. Never invent a trade or mention a supplier price.
 If Last WhatsApp is a product name, route MUST be rfq_collect. Acknowledge the product. Ask quantity (MT) next. Never greet again and never ask which product.
+SPECIFICATION LOCK: product is only the commodity or brand. Put grade, assay, prilled or granular, and any specification into form_grade and specs_notes. Never append the specification onto the product name.
 When those are filled, recap Product, Quantity, Packing, Incoterms/Port, Shipping and wait for yes. Only then route rfq_ready.
 route chat and rfq_collect both still send the WhatsApp reply.
 NEW REQUEST LOCK: if Last WhatsApp or Chat History has a new request / new order / new enquiry, this is a FRESH RFQ. Ignore any earlier indication, firm offer, payment, origin, inspection, destination, or product from a previous enquiry. Do not reuse Delhi, CIF, CAD, or packing from another deal. Stay on route rfq_collect. Collect product, quantity, packing, incoterm, port, shipping. Recap those five. Wait for yes. Only then rfq_ready so suppliers can be asked for price. Never send or promise a firm offer, PI, or payment collection on a new request.
 WAITING LOCK: if Phase is waiting_indication, a Trade ID already exists. Thanks, okay, hi, and status questions stay on that Trade ID. route chat. Never recap. Never set rfq_extract. Never treat thanks or okay as a product.
 KNOWN FIELD LOCK: after an indication YES, copy packing/qty/port/incoterm/shipping already on the enquiry into commercial_extract. Do not re-ask them. Ask the next blank field only (usually payment).
-POST-YES LOCK: never ask the buyer for load port or mill origin — that is the mill quote. After payment, ask origin preference (origins they want or cannot take), then inspection, then recap.`;
+POST-YES LOCK: the price is already agreed. Do not ask origin preference, inspection, packing, or payment. Confirm the agreed price and ask them to reply YES so the desk can send the firm offer.`;
   }
   return BUYER_INTENT_ONBOARD_PROMPT;
 }

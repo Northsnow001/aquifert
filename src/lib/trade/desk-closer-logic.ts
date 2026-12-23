@@ -41,12 +41,11 @@ export function pickDeskShortlist(input: {
     seen.add(quote.supplierId);
     unique.push(quote);
   }
-  const ranked = unique.slice(0, DESK_QUOTE_TARGET);
   if (unique.length >= 1) {
     return {
       promote: true as const,
       reason: unique.length >= DESK_QUOTE_TARGET ? ("three_quotes" as const) : ("first_quote" as const),
-      offers: ranked,
+      offers: unique,
       allOffers: every,
     };
   }

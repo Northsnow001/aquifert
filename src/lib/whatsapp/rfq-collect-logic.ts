@@ -592,7 +592,7 @@ export function parseEnquiryIntake(value: unknown, now = Date.now()): EnquiryInt
 /** The desk owns WhatsApp from the moment a Trade ID exists until the firm-offer agent is handed the thread. */
 export function deskOwnsBuyerChat(status: string) {
   const s = status.trim();
-  return WAITING_STATUSES.has(s) || s === "indication_sent" || s === "negotiating";
+  return WAITING_STATUSES.has(s) || s === "indication_sent" || s === "negotiating" || s === "firm_interest";
 }
 
 export function buyerPhaseFromStatus(status: string): BuyerDeskPhase {
@@ -614,7 +614,10 @@ export function deskHoldingReply(input: { code?: string; product?: string; statu
   if (input.piSent || status === "pi_sent") {
     return `Hi — we're here. The proforma invoice for ${named} is with you. Reply here if you need anything on it.`;
   }
-  if (input.firmOfferSent || status === "firm_offer_sent" || status === "firm_interest") {
+  if (status === "firm_interest") {
+    return `Please confirm you want to proceed at the agreed price on ${named}. Reply YES and the desk will send the firm offer.`;
+  }
+  if (input.firmOfferSent || status === "firm_offer_sent") {
     return `Hi — we're here. The firm offer for ${named} is in your email. Reply here if you want anything changed.`;
   }
   if (status === "indication_sent" || status === "negotiating") {
@@ -803,6 +806,26 @@ const TRADE_SCOPED_FIELDS = [
 ] as const;
 
 /** Drop ports, terms, and payment copied from another trade unless the buyer said them here. */
+const SPEC_TAIL =
+  /\s+((?:high\s+)?spec(?:ification)?s?\b.*|(?:prilled|granular|powder|crystalline)\b.*|\d+(?:\.\d+)?\s*%.*|\d{1,2}\s*[-–]\s*\d{1,2}\s*[-–]\s*\d{1,2}.*)$/i;
+
+/** Keep the commodity or brand in product, and move grade or assay into specification. */
+export function splitProductSpecification(product: string, specification = "") {
+  const name = product.trim();
+  const spec = specification.trim();
+  if (!name) return { product: "", specification: spec };
+  const match = name.match(SPEC_TAIL);
+  if (!match || match.index == null || match.index < 2) return { product: name, specification: spec };
+  const base = name.slice(0, match.index).trim();
+  const extra = match[1].trim();
+  if (!base || !extra) return { product: name, specification: spec };
+  if (!spec) return { product: base, specification: extra };
+  if (spec.toLowerCase().includes(extra.toLowerCase()) || extra.toLowerCase().includes(spec.toLowerCase())) {
+    return { product: base, specification: spec };
+  }
+  return { product: base, specification: `${spec}; ${extra}` };
+}
+
 export function isolateExtractToTrade(extract: RfqExtract, buyerLines: string[], currentText: string) {
   if (!extract) return extract;
   const blob = [...buyerLines, currentText].join("\n").toLowerCase();
@@ -816,6 +839,12 @@ export function isolateExtractToTrade(extract: RfqExtract, buyerLines: string[],
       .filter((part) => part.length >= 3);
     if (!parts.length) continue;
     if (!parts.some((part) => blob.includes(part))) delete next[key];
+  }
+  const split = splitProductSpecification(String(next.product ?? ""), String(next.form_grade ?? next.specs_notes ?? next.specification ?? ""));
+  if (split.product) next.product = split.product;
+  if (split.specification) {
+    next.form_grade = split.specification;
+    if (!String(next.specs_notes ?? "").trim()) next.specs_notes = split.specification;
   }
   return next;
 }

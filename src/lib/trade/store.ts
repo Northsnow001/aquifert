@@ -24,6 +24,7 @@ import { ONBOARDING_STATUSES, RFQ_ASK_STATUSES } from "@/lib/trade/types";
 import { matchStatusFromRow } from "@/lib/trade/supplier-wechat";
 import { onboardingOf, type WhatsAppOnboarding } from "@/lib/whatsapp/supplier-channel";
 import { resolveCapturedRfq } from "@/lib/trade/captured-rfq";
+import { splitProductSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 const text = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const num = (v: unknown) => {
@@ -580,8 +581,11 @@ export async function patchTradeRfq(
   const body: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.status) body.status = patch.status;
   if (patch.extras) body.extras = patch.extras;
-  if (patch.productLabel != null) body.product_label = patch.productLabel;
-  if (patch.specification?.trim()) body.specification = patch.specification.trim();
+  if (patch.productLabel != null || patch.specification != null) {
+    const split = splitProductSpecification(String(patch.productLabel ?? ""), String(patch.specification ?? ""));
+    if (patch.productLabel != null) body.product_label = split.product;
+    if (split.specification) body.specification = split.specification;
+  }
   if (patch.quantityMt != null) {
     const qty = num(String(patch.quantityMt).replace(/[^\d.]/g, ""));
     if (qty && qty > 0) body.quantity_mt = qty;
@@ -615,7 +619,9 @@ async function stampWeekly(quoteId: string) {
 async function maybePromoteRfqToDesk(rfqId: string | null, isNoOffer: boolean) {
   if (!rfqId || isNoOffer) return;
   const { considerRfqForDesk } = await import("@/lib/trade/desk-closer");
-  await considerRfqForDesk(rfqId).catch(() => undefined);
+  await considerRfqForDesk(rfqId).catch((error) => {
+    console.error("[desk promote]", error instanceof Error ? error.message : error);
+  });
 }
 
 export async function insertWechatQuote(input: {
@@ -1065,18 +1071,21 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
     extras,
     thread,
   });
-  const fill: { specification?: string; incoterm?: string; destinationPort?: string; destinationCountry?: string } = {};
+  const fill: { productLabel?: string; specification?: string; incoterm?: string; destinationPort?: string; destinationCountry?: string } = {};
   if (!text(rfq.specification) && captured.specification) fill.specification = captured.specification;
   if (!text(rfq.incoterm) && captured.incoterm) fill.incoterm = captured.incoterm;
   if (!text(rfq.destination_port) && captured.destinationPort) fill.destinationPort = captured.destinationPort;
   if (!text(rfq.destination_country) && captured.destinationCountry) fill.destinationCountry = captured.destinationCountry;
+  const shown = splitProductSpecification(text(rfq.product_label), captured.specification);
+  if (shown.product && shown.product !== text(rfq.product_label)) fill.productLabel = shown.product;
+  if (shown.specification && shown.specification !== text(rfq.specification)) fill.specification = shown.specification;
   if (Object.keys(fill).length) await patchTradeRfq(text(rfq.id), fill).catch(() => undefined);
   return {
     id: text(rfq.id),
     code: text(rfq.code),
     status: text(rfq.status),
-    productLabel: text(rfq.product_label),
-    specification: captured.specification,
+    productLabel: shown.product,
+    specification: shown.specification,
     quantityMt: num(rfq.quantity_mt),
     packing: text(rfq.packing),
     incoterm: captured.incoterm,
@@ -1555,8 +1564,8 @@ export async function insertWhatsAppRfq(input: {
     .insert({
       code: String(code),
       buyer_id: input.buyerId,
-      product_label: input.productLabel || "",
-      specification: input.specification || null,
+      product_label: splitProductSpecification(input.productLabel || "", input.specification || "").product,
+      specification: splitProductSpecification(input.productLabel || "", input.specification || "").specification || null,
       quantity_mt: qty,
       packing: input.packing || null,
       destination_port: input.destinationPort || null,

@@ -27,6 +27,7 @@ import {
   coerceRfqPhaseTurn,
   hasNewTradeIntent,
   isolateExtractToTrade,
+  splitProductSpecification,
   isCommercialFollowUp,
   isCourtesyMessage,
   isRfqRecapConfirm,
@@ -255,7 +256,7 @@ function rfqContext(rfq: Record<string, unknown> | null, phase: string) {
     lines.push(`Indication price: ${indication ? `USD ${indication} / MT` : "on the indication already sent"}`);
     lines.push("They confirmed the indication. Collect commercial terms for the firm offer. Do not start an RFQ. Do not ask which product.");
     lines.push("KNOWN FIELD LOCK: copy packing, quantity, destination, incoterm, and shipment from the lines above into commercial_extract. If packing is filled, do not ask packing — ask payment next.");
-    lines.push("POST-YES LOCK: never ask load port or mill origin. After payment, ask origin preference (origins they want or cannot take), then inspection.");
+    lines.push("POST-YES LOCK: the price is already agreed. Do not ask origin preference, inspection, packing, or payment. Confirm the agreed price and ask them to reply YES so the desk can send the firm offer.");
   }
   lines.push(`Captured extract: ${JSON.stringify(extras)}`);
   return lines.join("\n");
@@ -264,9 +265,13 @@ function rfqContext(rfq: Record<string, unknown> | null, phase: string) {
 function fieldsFromExtract(extract: Record<string, unknown>, rawMessage: string) {
   const destinationPort = asString(extract.discharge_port) || asString(extract.destination_port) || asString(extract.destination);
   const destinationCountry = asString(extract.destination_country) || asString(extract.country) || asString(extract.destination);
+  const split = splitProductSpecification(
+    asString(extract.product),
+    asString(extract.form_grade) || asString(extract.specs_notes) || asString(extract.specification),
+  );
   return {
-    productLabel: asString(extract.product),
-    specification: asString(extract.form_grade) || asString(extract.specs_notes) || asString(extract.specification),
+    productLabel: split.product,
+    specification: split.specification,
     quantityMt: asString(extract.quantity_mt),
     packing: asString(extract.packing),
     destinationPort,

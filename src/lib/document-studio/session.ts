@@ -543,7 +543,7 @@ export async function saveStudioIntoSystem(
   const deal = await getDeskDeal(dealId);
   if (!deal) throw new Error("That trade was not found.");
   const stage = studioTradeStage(deal, await executionIds());
-  const href = stage === "execution" ? `/admin/desk/execution/${deal.id}` : `/admin/desk/${deal.id}?tab=docs`;
+  const href = stage === "execution" ? `/admin/desk/execution/${deal.id}` : `/admin/desk/${deal.id}`;
   if (sameSave(session.saved, { section, dealId, docId, version: current.n })) {
     return { session, message: `Already saved to ${session.saved?.href ? "that trade" : "the Aquifert system"}.`, href };
   }
@@ -604,7 +604,7 @@ export async function saveStudioIntoSystem(
     .catch(() => undefined);
   return {
     session: next,
-    message: `Saved ${studioKindLabel(session.kind, session.otherName)} version ${current.n} to the Documents tab on ${displayRfqCode(deal.requestId)}. Open that trade to view or download it. When the trade moves to Trade execution, the same copy stays on the execution Documents list.`,
+    message: `Saved ${studioKindLabel(session.kind, session.otherName)} version ${current.n} on ${displayRfqCode(deal.requestId)}. The buyer copy sits beside the supplier original, with view, download, and send to buyer. Execution documents stay on Trade execution.`,
     href,
   };
 }

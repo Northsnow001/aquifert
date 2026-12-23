@@ -24,7 +24,7 @@ export function HandToFirmOffer({
   return (
     <div className="space-y-2">
       <p className="text-[12.5px] leading-relaxed text-mid">
-        The firm offer agent then asks only what the documents still need — origin, discharge port, payment, inspection, and documents — and prepares the firm offer.
+        The buyer is asked to confirm the agreed price. After YES, send the firm offer from Trade Negotiation.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-[12px] font-semibold text-dim" htmlFor={`agreed-${dealId}`}>
@@ -53,7 +53,7 @@ export function HandToFirmOffer({
             });
           }}
         >
-          {pending ? "Handing over…" : "Hand to firm offer agent"}
+          {pending ? "Asking…" : "Ask buyer to confirm"}
         </button>
       </div>
       {error ? <p className="text-[12.5px] text-danger">{error}</p> : null}

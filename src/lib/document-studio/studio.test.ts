@@ -132,6 +132,7 @@ test("Document Studio conversion follows the desk instruction and does not apply
   assert.match(source, /Do not apply a certificate template/);
   assert.doesNotMatch(source, /Independent Certificate of Analysis/);
   assert.doesNotMatch(source, /COA_TEMPLATE_FIELDS/);
+  assert.match(source, /Standing conversion rules/);
   assert.doesNotMatch(source, /studioTrainingBlock/);
 });
 

@@ -32,7 +32,7 @@ import { shownFileName } from "@/lib/desk-hitl/photo-name";
 import { applyMargin, recommendedOffer } from "@/lib/desk-hitl/logic";
 import { applyFirmOfferEditor, valuesFromPi, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
-import { fillBlankOrderFromLetter, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, isCurrentFirmOfferLetter, offerLabelsForField, writeOfferLines } from "@/lib/firm-order/offer-email";
+import { fillBlankOrderFromLetter, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, offerLabelsForField, writeOfferLines } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type BuyerPlan, type DeskDeal, type DeskOffer, type FoAttachmentKind, type OfferChannel } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 
@@ -385,7 +385,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
   const [body, setBody] = useState(() => {
     const saved = deal.firmEmail?.body?.trim() || "";
     const fresh = order ? letterFrom(order, values, opening) : "";
-    return saved && isCurrentFirmOfferLetter(saved) ? saved : fresh || saved;
+    return saved || fresh;
   });
   const sentOffer = deal.firmOffer?.status === "sent";
   useEffect(() => {
@@ -451,7 +451,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           if (!window.confirm(`Send the firm offer to ${who}? This is a firm offer. It is not sent until you confirm.`)) return;
           run(() => sendFirmOfferToBuyerAction({ id: deal.id, values, subject, note, body }), "Firm offer sent.");
         }}>Send firm offer</button>
-        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => saveFirmOfferDraftAction({ id: deal.id, values }), "Firm offer saved.")}>Save offer</button>
+        <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => saveFirmOfferDraftAction({ id: deal.id, values, subject, note: "", body }), "Firm offer saved.")}>Save offer</button>
         <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => saveFirmEmailAction({ id: deal.id, subject, note, body }), "Email draft saved.")}>Save email draft</button>
         <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => run(() => sendFirmOfferDraftToMeAction({ id: deal.id, values, subject, note, body }), "Draft emailed to you.")}>Send to my email</button>
         <button type="button" className="ds-btn ds-btn-ghost" disabled={pending || closed} onClick={() => setBody(letterFrom(order, values, note))}>Reload letter</button>
@@ -508,7 +508,6 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           )}
           <iframe title="Email review" className="ds-pdf" style={{ height: 280 }} srcDoc={body.trim() ? firmOfferEmailFromMarkdown(body).html : "<p>Nothing to review yet.</p>"} />
           <Field caption="Email subject" value={subject} onChange={setSubject} />
-          <label className="ds-field">Personal note<textarea value={note} onChange={(event) => setNote(event.target.value)} /></label>
           <div>
             <p style={{ fontWeight: 700, marginBottom: 8 }}>Pack files for the buyer</p>
             <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>Tick the Aquifert COA, the Aquifert TDS, and the product photos that should go with the firm offer. Only a ticked file is attached.</p>

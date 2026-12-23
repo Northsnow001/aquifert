@@ -6,8 +6,6 @@ import { toast } from "sonner";
 import { handNegotiationToAgentAction, returnNegotiationToFirmOfferAction, selectSupplierOfferAction, sendDeskReplyAction } from "@/app/admin/(console)/desk/actions";
 import { acceptExecutionAction } from "@/app/admin/(console)/desk/execution/actions";
 import { DeskLiveRefresh } from "@/components/admin/desk-shortlists/live-refresh";
-import { DocumentsTab } from "@/components/admin/desk-shortlists/records";
-import { tradeFiles } from "@/components/admin/desk-shortlists/present";
 import { NegotiationFirmOffer, PhaseOne } from "@/components/admin/desk-shortlists/phase-one";
 import { buyerLabel, buyerMessages, peopleOnTrade, planLabel, shortlistView, whenLondon } from "@/components/admin/desk-shortlists/present";
 import { CloseTradeHistory } from "@/components/trade-design/features/close-trade/CloseTradeHistory";
@@ -41,7 +39,7 @@ function FirmOfferHandoff({ deal }: { deal: DeskDeal }) {
     if (deal.mattThread) return null;
     return (
       <p className="rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink-2">
-        The firm offer agent has this thread. It continues the documents from the conversation so far.
+        The buyer is asked to confirm the agreed price. After YES, send the firm offer from this page.
       </p>
     );
   }
@@ -59,21 +57,21 @@ function FirmOfferHandoff({ deal }: { deal: DeskDeal }) {
             toast.error(result.message);
             return;
           }
-          toast.success("Handed to the firm offer agent.");
+          toast.success("The buyer was asked to confirm the agreed price.");
           router.refresh();
         });
       }}
     >
       <div className="min-w-[12rem] flex-1">
-        <p className="text-sm font-semibold text-ink">Hand to the firm offer agent</p>
-        <p className="mt-0.5 text-[13px] text-ink-2">The buyer is asked the terms the firm offer still needs, then the documents are prepared.</p>
+        <p className="text-sm font-semibold text-ink">Confirm the agreed price</p>
+        <p className="mt-0.5 text-[13px] text-ink-2">The buyer is asked to confirm this price. After YES, send the firm offer from this page.</p>
       </div>
       <label className="text-[12px] font-semibold text-ink-muted" htmlFor="agreed-price">
         Agreed USD / MT
         <Input id="agreed-price" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-1 w-32" />
       </label>
       <Button type="submit" disabled={pending || !(Number(price) > 0)}>
-        {pending ? "Handing over…" : "Hand over"}
+        {pending ? "Asking…" : "Ask buyer to confirm"}
       </Button>
     </form>
   );
@@ -117,8 +115,7 @@ function deskTrade(deal: DeskDeal): DeskTrade {
 
 export function CloseTradeBoard({ deal, template, step, audits, initialTab }: { deal: DeskDeal; template: string; step: number | null; audits: Audit[]; initialTab?: "details" | "docs" | "history" }) {
   const router = useRouter();
-  const [tab, setTab] = useState(initialTab ?? "details");
-  const docCount = tradeFiles(deal).length;
+  const [tab, setTab] = useState(initialTab === "history" ? "history" : "details");
   const savedOfferId = deal.selectedOfferId ?? "";
   const [offerId, setOfferId] = useState(savedOfferId);
   useEffect(() => {
@@ -182,15 +179,11 @@ export function CloseTradeBoard({ deal, template, step, audits, initialTab }: { 
       <DeskLiveRefresh />
       <Breadcrumb items={[{ label: "Trade Negotiation", to: "/admin/desk" }, { label: trade.reference, mono: true }]} />
       <DeskTradeHeader trade={trade} />
-      <Tabs value={tab} onValueChange={(value) => setTab(value === "docs" || value === "history" ? value : "details")}>
+      <Tabs value={tab} onValueChange={(value) => setTab(value === "history" ? "history" : "details")}>
         <TabsList aria-label="Trade Negotiation sections">
           <TabsTrigger value="details">Details</TabsTrigger>
-          <TabsTrigger value="docs">Documents ({docCount})</TabsTrigger>
           <TabsTrigger value="history">History and audit</TabsTrigger>
         </TabsList>
-        <TabsContent value="docs">
-          <DocumentsTab deal={deal} />
-        </TabsContent>
         <TabsContent value="details" className="flex flex-col gap-5">
           {deal.status === "negotiating" ? <NegotiatePanel deal={deal} /> : null}
           <SupplierQuotesTable deal={deal} quotes={quotes} activeId={offerId} onUse={chooseSupplier} />

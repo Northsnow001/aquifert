@@ -10,19 +10,24 @@ export function CertificateFileActions({
   offerId,
   slot,
   compact = false,
+  original = false,
 }: {
   dealId: string;
   offerId: string;
   slot: "coa" | "tds";
   compact?: boolean;
+  original?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const href = `/admin/desk/${dealId}/supply-file/${offerId}/${slot}?brand=aquifert`;
+  const href = original
+    ? `/admin/desk/${dealId}/supply-file/${offerId}/${slot}`
+    : `/admin/desk/${dealId}/supply-file/${offerId}/${slot}?brand=aquifert`;
+  const download = original ? `${href}?download=1` : `${href}&download=1`;
   const link = compact ? "text-[12px] font-semibold text-[#1f7a4d]" : "rounded-full border border-line px-2.5 py-1 text-xs font-semibold";
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <a href={`${href}&download=1`} className={link}>
+      <a href={download} className={link}>
         Download
       </a>
       <a href={href} target="_blank" rel="noreferrer" className={link}>

@@ -1,5 +1,6 @@
 import { extractEnquiryFields } from "@/lib/email-enquiries/draft-reply";
 import type { EmailThread } from "@/lib/email-enquiries/logic";
+import { splitProductSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export type EnquiryRfqFields = {
   product: string;
@@ -26,9 +27,10 @@ export function enquiryRfqFields(thread: EmailThread, latestText: string): Enqui
   };
   const dischargePort = pick("dischargePort") || pick("destination") || guessed.dischargePort?.value?.trim() || "";
   const destination = pick("destination");
+  const split = splitProductSpecification(pick("product"), pick("specification"));
   return {
-    product: pick("product"),
-    specification: pick("specification"),
+    product: split.product,
+    specification: split.specification,
     quantity: pick("quantity"),
     packing: pick("packing"),
     dischargePort,

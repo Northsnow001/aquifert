@@ -29,6 +29,7 @@ import {
   rfqCollectComplete,
   shouldNotifyTradeOpened,
   shouldStartNewRfq,
+  splitProductSpecification,
   threadSinceNewTrade,
   waitingIndicationReply,
 } from "@/lib/whatsapp/rfq-collect-logic";
@@ -45,7 +46,7 @@ describe("buyerPhaseFromStatus", () => {
     assert.equal(deskOwnsBuyerChat("awaiting_desk"), true);
     assert.equal(deskOwnsBuyerChat("indication_sent"), true);
     assert.equal(deskOwnsBuyerChat("negotiating"), true);
-    assert.equal(deskOwnsBuyerChat("firm_interest"), false);
+    assert.equal(deskOwnsBuyerChat("firm_interest"), true);
     assert.equal(buyerIsStartingFresh("hi"), true);
     assert.equal(buyerIsStartingFresh("hello"), true);
     assert.equal(buyerIsStartingFresh("new order"), true);
@@ -470,6 +471,14 @@ describe("shouldStartNewRfq", () => {
     );
     assert.equal(productsDiffer("Uranium XL", "Cursor IV"), true);
     assert.equal(productsDiffer("Cursor IV", "Cursor IV 46%"), false);
+  });
+});
+
+describe("splitProductSpecification", () => {
+  it("moves a grade off the product name and into specification", () => {
+    assert.deepEqual(splitProductSpecification("Urea 46% granular", ""), { product: "Urea", specification: "46% granular" });
+    assert.deepEqual(splitProductSpecification("DAP 18-46-0", ""), { product: "DAP", specification: "18-46-0" });
+    assert.deepEqual(splitProductSpecification("Urea", "prilled"), { product: "Urea", specification: "prilled" });
   });
 });
 

@@ -57,7 +57,7 @@ export default async function DeskDealPage({ params, searchParams }: { params: P
   if (tradeFlags().closeTrade || messagingBuyer) {
     return (
       <DeskShortlistsShell>
-        <CloseTradeBoard deal={deal} template={settings.indicationTemplate} step={effectiveStep(snapshot.steps, snapshot.ids.has(deal.id) || dealInExecution(deal))} audits={snapshot.audits} initialTab={tab === "docs" ? "docs" : tab === "history" ? "history" : "details"} />
+        <CloseTradeBoard deal={deal} template={settings.indicationTemplate} step={effectiveStep(snapshot.steps, snapshot.ids.has(deal.id) || dealInExecution(deal))} audits={snapshot.audits} initialTab={tab === "history" ? "history" : "details"} />
       </DeskShortlistsShell>
     );
   }

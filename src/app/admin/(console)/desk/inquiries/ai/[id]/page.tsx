@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OpenNegotiationButton } from "@/components/admin/desk-inquiries/open-negotiation";
 import { InquiryChat } from "@/components/admin/desk-inquiries/inquiry-chat";
 import { EnquirySuppliers } from "@/components/admin/trade/enquiry-suppliers";
 import { btnPrimary, Card, CardHeader, PageHeader, Pill } from "@/components/admin/ui";
@@ -38,15 +39,17 @@ export default async function AiInquiryPage({ params }: { params: Promise<{ id: 
       <PageHeader
         crumbs={[{ href: "/admin/desk/inquiries", label: "Enquiries" }]}
         title={displayRfqCode(desk.code) || "AI enquiry"}
-        description="Reply to the buyer on WhatsApp from this page. The first supplier quote opens Trade Negotiation, and later quotes are added to the same trade."
+        description="Reply to the buyer on WhatsApp from this page. After the first supplier price, open Trade Negotiation. Later quotes are added to the same trade."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone="teal">AI Agent · WhatsApp</Pill>
             <Pill>{rfqStatusLabel(desk.status)}</Pill>
             {deal ? (
-              <Link href={`/admin/desk/${deal.id}?tab=docs`} className={btnPrimary}>
+              <Link href={`/admin/desk/${deal.id}`} className={btnPrimary}>
                 Continue on shortlist
               </Link>
+            ) : quoted.some((ask) => (ask.unitPrice ?? 0) > 0) ? (
+              <OpenNegotiationButton rfqId={id} />
             ) : null}
           </div>
         }

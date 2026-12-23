@@ -326,10 +326,23 @@ export async function endNegotiationAction(input: { id: string }): Promise<{ ok:
 export async function saveFirmOfferDraftAction(input: {
   id: string;
   values: PiEditorValues;
+  subject?: string;
+  note?: string;
+  body?: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const user = await requireAdmin();
   const deal = await saveFirmOfferDraft(String(input.id ?? "").trim(), input.values, user.name || user.email);
   if ("error" in deal) return { ok: false, message: deal.error };
+  if (input.body?.trim()) {
+    const letter = await saveFirmEmail({
+      id: deal.id,
+      subject: String(input.subject ?? deal.firmEmail?.subject ?? ""),
+      note: String(input.note ?? ""),
+      body: input.body,
+      actor: user.name || user.email,
+    });
+    if ("error" in letter) return { ok: false, message: letter.error };
+  }
   revalidatePath("/admin/desk");
   revalidatePath(`/admin/desk/${deal.id}`);
   return { ok: true };
@@ -1139,4 +1152,17 @@ export async function sendTradeDocumentAction(input: { id: string; docId: string
   await putRecords(DESK_DEALS, [noteMail(deal, { docId, at, kind: "send", party, to: who.email, subject: letter.subject, body: letter.text }, `Sent ${title} to the ${party} (${who.email}).\n${letter.subject}\n${letter.text}`)]);
   refreshDeal(id);
   return { ok: true, message: `Sent ${title} to ${who.email}.` };
+}
+
+export async function openTradeNegotiationAction(rfqId: string): Promise<{ ok: true; href: string } | { ok: false; message: string }> {
+  await requireAdmin();
+  const { considerRfqForDesk } = await import("@/lib/trade/desk-closer");
+  const result = await considerRfqForDesk(String(rfqId ?? "").trim());
+  if (!result.ok || !("dealId" in result) || !result.dealId) {
+    return { ok: false, message: "Need at least one supplier price before this enquiry can open Trade Negotiation." };
+  }
+  revalidatePath("/admin/desk");
+  revalidatePath("/admin/desk/inquiries");
+  revalidatePath(`/admin/desk/inquiries/ai/${rfqId}`);
+  return { ok: true, href: `/admin/desk/${result.dealId}` };
 }

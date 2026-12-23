@@ -765,7 +765,7 @@ export async function recordBuyerInbound(input: {
   deliver?: boolean;
   /** A new enquiry is being collected, so this line is not part of the desk's current trade. */
   collectingNew?: boolean;
-}): Promise<DeskDeal | { error: string } | { event: "chat" | "negotiating" | "firm_interest" | "choose_trade"; phase?: DeskPhase; dealId?: string; requestId?: string; reply?: string; freshTrade?: boolean }> {
+}): Promise<DeskDeal | { error: string } | { event: "chat" | "negotiating" | "firm_interest" | "choose_trade" | "desk"; phase?: DeskPhase; dealId?: string; requestId?: string; reply?: string; freshTrade?: boolean }> {
   const text = input.text.trim().slice(0, 4000);
   if (!text) return { error: "Empty message." };
   const deliver = input.deliver !== false;
@@ -887,8 +887,11 @@ export async function recordBuyerInbound(input: {
     if (deskOwnsBuyerChat(rfqStatus)) {
       return { event: "choose_trade", requestId: code, reply: "" };
     }
-    if (rfqStatus === "firm_interest" || rfqStatus === "firm_offer_sent") {
-      return { event: "firm_interest", phase: "post_yes", requestId: code };
+    if (rfqStatus === "firm_interest") {
+      return { event: "desk", requestId: code, reply: "Please confirm you want to proceed at the agreed price. Reply YES and the desk will send the firm offer." };
+    }
+    if (rfqStatus === "firm_offer_sent") {
+      return { event: "desk", requestId: code };
     }
     return { event: "chat", phase: "rfq", freshTrade: true, requestId: "" };
   }
@@ -921,8 +924,9 @@ export async function recordBuyerInbound(input: {
   if (route.kind === "continue_terms") {
     const live = related.find((row) => row.id === route.id) ?? collecting;
     if (live && live.status === "firm_interest" && !offerIsLocked(live)) {
-      const saved = await continueFirmInterest(live, text, inboundEmail, phone, true);
-      return { event: "choose_trade", reply: "", dealId: saved.id, requestId: saved.requestId };
+      const saved = await continueFirmInterest(live, text, inboundEmail, phone, deliver);
+      const reply = [...saved.messages].reverse().find((row) => row.from === "desk")?.text || "";
+      return { event: "desk", reply, dealId: saved.id, requestId: saved.requestId };
     }
   }
   if (route.kind === "accept") {
@@ -1251,30 +1255,29 @@ async function continueFirmInterest(deal: DeskDeal, text: string, inboundEmail: 
   const row = inboundEmail.includes("@") ? applyBuyerEmail(deal, inboundEmail) : deal;
   const inbound = message({ from: "buyer", channel: "whatsapp", text });
   const exec = await seededExecution(row);
-  const recapPending = /please confirm (these details|so we can prepare the firm offer)/i.test(lastDeskText(row));
-  if (recapPending && classifyBuyerReply(text) === "agree") {
+  const recapPending = /please confirm (these details|so we can prepare the firm offer|you want to proceed)/i.test(lastDeskText(row));
+  if ((recapPending || !row.execution?.confirmedAt) && classifyBuyerReply(text) === "agree") {
     const confirmed = { ...exec, confirmedAt: now() };
     const parked = parkFirmOffer({
       ...row,
+      mattThread: true,
       execution: confirmed,
       messages: [
         ...row.messages,
         inbound,
-        message({ from: "system", channel: "app", text: "Buyer confirmed execution terms. Firm offer is on the desk to review." }),
+        message({ from: "system", channel: "app", text: "Buyer confirmed the agreed price. Firm offer is on the desk to send." }),
       ],
     });
-    const thanks = deliver
-      ? message({
-          from: "desk",
-          channel: "whatsapp",
-          text: "Thanks — the firm offer is with the desk to review. We will send it when it is ready.",
-          outboundStatus: "queued",
-        })
-      : null;
+    const thanks = message({
+      from: "desk",
+      channel: "whatsapp",
+      text: "Thank you. The desk will send the firm offer.",
+      outboundStatus: "queued",
+    });
     const saved = (await save({
       ...parked,
       buyerPhone: phone || parked.buyerPhone,
-      messages: retireQueuedIndicationAsks([...parked.messages, ...(thanks ? [thanks] : [])]),
+      messages: retireQueuedIndicationAsks([...parked.messages, thanks]),
     }))!;
     await import("@/lib/trade/admin-alerts")
       .then(({ notifyFirmOfferOnDesk }) =>
@@ -1288,26 +1291,23 @@ async function continueFirmInterest(deal: DeskDeal, text: string, inboundEmail: 
         }),
       )
       .catch(() => undefined);
-    if (!deliver || !thanks) return saved;
+    if (!deliver) return saved;
     return deliverDeskLines(saved, [thanks.id], undefined, phone || saved.buyerPhone);
   }
-  const merged = recapPending ? { ...exec, notes: [exec.notes, text.trim()].filter(Boolean).join(" · ") } : applyBuyerTermAnswer(exec, text);
-  const ask = firmOfferNextAsk(merged, row, lastDeskText(row));
-  const outbound = deliver
-    ? message({
-        from: "desk",
-        channel: "whatsapp",
-        text: ask.text,
-        outboundStatus: "queued",
-      })
-    : null;
+  const ask = firmOfferNextAsk(exec, row, lastDeskText(row));
+  const outbound = message({
+    from: "desk",
+    channel: "whatsapp",
+    text: ask.text,
+    outboundStatus: "queued",
+  });
   const saved = (await save({
     ...row,
     buyerPhone: phone || row.buyerPhone,
-    execution: merged,
-    messages: retireQueuedIndicationAsks([...row.messages, inbound, ...(outbound ? [outbound] : [])]),
+    execution: exec,
+    messages: retireQueuedIndicationAsks([...row.messages, inbound, outbound]),
   }))!;
-  if (!deliver || !outbound) return saved;
+  if (!deliver) return saved;
   return deliverDeskLines(saved, [outbound.id], undefined, phone || saved.buyerPhone);
 }
 
@@ -1317,8 +1317,7 @@ export async function sendDeskReply(input: { id: string; text: string; actor: st
   const text = input.text.trim().slice(0, 1500);
   if (!text) return { error: "Write a reply." };
   if (deal.status === "closed") return { error: "This request is closed." };
-  if (deal.status === "firm_interest") return { error: "The firm offer agent has this thread." };
-  const keepStatus = deal.status === "waiting_desk" || deal.status === "indication_sent";
+  const keepStatus = deal.status === "waiting_desk" || deal.status === "indication_sent" || deal.status === "firm_interest";
 
   const outbound = message({ from: "desk", channel: "whatsapp", text, outboundStatus: "queued" });
   const saved = (await save({

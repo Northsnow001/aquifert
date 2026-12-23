@@ -417,7 +417,8 @@ describe("firm terms after YES", () => {
     const exec = seedFirmExecution(emptyExecution(), known);
     const ask = firmOfferNextAsk(exec, { product: "Cursor IV", quantityMt: 800, currency: "USD", buyerPrice: 648 });
     assert.match(ask.text, /648/);
-    assert.match(ask.text, /origin you can accept/i);
+    assert.match(ask.text, /proceed/i);
+    assert.doesNotMatch(ask.text, /origin you can accept/i);
     assert.doesNotMatch(ask.text, /how would you like the .* packed/i);
     assert.doesNotMatch(ask.text, /pay/i);
     const jumbo = applyBuyerTermAnswer(exec, "jumbo bags");
@@ -674,7 +675,7 @@ describe("inboundAgentEvent", () => {
         fallbackEvent: "chat",
         latestRfqOwnedByDesk: true,
       }),
-      "firm_interest",
+      "desk",
     );
     assert.equal(
       inboundAgentEvent({

@@ -107,7 +107,7 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
                         </Badge>
                       </span>
                     </span>
-                    {back && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} /> : null}
+                    {back && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} original /> : null}
                   </li>
                 );
               })}

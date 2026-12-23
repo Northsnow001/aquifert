@@ -365,10 +365,9 @@ export function tradeFiles(deal: DeskDeal): TradeFile[] {
     const href = `/admin/desk/${deal.id}/aquifert-copy/${encodeURIComponent(copy.docId)}`;
     const existing = files.find((file) => file.id === copy.docId);
     if (existing) {
-      existing.href = href;
-      existing.status = "Aquifert copy saved";
+      existing.status = existing.href ? "Supplier original on file" : "Aquifert copy saved";
       existing.at = copy.convertedAt || existing.at;
-      existing.action = "View";
+      existing.action = existing.href ? "View" : "View";
     } else {
       const custom = deal.customDocuments?.find((item) => item.id === copy.docId);
       files.push({

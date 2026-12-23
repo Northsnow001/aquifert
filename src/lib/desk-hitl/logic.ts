@@ -724,7 +724,7 @@ export function inboundAgentEvent(input: {
   const status = input.status.trim();
   const humanOwns = status === "waiting_desk" || status === "indication_sent" || status === "negotiating";
   if (humanOwns) return "desk";
-  if (status === "firm_interest") return "firm_interest";
+  if (status === "firm_interest") return "desk";
   if (input.wake && input.openingNew) return "chat";
   if ((input.fallbackEvent === "chat" || input.wake) && input.latestRfqOwnedByDesk && !input.openingNew) return "desk";
   if (input.wake) return "chat";
@@ -982,28 +982,18 @@ export function nextFirmAsk(exec: DeskExecution): { kind: "question" | "recap"; 
 const FIRM_ASK_ALREADY = /how would you like it packed|how would you like the .+ packed|origin you can accept|discharge port|fob, cfr, or cif|shipment window do you need|how would you like to pay|want inspection|which documents do you need/i;
 
 export function firmOfferNextAsk(
-  exec: DeskExecution,
+  _exec: DeskExecution,
   deal?: { product?: string; quantityMt?: number | null; currency?: string; buyerPrice?: number | null },
-  lastDesk = "",
+  _lastDesk = "",
 ): { kind: "question" | "recap"; text: string } {
-  if (!exec.packing) {
-    return {
-      kind: "question",
-      text: firmOfferPackingAsk({
-        product: deal?.product,
-        quantityMt: deal?.quantityMt,
-        currency: deal?.currency,
-        buyerPrice: deal?.buyerPrice,
-      }),
-    };
-  }
-  const next = nextFirmAsk(exec);
-  if (next.kind === "recap" || FIRM_ASK_ALREADY.test(lastDesk)) return next;
   const price =
     deal?.buyerPrice != null
-      ? `Good — we can proceed at ${deal.currency || "USD"} ${Number(deal.buyerPrice).toLocaleString("en-GB")} / MT. `
-      : "Good — we can proceed. ";
-  return { kind: "question", text: `${price}${next.text}` };
+      ? `USD ${Number(deal.buyerPrice).toLocaleString("en-GB")} / MT`
+      : "the agreed price";
+  return {
+    kind: "question",
+    text: `Please confirm you want to proceed at ${price}. Reply YES and the desk will send the firm offer.`,
+  };
 }
 
 const num = (value: unknown) => {

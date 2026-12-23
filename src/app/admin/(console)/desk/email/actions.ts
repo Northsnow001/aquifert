@@ -204,7 +204,7 @@ export async function sendThreadRfq(formData: FormData) {
   const threadId = String(formData.get("threadId") ?? "");
   const book = await readEmailBook();
   const found = book.threads.find((item) => item.id === threadId) ?? null;
-  if (!found) return;
+  if (!found) return { ok: false as const, note: "That enquiry was not found.", requestId: "" };
   const sent = await sendEnquiryRfq(found, book.messages).catch((error) => ({
     ok: false as const,
     note: error instanceof Error ? error.message : "The RFQ could not be sent.",
@@ -246,6 +246,7 @@ export async function sendThreadRfq(formData: FormData) {
   refresh(threadId);
   revalidatePath("/admin/desk/inquiries");
   revalidatePath("/admin/desk");
+  return { ok: sent.ok, note: sent.note, requestId: sent.requestId };
 }
 
 export async function retryThreadSend(formData: FormData) {

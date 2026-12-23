@@ -134,6 +134,17 @@ export async function POST(req: NextRequest) {
   const latestStatus = held?.status || (latest ? String(latest.status || "") : "");
   const latestOwned = deskOwnsBuyerChat(latestStatus);
   if (!("status" in result)) {
+    if (result.event === "desk" && result.reply) {
+      return NextResponse.json({
+        ok: true,
+        event: "desk",
+        phase: "waiting_indication",
+        dealId: result.dealId,
+        requestId: result.requestId,
+        reply: result.reply,
+        ...echo,
+      });
+    }
     const handedToFirmOffer = latestStatus === "firm_interest" || latestStatus === "firm_offer_sent";
     const bookIsClear = result.event === "chat" && !result.dealId && !result.requestId && !latestOwned && !handedToFirmOffer;
     const routed = inboundAgentEvent({
@@ -202,7 +213,7 @@ export async function POST(req: NextRequest) {
     phase,
     ...(event === "desk"
       ? {
-          reply: deskHoldingReply({
+          reply: [...result.messages].reverse().find((row) => row.from === "desk")?.text || deskHoldingReply({
             code: held?.code || result.requestId,
             product: held?.product || result.product,
             status: held?.status || result.status,
