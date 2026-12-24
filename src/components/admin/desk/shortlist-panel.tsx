@@ -60,8 +60,9 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
   const priceText = preview != null && offer ? money(preview, offer.currency) : "";
   const generated = useMemo(() => (offer && priceText ? indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, priceText) : ""), [deal, offer, priceText, template]);
   const savedDraft = deal.indicationDraft?.text ?? "";
-  const [draft, setDraft] = useState(savedDraft || generated);
-  const [draftEdited, setDraftEdited] = useState(Boolean(savedDraft) && savedDraft !== generated);
+  const replaceDraft = Boolean(savedDraft) && !/^Specification:/m.test(savedDraft) && deal.status === "waiting_desk";
+  const [draft, setDraft] = useState(replaceDraft ? generated || savedDraft : savedDraft || generated);
+  const [draftEdited, setDraftEdited] = useState(Boolean(savedDraft) && !replaceDraft && savedDraft !== generated);
 
   const applyGenerated = (next: string) => {
     if (draftEdited && draft.trim() && draft.trim() !== next.trim()) {

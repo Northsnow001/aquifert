@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { readDocument, updateDocument } from "@/lib/data/documents";
-import { DEFAULT_DESK_SETTINGS, PREVIOUS_INDICATION_TEMPLATE, RETIRED_ADDRESSES, RETIRED_TEMPLATES, type DeskSettings, type EmailTemplate, type FormEmails } from "@/lib/desk-settings/types";
+import { DEFAULT_DESK_SETTINGS, INDICATION_TEMPLATE_WITHOUT_SPECIFICATION, PREVIOUS_INDICATION_TEMPLATE, RETIRED_ADDRESSES, RETIRED_TEMPLATES, type DeskSettings, type EmailTemplate, type FormEmails } from "@/lib/desk-settings/types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown, fallback: string) => (typeof value === "string" ? value : fallback);
@@ -48,7 +48,7 @@ function normalize(raw: unknown): DeskSettings {
     delivery: { fromName: text(delivery.fromName, base.delivery.fromName), replyTo: address(delivery.replyTo, base.delivery.replyTo) },
     indicationTemplate: (() => {
       const saved = text(value.indicationTemplate, base.indicationTemplate).trim() || base.indicationTemplate;
-      return sameText(saved, PREVIOUS_INDICATION_TEMPLATE) ? base.indicationTemplate : saved;
+      return sameText(saved, PREVIOUS_INDICATION_TEMPLATE) || sameText(saved, INDICATION_TEMPLATE_WITHOUT_SPECIFICATION) ? base.indicationTemplate : saved;
     })(),
     firmOfferTerms: text(value.firmOfferTerms, base.firmOfferTerms).trim() || base.firmOfferTerms,
     zeroWeeklyClose: text(value.zeroWeeklyClose, base.zeroWeeklyClose).trim() || base.zeroWeeklyClose,

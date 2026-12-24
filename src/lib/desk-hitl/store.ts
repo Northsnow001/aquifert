@@ -6,7 +6,7 @@ import { countRecords, getRecord, listRecords, putRecords } from "@/lib/data/rec
 import { DESK_DEALS } from "@/lib/data/tables";
 import { resolveBuyerReply, resolveFirmFollowUp } from "@/lib/desk-hitl/classify-reply";
 import { replyOnDocument } from "@/lib/desk-hitl/doc-thread";
-import { fillBlankRequestLines } from "@/lib/desk-hitl/gates";
+import { fillBlankRequestLines, withSpecificationLine } from "@/lib/desk-hitl/gates";
 import { applyBuyerTermAnswer, applyMargin, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, contractAlreadySent, editedIndicationPrice, emptyExecution, firmOfferNextAsk, fromEmailAddress, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, parseTradeForkChoice, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, tradeForkQuestion, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
@@ -490,9 +490,10 @@ export async function confirmIndication(input: {
   const buyerPrice = edited ?? ("error" in priced ? offer.unitPrice : priced.buyerPrice);
   const marginPct = "error" in priced ? deal.marginPct : priced.marginPct;
   const marginPerMt = "error" in priced ? deal.marginPerMt ?? null : priced.marginPerMt;
-  const terms = deal.packing && deal.shipmentWindow ? {} : await termsFromRfq(deal.requestId);
+  const terms = deal.packing && deal.shipmentWindow && deal.specification ? {} : await termsFromRfq(deal.requestId);
   const packing = deal.packing || terms.packing || deal.execution?.packing || "";
   const shipmentWindow = deal.shipmentWindow || terms.shipmentWindow || deal.execution?.shipmentWindow || "";
+  const specification = shownSpecification(deal.product, deal.specification || terms.specification || deal.execution?.specification || "");
   const next: DeskDeal = {
     ...deal,
     status: "indication_sent",
@@ -506,6 +507,7 @@ export async function confirmIndication(input: {
     salesContract: withSelectedBuyerPrice(deal.salesContract, buyerPrice),
     packing,
     shipmentWindow,
+    specification,
     messages: [
       ...deal.messages,
       message({
@@ -515,7 +517,10 @@ export async function confirmIndication(input: {
       }),
     ],
   };
-  const body = fillBlankRequestLines(input.text?.trim() || indicationWhatsApp({ ...next, packing, shipmentWindow }), packing, shipmentWindow);
+  const body = withSpecificationLine(
+    fillBlankRequestLines(input.text?.trim() || indicationWhatsApp({ ...next, packing, shipmentWindow }), packing, shipmentWindow),
+    specification,
+  );
   next.indicationDraft = { text: body, savedAt: now(), savedBy: input.actor || "Desk" };
   next.sends = [
     ...(deal.sends ?? []),

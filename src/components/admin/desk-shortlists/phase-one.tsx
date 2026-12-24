@@ -103,7 +103,7 @@ export function PhaseOne({
   const priceText = preview != null && offer ? money(preview, offer.currency) : "";
   const generated = useMemo(() => (offer && priceText ? indicationDraftText({ ...deal, selectedOfferId: offer.id }, template, priceText) : ""), [deal, offer, priceText, template]);
   const savedDraft = deal.indicationDraft?.text ?? "";
-  const replaceLegacy = deal.status === "waiting_desk" && isLegacyIndication(savedDraft);
+  const replaceLegacy = deal.status === "waiting_desk" && (isLegacyIndication(savedDraft) || (Boolean(savedDraft) && !/^Specification:/m.test(savedDraft)));
   const [draft, setDraft] = useState(replaceLegacy ? generated || savedDraft : savedDraft || generated);
   const [draftEdited, setDraftEdited] = useState(Boolean(savedDraft) && !replaceLegacy && savedDraft !== generated);
 

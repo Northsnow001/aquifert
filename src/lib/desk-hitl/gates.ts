@@ -2,6 +2,7 @@ import type { DeskDeal, DeskOffer } from "@/lib/desk-hitl/types";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { DEFAULT_FIRM_TERMS, DEFAULT_INDICATION_TEMPLATE } from "@/lib/desk-settings/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export { DEFAULT_FIRM_TERMS, DEFAULT_INDICATION_TEMPLATE };
 
@@ -18,6 +19,7 @@ export function indicationValues(deal: DeskDeal, price: string) {
     buyer_name: deal.buyerName || "Buyer",
     company: deal.buyerCompany || "",
     product: deal.product,
+    specification: shownSpecification(deal.product, deal.specification || deal.execution?.specification || ""),
     quantity: deal.quantityMt ? `${deal.quantityMt} MT` : "",
     destination: deal.destination || offer?.destination || "",
     incoterm: deal.incoterm || offer?.incoterm || "",
@@ -35,6 +37,14 @@ export function indicationValues(deal: DeskDeal, price: string) {
 /** The indication saved before the buyer-facing wording changed. */
 export function isLegacyIndication(text: string) {
   return /Indication price:/i.test(text) && /Valid until:/i.test(text);
+}
+
+/** Puts the specification under Product when the reviewed indication left that line out. */
+export function withSpecificationLine(text: string, specification: string) {
+  const shown = specification.trim();
+  if (!shown || /^Specification:/m.test(text)) return text;
+  if (/^Product:.*$/m.test(text)) return text.replace(/^(Product:.*)$/m, `$1\nSpecification: ${shown}`);
+  return text;
 }
 
 /** Fills a blank Packing or Delivery window line when the enquiry already has that detail. */

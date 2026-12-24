@@ -37,6 +37,21 @@ Valid until: {validity}
 
 This is an indication of where we can work. It is not an offer and it cannot be accepted by a one-word reply. Tell us what you need changed, or ask us to prepare a firm offer. A firm offer, if we send one, will be a separate message.`;
 
+export const INDICATION_TEMPLATE_WITHOUT_SPECIFICATION = `Aquifert indication — {inquiry_id}
+
+{buyer_name}
+{company}
+
+Indication:
+Product: {product}
+Quantity: {quantity}
+Packing: {packing}
+Price: {price}
+Inspection: {inspection}
+Shipping: {shipping}
+
+This is an indication of where we can work. It is not an offer and it cannot be accepted by a one-word reply. Tell us what you need changed, or ask us to prepare a firm offer. A firm offer, if we send one, will be a separate message`;
+
 export const DEFAULT_INDICATION_TEMPLATE = `Aquifert indication — {inquiry_id}
 
 {buyer_name}
@@ -44,6 +59,7 @@ export const DEFAULT_INDICATION_TEMPLATE = `Aquifert indication — {inquiry_id}
 
 Indication:
 Product: {product}
+Specification: {specification}
 Quantity: {quantity}
 Packing: {packing}
 Price: {price}
