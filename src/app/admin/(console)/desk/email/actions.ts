@@ -186,15 +186,17 @@ export async function handThreadOver(formData: FormData) {
   const threadId = String(formData.get("threadId") ?? "");
   const found = (await readEmailBook()).threads.find((item) => item.id === threadId) ?? null;
   if (!found) return;
-  const handed = await handThreadToTrade(found);
-  await changeEmailBook((book) => {
-    const row = book.threads.find((item) => item.id === threadId);
+  const book = await readEmailBook();
+  const handed = await handThreadToTrade(found, book.messages);
+  await changeEmailBook((current) => {
+    const row = current.threads.find((item) => item.id === threadId);
     if (row) {
       row.status = handed.ok ? "handed_over" : "needs_review";
+      row.rfqNote = handed.ok ? handed.note : handed.reason;
       if (handed.ok) row.enquiryRef = handed.requestId;
     }
-    book.audits.push({ id: `aud-${book.audits.length + 1}`, at: new Date().toISOString(), actor: who, action: handed.ok ? "thread.handed" : "thread.held", entity: threadId, before: "", after: handed.ok ? handed.requestId : handed.reason });
-    return { book, result: null };
+    current.audits.push({ id: `aud-${current.audits.length + 1}`, at: new Date().toISOString(), actor: who, action: handed.ok ? "thread.handed" : "thread.held", entity: threadId, before: "", after: handed.ok ? handed.requestId : handed.reason });
+    return { book: current, result: null };
   });
   refresh(threadId);
 }

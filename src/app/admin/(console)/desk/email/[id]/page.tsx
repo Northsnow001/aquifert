@@ -112,7 +112,7 @@ export default async function EmailThreadPage({ params }: { params: Promise<{ id
             <form action={handThreadOver} className="px-5 pb-4">
               <input type="hidden" name="threadId" value={thread.id} />
               <PendingButton className={btnGhost} type="submit" pendingLabel="Handing over…">Hand to the trade desk</PendingButton>
-              <p className="mt-2 text-[12px] leading-relaxed text-dim">Only a buyer already on the list is filed. The existing enquiry path creates the RFQ. An unknown address stays here for review.</p>
+              <p className="mt-2 text-[12px] leading-relaxed text-dim">This files the RFQ, emails the buyer the request summary, and asks the suppliers who offer this product. The same step is Send RFQ to suppliers.</p>
             </form>
           </Card>
           <Card>

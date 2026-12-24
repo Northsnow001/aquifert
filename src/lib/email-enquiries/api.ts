@@ -79,7 +79,7 @@ export async function acceptHandover(body: Record<string, unknown>) {
   const book = await readEmailBook();
   const thread = book.threads.find((item) => item.id === threadId);
   if (!thread) return NextResponse.json({ ok: false, error: "That thread was not found." }, { status: 404 });
-  const handed = await handThreadToTrade(thread);
+  const handed = await handThreadToTrade(thread, book.messages);
   if (!handed.ok) {
     await changeEmailBook((current) => {
       const row = current.threads.find((item) => item.id === threadId);

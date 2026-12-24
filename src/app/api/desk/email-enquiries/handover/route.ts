@@ -3,7 +3,7 @@ import { acceptHandover, emailApiGuard } from "@/lib/email-enquiries/api";
 
 export const runtime = "nodejs";
 
-/** Hands a complete thread to the existing buyer-enquiry path. An unknown sender is not filed as a trade. */
+/** Files the email enquiry as an RFQ and asks the matched suppliers. */
 export async function POST(req: NextRequest) {
   const denied = emailApiGuard(req);
   if (denied) return denied;

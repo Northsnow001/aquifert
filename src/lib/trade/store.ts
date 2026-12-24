@@ -1540,6 +1540,23 @@ export async function linkBuyerWhatsAppFromHello(input: { phone: string; name: s
   return { ok: true as const, buyer };
 }
 
+/** The counter can sit behind codes already filed. Keep taking the next number until the code is free. */
+async function nextUnusedRfqCode(db: NonNullable<ReturnType<typeof dataClient>>) {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    const { data: code, error: codeError } = await db.rpc("trade_next_code", {
+      counter_key: "next_rfq_number",
+      prefix: "rfq#",
+      pad: 3,
+    });
+    if (codeError) throw databaseError("allocate RFQ code", codeError);
+    const keys = rfqLookupKeys(String(code));
+    const { data, error } = await db.from("trade_rfqs").select("id").in("code", keys).limit(1);
+    if (error) throw databaseError("check RFQ code", error);
+    if (!data?.length) return String(code);
+  }
+  throw new Error("The RFQ number could not be created. Wait a moment and try again.");
+}
+
 export async function insertWhatsAppRfq(input: {
   buyerId: string;
   productLabel: string;
@@ -1557,12 +1574,7 @@ export async function insertWhatsAppRfq(input: {
 }) {
   const db = dataClient();
   if (!db) throw new Error(DATA_OFFLINE);
-  const { data: code, error: codeError } = await db.rpc("trade_next_code", {
-    counter_key: "next_rfq_number",
-    prefix: "rfq#",
-    pad: 3,
-  });
-  if (codeError) throw databaseError("allocate RFQ code", codeError);
+  const code = await nextUnusedRfqCode(db);
   const qty = num(String(input.quantityMt || "").replace(/[^\d.]/g, ""));
   const { data, error } = await db
     .from("trade_rfqs")
