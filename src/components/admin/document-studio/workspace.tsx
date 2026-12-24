@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Download, Play, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { askStudioAction, deleteStudioAction, keepStudioCorrectionAction, listStudioTradesAction, saveStudioAction, selectStudioVersionAction } from "@/app/admin/(console)/desk/studio/actions";
-import { currentStudioVersion, defaultSaveSection, saveAllowed, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
+import { currentStudioVersion, defaultSaveSection, saveAllowed, shownStudioBackground, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
 import { splitBodyTables } from "@/lib/document-studio/tables";
 import type { StudioSection, StudioSession, StudioTable, StudioVersion } from "@/lib/document-studio/types";
 
@@ -41,8 +41,9 @@ function StudioTableView({ table }: { table: StudioTable }) {
 }
 
 function Preview({ session, version }: { session: StudioSession; version: StudioVersion }) {
+  const background = shownStudioBackground(session, version);
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#9FC9AE] bg-white">
+    <article className="overflow-hidden rounded-2xl border border-[#9FC9AE]" style={{ backgroundColor: background }}>
       <div className="h-1.5 bg-[#1f7a4d]" />
       <div className="px-6 py-5">
         <img src="/brand/logo-v2.png" alt="Aquifert" className="h-7" />

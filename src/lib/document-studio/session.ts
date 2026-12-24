@@ -21,6 +21,7 @@ import {
   nextVersionNumber,
   restoreStudioVersion,
   sameSave,
+  shownStudioBackground,
   saveAllowed,
   saveDocId,
   studioBusy,
@@ -57,7 +58,8 @@ async function samplePdf(kind: StudioKind) {
 async function storePdf(session: StudioSession, versionN: number) {
   const version = session.versions.find((item) => item.n === versionN) ?? session.versions.at(-1);
   if (!version) return;
-  const bytes = await renderStudioPdf(session.kind, version, session.id.slice(0, 8).toUpperCase(), session.otherName);
+  const painted = { ...version, style: { ...version.style, background: shownStudioBackground(session, version) } };
+  const bytes = await renderStudioPdf(session.kind, painted, session.id.slice(0, 8).toUpperCase(), session.otherName);
   await putLibraryFile(`studio-${session.id}-v${version.n}`, `aquifert-${session.kind}-v${version.n}.pdf`, bytes, "application/pdf");
 }
 
@@ -76,7 +78,8 @@ async function studioSourceBytes(session: StudioSession, fallback?: Buffer | nul
 export async function readStudioPdf(session: StudioSession, versionN: number) {
   const version = session.versions.find((item) => item.n === versionN) ?? currentStudioVersion(session);
   if (!version) return null;
-  const bytes = await renderStudioPdf(session.kind, version, session.id.slice(0, 8).toUpperCase(), session.otherName);
+  const painted = { ...version, style: { ...version.style, background: shownStudioBackground(session, version) } };
+  const bytes = await renderStudioPdf(session.kind, painted, session.id.slice(0, 8).toUpperCase(), session.otherName);
   await putLibraryFile(`studio-${session.id}-v${version.n}`, `aquifert-${session.kind}-v${version.n}.pdf`, bytes, "application/pdf");
   return Buffer.from(bytes);
 }

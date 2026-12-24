@@ -24,6 +24,11 @@ export type StudioTable = {
   rows: string[][];
 };
 
+export type StudioStyle = {
+  /** Page colour as #RRGGBB. Absent means the usual white page. */
+  background?: string;
+};
+
 export type StudioVersion = {
   n: number;
   at: string;
@@ -33,6 +38,9 @@ export type StudioVersion = {
   tables?: StudioTable[];
   issues: string[];
   suggestions: string[];
+  /** Desk instruction that produced this version. */
+  instruction?: string;
+  style?: StudioStyle;
 };
 
 export type StudioSave = {

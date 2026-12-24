@@ -1,5 +1,69 @@
 import { tablesFromBody } from "@/lib/document-studio/tables";
-import { STUDIO_KIND_LABEL, STUDIO_KINDS, type StudioKind, type StudioSave, type StudioSection, type StudioSession, type StudioTable, type StudioVersion } from "@/lib/document-studio/types";
+import { STUDIO_KIND_LABEL, STUDIO_KINDS, type StudioKind, type StudioSave, type StudioSection, type StudioSession, type StudioStyle, type StudioTable, type StudioVersion } from "@/lib/document-studio/types";
+
+const PAGE_WHITE = "#FFFFFF";
+
+const NAMED_BACKGROUNDS: Record<string, string> = {
+  white: PAGE_WHITE,
+  blue: "#D6E8FF",
+  "light blue": "#D6E8FF",
+  "nice blue": "#D6E8FF",
+  navy: "#D9E2EF",
+  green: "#E5F4EC",
+  yellow: "#FFF6D8",
+  grey: "#F1F3F5",
+  gray: "#F1F3F5",
+  cream: "#FBF6EA",
+  pink: "#FDE8F0",
+  red: "#FDECEC",
+};
+
+function hexBackground(value: string) {
+  const raw = value.trim().replace(/^#/, "");
+  if (/^[0-9a-f]{3}$/i.test(raw)) return `#${raw.split("").map((part) => part + part).join("")}`.toUpperCase();
+  if (/^[0-9a-f]{6}$/i.test(raw)) return `#${raw}`.toUpperCase();
+  return "";
+}
+
+/** A colour the desk named for the page, or empty when the instruction does not change the background. */
+export function backgroundFromInstruction(instruction: string) {
+  const text = instruction.trim();
+  if (!text) return "";
+  const hex = text.match(/#(?:[0-9a-f]{3}|[0-9a-f]{6})\b/i)?.[0];
+  if (hex && /background|backdrop|page colou?r/i.test(text)) return hexBackground(hex);
+  const names = Object.keys(NAMED_BACKGROUNDS).sort((a, b) => b.length - a.length).join("|");
+  const before = text.match(new RegExp(`\\b(${names})\\b(?:\\s+colou?r)?\\s+(?:background|backdrop)`, "i"));
+  const after = text.match(new RegExp(`(?:background|backdrop|page colou?r)\\b[\\s\\S]{0,24}?\\b(${names})\\b`, "i"));
+  const named = (before?.[1] || after?.[1] || "").toLowerCase();
+  return named ? NAMED_BACKGROUNDS[named] || "" : "";
+}
+
+export function backgroundFromValue(value: unknown) {
+  if (!value || typeof value !== "object") return "";
+  const background = String((value as { background?: unknown }).background ?? "").trim();
+  if (!background) return "";
+  return hexBackground(background) || NAMED_BACKGROUNDS[background.toLowerCase()] || "";
+}
+
+/** The page colour for one version, including older versions saved before the colour was stored. */
+export function shownStudioBackground(session: Pick<StudioSession, "messages" | "versions">, version: StudioVersion) {
+  const ordered = [...session.versions].sort((a, b) => a.n - b.n);
+  const asks = session.messages.filter((message) => message.role === "user").map((message) => message.text);
+  let background = PAGE_WHITE;
+  for (const [index, item] of ordered.entries()) {
+    const stored = item.style?.background ? hexBackground(item.style.background) : "";
+    const asked = backgroundFromInstruction(item.instruction || asks[index] || "");
+    if (stored) background = stored;
+    else if (asked) background = asked;
+    if (item.n === version.n) return background;
+  }
+  return version.style?.background ? hexBackground(version.style.background) || PAGE_WHITE : PAGE_WHITE;
+}
+
+export function styleWithBackground(background: string, previous?: StudioStyle): StudioStyle | undefined {
+  const next = hexBackground(background) || previous?.background || "";
+  return next && next !== PAGE_WHITE ? { background: next } : next === PAGE_WHITE ? { background: PAGE_WHITE } : previous;
+}
 
 export function studioKindOf(value: string): StudioKind | null {
   return STUDIO_KINDS.includes(value as StudioKind) ? (value as StudioKind) : null;

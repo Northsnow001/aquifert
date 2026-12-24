@@ -13,6 +13,7 @@ import {
   sameSave,
   saveAllowed,
   saveDocId,
+  shownStudioBackground,
   versionHasContent,
 } from "./rules";
 import { splitBodyTables, tablesOf } from "./tables";
@@ -139,6 +140,24 @@ test("Document Studio conversion follows the desk instruction and does not apply
 test("internal prompt files stay off the Document Studio list", () => {
   assert.equal(hiddenFromStudioList("Aquifert cursor prompt final TDS and final COA.pdf"), true);
   assert.equal(hiddenFromStudioList("Risso UAN COA (3).pdf"), false);
+});
+
+test("a blue background request is the page colour on that version and the ones after it", () => {
+  const book = session(
+    [version(1, "Magnesium"), version(2, "Magnesium"), version(3, "Magnesium")],
+    3,
+  );
+  book.messages = [
+    { role: "user", text: "Convert this COA to the Aquifert version.", at: "2026-12-24T00:00:00.000Z" },
+    { role: "studio", text: "Converted.", at: "2026-12-24T00:00:01.000Z" },
+    { role: "user", text: "Give it a nice blue color background", at: "2026-12-24T00:00:02.000Z" },
+    { role: "studio", text: "Updated.", at: "2026-12-24T00:00:03.000Z" },
+    { role: "user", text: "Apply blue background styling in the document presentation layer as requested.", at: "2026-12-24T00:00:04.000Z" },
+    { role: "studio", text: "Updated.", at: "2026-12-24T00:00:05.000Z" },
+  ];
+  assert.equal(shownStudioBackground(book, book.versions[0]!), "#FFFFFF");
+  assert.equal(shownStudioBackground(book, book.versions[1]!), "#D6E8FF");
+  assert.equal(shownStudioBackground(book, book.versions[2]!), "#D6E8FF");
 });
 
 test("today is written as a calendar date", () => {

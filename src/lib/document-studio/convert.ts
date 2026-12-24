@@ -1,7 +1,7 @@
 import "server-only";
 
 import { extractWithGemini, geminiKey } from "@/lib/aquibot-engine/gemini";
-import { applyResolvedDates, resolveRelativeDates, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
+import { applyResolvedDates, backgroundFromInstruction, backgroundFromValue, resolveRelativeDates, studioKindLabel, styleWithBackground, versionHasContent } from "@/lib/document-studio/rules";
 import { bodyWithoutTables, tablesFromBody, tablesOf } from "@/lib/document-studio/tables";
 import { studioPromptExtras } from "@/lib/document-studio/setup-store";
 import type { StudioKind, StudioMessage, StudioVersion } from "@/lib/document-studio/types";
@@ -42,10 +42,12 @@ function linesOf(raw: unknown) {
   return raw.map((item) => String(item ?? "").trim()).filter(Boolean).slice(0, 12);
 }
 
-function versionFrom(raw: Record<string, unknown>, n: number, note: string): StudioVersion {
+function versionFrom(raw: Record<string, unknown>, n: number, note: string, instruction: string, previous?: StudioVersion | null): StudioVersion {
   const body = String(raw.body ?? "").trim().slice(0, 12000);
   const tables = tablesOf(raw.tables);
   const fromBody = tablesFromBody(body);
+  const asked = backgroundFromInstruction(instruction);
+  const painted = asked || backgroundFromValue(raw.style) || previous?.style?.background || "";
   return applyResolvedDates({
     n,
     at: now(),
@@ -55,6 +57,8 @@ function versionFrom(raw: Record<string, unknown>, n: number, note: string): Stu
     tables: tables.length ? tables : fromBody,
     issues: linesOf(raw.issues),
     suggestions: linesOf(raw.suggestions),
+    instruction,
+    style: styleWithBackground(painted, previous?.style),
   });
 }
 
@@ -77,7 +81,9 @@ export function studioPrompt(input: {
   return [
     "You convert a supplier trade document into an Aquifert version.",
     "The supplier file is attached to this request. Read the attached file. Also read the extracted text below when it is present.",
-    "Follow the desk instruction exactly. That instruction decides the layout, headings, wording, and what to keep or change.",
+    "Follow the desk instruction exactly. That instruction decides the layout, headings, wording, page colour, and what to keep or change.",
+    "If the desk asks for a background or page colour, put that colour in style.background as a hex value such as #D6E8FF. Keep the previous style when the instruction does not change it.",
+    "The summary must describe only a change that is present in fields, body, tables, or style. Do not say a colour or layout change was applied unless style or the document text shows it.",
     "The desk instruction overrides any previous Aquifert version and any earlier reply in this conversation.",
     "Do not apply a certificate template, a data-sheet template, or any other standing layout.",
     input.rules?.trim() ? `Standing conversion rules:\n${input.rules.trim()}` : "",
@@ -93,11 +99,11 @@ export function studioPrompt(input: {
     input.sourceText.trim() ? `Extracted supplier text:\n${input.sourceText.trim().slice(0, 20000)}` : "No extracted text was available. Read the attached file visually.",
     input.extraName ? `A second file is attached to this request: ${input.extraName}. Use it with the desk instruction. Read that attached file as well as the supplier file.` : "",
     input.extraText?.trim() ? `Extracted text from the attached file:\n${input.extraText.trim().slice(0, 20000)}` : "",
-    input.current && !rebuild ? `Current Aquifert version:\n${JSON.stringify({ fields: input.current.fields, body: input.current.body, tables: input.current.tables ?? [] })}` : "",
+    input.current && !rebuild ? `Current Aquifert version:\n${JSON.stringify({ fields: input.current.fields, body: input.current.body, tables: input.current.tables ?? [], style: input.current.style ?? {} })}` : "",
     rebuild ? "Rebuild from the supplier file and the desk instruction. Do not copy the previous Aquifert version." : "",
     history ? `Conversation so far:\n${history}` : "",
     input.instruction ? `Desk instruction: ${resolveRelativeDates(input.instruction)}` : "Convert this file now.",
-    'Reply with JSON only: {"summary":"","issues":[],"suggestions":[],"fields":[{"label":"","value":""}],"body":"","tables":[{"title":"","headers":[""],"rows":[[""]]}]}',
+    'Reply with JSON only: {"summary":"","issues":[],"suggestions":[],"fields":[{"label":"","value":""}],"body":"","tables":[{"title":"","headers":[""],"rows":[[""]]}],"style":{"background":""}}',
   ]
     .filter(Boolean)
     .join("\n");
@@ -124,6 +130,12 @@ function fallbackVersion(_kind: StudioKind, sourceText: string, n: number): Stud
     issues: [],
     suggestions: [],
   });
+}
+
+function withDeskStyle(version: StudioVersion, instruction: string, previous?: StudioVersion | null): StudioVersion {
+  const asked = backgroundFromInstruction(instruction);
+  const painted = asked || version.style?.background || previous?.style?.background || "";
+  return { ...version, instruction, style: styleWithBackground(painted, previous?.style) };
 }
 
 async function readStudioDocument(input: {
@@ -163,14 +175,14 @@ async function readStudioDocument(input: {
   } catch (error) {
     geminiError = error instanceof Error ? error.message : "Gemini could not read that document.";
   }
-  const fromGemini = raw ? versionFrom(raw, input.next, String(raw.summary ?? (input.current ? "Updated." : "Converted to the Aquifert version."))) : null;
+  const fromGemini = raw ? versionFrom(raw, input.next, String(raw.summary ?? (input.current ? "Updated." : "Converted to the Aquifert version.")), input.instruction, input.current) : null;
   if (fromGemini && versionHasContent(fromGemini)) {
     return { version: fromGemini, summary: String(raw?.summary ?? fromGemini.note) };
   }
   const fallback = fallbackVersion(input.kind, input.sourceText, input.next);
   if (fallback) {
     return {
-      version: fallback,
+      version: withDeskStyle(fallback, input.instruction, input.current),
       summary: fromGemini?.note && !/empty|no text|no content|no source/i.test(fromGemini.note) ? fromGemini.note : fallback.note,
     };
   }
@@ -247,12 +259,16 @@ export async function renderStudioPdf(kind: StudioKind, version: StudioVersion, 
   const navy = rgb(11 / 255, 31 / 255, 51 / 255);
   const green = rgb(31 / 255, 122 / 255, 77 / 255);
   const mid = rgb(0.35, 0.4, 0.46);
+  const paperHex = (version.style?.background || "#FFFFFF").replace("#", "");
+  const paperValue = Number.parseInt(paperHex.length === 6 ? paperHex : "FFFFFF", 16);
+  const paper = rgb(((paperValue >> 16) & 255) / 255, ((paperValue >> 8) & 255) / 255, (paperValue & 255) / 255);
   const pageW = 595.28;
   const pageH = 841.89;
   let page = doc.addPage([pageW, pageH]);
   let y = pageH - 36;
   const title = studioKindLabel(kind, otherName);
   const paintHead = () => {
+    page.drawRectangle({ x: 0, y: 0, width: pageW, height: pageH, color: paper });
     page.drawRectangle({ x: 0, y: pageH - 8, width: pageW, height: 8, color: green });
     if (logo) page.drawImage(logo, { x: 40, y: pageH - 42, width: 86, height: 22 });
     page.drawRectangle({ x: 40, y: pageH - 78, width: pageW - 80, height: 22, color: navy });
