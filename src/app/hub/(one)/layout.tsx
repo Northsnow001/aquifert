@@ -12,6 +12,7 @@ import { alertsForMember } from "@/lib/in-app-alerts/store";
 import { twoFactorReminderDue } from "@/lib/two-factor-reminder";
 import { isAdminUser } from "@/lib/admin-access";
 import { canPreviewAqAnalytics, hasActiveSubscription } from "@/lib/aq-analytics-access";
+import { canPreviewAqZero } from "@/lib/aq-zero/audience";
 import { getAqModules } from "@/lib/aq-modules/store";
 import { publishedTelex } from "@/lib/aq-modules/telex";
 import { unlockedModules } from "@/lib/aq-modules/types";
@@ -41,11 +42,11 @@ export default async function HubLayout({ children }: { children: React.ReactNod
   const [modules, content] = await Promise.all([modulesPromise, contentPromise]);
   const alerts = await alertsForMember(user.plan, {
     analytics: canPreviewAqAnalytics(user.email) || admin || hasActiveSubscription(user, "aq_analytics"),
-    zero: admin || hasActiveSubscription(user, "aq_zero"),
+    zero: canPreviewAqZero(user) || hasActiveSubscription(user, "aq_zero"),
   }).catch(() => []);
   const access = {
     analytics: canPreviewAqAnalytics(user.email) || admin || hasActiveSubscription(user, "aq_analytics"),
-    zero: admin || hasActiveSubscription(user, "aq_zero"),
+    zero: canPreviewAqZero(user) || hasActiveSubscription(user, "aq_zero"),
   };
   const unlocked = unlockedModules(modules.access, { plan: user.plan, admin });
   const jar = await cookies();

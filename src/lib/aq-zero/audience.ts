@@ -1,9 +1,7 @@
-import { isAdminUser } from "@/lib/admin-access";
+/** AQ Zero admin tools and the admin subscriber view. Paying members keep their own access. */
+const AQ_ZERO_ADMIN_EMAILS = new Set(["kaytoba49@gmail.com", "deji.ogunmola09@gmail.com"]);
 
-/** AQ Zero desk tools and the subscriber view are open to every admin. */
-export function canPreviewAqZero(user: { email?: string | null; admin?: boolean } | string | null | undefined) {
-  if (!user) return false;
-  if (typeof user === "string") return isAdminUser({ email: user });
-  if (!user.email) return Boolean(user.admin);
-  return isAdminUser({ email: user.email, admin: user.admin });
+export function canPreviewAqZero(user: { email?: string | null } | string | null | undefined) {
+  const email = typeof user === "string" ? user : user?.email;
+  return Boolean(email && AQ_ZERO_ADMIN_EMAILS.has(email.trim().toLowerCase()));
 }
