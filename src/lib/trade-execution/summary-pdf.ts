@@ -4,6 +4,7 @@ import { readFile } from "fs/promises";
 import path from "path";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { moneyMt, totalValue } from "@/lib/trade-execution/rules";
 import { TRACKER_STEPS, trackerCell } from "@/lib/trade-execution/tracker";
 
@@ -39,6 +40,7 @@ export async function buildTradeSummaryPdf(deal: DeskDeal, step: number | null, 
     `Buyer: ${deal.buyerCompany || deal.buyerName || "Buyer"}`,
     `Seller: Aquifert Limited`,
     `Product: ${deal.product}${deal.quantityMt ? ` · ${deal.quantityMt.toLocaleString("en-GB")} MT` : ""}`,
+    `Specification: ${shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm"}`,
     `Route: ${deal.incoterm || "Incoterm to confirm"} · ${deal.destination || "Destination to confirm"}`,
     `Price: ${moneyMt(deal.buyerPrice, deal.currency || "USD")}`,
     `Contract value: ${price == null ? "—" : `${deal.currency || "USD"} ${price.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}`,

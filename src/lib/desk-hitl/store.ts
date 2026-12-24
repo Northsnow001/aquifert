@@ -17,7 +17,7 @@ import { buyerDocumentFromDeal, firmOfferDraftFromDeal, firmOfferFromNegotiation
 import type { FirmOrderDraft } from "@/lib/firm-order/types";
 import { formatSupplierReply } from "@/lib/desk-hitl/supplier-email";
 import { storeReplyFiles } from "@/lib/trade/inbound-files";
-import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { displayRfqCode, rfqLookupKeys } from "@/lib/trade/rfq-code";
 import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { tradeFlags } from "@/lib/trade-execution/flags";
 
@@ -198,11 +198,39 @@ function firmOfferMillWebhookUrl() {
 function firmOfferWhatsApp(deal: DeskDeal, email: string) {
   const qty = deal.quantityMt ? `${deal.quantityMt} MT ` : "";
   const product = deal.product || "your order";
-  return `Aquifert desk — ${product}\nYour firm offer for ${qty}${product} is in your email (${email}). Please confirm within the validity period in that email.`;
+  const specification = shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm";
+  return `Aquifert desk — ${product}\nSpecification: ${specification}\nYour firm offer for ${qty}${product} is in your email (${email}). Please confirm within the validity period in that email.`;
 }
 
 export async function listDeskDeals() {
-  return listRecords(DESK_DEALS);
+  return fillDealSpecifications(await listRecords(DESK_DEALS));
+}
+
+/** List pages show the stored specification, filled from the RFQ when the deal field is blank. */
+async function fillDealSpecifications(deals: DeskDeal[]) {
+  const shown = (deal: DeskDeal, specification = deal.specification) => {
+    const line = shownSpecification(deal.product, specification || deal.execution?.specification || "");
+    return line && line !== deal.specification ? { ...deal, specification: line } : deal;
+  };
+  const blank = deals.filter((deal) => deal.product && !shownSpecification(deal.product, deal.specification));
+  if (!blank.length) return deals.map((deal) => shown(deal));
+  const db = dataClient();
+  if (!db) return deals.map((deal) => shown(deal));
+  const codes = [...new Set(blank.flatMap((deal) => rfqLookupKeys(deal.requestId)))];
+  const { data } = codes.length ? await db.from("trade_rfqs").select("code, product_label, specification").in("code", codes) : { data: [] };
+  const byCode = new Map<string, { specification?: unknown }>();
+  for (const row of data ?? []) {
+    for (const key of rfqLookupKeys(String(row.code || ""))) byCode.set(textKey(key), row);
+  }
+  return deals.map((deal) => {
+    const row = rfqLookupKeys(deal.requestId).map((key) => byCode.get(textKey(key))).find(Boolean);
+    const specification = deal.specification || String(row?.specification || "");
+    return shown(deal, specification);
+  });
+}
+
+function textKey(value: unknown) {
+  return String(value ?? "").trim().toLowerCase();
 }
 
 function dealHasFile(deal: DeskDeal, fileId: string) {
@@ -632,7 +660,11 @@ function otherOpenLabels(deals: DeskDeal[], live: DeskDeal) {
   return deals
     .filter((deal) => deal.id !== live.id && deal.status !== "closed" && !contractAlreadySent(deal))
     .sort((a, b) => activityStamp(b) - activityStamp(a))
-    .map((deal) => (deal.product ? `${displayRfqCode(deal.requestId)} (${deal.product})` : displayRfqCode(deal.requestId)));
+    .map((deal) => {
+      const specification = shownSpecification(deal.product, deal.specification);
+      const named = [deal.product, specification && specification !== deal.product ? specification : ""].filter(Boolean).join(", ");
+      return named ? `${displayRfqCode(deal.requestId)} (${named})` : displayRfqCode(deal.requestId);
+    });
 }
 
 async function sendOnDeal(deal: DeskDeal, body: string, phone: string) {
@@ -1432,7 +1464,8 @@ export async function queuedWhatsApp() {
 }
 
 export async function issueSupplierPack(input: { id: string; actor: string }): Promise<DeskDeal | { error: string }> {
-  const deal = await getRecord(DESK_DEALS, input.id);
+  const stored = await getRecord(DESK_DEALS, input.id);
+  const deal = stored ? await copyRequestTerms(stored) : null;
   if (!deal) return { error: "That shortlist was not found." };
   if (deal.status !== "firm_interest") return { error: "Confirm firm interest before issuing supplier documents." };
   if (deal.pi?.status !== "sent") return { error: "Email the proforma and confirm offline payment before issuing supplier documents." };
@@ -1534,6 +1567,7 @@ async function emailSupplierPack(
       requestId: deal.requestId,
       supplierName: offer.supplierName,
       product: deal.product,
+      specification: shownSpecification(deal.product, deal.specification || deal.execution?.specification || ""),
       quantityMt: deal.quantityMt ?? offer.quantityMt,
       priceLine,
     });
@@ -2053,7 +2087,8 @@ export async function saveFirmOfferOrder(id: string, order: FirmOrderDraft): Pro
 }
 
 export async function markFirmOfferSent(id: string, to: string, actor: string): Promise<DeskDeal | { error: string }> {
-  const deal = await getRecord(DESK_DEALS, id);
+  const stored = await getRecord(DESK_DEALS, id);
+  const deal = stored ? await copyRequestTerms(stored) : null;
   if (!deal?.firmOffer) return { error: "No firm offer on this deal yet." };
   if (deal.status === "closed") return { error: "This request is closed." };
   const at = now();
@@ -2137,6 +2172,7 @@ async function notifyChosenSupplier(deal: DeskDeal): Promise<{ millName: string;
         requestId: mill.requestId,
         supplierName: mill.supplierName,
         product: mill.product,
+        specification: shownSpecification(deal.product, deal.specification || deal.execution?.specification || ""),
         quantityMt: mill.quantityMt,
         packing: mill.packing,
         documentation: mill.documentation,
@@ -2207,7 +2243,7 @@ export async function sendMillFirmOfferNow(id: string) {
   const deal = await getRecord(DESK_DEALS, id);
   if (!deal) return { error: "That shortlist was not found." };
   if (deal.firmOffer?.status !== "sent") return { error: "Send the firm offer to the buyer first." };
-  return notifyChosenSupplier(deal);
+  return notifyChosenSupplier(await copyRequestTerms(deal));
 }
 
 export async function rejectFirmOffer(id: string, actor: string): Promise<DeskDeal | { error: string }> {
@@ -2527,7 +2563,7 @@ export async function messageSupplier(input: { id: string; offerId: string; chan
       {
         kind: "supplier-message",
         to,
-        subject: `${displayRfqCode(deal.requestId)} | ${deal.product}`,
+        subject: `${displayRfqCode(deal.requestId)} | ${deal.product} | ${shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm"}`,
         text,
         html: `<p>${text.replace(/\n/g, "<br/>")}</p><p>Inquiry ${displayRfqCode(deal.requestId)}</p>`,
       },

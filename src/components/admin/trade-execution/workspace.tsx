@@ -244,7 +244,7 @@ function toTrade(input: { deal: DeskDeal; step: number | null; visible: Record<s
     id: deal.id,
     reference,
     title: deal.product,
-    subtitle: `${deal.incoterm || "Incoterm to confirm"} → ${deal.destination || "destination to confirm"}`,
+    subtitle: [`Specification: ${deal.specification || "to confirm"}`, `${deal.incoterm || "Incoterm to confirm"} → ${deal.destination || "destination to confirm"}`].join(" · "),
     shortLabel: `${deal.incoterm || "Trade"} ${deal.quantityMt ?? ""}`.trim(),
     buyerPricePerMT: deal.buyerPrice ?? 0,
     supplierCostPerMT: selectedOffer(deal)?.unitPrice ?? 0,

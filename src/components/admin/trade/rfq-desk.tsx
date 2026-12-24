@@ -147,7 +147,7 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dim">Trade</p>
             <h2 className="mt-1 truncate text-[18px] font-semibold tracking-[-0.03em] text-ink">{desk?.code ? displayRfqCode(desk.code) : "Buyer request"}</h2>
             <p className="mt-0.5 text-[12.5px] text-mid">
-              {desk ? `${desk.buyerCompany || "Buyer"} · ${desk.productLabel || "Product"}` : "Loading…"}
+              {desk ? `${desk.buyerCompany || "Buyer"} · ${desk.productLabel || "Product"} · Specification: ${desk.specification || "to confirm"}` : "Loading…"}
             </p>
           </div>
           <button type="button" className={btnGhost} onClick={onClose} aria-label="Close trade">
@@ -164,6 +164,7 @@ export function RfqDesk({ rfqId, onClose }: { rfqId: string; onClose: () => void
               <section className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-[#f8fafc] p-4 sm:grid-cols-3">
                 {fact("Buyer", [desk.buyerContact, desk.buyerCompany].filter(Boolean).join(" · "))}
                 {fact("Product", desk.productLabel)}
+                {fact("Specification", desk.specification)}
                 {fact("Quantity", desk.quantityMt ? `${desk.quantityMt} MT` : "")}
                 {fact("Packing", desk.packing)}
                 {fact("Incoterm", desk.incoterm)}

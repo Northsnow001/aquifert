@@ -5,6 +5,7 @@ import { listInbox } from "@/lib/inbox";
 import { listTradeRfqs } from "@/lib/trade/store";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import type { TradeRfq } from "@/lib/trade/types";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export type InquirySource = "trade_desk_app" | "ai_agent" | "contact";
 export type InquiryView = "inquiries" | "enquiries";
@@ -63,7 +64,7 @@ function filled(values: string[]) {
 function fromOrder(item: { id: string; at: string; payload: Record<string, string> }): InquiryRow {
   const p = item.payload;
   const product = text(p.product);
-  const grade = product.includes("(") ? product.slice(product.indexOf("(") + 1, product.indexOf(")")) : "";
+  const grade = shownSpecification(product, text(p.specification) || text(p.grade) || (product.includes("(") ? product.slice(product.indexOf("(") + 1, product.indexOf(")")) : "")) || (product ? "to confirm" : "");
   return {
     id: item.id,
     href: `/admin/desk/inquiries/app/${encodeURIComponent(item.id)}`,
@@ -133,7 +134,7 @@ function fromRfq(rfq: TradeRfq, quotes: number): InquiryRow {
     country: text(rfq.destinationCountry),
     contact: "",
     product: text(rfq.productLabel),
-    grade: "",
+    grade: shownSpecification(rfq.productLabel, rfq.specification) || (text(rfq.productLabel) ? "to confirm" : ""),
     quantity: rfq.quantityMt ? `${rfq.quantityMt} MT` : "",
     packaging: text(rfq.packing),
     incoterm: text(rfq.incoterm),

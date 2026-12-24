@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, CardHeader, PageHeader, Pill } from "@/components/admin/ui";
 import { listInbox } from "@/lib/inbox";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ const LABELS: Record<string, string> = {
   company: "Company",
   account: "Hub account",
   product: "Product",
+  specification: "Specification",
   quantity: "Quantity (MT)",
   origin: "Origin preference",
   packaging: "Packaging",
@@ -32,7 +34,18 @@ export default async function AppInquiryPage({ params }: { params: Promise<{ id:
   const item = (await listInbox()).find((row) => row.id === id && (row.table === "order_enquiries" || row.table === "contact_messages"));
   if (!item) notFound();
   const contact = item.table === "contact_messages";
-  const entries = Object.entries(item.payload).filter(([, value]) => value?.trim());
+  const product = item.payload.product?.trim() || "";
+  const specification = shownSpecification(product, item.payload.specification || "");
+  const payload = product && !contact ? { ...item.payload, specification: specification || "to confirm" } : item.payload;
+  const entries = Object.entries(payload).filter(([, value]) => value?.trim());
+  if (product && !contact) {
+    const at = entries.findIndex(([key]) => key === "product");
+    const specAt = entries.findIndex(([key]) => key === "specification");
+    if (at >= 0 && specAt >= 0 && specAt !== at + 1) {
+      const [spec] = entries.splice(specAt, 1);
+      entries.splice(at + 1, 0, spec);
+    }
+  }
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader

@@ -10,6 +10,7 @@ import { PhaseThree } from "@/components/admin/desk-shortlists/phase-three";
 import { buyerLabel, destinationLabel, money, planLabel, quantityLabel, referenceOf, shortlistView, tradeFiles, tradePhase } from "@/components/admin/desk-shortlists/present";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 const PHASES = [
   { n: 1 as const, title: "Negotiation and firm offer" },
@@ -41,6 +42,7 @@ export function TradeBoard({ deal, template, initialPhase, initialTab }: { deal:
           <div>
             <span className="ds-eyb ds-mono">{referenceOf(deal)}</span>
             <h1>{deal.product}</h1>
+            <p style={{ margin: "4px 0 0", fontSize: 14, color: "var(--ds-muted)" }}>Specification: {shownSpecification(deal.product, deal.specification) || "to confirm"}</p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
               <span className="ds-pill" style={{ background: view.bg, color: view.fg }}>{view.label}</span>
               <span className="ds-pill" style={{ background: "var(--ds-muted-bg)", color: "var(--ds-ink-2)" }}>{planLabel(deal)}</span>
@@ -52,7 +54,7 @@ export function TradeBoard({ deal, template, initialPhase, initialTab }: { deal:
 
       <div className="ds-facts">
         <div className="ds-fact"><dt>BUYER</dt><dd>{buyerLabel(deal)}</dd><dd style={{ fontWeight: 500, color: "var(--ds-muted)" }}>{deal.buyerCompany || deal.buyerEmail || ""}</dd></div>
-        <div className="ds-fact"><dt>PRODUCT</dt><dd>{deal.product}</dd><dd style={{ fontWeight: 500, color: "var(--ds-muted)" }}>{quantityLabel(deal)} → {destinationLabel(deal)}</dd></div>
+        <div className="ds-fact"><dt>PRODUCT</dt><dd>{deal.product}</dd><dd style={{ fontWeight: 500, color: "var(--ds-muted)" }}>Specification: {shownSpecification(deal.product, deal.specification) || "to confirm"}</dd><dd style={{ fontWeight: 500, color: "var(--ds-muted)" }}>{quantityLabel(deal)} → {destinationLabel(deal)}</dd></div>
         <div className="ds-fact"><dt>BUYER PRICE</dt><dd>{price != null ? `${money(price, deal.currency)} / MT` : "—"}</dd><dd style={{ fontWeight: 500, color: "var(--ds-muted)" }}>{total != null ? money(total, deal.currency) : "Total to confirm"}</dd></div>
         <div className="ds-fact ds-fact-desk"><dt>SUPPLIER · DESK ONLY</dt><dd>{offer?.supplierName || "Not chosen"}</dd><dd style={{ fontWeight: 500 }}>{offer ? `${money(offer.unitPrice, offer.currency)} / MT` : "—"}{deal.marginPct != null ? ` · ${deal.marginPct}%` : ""}{marginEach != null ? ` · ${money(marginEach, deal.currency)} / MT` : ""}</dd></div>
       </div>

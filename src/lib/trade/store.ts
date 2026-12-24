@@ -512,7 +512,7 @@ export async function listBuyerOpenRfqs(buyerId: string) {
   if (!db || !buyerId.trim()) return [];
   const { data, error } = await db
     .from("trade_rfqs")
-    .select("id, code, product_label, quantity_mt, destination_port, destination_country, status, buyer_unit_price, created_at, updated_at")
+    .select("id, code, product_label, specification, quantity_mt, destination_port, destination_country, status, buyer_unit_price, created_at, updated_at")
     .eq("buyer_id", buyerId)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -525,6 +525,7 @@ export async function listBuyerOpenRfqs(buyerId: string) {
         id: text(record.id),
         code: text(record.code),
         product: text(record.product_label),
+        specification: shownSpecification(text(record.product_label), text(record.specification)),
         status: text(record.status),
         createdAt: text(record.created_at),
         updatedAt: text(record.updated_at),
@@ -1598,13 +1599,18 @@ export async function listTradeRfqs(): Promise<TradeRfq[]> {
     ? await db.from("trade_rfq_board").select("*").order("updated_at", { ascending: false })
     : narrow;
   if (error) throw databaseError("list RFQs", error);
+  const ids = (data ?? []).map((row) => text((row as Record<string, unknown>).id)).filter(Boolean);
+  const specs = ids.length ? await db.from("trade_rfqs").select("id, specification").in("id", ids) : { data: [] as Array<{ id: string; specification: string | null }> };
+  const specMap = Object.fromEntries((specs.data ?? []).map((row) => [text(row.id), text(row.specification)]));
   return (data ?? []).map((row) => {
     const r = row as Record<string, unknown>;
+    const productLabel = text(r.product_label);
     return {
       id: text(r.id),
       code: text(r.code),
       buyerCompany: text(r.buyer_company) || null,
-      productLabel: text(r.product_label),
+      productLabel,
+      specification: shownSpecification(productLabel, specMap[text(r.id)] || text(r.specification)),
       quantityMt: num(r.quantity_mt),
       packing: text(r.packing),
       incoterm: text(r.incoterm),
@@ -1626,11 +1632,11 @@ export async function listTradeRfqs(): Promise<TradeRfq[]> {
 export async function listTradeQuotes(): Promise<TradeQuote[]> {
   const db = dataClient();
   if (!db) return [];
-  const { data, error } = await db
-    .from("trade_quotes")
-    .select("id, code, kind, product_label, unit_price, currency, quantity_mt, load_port, incoterm, status, ready, source_channel, received_at, rfq_id, supplier_id")
-    .order("received_at", { ascending: false })
-    .limit(500);
+  const quoteColumns = "id, code, kind, product_label, specification, unit_price, currency, quantity_mt, load_port, incoterm, status, ready, source_channel, received_at, rfq_id, supplier_id";
+  const narrow = await db.from("trade_quotes").select(quoteColumns).order("received_at", { ascending: false }).limit(500);
+  const { data, error } = narrow.error && missingColumn(narrow.error)
+    ? await db.from("trade_quotes").select("id, code, kind, product_label, unit_price, currency, quantity_mt, load_port, incoterm, status, ready, source_channel, received_at, rfq_id, supplier_id").order("received_at", { ascending: false }).limit(500)
+    : narrow;
   if (error) throw databaseError("list quotes", error);
   const rfqIds = [...new Set((data ?? []).map((row) => row.rfq_id).filter(Boolean))] as string[];
   const supplierIds = [...new Set((data ?? []).map((row) => row.supplier_id).filter(Boolean))] as string[];
@@ -1638,23 +1644,27 @@ export async function listTradeQuotes(): Promise<TradeQuote[]> {
   const suppliers = supplierIds.length ? await db.from("trade_suppliers").select("id, company_name").in("id", supplierIds) : { data: [] };
   const rfqMap = Object.fromEntries((rfqs.data ?? []).map((row) => [row.id, row.code]));
   const millMap = Object.fromEntries((suppliers.data ?? []).map((row) => [row.id, row.company_name]));
-  return (data ?? []).map((row) => ({
-    id: text(row.id),
-    code: text(row.code) || null,
-    kind: text(row.kind),
-    rfqCode: row.rfq_id ? text(rfqMap[row.rfq_id as string]) || null : null,
-    supplierName: row.supplier_id ? text(millMap[row.supplier_id as string]) || null : null,
-    productLabel: text(row.product_label),
-    unitPrice: num(row.unit_price),
-    currency: text(row.currency) || "USD",
-    quantityMt: num(row.quantity_mt),
-    loadPort: text(row.load_port),
-    incoterm: text(row.incoterm),
-    status: text(row.status),
-    ready: Boolean(row.ready),
-    sourceChannel: text(row.source_channel) || null,
-    receivedAt: text(row.received_at),
-  }));
+  return (data ?? []).map((row) => {
+    const quote = row as Record<string, unknown>;
+    return {
+    id: text(quote.id),
+    code: text(quote.code) || null,
+    kind: text(quote.kind),
+    rfqCode: quote.rfq_id ? text(rfqMap[quote.rfq_id as string]) || null : null,
+    supplierName: quote.supplier_id ? text(millMap[quote.supplier_id as string]) || null : null,
+    productLabel: text(quote.product_label),
+    specification: shownSpecification(text(quote.product_label), text(quote.specification)),
+    unitPrice: num(quote.unit_price),
+    currency: text(quote.currency) || "USD",
+    quantityMt: num(quote.quantity_mt),
+    loadPort: text(quote.load_port),
+    incoterm: text(quote.incoterm),
+    status: text(quote.status),
+    ready: Boolean(quote.ready),
+    sourceChannel: text(quote.source_channel) || null,
+    receivedAt: text(quote.received_at),
+    };
+  });
 }
 
 export async function listTradeFreightQuotes(): Promise<TradeFreightQuote[]> {

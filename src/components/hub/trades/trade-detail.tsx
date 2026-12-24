@@ -21,6 +21,7 @@ export function TradeDetail({ trade }: { trade: MemberTrade }) {
             {trade.product}
             {trade.quantityMt ? ` · ${trade.quantityMt.toLocaleString("en-GB")} MT` : ""}
           </h1>
+          <p className="text-[14px] text-mid">Specification: {trade.specification || "to confirm"}</p>
           <p className="text-[14px] text-mid">{trade.route}</p>
           {trade.stageNote ? <p className="text-[13px] text-dim">{trade.stageNote}</p> : null}
         </div>

@@ -61,6 +61,7 @@ export function RfqsBoard({ initial }: { initial: TradeRfq[] }) {
                 <Th>RFQ</Th>
                 <Th>Buyer</Th>
                 <Th>Product</Th>
+                <Th>Specification</Th>
                 <Th>Qty</Th>
                 <Th>Route</Th>
                 <Th>Status</Th>
@@ -74,6 +75,7 @@ export function RfqsBoard({ initial }: { initial: TradeRfq[] }) {
                   <Td className="font-medium">{displayRfqCode(row.code)}</Td>
                   <Td>{row.buyerCompany || "—"}</Td>
                   <Td>{row.productLabel}</Td>
+                  <Td>{row.specification || (row.productLabel ? "to confirm" : "—")}</Td>
                   <Td>{row.quantityMt != null ? `${row.quantityMt} MT` : "—"}</Td>
                   <Td className="text-mid">{[row.incoterm, row.destinationPort || row.destinationCountry].filter(Boolean).join(" ")}</Td>
                   <Td><Pill tone={row.status === "awaiting_desk" ? "amber" : "blue"}>{row.status.replaceAll("_", " ")}</Pill></Td>
@@ -104,6 +106,7 @@ export function QuotesBoard({ initial }: { initial: TradeQuote[] }) {
                 <Th>RFQ</Th>
                 <Th>Supplier</Th>
                 <Th>Product</Th>
+                <Th>Specification</Th>
                 <Th>Price</Th>
                 <Th>Qty</Th>
                 <Th>Load</Th>
@@ -118,6 +121,7 @@ export function QuotesBoard({ initial }: { initial: TradeQuote[] }) {
                   <Td className="font-medium">{row.rfqCode ? displayRfqCode(row.rfqCode) : "—"}</Td>
                   <Td>{row.supplierName || "—"}</Td>
                   <Td>{row.productLabel}</Td>
+                  <Td>{row.specification || (row.productLabel ? "to confirm" : "—")}</Td>
                   <Td>{row.unitPrice != null ? `${row.unitPrice} ${row.currency}` : "—"}</Td>
                   <Td>{row.quantityMt != null ? `${row.quantityMt} MT` : "—"}</Td>
                   <Td>{row.loadPort || "—"}</Td>

@@ -92,6 +92,7 @@ function OrderForm({ deal, file, initial, pending, start }: { deal: DeskDeal; fi
             ["buyerName", "Buyer"],
             ["buyerEmail", "Email"],
             ["product", "Product"],
+            ["specification", "Specification"],
             ["quantityMt", "Quantity MT"],
             ["unitPrice", "Buyer price / MT"],
             ["packing", "Packing"],

@@ -45,7 +45,7 @@ const CHECKS = [
   { kind: "firmOffer" as const, label: "Firm offer" },
 ];
 const emptyValues: PiEditorValues = {
-  buyerName: "", buyerEmail: "", buyerPhone: "", product: "", quantityMt: "", unitPrice: "", packing: "",
+  buyerName: "", buyerEmail: "", buyerPhone: "", product: "", specification: "", quantityMt: "", unitPrice: "", packing: "",
   incoterm: "", loadPort: "", dischargePort: "", origin: "", shipping: "", paymentTerms: "", additionalInformation: "", invoiceNumber: "", invoiceDate: "",
   inspection: "",
 };
@@ -253,7 +253,7 @@ export function PhaseOne({
           <table>
             <thead>
               <tr>
-                <th>SUPPLIER</th><th>PRODUCT</th><th>PRODUCT TYPE</th><th>PRICE / MT</th><th>VS BEST</th><th>QUANTITY</th><th>CHANNEL</th><th>RECEIVED</th><th>DOCUMENTS</th><th>SHORTLIST</th>
+                <th>SUPPLIER</th><th>PRODUCT</th><th>SPECIFICATION</th><th>PRICE / MT</th><th>VS BEST</th><th>QUANTITY</th><th>CHANNEL</th><th>RECEIVED</th><th>DOCUMENTS</th><th>SHORTLIST</th>
               </tr>
             </thead>
             <tbody>
@@ -264,7 +264,7 @@ export function PhaseOne({
                   <tr key={item.id} className={openId === item.id ? "ds-open" : undefined} onClick={() => setOpenId(openId === item.id ? null : item.id)} style={{ cursor: "pointer" }}>
                     <td><strong>{item.supplierName}</strong>{item.id === offerId ? <div style={{ fontSize: 12, color: "var(--ds-blue)" }}>Selected</div> : null}</td>
                     <td>{item.product || deal.product || "—"}</td>
-                    <td>{shownSpecification(deal.product, deal.specification) || "—"}</td>
+                    <td>{shownSpecification(deal.product, deal.specification) || "to confirm"}</td>
                     <td className="ds-mono">{money(item.unitPrice, item.currency)}</td>
                     <td>{gap}</td>
                     <td>{item.quantityMt ?? deal.quantityMt ?? "—"} MT</td>
@@ -475,6 +475,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           <Field caption="Phone" value={values.buyerPhone} onChange={(value) => set("buyerPhone", value)} />
           <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: "var(--ds-muted)" }}>LINE</p>
           <Field caption="Product" value={values.product} onChange={(value) => set("product", value)} />
+          <Field caption="Specification" value={values.specification} onChange={(value) => set("specification", value)} />
           <Field caption="Quantity MT" value={values.quantityMt} onChange={(value) => set("quantityMt", value)} />
           <Field caption="Buyer price / MT" value={values.unitPrice} onChange={(value) => set("unitPrice", value)} />
           <Field caption="Packing" value={values.packing} onChange={(value) => set("packing", value)} />

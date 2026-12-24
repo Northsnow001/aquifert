@@ -7,6 +7,7 @@ import { listRecords } from "@/lib/data/records";
 import { INBOX } from "@/lib/data/tables";
 import { isAdminUser } from "@/lib/admin-access";
 import type { SessionUser } from "@/lib/session-shared";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 type FreeCard = { eyebrow: string; title: string; body: string; button: string; link: string };
 type FreeCopy = { title: string; subtitle: string; cards: FreeCard[] };
@@ -96,6 +97,7 @@ export async function HubRail({ user, modules, copy, className = "" }: { user: S
                     {item.payload.quantity ? `${item.payload.quantity} t ` : ""}
                     {item.payload.product || "Enquiry"}
                   </p>
+                  <p className="text-[13px] text-mid">Specification: {shownSpecification(item.payload.product || "", item.payload.specification || item.payload.grade || "") || "to confirm"}</p>
                   <p className="text-[13px] text-mid">{item.payload.destination || "With the desk"}</p>
                 </Link>
               </li>

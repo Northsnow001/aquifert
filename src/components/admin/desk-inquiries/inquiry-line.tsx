@@ -51,8 +51,8 @@ export function InquiryLine({ row }: { row: InquiryRow }) {
       </td>
       <td className="px-3 py-2.5">
         {cell(row.product)}
-        {row.grade ? <span className="block text-[11px] text-dim">{row.grade}</span> : null}
       </td>
+      <td className="px-3 py-2.5">{row.source === "contact" ? "—" : cell(row.grade)}</td>
       <td className="whitespace-nowrap px-3 py-2.5">{cell(row.quantity)}</td>
       <td className="px-3 py-2.5">{cell(row.packaging)}</td>
       <td className="px-3 py-2.5">{cell(row.incoterm)}</td>

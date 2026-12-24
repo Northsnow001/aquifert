@@ -53,6 +53,7 @@ import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
 import { buyerShareBlock } from "@/lib/desk-hitl/buyer-share";
 import { attachUploadLink, uploadMail } from "@/lib/desk-hitl/doc-upload";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { emailSupplierRequest, ensureAquifertCertificate, intakeFileId, removeProductPhoto, renameProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
 import { getSession } from "@/lib/session";
@@ -257,7 +258,7 @@ export async function sendQualityToBuyerAction(input: {
   }
   if (missing.length) return { ok: false, message: `${missing.join(", ")} ${missing.length === 1 ? "has" : "have"} not come back on the form yet.` };
   const labels = slots.map((slot) => SLOT_LABEL[slot]);
-  const copy = buyerQualityDocsEmail({ requestId: deal.requestId, product: deal.product, buyerName: deal.buyerName, documents: labels });
+  const copy = buyerQualityDocsEmail({ requestId: deal.requestId, product: deal.product, specification: shownSpecification(deal.product, deal.specification || deal.execution?.specification || ""), buyerName: deal.buyerName, documents: labels });
   const settings = await getDeskSettings();
   const mailed = await sendEmail(
     { kind: "buyer-quality-docs", to, subject: copy.subject, html: copy.html, text: copy.text, attachments },
@@ -737,8 +738,8 @@ export async function sendPiToBuyerAction(input: {
       kind: "pi-buyer",
       to,
       subject: `Aquifert proforma invoice ${order.reference} — ${order.product}`,
-      text: `Dear ${order.buyer.name || "Buyer"},\n\nPlease find attached our proforma invoice for ${order.quantity_mt} MT ${order.product} at USD ${order.unit_price_usd} / MT, ${order.incoterm}.\n\nBank details are on the invoice.\n\nKind regards,\nAquifert Limited`,
-      html: `<p>Dear ${order.buyer.name || "Buyer"},</p><p>Please find attached our proforma invoice for ${order.quantity_mt} MT ${order.product} at USD ${order.unit_price_usd} / MT, ${order.incoterm}.</p><p>Bank details are on the invoice.</p><p>Kind regards,<br/>Aquifert Limited</p>`,
+      text: `Dear ${order.buyer.name || "Buyer"},\n\nPlease find attached our proforma invoice for ${order.quantity_mt} MT ${order.product}, specification ${shownSpecification(order.product, order.form_grade) || "to confirm"}, at USD ${order.unit_price_usd} / MT, ${order.incoterm}.\n\nBank details are on the invoice.\n\nKind regards,\nAquifert Limited`,
+      html: `<p>Dear ${order.buyer.name || "Buyer"},</p><p>Please find attached our proforma invoice for ${order.quantity_mt} MT ${order.product}, specification ${shownSpecification(order.product, order.form_grade) || "to confirm"}, at USD ${order.unit_price_usd} / MT, ${order.incoterm}.</p><p>Bank details are on the invoice.</p><p>Kind regards,<br/>Aquifert Limited</p>`,
       attachments: [{ filename, content: bytes, contentType: "application/pdf" }],
     },
     settings.delivery,
@@ -788,8 +789,8 @@ export async function sendSalesContractAndSupplierPackAction(input: {
       kind: "sales-contract-buyer",
       to,
       subject: `Aquifert sales contract ${order.reference} — ${order.product}`,
-      text: `Dear ${order.buyer.name || "Buyer"},\n\nPlease find attached our sales contract for ${order.quantity_mt} MT ${order.product} at USD ${order.unit_price_usd} / MT, ${order.incoterm}.\n\nKind regards,\nAquifert Limited`,
-      html: `<p>Dear ${order.buyer.name || "Buyer"},</p><p>Please find attached our sales contract for ${order.quantity_mt} MT ${order.product} at USD ${order.unit_price_usd} / MT, ${order.incoterm}.</p><p>Kind regards,<br/>Aquifert Limited</p>`,
+      text: `Dear ${order.buyer.name || "Buyer"},\n\nPlease find attached our sales contract for ${order.quantity_mt} MT ${order.product}, specification ${shownSpecification(order.product, order.form_grade) || "to confirm"}, at USD ${order.unit_price_usd} / MT, ${order.incoterm}.\n\nKind regards,\nAquifert Limited`,
+      html: `<p>Dear ${order.buyer.name || "Buyer"},</p><p>Please find attached our sales contract for ${order.quantity_mt} MT ${order.product}, specification ${shownSpecification(order.product, order.form_grade) || "to confirm"}, at USD ${order.unit_price_usd} / MT, ${order.incoterm}.</p><p>Kind regards,<br/>Aquifert Limited</p>`,
       attachments: [{ filename, content: bytes, contentType: "application/pdf" }],
     },
     settings.delivery,
@@ -1065,6 +1066,7 @@ export async function convertTradeDocumentAction(input: { id: string; docId: str
     const source = deal.pi?.order ?? deal.firmOffer?.order;
     const facts = [
       deal.product ? `Product: ${deal.product}` : "",
+      deal.product ? `Specification: ${shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm"}` : "",
       deal.quantityMt ? `Quantity: ${deal.quantityMt} MT` : "",
       (deal.execution?.packing || source?.packing) ? `Packing: ${deal.execution?.packing || source?.packing}` : "",
       (deal.execution?.origin || source?.origin) ? `Origin: ${deal.execution?.origin || source?.origin}` : "",
@@ -1113,7 +1115,7 @@ export async function requestTradeDocumentAction(input: { id: string; docId: str
   const who = await partyAddress(deal, party);
   if ("error" in who) return { ok: false, message: who.error };
   const reference = displayRfqCode(deal.requestId);
-  const letter = editedLetter(input, `Please send ${title} · ${reference}`, `Please send the ${title} for ${deal.product || "this trade"} (${reference}). Use the upload page in this email.`);
+  const letter = editedLetter(input, `Please send ${title} · ${reference}`, `Please send the ${title} for ${deal.product || "this trade"}${deal.product ? `, specification ${shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm"}` : ""} (${reference}). Use the upload page in this email.`);
   if ("error" in letter) return { ok: false, message: letter.error };
   const linked = attachUploadLink(deal, { docId, title, party, email: who.email });
   const page = uploadMail(title, linked.url);
@@ -1142,7 +1144,7 @@ export async function sendTradeDocumentAction(input: { id: string; docId: string
   const file = await bytesForDocument(deal, docId, party);
   if ("error" in file) return { ok: false, message: file.error };
   const reference = displayRfqCode(deal.requestId);
-  const letter = editedLetter(input, `${title} · ${reference}`, `Please find the ${title} for ${deal.product || "this trade"} (${reference}).`);
+  const letter = editedLetter(input, `${title} · ${reference}`, `Please find the ${title} for ${deal.product || "this trade"}${deal.product ? `, specification ${shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm"}` : ""} (${reference}).`);
   if ("error" in letter) return { ok: false, message: letter.error };
   const settings = await getDeskSettings();
   const mailed = await sendEmail({ kind: "desk-cadence", to: who.email, subject: letter.subject, text: letter.text, html: letter.html, attachments: [{ filename: file.filename, content: file.content, contentType: file.contentType }] }, settings.delivery);

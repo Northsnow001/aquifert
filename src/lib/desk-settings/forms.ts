@@ -95,7 +95,7 @@ export function orderSections(order: OrderSubmission): DetailSection[] {
     { title: "Contact information", rows: [["Reference", order.reference], ["Name", order.name], ["Email", order.email], ["Company", order.company]] },
     {
       title: "Product details",
-      rows: [["Product", order.product], ["Grade", order.grade], ["Quantity", tonnes(order.quantity)], ["Packaging", order.packaging], ["Pallets required", order.pallets], ["Customised packaging", order.customPackaging]],
+      rows: [["Product", order.product], ["Specification", order.grade || "to confirm"], ["Quantity", tonnes(order.quantity)], ["Packaging", order.packaging], ["Pallets required", order.pallets], ["Customised packaging", order.customPackaging]],
     },
     { title: order.origins ? "Origin and destination" : "Destination", rows: [["Origin", order.origins], ["Destination", order.destination], ["Incoterm", order.incoterm]] },
     { title: "Shipping period", rows: [["Preferred shipment month", monthLabel(order.shipFrom)], ["Preferred arrival month", monthLabel(order.shipTo)]] },
@@ -127,7 +127,8 @@ export function orderSummary(order: OrderSubmission): DetailSection[] {
       title: "Your requirement",
       rows: [
         ["Reference", order.reference],
-        ["Product", order.grade ? `${order.product} (${order.grade})` : order.product],
+        ["Product", order.product],
+        ["Specification", order.grade || "to confirm"],
         ["Volume", tonnes(order.quantity)],
         ["Destination", order.destination],
         ["Shipping window", [monthLabel(order.shipFrom), monthLabel(order.shipTo)].filter(Boolean).join(" to ")],

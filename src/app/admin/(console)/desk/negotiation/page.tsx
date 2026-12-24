@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, EmptyState, PageHeader, Pill } from "@/components/admin/ui";
 import { listDeskDeals } from "@/lib/desk-hitl/store";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export default async function NegotiationPage() {
                     <span className="flex items-start justify-between gap-3">
                       <span className="min-w-0">
                         <span className="block truncate text-[14px] font-semibold text-ink">{deal.product}</span>
+                        <span className="mt-0.5 block text-[12.5px] text-mid">Specification: {shownSpecification(deal.product, deal.specification) || "to confirm"}</span>
                         <span className="mt-0.5 block text-[12.5px] text-mid">
                           {deal.buyerName || deal.buyerCompany || deal.buyerPhone || "Buyer"}
                           {deal.quantityMt ? ` · ${deal.quantityMt} MT` : ""}

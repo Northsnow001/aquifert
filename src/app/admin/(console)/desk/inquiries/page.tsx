@@ -122,7 +122,7 @@ export default async function InquiriesPage({
             <table className="w-full min-w-[1280px] text-left text-[12.5px]">
               <thead className="bg-s2 text-[11px] uppercase tracking-wide text-dim">
                 <tr>
-                  {["Enquiry", "Received", "Source", "Buyer", "Company", "Contact", "Product", "Qty", "Packaging", "Incoterm", "Destination", "Window", "Target", "Quotes", "AI", "Status", ""].map((heading) => (
+                  {["Enquiry", "Received", "Source", "Buyer", "Company", "Contact", "Product", "Specification", "Qty", "Packaging", "Incoterm", "Destination", "Window", "Target", "Quotes", "AI", "Status", ""].map((heading) => (
                     <th key={heading} className="whitespace-nowrap px-3 py-2 font-semibold">
                       {heading}
                     </th>

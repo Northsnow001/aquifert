@@ -122,7 +122,7 @@ async function buyerBlock(rfq: Record<string, unknown>, text: string) {
 async function sendWechat(mill: TradeSupplier, rfq: Record<string, unknown>, notice: string) {
   const openid = mill.wechatOpenid?.trim() || "";
   if (!openid) return { ok: false, error: "No WeChat ID" };
-  const copy = { ...rfqAskCopy(rfq), product: String(rfq.product_label || "") };
+  const copy = rfqAskCopy(rfq);
   const template = await sendWechatTemplate(openid, copy);
   if (template.ok) return { ok: true, error: "" };
   const text = await sendWechatText(openid, notice);
@@ -141,6 +141,7 @@ export async function notifyMatchedSuppliers(rfqId: string, input?: { resendFail
   const overrides = { ...overridesOf(extras), ...(input?.overrides ?? {}) };
   const mills = await listTradeSuppliers();
   const shown = displayRfqCode(String(rfq.code || ""));
+  const specification = shownSpecification(String(rfq.product_label || ""), desk?.specification || String(rfq.specification || ""));
   const notice = supplierNoticeText({
     code: shown,
     product: String(rfq.product_label || ""),
@@ -150,8 +151,9 @@ export async function notifyMatchedSuppliers(rfqId: string, input?: { resendFail
     deadline: String(rfq.validity_requested || ""),
     packing: String(rfq.packing || ""),
     incoterm: String(rfq.incoterm || ""),
-    specification: shownSpecification(String(rfq.product_label || ""), desk?.specification || String(rfq.specification || "")),
+    specification,
   });
+  const rfqCopy = { ...rfq, specification };
   const blocked = await buyerBlock(rfq, notice);
   if (blocked) {
     await patchTradeRfq(rfqId, { extras: { ...extras, channel_block: blocked } });
@@ -266,7 +268,7 @@ export async function notifyMatchedSuppliers(rfqId: string, input?: { resendFail
           }
         }
       } else {
-        const sent = await sendWechat(mill, rfq, notice);
+        const sent = await sendWechat(mill, rfqCopy, notice);
         prior.wechat = sent.ok ? "sent" : "failed";
         await logTradeMessage({
           direction: "out",

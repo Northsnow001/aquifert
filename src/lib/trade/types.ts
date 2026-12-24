@@ -159,6 +159,7 @@ export type TradeRfq = {
   code: string;
   buyerCompany: string | null;
   productLabel: string;
+  specification: string;
   quantityMt: number | null;
   packing: string;
   incoterm: string;
@@ -248,6 +249,7 @@ export type TradeQuote = {
   rfqCode: string | null;
   supplierName: string | null;
   productLabel: string;
+  specification: string;
   unitPrice: number | null;
   currency: string;
   quantityMt: number | null;

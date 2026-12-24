@@ -7,6 +7,7 @@ import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { tradeLabels } from "@/lib/site-content/page-heading";
 import { getSession } from "@/lib/session";
 import { tradeFlags } from "@/lib/trade-execution/flags";
@@ -39,6 +40,7 @@ function deskPreview(deal: DeskDeal): MemberTrade {
     id: deal.id,
     ref: displayRfqCode(deal.requestId),
     product: deal.product,
+    specification: shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || (deal.product ? "to confirm" : ""),
     detail: deal.quantityMt ? `${deal.quantityMt.toLocaleString("en-GB")} MT` : "",
     quantityMt: deal.quantityMt,
     route: [deal.incoterm, deal.destination].filter(Boolean).join(" · ") || "Route to be confirmed",
@@ -51,6 +53,8 @@ function deskPreview(deal: DeskDeal): MemberTrade {
     paymentNote: "",
     documents: [],
     terms: [
+      { label: "Product", value: deal.product || "—" },
+      { label: "Specification", value: shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm" },
       { label: "Your price", value: deal.buyerPrice == null ? "—" : `${deal.currency} ${deal.buyerPrice.toLocaleString("en-GB")} / MT` },
       { label: "Quantity", value: deal.quantityMt ? `${deal.quantityMt.toLocaleString("en-GB")} MT` : "—" },
       { label: "Incoterm", value: deal.incoterm || "—" },

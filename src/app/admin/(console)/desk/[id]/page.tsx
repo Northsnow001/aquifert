@@ -12,6 +12,7 @@ import { tradeFlags } from "@/lib/trade-execution/flags";
 import { dealInExecution } from "@/lib/trade-execution/rules";
 import { executionSnapshot } from "@/lib/trade-execution/service";
 import { effectiveStep } from "@/lib/trade-execution/tracker";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -66,7 +67,7 @@ export default async function DeskDealPage({ params, searchParams }: { params: P
       <div className="mx-auto max-w-6xl pb-24 md:pb-8">
         <PageHeader
           title={deal.product}
-          description={`${deal.buyerName || deal.buyerCompany || "Buyer"}${deal.quantityMt ? ` · ${deal.quantityMt} MT` : ""}${deal.destination ? ` → ${deal.destination}` : ""}`}
+          description={`Specification: ${shownSpecification(deal.product, deal.specification) || "to confirm"} · ${deal.buyerName || deal.buyerCompany || "Buyer"}${deal.quantityMt ? ` · ${deal.quantityMt} MT` : ""}${deal.destination ? ` → ${deal.destination}` : ""}`}
           crumbs={[
             { href: "/admin/trade", label: "Trade book" },
             { href: "/admin/desk/negotiation", label: "Negotiation" },

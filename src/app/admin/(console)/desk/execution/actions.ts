@@ -10,6 +10,7 @@ import { buildFirmOrderPdf, firmOrderFilename } from "@/lib/firm-order/pdf";
 import { sendEmail, type MailAttachment } from "@/lib/mailer";
 import { getSession } from "@/lib/session";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { buildCertificatePdf, type CertificateExtract } from "@/lib/trade-execution/certificate-pdf";
 import { documentCatalogue, lockFor, type CatalogDoc } from "@/lib/trade-execution/documents";
 import { buildTradeSummaryPdf } from "@/lib/trade-execution/summary-pdf";
@@ -191,7 +192,7 @@ export async function requestCertificateAction(id: string, type: "COA" | "COO" |
   if (!offer?.supplierEmail) return { ok: false as const, message: "The chosen supplier has no email address." };
   const settings = await getDeskSettings();
   const subject = `${displayRfqCode(deal.requestId)} | Please send the ${type}`;
-  const text = `Please send the ${type} for ${deal.product}. We will prepare an Aquifert copy before the buyer sees it.`;
+  const text = `Please send the ${type} for ${deal.product}, specification ${shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm"}. We will prepare an Aquifert copy before the buyer sees it.`;
   const mailed = await sendEmail({ kind: "desk-cadence", to: offer.supplierEmail, subject, text, html: `<p>${text}</p>` }, settings.delivery);
   if (mailed.status === "failed") return { ok: false as const, message: mailed.error || "The email was not sent." };
   if (mailed.status === "held") return { ok: false as const, message: "Email is not connected. Nothing was sent." };

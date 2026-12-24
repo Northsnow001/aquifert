@@ -10,6 +10,7 @@ import { auditRows, peopleOnTrade, tradeFiles, whenLondon, withDeskActivity, typ
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export function DocumentsTab({ deal }: { deal: DeskDeal }) {
   const router = useRouter();
@@ -101,15 +102,16 @@ function partyOf(deal: DeskDeal, party: "buyer" | "supplier") {
 function letterFor(deal: DeskDeal, file: TradeFile, kind: "request" | "send") {
   const reference = displayRfqCode(deal.requestId);
   const product = deal.product || "this trade";
+  const named = deal.product ? `${product}, specification ${shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm"}` : product;
   if (kind === "request") {
     return {
       subject: `Please send ${file.title} · ${reference}`,
-      body: `Please send the ${file.title} for ${product} (${reference}). Use the upload page in this email.`,
+      body: `Please send the ${file.title} for ${named} (${reference}). Use the upload page in this email.`,
     };
   }
   return {
     subject: `${file.title} · ${reference}`,
-    body: `Please find the ${file.title} for ${product} (${reference}).`,
+    body: `Please find the ${file.title} for ${named} (${reference}).`,
   };
 }
 

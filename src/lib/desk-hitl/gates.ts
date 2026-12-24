@@ -19,7 +19,7 @@ export function indicationValues(deal: DeskDeal, price: string) {
     buyer_name: deal.buyerName || "Buyer",
     company: deal.buyerCompany || "",
     product: deal.product,
-    specification: shownSpecification(deal.product, deal.specification || deal.execution?.specification || ""),
+    specification: shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || (deal.product ? "to confirm" : ""),
     quantity: deal.quantityMt ? `${deal.quantityMt} MT` : "",
     destination: deal.destination || offer?.destination || "",
     incoterm: deal.incoterm || offer?.incoterm || "",

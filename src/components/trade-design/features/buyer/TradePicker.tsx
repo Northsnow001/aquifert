@@ -29,7 +29,7 @@ export function TradePicker({ trades, selectedId, onSelect }: TradePickerProps) 
               <span className="font-mono text-[15px] font-bold text-blue">{t.reference}</span>
               <Badge tone={tradeTone(t)}>{t.statusLabel}</Badge>
             </span>
-            <span className="text-[15px] font-semibold">{t.product} · {t.quantityLabel.split(' · ')[0]}</span>
+            <span className="text-[15px] font-semibold">{t.product} · {t.specification || 'to confirm'} · {t.quantityLabel.split(' · ')[0]}</span>
             <span className="text-[13px] text-ink-muted">{t.route}</span>
             <SegmentBar total={10} done={Math.max(0, t.trackerStep - 1)} showCurrent={t.trackerStep > 0} className="mt-1.5" label={t.trackerStep ? `Step ${t.trackerStep} of 10` : 'Not started'} />
           </button>

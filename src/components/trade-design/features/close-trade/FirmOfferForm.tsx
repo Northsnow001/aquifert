@@ -17,6 +17,7 @@ export function FirmOfferForm({ trade }: { trade: DeskTrade }) {
       <fieldset className="grid gap-3 sm:grid-cols-4">
         <legend className="mb-2 text-eyebrow uppercase text-ink-muted">Line</legend>
         <Field label="Product" htmlFor="fo-product"><Input id="fo-product" defaultValue={trade.product} /></Field>
+        <Field label="Specification" htmlFor="fo-specification"><Input id="fo-specification" defaultValue={trade.specification} /></Field>
         <Field label="Quantity (MT)" htmlFor="fo-qty"><Input id="fo-qty" inputMode="numeric" defaultValue={trade.quantityMT} /></Field>
         <Field label="Buyer USD / MT" htmlFor="fo-price"><Input id="fo-price" inputMode="decimal" defaultValue={trade.buyerPricePerMT} /></Field>
         <Field label="Packing" htmlFor="fo-packing"><Input id="fo-packing" defaultValue={trade.packing} /></Field>

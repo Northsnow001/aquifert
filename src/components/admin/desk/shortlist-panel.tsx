@@ -153,7 +153,7 @@ export function ShortlistPanel({ deal, template }: { deal: DeskDeal; template: s
               <tr>
                 <th className="px-3 py-2 font-semibold">Supplier</th>
                 <th className="px-3 py-2 font-semibold">Product</th>
-                <th className="px-3 py-2 font-semibold">Product type</th>
+                <th className="px-3 py-2 font-semibold">Specification</th>
                 <th className="px-3 py-2 font-semibold">Quantity</th>
                 <th className="px-3 py-2 font-semibold">Price</th>
                 <th className="px-3 py-2 font-semibold">Enquiry ID</th>
@@ -349,7 +349,7 @@ function QuoteRows({
           </button>
         </td>
         <td className="px-3 py-2 text-mid">{item.product || deal.product}</td>
-        <td className="px-3 py-2 text-mid">{shownSpecification(deal.product, deal.specification) || "—"}</td>
+        <td className="px-3 py-2 text-mid">{shownSpecification(deal.product, deal.specification) || "to confirm"}</td>
         <td className="px-3 py-2 text-mid">{item.quantityMt ?? deal.quantityMt ?? "—"}</td>
         <td className="px-3 py-2 font-mono text-ink">{money(item.unitPrice, item.currency)}</td>
         <td className="px-3 py-2 font-mono text-[12px] text-mid">{displayRfqCode(deal.requestId)}</td>

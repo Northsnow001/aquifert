@@ -14,6 +14,7 @@ export type MemberTrade = {
   id: string;
   ref: string;
   product: string;
+  specification: string;
   detail: string;
   quantityMt: number | null;
   route: string;

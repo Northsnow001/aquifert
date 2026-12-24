@@ -11,7 +11,7 @@ export function handoverLetter(thread: EmailThread) {
   const filled = enquiryRfqFields(thread, thread.subject);
   const lines = [
     filled.product ? `Product: ${filled.product}` : "",
-    filled.specification ? `Specification: ${filled.specification}` : "",
+    filled.product ? `Specification: ${filled.specification || "to confirm"}` : "",
     filled.quantity ? `Quantity: ${filled.quantity} MT` : "",
     filled.packing ? `Packing: ${filled.packing}` : "",
     filled.dischargePort ? `Discharge port: ${filled.dischargePort}` : "",

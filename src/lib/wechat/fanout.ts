@@ -11,6 +11,7 @@ import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { appendSupplierAudit, loadCapabilities, loadCatalogue } from "@/lib/trade/supplier-wechat-store";
 import { exclusionSummary, matchSuppliers, resolveProduct } from "@/lib/trade/supplier-wechat";
 import { familyCatalogue, familyIdFor, mapCapabilitiesToFamily } from "@/lib/trade/product-family";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 function asText(value: unknown) {
   return value == null ? "" : String(value).trim();
@@ -27,6 +28,7 @@ export function rfqAskCopy(rfq: Record<string, unknown>) {
   const code = asText(rfq.code);
   const shown = displayRfqCode(code);
   const product = asText(rfq.product_label);
+  const specification = shownSpecification(product, asText(rfq.specification));
   const quantity = qtyLabel(rfq.quantity_mt);
   const packing = asText(rfq.packing);
   const incoterm = asText(rfq.incoterm);
@@ -36,6 +38,7 @@ export function rfqAskCopy(rfq: Record<string, unknown>) {
   const text = [
     `Aquifert enquiry ${shown}`,
     product ? `Product: ${product}` : "",
+    product ? `Specification: ${specification || "to confirm"}` : "",
     quantity ? `Quantity: ${quantity}` : "",
     packing ? `Packing: ${packing}` : "",
     dest ? `Destination: ${dest}` : "",
@@ -51,7 +54,8 @@ export function rfqAskCopy(rfq: Record<string, unknown>) {
   return {
     code,
     tradeId: shown,
-    product,
+    product: specification || product,
+    specification: specification || "to confirm",
     quantity,
     packing,
     price: price || "-",

@@ -379,6 +379,7 @@ function confirmationReply(rfq: Record<string, unknown> | null, buyer: TradeBuye
     buyerName: buyer.contactName,
     company: buyer.companyName,
     product: pickText(rfq?.product_label, commercial.product),
+    specification: pickText(rfq?.specification, commercial.form_grade, commercial.specification),
     quantity: qty ? `${qty.replace(/\s*mt$/i, "")} MT` : "",
     packing: pickText(commercial.packing, rfq?.packing),
     origin: pickText(commercial.origin_preference, commercial.origin),

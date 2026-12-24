@@ -1,5 +1,6 @@
 import type { BuyerReplyKind, DeskDeal, DeskExecution, DeskOffer } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export function rfqKey(value: unknown): string {
   const n = Number(String(value ?? "").replace(/\D/g, ""));
@@ -530,9 +531,10 @@ export function millFirmOfferWeChat(deal: DeskDeal): MillFirmOfferPayload | null
   const payment = (exec?.paymentTerms || fo?.payment_terms || "").trim() || "TBA";
   const documentation = millDocsReq(deal);
   const product = deal.product || fo?.product || "";
+  const specification = shownSpecification(product, deal.specification || exec?.specification || fo?.form_grade || "") || "to confirm";
   const currency = offer.currency || deal.currency || "USD";
   const qtyBit = qty ? `${qty}MT` : "";
-  const line2 = [product && qtyBit ? `${product} ${qtyBit}` : product || qtyBit, packing, documentation]
+  const line2 = [product && qtyBit ? `${product} ${qtyBit}` : product || qtyBit, specification, packing, documentation]
     .filter(Boolean)
     .join(" | ");
   const line3 = [`${incoterm} ${destination}`.trim(), shipping ? `Ship: ${shipping}` : ""].filter(Boolean).join(" | ");
@@ -751,13 +753,15 @@ export function indicationWhatsApp(deal: DeskDeal): string {
       ? `${deal.currency} ${deal.buyerPrice.toLocaleString("en-GB", { maximumFractionDigits: 2 })} / MT`
       : "price on request";
   const dest = deal.destination || offer?.destination || "";
+  const specification = shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || (deal.product ? "to confirm" : "");
   const lines = [
     `Aquifert desk — ${deal.product}`,
+    specification ? `Specification: ${specification}` : "",
     `${qty}${dest ? ` to ${dest}` : ""}${deal.incoterm || offer?.incoterm ? `, ${deal.incoterm || offer?.incoterm}` : ""}.`,
     `Indication: ${price}.`,
     "Reply YES to confirm firm interest, or tell us what you need changed.",
   ];
-  return lines.join("\n");
+  return lines.filter(Boolean).join("\n");
 }
 
 export function emptyExecution(partial?: Partial<DeskExecution>): DeskExecution {
@@ -919,6 +923,7 @@ export type ConfirmationFields = {
   buyerName?: string;
   company?: string;
   product?: string;
+  specification?: string;
   quantity?: string;
   packing?: string;
   origin?: string;
@@ -939,6 +944,7 @@ export function finalConfirmationText(fields: ConfirmationFields) {
   const who = [fields.buyerName, fields.company].map((item) => (item || "").trim()).filter(Boolean);
   const details = [
     line("Product", fields.product),
+    fields.product?.trim() ? line("Specification", shownSpecification(fields.product, fields.specification) || "to confirm") : "",
     line("Quantity", fields.quantity),
     line("Packing", fields.packing),
     line("Origin", fields.origin),

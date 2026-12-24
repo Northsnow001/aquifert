@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Image from "next/image";
+import { getDeskDeal } from "@/lib/desk-hitl/store";
 import { findIntake } from "@/lib/desk-hitl/supplier-intake-store";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { answerFor, type FinalSlot, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import { bothFinalUploaded } from "@/lib/trade-execution/final-documents";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -26,7 +28,9 @@ export default async function SupplierUploadPage({ params }: { params: Promise<{
       </Shell>
     );
   }
-  const { deal, offer, kind } = found;
+  const deal = (await getDeskDeal(found.deal.id).catch(() => null)) ?? found.deal;
+  const { offer, kind } = found;
+  const specification = shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm";
   if (kind === "final_quality" && bothFinalUploaded(offer)) {
     return (
       <Shell>
@@ -43,10 +47,12 @@ export default async function SupplierUploadPage({ params }: { params: Promise<{
     ? [
         ["Enquiry", displayRfqCode(deal.requestId)],
         ["Product", offer.product || deal.product || "—"],
+        ["Specification", specification],
       ]
     : [
         ["Enquiry", displayRfqCode(deal.requestId)],
         ["Product", offer.product || deal.product || "—"],
+        ["Specification", specification],
         ["Quantity", deal.quantityMt ? `${deal.quantityMt} MT` : "—"],
         ["Terms", [offer.incoterm || deal.incoterm, offer.loadPort].filter(Boolean).join(" · ") || "—"],
       ];
@@ -63,7 +69,7 @@ export default async function SupplierUploadPage({ params }: { params: Promise<{
                 ? "Two final documents, one form. Send what you have now. This same link stays open until both files are in."
                 : "Send your firm offer on this form. Certificates and photos use a different link."}
           </p>
-          <dl className={`mt-5 grid gap-3 ${kind === "final_quality" ? "sm:grid-cols-2" : "sm:grid-cols-4"}`}>
+          <dl className={`mt-5 grid gap-3 ${kind === "final_quality" ? "sm:grid-cols-3" : "sm:grid-cols-5"}`}>
             {facts.map(([label, value]) => (
               <div key={label} className="rounded-xl bg-surface-subtle px-3 py-2.5">
                 <dt className="text-[10px] font-extrabold uppercase tracking-wider text-ink-subtle">{label}</dt>

@@ -23,6 +23,7 @@ import { Segmented } from "@/components/trade-design/ui/segmented";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import {
   aquifertHref,
   buyerCalculation,
@@ -567,7 +568,8 @@ function Composer({ deal, compose, pending, onClose, onSent }: { deal: DeskDeal;
   const reference = displayRfqCode(deal.requestId);
   const [to, setTo] = useState(compose.party === "buyer" ? deal.buyerEmail || "" : offer?.supplierEmail || "");
   const [subject, setSubject] = useState(`${reference} | ${doc?.name || "Document"}`);
-  const [body, setBody] = useState(compose.kind === "request" ? `Please send the ${doc?.name || "document"} for ${deal.product} (${reference}).` : `Please find the ${doc?.name || "document"} for ${deal.product} (${reference}).`);
+  const named = deal.product ? `${deal.product}, specification ${shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm"}` : "this trade";
+  const [body, setBody] = useState(compose.kind === "request" ? `Please send the ${doc?.name || "document"} for ${named} (${reference}).` : `Please find the ${doc?.name || "document"} for ${named} (${reference}).`);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const preview = compose.kind === "send" ? `/admin/desk/${deal.id}/sop-preview/${encodeURIComponent(compose.docId)}?party=${compose.party}` : "";

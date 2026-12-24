@@ -109,6 +109,7 @@ export type OpenTrade = {
   code: string;
   status: string;
   product: string;
+  specification?: string;
   createdAt?: string;
   updatedAt?: string;
   quantityMt?: number | null;
@@ -554,7 +555,8 @@ export function tradeStatusSentence(status: string) {
 
 export function tradeAboutReply(trade: OpenTrade) {
   const id = displayRfqCode(trade.code);
-  const detail = [trade.product.trim(), formatMt(trade.quantityMt), trade.destination?.trim() ? `to ${trade.destination.trim()}` : ""]
+  const specification = shownSpecification(trade.product, trade.specification || "") || (trade.product.trim() ? "to confirm" : "");
+  const detail = [trade.product.trim(), specification ? `specification ${specification}` : "", formatMt(trade.quantityMt), trade.destination?.trim() ? `to ${trade.destination.trim()}` : ""]
     .filter(Boolean)
     .join(", ")
     .replace(/, to /g, " to ");
@@ -571,7 +573,8 @@ export function tradeListReply(trades: OpenTrade[]) {
   const recent = byRecent(trades).slice(0, 3);
   const lines = recent.map((trade) => {
     const id = displayRfqCode(trade.code);
-    const detail = [trade.product.trim(), formatMt(trade.quantityMt), trade.destination?.trim()].filter(Boolean).join(", ");
+    const specification = shownSpecification(trade.product, trade.specification || "") || (trade.product.trim() ? "to confirm" : "");
+    const detail = [trade.product.trim(), specification ? `specification ${specification}` : "", formatMt(trade.quantityMt), trade.destination?.trim()].filter(Boolean).join(", ");
     return detail ? `${id} — ${detail}. ${tradeStatusSentence(trade.status)}` : `${id}. ${tradeStatusSentence(trade.status)}`;
   });
   const noun = trades.length === 1 ? "trade" : "trades";

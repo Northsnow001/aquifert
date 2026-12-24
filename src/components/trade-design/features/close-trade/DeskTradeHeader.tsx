@@ -7,7 +7,7 @@ export function DeskTradeHeader({ trade }: { trade: DeskTrade }) {
   const total = trade.buyerPricePerMT * trade.quantityMT;
   const boxes = [
     { label: 'Buyer', value: trade.buyer.name, sub: `${trade.buyer.email} · ${trade.buyer.phone}` },
-    { label: 'Product', value: `${trade.product} · ${formatMT(trade.quantityMT)}`, sub: `${trade.incoterm} ${trade.destination} · ${trade.packing}` },
+    { label: 'Product', value: `${trade.product} · ${formatMT(trade.quantityMT)}`, sub: `Specification: ${trade.specification || 'to confirm'} · ${trade.incoterm} ${trade.destination} · ${trade.packing}` },
     { label: 'Buyer price', value: formatPricePerMT(trade.buyerPricePerMT), sub: `Total ${formatUSD(total)}` },
     {
       label: 'Supplier · desk only',
@@ -23,7 +23,7 @@ export function DeskTradeHeader({ trade }: { trade: DeskTrade }) {
         <Badge tone="glass">{trade.buyerPlan}</Badge>
       </div>
       <h1 className="mt-3 text-2xl font-extrabold tracking-tight md:text-[32px]">
-        {trade.product} · {formatMT(trade.quantityMT)} → {trade.destination}
+        {trade.product} · {trade.specification || 'Specification to confirm'} · {formatMT(trade.quantityMT)} → {trade.destination}
       </h1>
       <p className="mt-1 text-[15px] text-[#C3CCD9]">
         {trade.payment} · {trade.origin} · {trade.shipment}

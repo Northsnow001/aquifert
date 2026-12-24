@@ -9,6 +9,7 @@ import { dealInExecution, moneyMt, totalValue } from "@/lib/trade-execution/rule
 import { certificatesFor, stepsFor } from "@/lib/trade-execution/service";
 import { TRACKER_STEPS, effectiveStep, trackerCell, trackerName } from "@/lib/trade-execution/tracker";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { tradeFlags } from "@/lib/trade-execution/flags";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +45,7 @@ export default async function TradeSummaryPage({ params }: { params: Promise<{ r
     ],
     product: [
       { label: "Product", value: deal.product },
+      { label: "Specification", value: shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm" },
       { label: "Quantity", value: deal.quantityMt == null ? "—" : `${deal.quantityMt.toLocaleString("en-GB")} MT` },
       { label: "Route", value: `${deal.incoterm || "Incoterm to confirm"} → ${deal.destination || "Destination to confirm"}` },
     ],

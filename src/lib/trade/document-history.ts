@@ -1,6 +1,12 @@
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { dealsForBuyer } from "@/lib/desk-hitl/audit";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
+
+function tradeProduct(deal: DeskDeal) {
+  const specification = shownSpecification(deal.product, deal.specification || deal.execution?.specification || "");
+  return deal.product ? `${deal.product} · ${specification || "to confirm"}` : "";
+}
 
 export type LibraryEntry = { kind?: string; fileId?: string; filename?: string; requestId?: string; at?: string; displayName?: string };
 
@@ -68,7 +74,7 @@ export function supplierDocuments(deals: DeskDeal[], supplier: { companyName: st
           name: (item.doc.fileId && names.get(item.doc.fileId)) || item.doc.filename,
           type: typeLabel[item.slot] || item.slot,
           trade: displayRfqCode(deal.requestId),
-          product: deal.product,
+          product: tradeProduct(deal),
           at: item.doc.receivedAt,
           href,
         });
@@ -106,7 +112,7 @@ export function buyerDocuments(deals: DeskDeal[], buyer: { email: string; phone:
           name: deal.documentNames?.[file.id] || file.displayName || file.filename,
           type: typeLabel[file.kind] || file.kind,
           trade: displayRfqCode(deal.requestId),
-          product: deal.product,
+          product: tradeProduct(deal),
           at: file.uploadedAt,
           href: `/admin/desk/${deal.id}/fo-file/${file.id}`,
           resend: { dealId: deal.id, filename: file.filename, storageId: `foatt-${file.id}`, storedName: file.filename, contentType: file.contentType },
@@ -127,7 +133,7 @@ export function buyerDocuments(deals: DeskDeal[], buyer: { email: string; phone:
         name: deal.documentNames?.[storageId] || filename,
         type: typeLabel[slot],
         trade: displayRfqCode(deal.requestId),
-        product: deal.product,
+        product: tradeProduct(deal),
         at: offer.qualityAnswers[slot].at,
         href: `/admin/desk/${deal.id}/supply-file/${offer.id}/${slot}?brand=aquifert`,
         resend: { dealId: deal.id, filename, storageId: `cert-copy-${deal.id}-${slot === "coa" ? "COA" : "TDS"}`, storedName: filename, contentType: "application/pdf" },

@@ -44,6 +44,7 @@ export function CloseTradeTable({ rows }: { rows: CloseTradeRow[] }) {
                     </span>
                     <div className="min-w-0">
                       <p className="font-bold">{row.product}</p>
+                      <p className="text-[13px] text-ink-muted">Specification: {row.specification || "to confirm"}</p>
                       <p className="text-[13px] text-ink-muted">
                         {row.buyerName} · {formatMT(row.quantityMT)} → {row.destination ?? 'to confirm'}
                       </p>

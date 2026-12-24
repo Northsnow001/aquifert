@@ -7,6 +7,7 @@ import { dealDocumentRows } from "@/lib/desk-hitl/documents";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { DEAL_STATUS_LABEL, type DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 const tabs = [
   { id: "details", label: "Details" },
@@ -69,6 +70,7 @@ export function DealRecord({ deal, template }: { deal: DeskDeal; template: strin
             <dd className="mt-0.5 text-ink">
               {deal.quantityMt ?? "—"} MT {deal.product}
             </dd>
+            <dd className="text-[12px] text-mid">Specification: {shownSpecification(deal.product, deal.specification) || "to confirm"}</dd>
             <dd className="text-[12px] text-mid">
               {deal.incoterm} {deal.destination}
             </dd>

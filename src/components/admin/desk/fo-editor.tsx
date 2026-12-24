@@ -30,6 +30,7 @@ const emptyValues: PiEditorValues = {
   buyerEmail: "",
   buyerPhone: "",
   product: "",
+  specification: "",
   quantityMt: "",
   unitPrice: "",
   packing: "",
@@ -225,6 +226,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
           <fieldset className="space-y-3" disabled={closed}>
             <legend className="text-[12px] font-semibold uppercase tracking-wide text-dim">Line</legend>
             <Field id="product" caption="Product" value={values.product} onChange={set} />
+            <Field id="specification" caption="Specification" value={values.specification} onChange={set} />
             <div className="grid grid-cols-2 gap-3">
               <Field id="quantityMt" caption="Quantity MT" value={values.quantityMt} onChange={set} />
               <Field id="unitPrice" caption="Buyer USD / MT" value={values.unitPrice} onChange={set} />

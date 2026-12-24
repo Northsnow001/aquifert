@@ -1,4 +1,5 @@
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import {
   looksLikeMillOriginPort,
   looksLikePriceOnly,
@@ -54,6 +55,7 @@ export function millQuoteRecap(offer: OfferSlice, rfqCode: string) {
   const en = [
     `Please confirm this quote for ${id}:`,
     `Product: ${dash(offer.product_name)}`,
+    `Specification: ${dash(shownSpecification(offer.product_name, offer.specification) || offer.specification)}`,
     `Quantity: ${qty ? `${qty} MT` : "to confirm"}`,
     `Packing: ${dash(offer.packaging)}`,
     `Incoterm / dest: ${terms || "to confirm"}`,
@@ -66,6 +68,7 @@ export function millQuoteRecap(offer: OfferSlice, rfqCode: string) {
   const zh = [
     `请确认 ${id} 的报价：`,
     `产品：${dash(offer.product_name, true)}`,
+    `规格：${dash(shownSpecification(offer.product_name, offer.specification) || offer.specification, true)}`,
     `数量：${qty ? `${qty} 吨` : "待确认"}`,
     `包装：${dash(offer.packaging, true)}`,
     `贸易术语/目的地：${terms || "待确认"}`,

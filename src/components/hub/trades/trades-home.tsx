@@ -85,6 +85,7 @@ export function TradesHome({ tab, trades }: { tab: "active" | "completed" | "all
                           {trade.ref}
                         </Link>
                         <p className="text-ink">{trade.product}</p>
+                        <p className="text-[12.5px] text-mid">Specification: {trade.specification || "to confirm"}</p>
                         <p className="text-[12.5px] text-mid">{trade.route}</p>
                       </div>
                       <span className="shrink-0 rounded-full bg-s2 px-2 py-0.5 text-[11.5px] font-semibold text-mid">{trade.payment}</span>
@@ -119,6 +120,7 @@ export function TradesHome({ tab, trades }: { tab: "active" | "completed" | "all
                             {trade.ref}
                           </Link>
                           <p className="text-ink">{trade.product}</p>
+                          <p className="text-[12px] text-dim">Specification: {trade.specification || "to confirm"}</p>
                           {trade.detail ? <p className="text-[12px] text-dim">{trade.detail}</p> : null}
                         </td>
                         <td className="max-w-[16rem] px-3 py-3 text-[12.5px] text-mid">{trade.route}</td>

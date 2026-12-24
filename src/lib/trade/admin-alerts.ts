@@ -56,11 +56,39 @@ async function deliverAdmins(input: { kind: MailKind; subject: string; heading: 
 /** Sends before the caller returns. A background send was being dropped before the provider accepted it. */
 async function mailAdmins(input: { kind: MailKind; subject: string; heading: string; preheader: string; rows: Array<[string, string]> }) {
   try {
-    return await deliverAdmins(input);
+    return await deliverAdmins({ ...input, rows: await rowsWithSpecification(input.rows) });
   } catch (error) {
     console.error("[trade-admin-alert]", error);
     return false;
   }
+}
+
+/** A desk mail that names the product also names the specification, for example NPK 8-12-20. */
+async function rowsWithSpecification(rows: Array<[string, string]>) {
+  if (!rows.some(([label, value]) => label === "Product" && value.trim())) return rows;
+  if (rows.some(([label]) => label === "Specification")) return rows;
+  const product = rows.find(([label]) => label === "Product")?.[1] || "";
+  const request = rows.find(([label]) => label === "Request")?.[1] || "";
+  let specification = "";
+  try {
+    const { findRfqIdByCode, getTradeRfqByCode, getTradeRfqDesk } = await import("@/lib/trade/store");
+    const rfq = request ? await getTradeRfqByCode(request) : null;
+    specification = enquirySpecificationLine(product, String(rfq?.specification || ""));
+    if (!specification && request) {
+      const id = String(rfq?.id || "") || (await findRfqIdByCode(request)) || "";
+      const desk = id ? await getTradeRfqDesk(id).catch(() => null) : null;
+      specification = enquirySpecificationLine(product || desk?.productLabel || "", desk?.specification || "");
+    }
+  } catch (error) {
+    console.error("[trade-admin-alert] specification", error);
+  }
+  const shown = specification || "to confirm";
+  const next: Array<[string, string]> = [];
+  for (const row of rows) {
+    next.push(row);
+    if (row[0] === "Product") next.push(["Specification", shown]);
+  }
+  return next;
 }
 
 function offerLine(offer: DeskCandidate, index: number) {

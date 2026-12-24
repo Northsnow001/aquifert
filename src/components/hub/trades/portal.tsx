@@ -310,6 +310,7 @@ function Detail({ trade, step, offerOpen, labels }: { trade: MemberTrade; step: 
         <div className="min-w-0">
           <StageBadge stage={stage} text={stage === "enquiry" ? trade.stageLabel : undefined} />
           <h1 className="mt-2 text-[26px] font-bold leading-8">{trade.product}{trade.quantityMt ? `, ${trade.quantityMt.toLocaleString("en-GB")} MT` : ""}</h1>
+          <p className="mt-1 text-[13px] text-[#4E5B53]">Specification: {trade.specification || "to confirm"}</p>
           <p className="mt-1 text-[13px] text-[#4E5B53]">{[trade.route, trade.stageNote].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -452,7 +453,7 @@ function Folder({ trade, step }: { trade: MemberTrade; step: number | null }) {
         </div>
         <span className="text-[12px] text-[#8B948D]">{rows.length} {rows.length === 1 ? "document" : "documents"}</span>
       </div>
-      <p className="mt-2.5 text-[14px] font-bold">{[trade.product, trade.detail].filter(Boolean).join(", ")}</p>
+      <p className="mt-2.5 text-[14px] font-bold">{[trade.product, trade.specification, trade.detail].filter(Boolean).join(", ")}</p>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E2D9] pb-4 text-[12px] text-[#4E5B53]">
         <span className="flex items-center gap-1.5"><Ship className="h-3.5 w-3.5 text-[#8B948D]" aria-hidden />{trade.route || "—"}</span>
         <span className="text-[#8B948D]">{trade.shipment || "—"}</span>
@@ -472,7 +473,7 @@ function TradeRow({ trade, step, stacked = false }: { trade: MemberTrade; step: 
     return (
       <article className={`${card} p-4`}>
         <Link href={`/hub/trade/${encodeURIComponent(trade.id)}`} className="text-[13px] font-bold text-[#0E5B45] no-underline">{trade.ref}</Link>
-        <p className="text-[12px] text-[#8B948D]">{[trade.product, trade.detail].filter(Boolean).join(", ")}</p>
+        <p className="text-[12px] text-[#8B948D]">{[trade.product, trade.specification, trade.detail].filter(Boolean).join(", ")}</p>
         <p className="mt-2 text-[13px] text-[#4E5B53]">{trade.route || "—"}</p>
         <div className="mt-2"><StageBadge stage={stage} text={stage === "enquiry" ? trade.stageLabel : undefined} /></div>
         <p className="mt-2 text-[12px] text-[#4E5B53]">{trade.shipment || "—"}</p>
@@ -485,7 +486,7 @@ function TradeRow({ trade, step, stacked = false }: { trade: MemberTrade; step: 
     <tr className="border-t border-[#E4E2D9]">
       <td className="px-4 py-3 align-top">
         <Link href={`/hub/trade/${encodeURIComponent(trade.id)}`} className="block break-words font-bold text-[#0E5B45] no-underline hover:underline">{trade.ref}</Link>
-        <span className="text-[12px] text-[#8B948D]">{[trade.product, trade.detail].filter(Boolean).join(", ")}</span>
+        <span className="text-[12px] text-[#8B948D]">{[trade.product, trade.specification, trade.detail].filter(Boolean).join(", ")}</span>
       </td>
       <td className="break-words px-4 py-3 align-top text-[#4E5B53]">{trade.route || "—"}</td>
       <td className="px-4 py-3 align-top"><StageBadge stage={stage} text={stage === "enquiry" ? trade.stageLabel : undefined} /></td>

@@ -91,6 +91,8 @@ export async function submitOrderEnquiry(input: OrderInput) {
       notes: order.notes,
       reference: submission.reference,
       account,
+      grade: order.grade,
+      specification: order.grade,
     },
   );
   if (result.saved === "error") return { ok: false as const, message: result.message ?? "The enquiry could not be sent. Try again in a moment." };

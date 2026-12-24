@@ -245,6 +245,7 @@ export function millFirmOfferEmail(input: {
   requestId: string;
   supplierName: string;
   product: string;
+  specification?: string;
   quantityMt: number | null;
   packing: string;
   documentation: string;
@@ -259,7 +260,7 @@ export function millFirmOfferEmail(input: {
   const requestId = displayRfqCode(input.requestId);
   return compose(`Aquifert firm offer ${requestId} — ${input.product}`, {
     title: `Firm offer ${requestId}`,
-    preheader: `${qty}${input.product} at ${input.priceLine}. Reply if you can improve this offer.`,
+    preheader: `${qty}${input.product}, specification ${input.specification?.trim() || "to confirm"}, at ${input.priceLine}. Reply if you can improve this offer.`,
     tagline: "Transparent Global Fertiliser Access",
     eyebrow: "Firm offer",
     heading: `Hello ${first}`,
@@ -279,6 +280,7 @@ export function millFirmOfferEmail(input: {
             rows: [
               ["Trade ID", requestId],
               ["Product", input.product],
+              ["Specification", input.specification?.trim() || "to confirm"],
               ["Quantity", input.quantityMt ? `${input.quantityMt} MT` : ""],
               ["Packing", input.packing],
               ["Documents", input.documentation],
@@ -301,15 +303,17 @@ export function millSupplierPackEmail(input: {
   requestId: string;
   supplierName: string;
   product: string;
+  specification?: string;
   quantityMt: number | null;
   priceLine: string;
 }): ComposedEmail {
   const first = firstName(input.supplierName) || "there";
   const qty = input.quantityMt ? `${input.quantityMt} MT ` : "";
   const requestId = displayRfqCode(input.requestId);
+  const specification = input.specification?.trim() || "to confirm";
   return compose(`Aquifert supplier documents ${requestId} — ${input.product}`, {
     title: `Supplier documents ${requestId}`,
-    preheader: `${qty}${input.product} at ${input.priceLine}. Purchase order, purchase contract and documentary instructions attached.`,
+    preheader: `${qty}${input.product} ${specification} at ${input.priceLine}. Purchase order, purchase contract and documentary instructions attached.`,
     tagline: "Transparent Global Fertiliser Access",
     eyebrow: "Supplier documents",
     heading: `Hello ${first}`,
@@ -317,7 +321,7 @@ export function millSupplierPackEmail(input: {
       {
         kind: "text",
         html: inline(
-          `Please find attached the purchase order, purchase contract and documentary instructions for **${requestId}**. Price is **your quoted unit** (${input.priceLine}).`,
+          `Please find attached the purchase order, purchase contract and documentary instructions for **${requestId}**. Product: **${input.product}**. Specification: **${specification}**. Price is **your quoted unit** (${input.priceLine}).`,
         ),
       },
     ],
@@ -384,21 +388,23 @@ export function contactReceiptEmail(input: { name: string; reference: string; to
 }
 
 /** The supplier's uploaded file, sent to the buyer. No supplier name, cost, or template. */
-export function buyerQualityDocsEmail(input: { requestId: string; product: string; buyerName: string; documents: string[] }) {
+export function buyerQualityDocsEmail(input: { requestId: string; product: string; specification?: string; buyerName: string; documents: string[] }) {
   const code = displayRfqCode(input.requestId);
   const first = firstName(input.buyerName) || "there";
   const product = input.product.trim();
+  const specification = input.specification?.trim() || (product ? "to confirm" : "");
+  const named = [product, specification].filter(Boolean).join(", ");
   const list = input.documents.join(", ");
   return compose(`Documents for ${code}`, {
     title: "Documents for your enquiry",
-    preheader: `${list}${product ? ` for ${product}` : ""}.`,
+    preheader: `${list}${named ? ` for ${named}` : ""}.`,
     tagline: "Transparent Global Fertiliser Access",
     eyebrow: code,
     heading: `Hi ${first}`,
     blocks: [
       {
         kind: "text",
-        html: inline(product ? `Please find attached the ${list} for the ${product}.` : `Please find attached the ${list} for your enquiry.`),
+        html: inline(named ? `Please find attached the ${list} for the ${named}.` : `Please find attached the ${list} for your enquiry.`),
       },
     ],
     footerNote: "Sent by the Aquifert desk with the documents for this enquiry.",

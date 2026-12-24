@@ -6,6 +6,7 @@ export interface CloseTradeRow extends Sampleable {
   id: string;
   reference: string;
   product: string;
+  specification: string;
   buyerName: string;
   quantityMT: number;
   destination?: string;
@@ -18,6 +19,7 @@ export interface DeskTrade {
   status: string;
   buyerPlan: string;
   product: string;
+  specification: string;
   quantityMT: number;
   incoterm: Incoterm;
   destination: string;

@@ -50,6 +50,7 @@ export interface BuyerTrade extends Sampleable {
   id: string;
   reference: string;
   product: string;
+  specification: string;
   quantityLabel: string;
   route: string;
   stage: TradeStage;

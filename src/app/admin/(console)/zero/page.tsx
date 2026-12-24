@@ -10,6 +10,7 @@ import { MEMBER_PREFS } from "@/lib/data/tables";
 import { listZeroRegistrations } from "@/lib/zero-interest";
 import { intentOf } from "@/lib/zero-types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const dynamic = "force-dynamic";
 
@@ -122,7 +123,7 @@ export default async function ZeroAdminPage() {
                 <Link href={`/admin/desk/${deal.id}`} className="font-semibold text-blue no-underline">
                   {displayRfqCode(deal.requestId)}
                 </Link>
-                <span className="text-mid"> · {deal.product} · {deal.buyerCompany || deal.buyerName || "Buyer"} · margin locked</span>
+                <span className="text-mid"> · {deal.product} · Specification: {shownSpecification(deal.product, deal.specification) || "to confirm"} · {deal.buyerCompany || deal.buyerName || "Buyer"} · margin locked</span>
               </li>
             ))}
         </ul>

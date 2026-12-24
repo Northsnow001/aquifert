@@ -618,6 +618,7 @@ export async function listDevQuoteRfqsAction() {
         id: row.id,
         code: row.code,
         productLabel: row.productLabel,
+        specification: row.specification,
         readyQuoteCount: row.readyQuoteCount,
         status: row.status,
       })),

@@ -43,6 +43,7 @@ export function RfqBoard({ initial }: { initial: TradeRfq[] }) {
                 <th className="px-4 py-3">Request</th>
                 <th className="px-4 py-3">Buyer</th>
                 <th className="px-4 py-3">Product</th>
+                <th className="px-4 py-3">Specification</th>
                 <th className="px-4 py-3">Qty</th>
                 <th className="px-4 py-3">Destination</th>
                 <th className="px-4 py-3">Status</th>
@@ -60,6 +61,7 @@ export function RfqBoard({ initial }: { initial: TradeRfq[] }) {
                     <td className="px-4 py-3 font-semibold text-ink">{displayRfqCode(row.code)}</td>
                     <td className="px-4 py-3 text-mid">{row.buyerCompany || "—"}</td>
                     <td className="px-4 py-3 text-ink">{row.productLabel || "—"}</td>
+                    <td className="px-4 py-3 text-ink">{row.specification || (row.productLabel ? "to confirm" : "—")}</td>
                     <td className="px-4 py-3 text-mid">{row.quantityMt ? `${row.quantityMt} MT` : "—"}</td>
                     <td className="px-4 py-3 text-mid">{[row.destinationPort, row.destinationCountry].filter(Boolean).join(", ") || "—"}</td>
                     <td className="px-4 py-3 text-ink">{statusLabel(row.status)}</td>
@@ -68,7 +70,7 @@ export function RfqBoard({ initial }: { initial: TradeRfq[] }) {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className="px-4 py-16 text-center">
+                  <td colSpan={8} className="px-4 py-16 text-center">
                     <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f8fafc] text-ink">
                       <ClipboardList className="h-5 w-5" />
                     </span>

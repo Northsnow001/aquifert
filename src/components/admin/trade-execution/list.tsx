@@ -13,6 +13,7 @@ import type { CertificateState, ExecutionRow, TrackerStepNumber } from "@/compon
 import { buyerLabel, quantityLabel } from "@/components/admin/desk-shortlists/present";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { documentCatalogue } from "@/lib/trade-execution/documents";
 import { trackerName } from "@/lib/trade-execution/tracker";
 
@@ -42,7 +43,7 @@ export function ExecutionList({ rows }: { rows: { deal: DeskDeal; step: number }
     return {
       id: deal.id,
       reference: displayRfqCode(deal.requestId),
-      product: `${deal.product} · ${quantityLabel(deal)}`,
+      product: `${deal.product} · ${shownSpecification(deal.product, deal.specification) || "Specification to confirm"} · ${quantityLabel(deal)}`,
       route: `${deal.incoterm || "Incoterm"} → ${deal.destination || "to confirm"}`,
       buyerName: buyerLabel(deal),
       buyerDocs: { sent: buyerSent, total: buyer.length },

@@ -52,7 +52,7 @@ function buyerTrade(trade: MemberTrade, step: number | null): BuyerTrade {
     tone: "blue",
   }));
   const todos: BuyerTodo[] = [
-    { id: "review", kind: "review_offer", title: "Review your firm offer", note: `${trade.product}${trade.detail ? ` · ${trade.detail}` : ""}`, actionLabel: "Review offer", done: trade.stage !== "quote" },
+    { id: "review", kind: "review_offer", title: "Review your firm offer", note: `${[trade.product, trade.specification, trade.detail].filter(Boolean).join(" · ")}`, actionLabel: "Review offer", done: trade.stage !== "quote" },
     { id: "contract", kind: "sign_contract", title: "Sign and return the sales contract", note: "Upload the signed copy", actionLabel: "Upload signed copy", done: false },
     { id: "sblc", kind: "upload_sblc", title: "Arrange the SBLC with your bank", note: "Needed before production and bagging", actionLabel: "Upload SBLC copy", done: false },
     { id: "consignee", kind: "confirm_consignee", title: "Confirm consignee and notify party", note: "Needed for the bill of lading", actionLabel: "Confirm details", done: false },
@@ -61,14 +61,15 @@ function buyerTrade(trade: MemberTrade, step: number | null): BuyerTrade {
     id: trade.id,
     reference: trade.ref,
     product: trade.product,
+    specification: trade.specification,
     quantityLabel: trade.detail || (trade.quantityMt == null ? "" : `${trade.quantityMt.toLocaleString("en-GB")} MT`),
     route: trade.route,
     stage: execution ? "trade_execution" : "close_trade",
     statusLabel: execution ? trackerName(position) : trade.stageLabel,
     trackerStep: position,
     title: trade.product,
-    subtitle: [trade.route, trade.detail].filter(Boolean).join(" · "),
-    facts: trade.terms.slice(0, 4),
+    subtitle: [trade.specification ? `Specification: ${trade.specification}` : "", trade.route, trade.detail].filter(Boolean).join(" · "),
+    facts: trade.terms.filter((term) => term.label === "Product" || term.label === "Specification" || term.label === "Quantity" || term.label === "Packing").slice(0, 4),
     shipmentNote: trade.shipment,
     paymentNote: trade.payment,
     documentsNote: "Shared with you by the desk. Certificates arrive as Aquifert copies.",
@@ -134,6 +135,7 @@ function YourTrades({ trades }: { trades: BuyerTrade[] }) {
               <span className="text-sm text-ink-muted">{trade.documents.length} documents</span>
             </div>
             <p className="mt-2 text-lg font-semibold">{trade.product}</p>
+            <p className="text-sm text-ink-muted">Specification: {trade.specification || "to confirm"}</p>
             <p className="mt-1 text-sm text-ink-muted">{trade.route || trade.subtitle || "Route not set"}</p>
             <Link href={`/hub/trade/${encodeURIComponent(trade.id)}`} className="mt-3 inline-block text-sm font-semibold text-blue no-underline">Open folder</Link>
           </Card>

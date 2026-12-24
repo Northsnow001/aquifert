@@ -21,7 +21,7 @@ export function buyerRfqSummaryLetter(input: { name: string; code: string; field
     `We have filed your request as ${shown}.`,
     "",
     line("Product", input.fields.product),
-    line("Specification", input.fields.specification),
+    input.fields.product.trim() ? `Specification: ${input.fields.specification.trim() || "to confirm"}` : "",
     line("Quantity", shownQuantity(input.fields.quantity)),
     line("Packing", input.fields.packing),
     line("Discharge port", input.fields.dischargePort),

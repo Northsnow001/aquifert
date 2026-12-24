@@ -17,6 +17,7 @@ import { DeskLiveRefresh } from "@/components/admin/desk-shortlists/live-refresh
 import { buyerLabel, destinationLabel, shortlistView } from "@/components/admin/desk-shortlists/present";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { dealInExecution } from "@/lib/trade-execution/rules";
 
 const STATUS: Record<string, CloseTradeStatus> = {
@@ -36,6 +37,7 @@ export function CloseTradeList({ deals, executionIds }: { deals: DeskDeal[]; exe
     id: deal.id,
     reference: displayRfqCode(deal.requestId),
     product: deal.product,
+    specification: shownSpecification(deal.product, deal.specification),
     buyerName: buyerLabel(deal),
     quantityMT: deal.quantityMt ?? 0,
     destination: destinationLabel(deal) === "to confirm" ? undefined : destinationLabel(deal),

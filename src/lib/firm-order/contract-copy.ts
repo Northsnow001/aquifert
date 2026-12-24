@@ -5,7 +5,7 @@ export function goodsDescription(product: string, grade: string) {
   const name = product.trim();
   const spec = grade.trim();
   if (spec && name && (spec.toLowerCase() === name.toLowerCase() || spec.toLowerCase().startsWith(`${name.toLowerCase()} `))) return spec;
-  return [name, spec].filter(Boolean).join(" — ");
+  return [name, spec].filter(Boolean).join(" ");
 }
 
 /** Shared with the firm-offer PDF so the buyer email uses the same wording. */

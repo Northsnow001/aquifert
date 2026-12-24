@@ -34,6 +34,7 @@ export function DocumentsBoard({ trades }: { trades: MemberTrade[] }) {
                   <p className="font-semibold text-blue">{trade.ref}</p>
                   <p className="text-[13.5px]">
                     {trade.product}
+                    {` · ${trade.specification || "to confirm"}`}
                     {trade.quantityMt ? ` · ${trade.quantityMt.toLocaleString("en-GB")} MT` : ""}
                   </p>
                 </div>
@@ -90,7 +91,7 @@ export function DocumentsBoard({ trades }: { trades: MemberTrade[] }) {
                         <Link href={`/hub/trade/${encodeURIComponent(trade.id)}`} className="font-semibold text-blue no-underline">
                           {trade.ref}
                         </Link>
-                        <p className="text-[12px] text-dim">{trade.product}</p>
+                        <p className="text-[12px] text-dim">{trade.product} · {trade.specification || "to confirm"}</p>
                       </td>
                       <td>{doc.status}</td>
                       <td className="whitespace-nowrap">{doc.updated || "—"}</td>

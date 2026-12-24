@@ -5,6 +5,7 @@ import { getDeskSettings } from "@/lib/desk-settings/store";
 import { readTradeInbox } from "@/lib/trade/inbound-mail";
 import { assignMailAction } from "@/app/admin/(console)/desk/matching/actions";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
                 <option value="">Assign to a trade</option>
                 {openDeals.map((deal) => (
                   <option key={deal.id} value={deal.id}>
-                    {displayRfqCode(deal.requestId)} · {deal.product} · {deal.buyerCompany || deal.buyerName || "Buyer"}
+                    {displayRfqCode(deal.requestId)} · {deal.product} · Specification: {shownSpecification(deal.product, deal.specification) || "to confirm"} · {deal.buyerCompany || deal.buyerName || "Buyer"}
                   </option>
                 ))}
               </select>

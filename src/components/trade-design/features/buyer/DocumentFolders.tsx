@@ -18,7 +18,7 @@ export function DocumentFolders({ trades, selected, onSelect }: DocumentFoldersP
     ...trades.map((t) => ({
       id: t.id,
       reference: t.reference,
-      product: `${t.product} · ${t.quantityLabel.split(' · ')[0]}`,
+      product: `${t.product} · ${t.specification || 'to confirm'} · ${t.quantityLabel.split(' · ')[0]}`,
       badge: <Badge tone={tradeTone(t)}>{t.statusLabel}</Badge>,
       chips: t.documents.length ? t.documents.map((d) => d.name) : ['Nothing yet'],
       count: pluralise(t.documents.length, 'document'),

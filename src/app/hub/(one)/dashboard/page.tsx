@@ -29,6 +29,7 @@ import { CmsSectionField } from "@/components/cms-preview";
 import { splitLines } from "@/lib/site-content/normalize";
 import { isShown } from "@/lib/site-content/schema";
 import { getSiteContent } from "@/lib/site-content/store";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { planLimit as netbackLimit } from "@/lib/netback-desk/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -184,6 +185,7 @@ export default async function DashboardPage() {
                     {item.payload.quantity ? `${item.payload.quantity} t ` : ""}
                     {item.payload.product}
                   </p>
+                  <p className="text-[13.5px] text-mid">Specification: {shownSpecification(item.payload.product || "", item.payload.specification || item.payload.grade || "") || "to confirm"}</p>
                   <p className="text-[13.5px] text-mid">{item.payload.destination}</p>
                   <div className="mt-3 flex items-center justify-between text-[13px]">
                     <span className="font-semibold text-ink">{item.payload.target || item.payload.incoterm}</span>

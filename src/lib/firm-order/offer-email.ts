@@ -1,5 +1,6 @@
 import { escapeHtml } from "@/lib/email/brand";
 import type { FirmOrderDraft } from "@/lib/firm-order/types";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 const CUSTOMS = "duty unpaid, customs uncleared and taxes unpaid";
 const PRICE_CUSTOMS = "duty unpaid, taxes unpaid and customs uncleared";
@@ -48,7 +49,7 @@ function firstName(name: string | null) {
 
 function firmOfferFields(order: FirmOrderDraft): OfferLine[] {
   const product = text(order.product);
-  const specs = text(order.form_grade);
+  const specs = shownSpecification(product, text(order.form_grade)) || (product ? "to confirm" : "");
   const quantity = order.quantity_mt ? `${order.quantity_mt}MTS +/- ${order.tolerance_pct ?? 0}% at seller option` : "";
   const origin = text(order.origin);
   const packing = text(order.packing);

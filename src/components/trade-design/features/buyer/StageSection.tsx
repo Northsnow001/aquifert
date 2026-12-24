@@ -73,6 +73,7 @@ export function StageSection({ stage, trades }: StageSectionProps) {
                       <Link href={tradeHref(t)} className="block hover:underline">
                         <span className="block font-mono text-sm font-bold text-blue">{t.reference}</span>
                         <span className="mt-0.5 block text-[15px] font-semibold">{t.product}</span>
+                        <span className="block text-[13px] text-ink-muted">Specification: {t.specification || "to confirm"}</span>
                         <span className="block text-[13px] text-ink-muted">{t.quantityLabel}</span>
                       </Link>
                       {t.sample ? <Badge className="mt-1.5">Sample</Badge> : null}

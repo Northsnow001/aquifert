@@ -1,4 +1,5 @@
 import { parseFirmOrder, type FirmOrderDraft } from "@/lib/firm-order/types";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 const emptySupplier: FirmOrderDraft["supplier"] = {
   name: "",
@@ -14,6 +15,7 @@ export type PiEditorValues = {
   buyerEmail: string;
   buyerPhone: string;
   product: string;
+  specification: string;
   quantityMt: string;
   unitPrice: string;
   packing: string;
@@ -41,6 +43,7 @@ export function valuesFromPi(order: FirmOrderDraft): PiEditorValues {
     buyerEmail: str(order.buyer?.email),
     buyerPhone: str(order.buyer?.phone),
     product: str(order.product),
+    specification: shownSpecification(str(order.product), str(order.form_grade)),
     quantityMt: order.quantity_mt ? String(order.quantity_mt) : "",
     unitPrice: order.unit_price_usd != null ? String(order.unit_price_usd) : "",
     packing: str(order.packing),
@@ -80,6 +83,7 @@ export function applyPiEditor(order: FirmOrderDraft, values: PiEditorValues): Fi
     ...order,
     document: "proforma",
     product,
+    form_grade: shownSpecification(product, values.specification) || values.specification.trim() || order.form_grade,
     quantity_mt,
     unit_price_usd,
     packing: values.packing.trim(),

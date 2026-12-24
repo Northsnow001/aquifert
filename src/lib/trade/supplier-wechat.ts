@@ -922,7 +922,7 @@ export function supplierNoticeText(input: { code: string; product: string; quant
   return [
     `Aquifert enquiry ${input.code}`,
     `Product: ${show(input.product)}`,
-    shownSpecification(input.product, input.specification || "") ? `Specification: ${shownSpecification(input.product, input.specification || "")}` : "",
+    `Specification: ${shownSpecification(input.product, input.specification || "") || "to be confirmed"}`,
     `Quantity: ${show(input.quantity)}`,
     input.packing?.trim() ? `Packing: ${input.packing.trim()}` : "",
     input.incoterm?.trim() ? `Incoterm: ${input.incoterm.trim()}` : "",

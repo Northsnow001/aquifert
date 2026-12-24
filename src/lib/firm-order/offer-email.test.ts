@@ -82,7 +82,8 @@ describe("firmOfferEmailDocument", () => {
     const completed = fillBlankOfferLines(partial, { ...filled, origin: "China", law: "British" });
     assert.match(completed, /Origin:\s+China/);
     assert.match(completed, /Law:\s+British/);
-    const revised = letter.replace(/Specifications:\s+high grade/, "Specifications:   Nitrogen 27% min, moisture 0.5% max");
+    assert.match(letter, /Specifications:\s+DAP high grade/);
+    const revised = letter.replace(/Specifications:\s+DAP high grade/, "Specifications:   Nitrogen 27% min, moisture 0.5% max");
     const kept = fillBlankOfferLines(revised, filled);
     assert.match(kept, /Nitrogen 27% min, moisture 0\.5% max/);
     assert.doesNotMatch(kept, /Specifications:\s+high grade/);

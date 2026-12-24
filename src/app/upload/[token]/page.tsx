@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { findDocUpload } from "@/lib/desk-hitl/doc-upload";
+import { getDeskDeal } from "@/lib/desk-hitl/store";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { UploadForm } from "./form";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +25,13 @@ export default async function DocUploadPage({ params }: { params: Promise<{ toke
       </Shell>
     );
   }
-  const { deal, link } = found;
+  const deal = (await getDeskDeal(found.deal.id).catch(() => null)) ?? found.deal;
+  const { link } = found;
   const facts = [
     ["Document", link.title],
     ["Enquiry", displayRfqCode(deal.requestId)],
     ["Product", deal.product || "—"],
+    ["Specification", shownSpecification(deal.product, deal.specification || deal.execution?.specification || "") || "to confirm"],
     ["Quantity", deal.quantityMt ? `${deal.quantityMt} MT` : "—"],
   ];
   return (
@@ -37,7 +41,7 @@ export default async function DocUploadPage({ params }: { params: Promise<{ toke
           <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-teal-600">Document</p>
           <h1 className="mt-2 font-serif text-3xl text-navy-900 sm:text-4xl">Upload {link.title}</h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-2">Send the file on this page. It is added to the trade for the Aquifert desk.</p>
-          <dl className="mt-5 grid gap-3 sm:grid-cols-4">
+          <dl className="mt-5 grid gap-3 sm:grid-cols-5">
             {facts.map(([label, value]) => (
               <div key={label} className="rounded-xl bg-surface-subtle px-3 py-2.5">
                 <dt className="text-[10px] font-extrabold uppercase tracking-wider text-ink-subtle">{label}</dt>

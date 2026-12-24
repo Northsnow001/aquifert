@@ -71,6 +71,7 @@ function fromDeal(deal: DeskDeal): MemberTrade {
     id: deal.id,
     ref: shownRef(deal.requestId?.trim() || deal.id),
     product: deal.product || "Fertiliser",
+    specification: shownSpecification(deal.product, execution?.specification || deal.specification || "") || (deal.product ? "to confirm" : ""),
     detail: [quantity ? `${quantity.toLocaleString("en-GB")} MT` : "", execution?.packing || deal.packing || ""].filter(Boolean).join(" · "),
     quantityMt: quantity,
     route: route || "Route to be confirmed",
@@ -84,6 +85,7 @@ function fromDeal(deal: DeskDeal): MemberTrade {
     documents: documentsFor(deal),
     terms: [
       ["Product", deal.product],
+      ["Specification", shownSpecification(deal.product, execution?.specification || deal.specification || "") || (deal.product ? "to confirm" : "")],
       ["Quantity", quantity ? `${quantity.toLocaleString("en-GB")} MT` : ""],
       ["Packing", execution?.packing || deal.packing || ""],
       ["Incoterm", execution?.incoterm || deal.incoterm],
@@ -91,7 +93,6 @@ function fromDeal(deal: DeskDeal): MemberTrade {
       ["Origin", execution?.origin || ""],
       ["Shipment", execution?.shipmentWindow || ""],
       ["Payment", payment],
-      ["Specification", shownSpecification(deal.product, execution?.specification || deal.specification || "")],
     ]
       .filter(([, value]) => value?.trim())
       .map(([label, value]) => ({ label, value: value.trim() })),
@@ -115,6 +116,7 @@ function fromEnquiry(item: { id: string; at: string; payload: Record<string, str
     id: item.id,
     ref: shownRef(payload.reference?.trim() || item.id),
     product: payload.product?.trim() || "Fertiliser",
+    specification: shownSpecification(payload.product || "", payload.specification || payload.grade || "") || (payload.product?.trim() ? "to confirm" : ""),
     detail: [amount ? `${amount.toLocaleString("en-GB")} MT` : "", payload.packaging?.trim() || ""].filter(Boolean).join(" · "),
     quantityMt: amount,
     route: [payload.incoterm, payload.destination].filter(Boolean).join(" · ") || "Route to be confirmed",
@@ -128,6 +130,7 @@ function fromEnquiry(item: { id: string; at: string; payload: Record<string, str
     documents: [],
     terms: [
       ["Product", payload.product],
+      ["Specification", shownSpecification(payload.product || "", payload.specification || payload.grade || "") || (payload.product?.trim() ? "to confirm" : "")],
       ["Quantity", amount ? `${amount.toLocaleString("en-GB")} MT` : ""],
       ["Packing", payload.packaging],
       ["Incoterm", payload.incoterm],
@@ -153,6 +156,7 @@ function fromRfq(row: Record<string, unknown>): MemberTrade {
     id: `rfq-${id}`,
     ref: shownRef(String(row.code ?? id)),
     product: String(row.product_label ?? "").trim() || "Fertiliser",
+    specification: shownSpecification(String(row.product_label ?? ""), String(row.specification ?? "")) || (String(row.product_label ?? "").trim() ? "to confirm" : ""),
     detail: [quantity ? `${quantity.toLocaleString("en-GB")} MT` : "", String(row.packing ?? "").trim()].filter(Boolean).join(" · "),
     quantityMt: quantity,
     route: [String(row.incoterm ?? "").trim(), destination].filter(Boolean).join(" · ") || "Route to be confirmed",
@@ -166,12 +170,12 @@ function fromRfq(row: Record<string, unknown>): MemberTrade {
     documents: [],
     terms: [
       ["Product", String(row.product_label ?? "")],
+      ["Specification", shownSpecification(String(row.product_label ?? ""), String(row.specification ?? "")) || (String(row.product_label ?? "").trim() ? "to confirm" : "")],
       ["Quantity", quantity ? `${quantity.toLocaleString("en-GB")} MT` : ""],
       ["Packing", String(row.packing ?? "")],
       ["Incoterm", String(row.incoterm ?? "")],
       ["Destination", destination],
       ["Shipment", String(row.shipment_window ?? "")],
-      ["Specification", shownSpecification(String(row.product_label ?? ""), String(row.specification ?? ""))],
     ]
       .filter(([, value]) => value.trim())
       .map(([label, value]) => ({ label, value: value.trim() })),

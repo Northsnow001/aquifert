@@ -21,6 +21,7 @@ import { Input } from "@/components/trade-design/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/trade-design/ui/tabs";
 import type { Channel, DeskTrade, Incoterm, SupplierQuote, TrackerPosition } from "@/components/trade-design/types";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { formatSupplierReply } from "@/lib/desk-hitl/supplier-email";
 import type { DeskDeal, OfferChannel } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
@@ -93,6 +94,7 @@ function deskTrade(deal: DeskDeal): DeskTrade {
     status: shortlistView(deal).label,
     buyerPlan: planLabel(deal),
     product: deal.product,
+    specification: shownSpecification(deal.product, deal.specification),
     quantityMT: deal.quantityMt ?? 0,
     incoterm,
     destination: deal.destination || "destination to confirm",

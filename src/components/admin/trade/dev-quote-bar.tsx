@@ -11,6 +11,7 @@ type RfqOption = {
   id: string;
   code: string;
   productLabel: string;
+  specification?: string;
   readyQuoteCount: number;
   status: string;
 };
@@ -70,6 +71,7 @@ export function DevQuoteBar({ rfqId }: { rfqId?: string }) {
               <option key={row.id} value={row.id}>
                 {row.code}
                 {row.productLabel ? ` · ${row.productLabel}` : ""}
+                {row.productLabel ? ` · Specification: ${row.specification || "to confirm"}` : ""}
                 {` · ${row.readyQuoteCount} quote${row.readyQuoteCount === 1 ? "" : "s"}`}
               </option>
             ))}

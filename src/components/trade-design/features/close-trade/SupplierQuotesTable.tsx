@@ -41,7 +41,7 @@ export function SupplierQuotesTable({ deal, quotes, activeId, onUse }: { deal: D
             <tr>
               <Th>Supplier</Th>
               <Th>Product</Th>
-              <Th>Product type</Th>
+              <Th>Specification</Th>
               <Th>USD / MT</Th>
               <Th>vs best</Th>
               <Th>Quantity</Th>
@@ -75,7 +75,7 @@ export function SupplierQuotesTable({ deal, quotes, activeId, onUse }: { deal: D
                       </button>
                     </Td>
                     <Td>{deal.product || "—"}</Td>
-                    <Td>{shownSpecification(deal.product, deal.specification) || "—"}</Td>
+                    <Td>{shownSpecification(deal.product, deal.specification) || "to confirm"}</Td>
                     <Td className="font-mono font-bold">{quote.pricePerMT}</Td>
                     <Td className="text-[13px] text-ink-muted">{best == null ? '—' : quote.pricePerMT === best ? 'Lowest' : `+${quote.pricePerMT - best}`}</Td>
                     <Td>{formatMT(quote.quantityMT)}</Td>

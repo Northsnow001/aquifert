@@ -33,6 +33,7 @@ import { getStudioSession, listStudioSessions, removeStudioSession, saveStudioSe
 import { STUDIO_KIND_LABEL, type StudioKind, type StudioSection, type StudioSession } from "@/lib/document-studio/types";
 import { generateText, geminiKey, EXTRACTION_MODEL } from "@/lib/aquibot-engine/gemini";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { executionIds, inExecution, saveCertificate } from "@/lib/trade-execution/service";
 import { dealInExecution, normaliseRules } from "@/lib/trade-execution/rules";
 
@@ -445,7 +446,7 @@ export async function listStudioTrades() {
       const row = {
         id: deal.id,
         reference: displayRfqCode(deal.requestId),
-        product: deal.product,
+        product: [deal.product, shownSpecification(deal.product, deal.specification) || (deal.product ? "Specification to confirm" : "")].filter(Boolean).join(" · "),
         buyer: deal.buyerName || deal.buyerCompany || deal.buyerPhone || "Buyer",
         status: deal.status,
         stage,

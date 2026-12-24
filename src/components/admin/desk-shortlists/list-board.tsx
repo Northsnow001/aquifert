@@ -9,6 +9,7 @@ import { DeskLiveRefresh } from "@/components/admin/desk-shortlists/live-refresh
 import { buyerLabel, destinationLabel, quantityLabel, rowTint, shortlistView, type ShortlistFilter } from "@/components/admin/desk-shortlists/present";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 const FILTERS: { key: ShortlistFilter; label: string; sub: string; dot: string }[] = [
   { key: "matt", label: "Needs Matt", sub: "Supplier and margin to pick", dot: "#E8873A" },
@@ -107,6 +108,7 @@ export function ShortlistBoard({ deals, closedCount, heading, openQuery }: { dea
                   <span className="ds-initial" style={{ background: rowTint(index) }}>{(deal.product || "?").trim().charAt(0).toUpperCase()}</span>
                   <span style={{ minWidth: 0 }}>
                     <strong style={{ display: "block", fontSize: 16 }}>{deal.product}</strong>
+                    <span style={{ display: "block", fontSize: 13, color: "var(--ds-ink-2)" }}>Specification: {shownSpecification(deal.product, deal.specification) || "to confirm"}</span>
                     <span style={{ display: "block", fontSize: 13, color: "var(--ds-ink-2)" }}>{buyerLabel(deal)} · <b>{quantityLabel(deal)}</b> → {destinationLabel(deal)}</span>
                     <span className="ds-mono" style={{ display: "block", fontSize: 12, color: "var(--ds-faint)" }}>{displayRfqCode(deal.requestId)}</span>
                   </span>

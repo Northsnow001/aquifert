@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
     code: trade.code,
     status: trade.status,
     product: trade.product,
+    specification: trade.specification,
     quantityMt: trade.quantityMt,
     destination: trade.destination,
     createdAt: trade.createdAt,
