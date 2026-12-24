@@ -173,6 +173,11 @@ test("the version shown in Document Studio is the one sent back as the buyer cop
   assert.match(quote, /BuyerCopyActions/);
   assert.match(certificate, /if \(saved\)/);
   assert.match(certificate, /readSupplierOriginal/);
+  assert.match(certificate, /readStudioBuyerCopy/);
+  const deskActions = readFileSync(new URL("../../app/admin/(console)/desk/actions.ts", import.meta.url), "utf8");
+  assert.match(deskActions, /readStudioBuyerCopy\(deal, kind\)/);
+  assert.match(deskActions, /readStudioBuyerCopy\(withFiles, file\.kind\)/);
+  assert.match(readFileSync(new URL("../../components/admin/desk-shortlists/phase-one.tsx", import.meta.url), "utf8"), /deal\.aquifertCopies\?\.some\(\(item\) => item\.docId === kind\)/);
   assert.doesNotMatch(sessionSource, /putLibraryFile\(intakeFileId\(offer\.id, slot\), filename, pdf/);
   assert.equal(sameSave({ section: "negotiation", dealId: "deal-1", docId: "coa", version: 3, at: "", actor: "", href: "" }, { section: "negotiation", dealId: "deal-1", docId: "coa", version: 4 }), false);
 });

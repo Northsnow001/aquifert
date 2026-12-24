@@ -10,7 +10,7 @@ import { fillBlankRequestLines, withSpecificationLine } from "@/lib/desk-hitl/ga
 import { applyBuyerTermAnswer, applyMargin, buyerIsOpeningAnotherTrade, buyerUnitPrice, classifyBuyerReply, contractAlreadySent, editedIndicationPrice, emptyExecution, firmOfferNextAsk, fromEmailAddress, hideBuyerPriceFromSupplier, indicationOffer, indicationWhatsApp, isIndicationAsk, isPlainRefusal, isTradeForkAsk, knownFirmTermsFromThread, lockedInboundDecision, looksLikeCounter, looksLikeNewSupply, mentionsLockedRequest, millFirmOfferWeChat, offerIsLocked, parseBuyerEmailReply, parseShortlistBody, parseTradeForkChoice, remapSelectedOffer, retireQueuedIndicationAsks, rfqKey, routeWhatsAppToDeal, seedFirmExecution, selectedOffer, shouldTakeLocked, tradeForkQuestion, type DeskPhase } from "@/lib/desk-hitl/logic";
 import { deleteFoAttachmentFile, FO_MAX_FILES, storeFoAttachmentFile } from "@/lib/desk-hitl/fo-pack";
 import { planQualityPreload } from "@/lib/desk-hitl/fo-preload";
-import { ensureAquifertCertificate, restoreMissingUploads } from "@/lib/desk-hitl/supplier-intake-store";
+import { ensureAquifertCertificate, readStudioBuyerCopy, restoreMissingUploads } from "@/lib/desk-hitl/supplier-intake-store";
 import { applyFirmOfferEditor, applyPiEditor, applySalesContractEditor, proformaFromN8n, type PiEditorValues } from "@/lib/desk-hitl/pi";
 import type { BuyerPlan, DeskDeal, DeskExecution, DeskFoAttachment, DeskFoPack, DeskFollowUp, DeskMessage, DeskOffer, DeskPi, DeskReplyFile, OfferChannel, SupplierDoc } from "@/lib/desk-hitl/types";
 import { buyerDocumentFromDeal, firmOfferDraftFromDeal, firmOfferFromNegotiation, salesContractDraftFromDeal, salesContractFromPi, supplierDocumentFromDeal } from "@/lib/firm-order/from-deal";
@@ -80,7 +80,7 @@ export async function preloadFirmOfferQuality(deal: DeskDeal): Promise<DeskDeal>
   for (const action of plan.actions) {
     if (action.mode === "add") continue;
     try {
-      const copy = await ensureAquifertCertificate(deal, offer, action.source.kind);
+      const copy = await readStudioBuyerCopy(deal, action.source.kind);
       if (!copy) continue;
       const filename = `aquifert-${action.source.kind === "coa" ? "COA" : "TDS"}.pdf`;
       await storeFoAttachmentFile(action.id, filename, copy, "application/pdf");

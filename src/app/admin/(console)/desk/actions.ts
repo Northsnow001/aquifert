@@ -54,7 +54,7 @@ import { buyerShareBlock } from "@/lib/desk-hitl/buyer-share";
 import { attachUploadLink, uploadMail } from "@/lib/desk-hitl/doc-upload";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
-import { emailSupplierRequest, ensureAquifertCertificate, intakeFileId, removeProductPhoto, renameProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
+import { emailSupplierRequest, ensureAquifertCertificate, intakeFileId, readStudioBuyerCopy, removeProductPhoto, renameProductPhoto } from "@/lib/desk-hitl/supplier-intake-store";
 import { sendEmail } from "@/lib/mailer";
 import { getSession } from "@/lib/session";
 
@@ -394,9 +394,9 @@ async function firmOfferMail(id: string, values: PiEditorValues, subject: string
         if (sentCertificate.has(file.kind)) continue;
         sentCertificate.add(file.kind);
         if (!chosen) return { error: "Choose the supplier before sending a certificate." };
-        const designed = await ensureAquifertCertificate(withFiles, chosen, file.kind);
+        const designed = await readStudioBuyerCopy(withFiles, file.kind);
         const label = file.kind === "coa" ? "COA" : "TDS";
-        if (!designed) return { error: `The Aquifert ${label} could not be prepared. Save the Aquifert copy, then send again.` };
+        if (!designed) return { error: `Send the Document Studio ${label} back to this trade before the firm offer.` };
         attachments.push({ filename: `aquifert-${label}.pdf`, content: Buffer.from(designed), contentType: "application/pdf" });
         continue;
       }
@@ -612,8 +612,8 @@ export async function setPackCertificateAction(input: { id: string; kind: "coa" 
     revalidatePath(`/admin/desk/${id}`);
     return { ok: true };
   }
-  const copy = await ensureAquifertCertificate(deal, offer, kind);
-  if (!copy) return { ok: false, message: "The Aquifert copy could not be prepared." };
+  const copy = await readStudioBuyerCopy(deal, kind);
+  if (!copy) return { ok: false, message: `Send the Document Studio ${kind === "coa" ? "COA" : "TDS"} back to this trade before packing it for the buyer.` };
   const fresh = (await getDeskDeal(id)) ?? deal;
   const answer = fresh.offers.find((item) => item.id === offer.id)?.qualityAnswers?.[kind];
   const blocked = supplierIdentityLeft((answer?.fields ?? []).map((field) => field.value).join("\n"));

@@ -512,7 +512,7 @@ function FirmOffer({ deal }: { deal: DeskDeal }) {
           <Field caption="Email subject" value={subject} onChange={setSubject} />
           <div>
             <p style={{ fontWeight: 700, marginBottom: 8 }}>Pack files for the buyer</p>
-            <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>Tick the Aquifert COA, the Aquifert TDS, and the product photos that should go with the firm offer. Only a ticked file is attached.</p>
+            <p style={{ margin: "0 0 8px", color: "var(--ds-muted)" }}>Tick the Aquifert COA, the Aquifert TDS, and the product photos that should go with the firm offer. The COA and TDS are the buyer copy saved from Document Studio. Only a ticked file is attached.</p>
             <PackPhotos deal={deal} pending={pending} closed={closed} onAdd={(offerId, fileId) => run(() => addPackPhotoAction({ id: deal.id, offerId, fileId }), "Photo added to the pack.")} onRemove={(attachmentId) => run(() => removeFoAttachmentAction({ id: deal.id, attachmentId }), "Removed from the pack.")} onCertificate={(kind, attached) => run(() => setPackCertificateAction({ id: deal.id, kind, attached }), attached ? "Certificate added to the pack." : "Certificate removed from the pack.")} />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
               <label className="ds-field">Type<select value={kind} onChange={(event) => setKind(event.target.value as FoAttachmentKind)}>{FO_ATTACHMENT_KINDS.map((item) => <option key={item} value={item}>{FO_ATTACHMENT_LABEL[item]}</option>)}</select></label>
@@ -552,13 +552,13 @@ function PackPhotos({ deal, pending, closed, onAdd, onRemove, onCertificate }: {
       {(["coa", "tds"] as const).map((kind) => {
         const attachmentId = `preload-${offer.id}-${kind}`;
         const on = selected.has(attachmentId);
-        const ready = Boolean(offer.qualityAnswers?.[kind] || offer.documents?.[kind]);
+        const ready = Boolean(deal.aquifertCopies?.some((item) => item.docId === kind));
         return (
           <label key={kind} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
             <input
               type="checkbox"
               checked={on}
-              disabled={pending || closed || !ready}
+              disabled={pending || closed || (!ready && !on)}
               onChange={() => onCertificate(kind, !on)}
             />
             Aquifert {kind === "coa" ? "COA" : "TDS"}

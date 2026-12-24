@@ -326,6 +326,14 @@ function originalType(slot: "coa" | "tds" | FinalSlot) {
   return slot === "coa" ? "COA" : "TDS";
 }
 
+/** The buyer copy saved from Document Studio, when that version is back on the trade. */
+export async function readStudioBuyerCopy(deal: DeskDeal, slot: "coa" | "tds") {
+  const copy = deal.aquifertCopies?.find((item) => item.docId === slot);
+  if (!copy) return null;
+  const bytes = await readLibraryFile({ id: copy.fileId, storedName: copy.filename }).catch(() => null);
+  return bytes?.byteLength ? new Uint8Array(bytes) : null;
+}
+
 /** The supplier upload. A Document Studio save must not replace this file. */
 export async function readSupplierOriginal(deal: DeskDeal, offer: DeskOffer, slot: "coa" | "tds" | FinalSlot) {
   const answer = answerFor(offer, slot);
@@ -728,6 +736,13 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
   const liveOffer = latest.offers.find((item) => item.id === offer.id) ?? offer;
   const answer = answerFor(liveOffer, slot);
   if (!answer) return null;
+  if (slot === "coa" || slot === "tds") {
+    const studio = await readStudioBuyerCopy(latest, slot);
+    if (studio) {
+      await putLibraryFile(`cert-copy-${deal.id}-${slot === "coa" ? "COA" : "TDS"}`, `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`, studio, "application/pdf");
+      return studio;
+    }
+  }
   const type = slot === "coa" ? "COA" : slot === "tds" ? "TDS" : FINAL_CERT[slot];
   const parserSlot = slot === "final_coa" || slot === "coa" ? "coa" : "tds";
   const storageId = `cert-copy-${deal.id}-${type}`;

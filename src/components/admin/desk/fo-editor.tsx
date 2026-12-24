@@ -280,7 +280,7 @@ export function FoEditor({ deal }: { deal: DeskDeal }) {
           </fieldset>
           <fieldset className="space-y-3" disabled={closed}>
             <legend className="text-[12px] font-semibold uppercase tracking-wide text-dim">Pack files (buyer only)</legend>
-            <p className="text-[12.5px] text-mid">Tick the Aquifert COA, the Aquifert TDS, and the product photos that should go with the firm offer. Only a ticked file is attached. Extra files are PDF or image, 4 MB each. Do not upload supplier cost sheets.</p>
+            <p className="text-[12.5px] text-mid">Tick the Aquifert COA, the Aquifert TDS, and the product photos that should go with the firm offer. The COA and TDS are the buyer copy saved from Document Studio. Only a ticked file is attached. Extra files are PDF or image, 4 MB each. Do not upload supplier cost sheets.</p>
             <PackPhotos deal={deal} pending={pending} closed={closed} />
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[8rem]">
@@ -488,13 +488,13 @@ function PackPhotos({ deal, pending, closed }: { deal: DeskDeal; pending: boolea
       {(["coa", "tds"] as const).map((kind) => {
         const attachmentId = `preload-${offer.id}-${kind}`;
         const on = selected.has(attachmentId);
-        const ready = Boolean(offer.qualityAnswers?.[kind] || offer.documents?.[kind]);
+        const ready = Boolean(deal.aquifertCopies?.some((item) => item.docId === kind));
         return (
           <label key={kind} className="flex items-center gap-2 text-[13px]">
             <input
               type="checkbox"
               checked={on}
-              disabled={pending || busy || closed || !ready}
+              disabled={pending || busy || closed || (!ready && !on)}
               onChange={() => {
                 start(async () => {
                   const result = await setPackCertificateAction({ id: deal.id, kind, attached: !on });
