@@ -611,6 +611,54 @@ describe("supplier onboarding and matching", () => {
     });
     assert.match(held.reply, /Do you mean NPK/);
     assert.equal(held.reply.includes("How much DAP"), false);
+    const listed = supplierTurn({
+      now: NOW,
+      messageId: "n8",
+      openId: "wx-1",
+      text: "DAP, NPK, UREA",
+      supplier,
+      state: contact.state,
+      catalogue: [
+        { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+        { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        { id: "dap", name: "DAP", category: "", synonyms: [] },
+        { id: "urea", name: "Urea", category: "", synonyms: [] },
+      ],
+      capabilities: [],
+    });
+    assert.deepEqual(listed.state?.remainder, ["UREA"]);
+    const interrupted = supplierTurn({
+      now: NOW,
+      messageId: "n9",
+      openId: "wx-1",
+      text: "I supply nkp",
+      supplier,
+      state: listed.state,
+      catalogue: familyCatalogue([
+        { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+        { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        { id: "dap", name: "DAP", category: "", synonyms: [] },
+        { id: "urea", name: "Urea", category: "", synonyms: [] },
+      ]),
+      capabilities: [],
+    });
+    assert.deepEqual(interrupted.state?.remainder, ["UREA"]);
+    const accepted = supplierTurn({
+      now: NOW,
+      messageId: "n10",
+      openId: "wx-1",
+      text: "yes",
+      supplier,
+      state: interrupted.state,
+      catalogue: familyCatalogue([
+        { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+        { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        { id: "dap", name: "DAP", category: "", synonyms: [] },
+        { id: "urea", name: "Urea", category: "", synonyms: [] },
+      ]),
+      capabilities: [],
+    });
+    assert.equal(accepted.state?.products.some((item) => item.name === "Urea"), true);
   });
 
   test("a stated capacity update is confirmed before it is written", () => {

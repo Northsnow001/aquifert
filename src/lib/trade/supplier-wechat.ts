@@ -558,7 +558,7 @@ function askCapacity(state: Conversation, products: DraftProduct[], product: Dra
 function absorbNames(catalogue: CatalogueProduct[], state: Conversation, text: string): Turn {
   const products = [...state.products];
   const started = new Set(state.products.map((item) => item.productId));
-  const queue = names(supplyText(text));
+  const queue = [...names(supplyText(text)), ...state.remainder];
   const gaps: string[] = [];
   const audits: Audit[] = [];
   for (let index = 0; index < queue.length; index += 1) {
@@ -699,7 +699,7 @@ function readCapacity(state: Conversation, text: string, catalogue: CataloguePro
     }
     const capacity = capacityOf(text);
     if (capacity == null && state.workflow === "onboarding" && productReply(catalogue, text)) {
-      return absorbNames(catalogue, { ...state, step: "products", options: [], remainder: [] }, text);
+      return absorbNames(catalogue, { ...state, step: "products", options: [] }, text);
     }
     if (capacity == null) return reply(state, capacityAsk(product, "quantity"));
     const unit = unitOf(text);
