@@ -8,6 +8,7 @@ import { ingestEnquiry } from "@/lib/email-enquiries/draft-reply";
 import { checkEnquiryMailbox, enquiryMailboxAddress } from "@/lib/email-enquiries/mailbox";
 import { handThreadToTrade } from "@/lib/email-enquiries/handover";
 import { sendEnquiryRfq } from "@/lib/email-enquiries/send-rfq";
+import type { EnquiryRfqFields } from "@/lib/email-enquiries/rfq-fields";
 import { correctField, decideDraft, markDelivery, queueOutbound, retryQueued, sendingAllowed, setHandling, setKillSwitch, setStage, type HandlingMode } from "@/lib/email-enquiries/logic";
 import { changeEmailBook, readEmailBook } from "@/lib/email-enquiries/store";
 import { sendEmail } from "@/lib/mailer";
@@ -199,6 +200,23 @@ export async function handThreadOver(formData: FormData) {
     return { book: current, result: null };
   });
   refresh(threadId);
+}
+
+const RFQ_FIELD_NAMES = ["product", "specification", "quantity", "packing", "dischargePort", "destination", "incoterm", "shipment"] as const;
+
+/** Saves the reviewed fields, then creates the RFQ and asks suppliers. */
+export async function approveEnquiryRfq(input: { threadId: string; fields: EnquiryRfqFields }) {
+  const who = await actor();
+  const threadId = String(input.threadId ?? "");
+  await changeEmailBook((book) => {
+    for (const name of RFQ_FIELD_NAMES) {
+      correctField(book, threadId, name, String(input.fields?.[name] ?? ""), who, new Date().toISOString());
+    }
+    return { book, result: null };
+  });
+  const data = new FormData();
+  data.set("threadId", threadId);
+  return sendThreadRfq(data);
 }
 
 export async function sendThreadRfq(formData: FormData) {

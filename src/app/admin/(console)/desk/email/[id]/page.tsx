@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { approveDraft, correctThreadField, handThreadOver, rejectDraft, replyOnThread, retryThreadSend, setThreadHandling } from "@/app/admin/(console)/desk/email/actions";
+import { approveDraft, correctThreadField, rejectDraft, replyOnThread, retryThreadSend, setThreadHandling } from "@/app/admin/(console)/desk/email/actions";
 import { SendEnquiryRfq } from "@/components/admin/desk-inquiries/send-enquiry-rfq";
 import { PendingButton } from "@/components/admin/form-controls";
 import { Card, CardHeader, PageHeader, btnGhost, btnPrimary, input, textarea } from "@/components/admin/ui";
@@ -37,6 +37,16 @@ export default async function EmailThreadPage({ params }: { params: Promise<{ id
     const stored = thread.fields[name];
     if (stored?.source === "corrected") return stored.value;
     return stored?.value || guessed[name]?.value || (name === "dischargePort" ? thread.fields.destination?.value || guessed.destination?.value || "" : "");
+  };
+  const reviewFields = {
+    product: fieldValue("product"),
+    specification: fieldValue("specification"),
+    quantity: fieldValue("quantity"),
+    packing: fieldValue("packing"),
+    dischargePort: fieldValue("dischargePort"),
+    destination: fieldValue("destination"),
+    incoterm: fieldValue("incoterm"),
+    shipment: fieldValue("shipment"),
   };
   return (
     <>
@@ -109,15 +119,33 @@ export default async function EmailThreadPage({ params }: { params: Promise<{ id
                 </PendingButton>
               ))}
             </form>
-            <form action={handThreadOver} className="px-5 pb-4">
-              <input type="hidden" name="threadId" value={thread.id} />
-              <PendingButton className={btnGhost} type="submit" pendingLabel="Handing over…">Hand to the trade desk</PendingButton>
-              <p className="mt-2 text-[12px] leading-relaxed text-dim">This files the RFQ, emails the buyer the request summary, and asks the suppliers who offer this product. The same step is Send RFQ to suppliers.</p>
-            </form>
+            <div className="px-5 pb-4">
+              <SendEnquiryRfq
+                threadId={thread.id}
+                enquiryRef={thread.enquiryRef}
+                rfqNote={thread.rfqNote || ""}
+                fields={reviewFields}
+                buyerName={thread.buyerName}
+                buyerEmail={thread.buyerEmail}
+                company={thread.company}
+                subject={thread.subject}
+                trigger="hand"
+              />
+              <p className="mt-2 text-[12px] leading-relaxed text-dim">This opens the RFQ for review. Approving files it, emails the buyer the request summary, and asks the suppliers who offer this product.</p>
+            </div>
           </Card>
           <Card>
             <CardHeader title="Extracted fields" meta="A correction is kept when the same email is read again." />
-            <SendEnquiryRfq threadId={thread.id} enquiryRef={thread.enquiryRef} rfqNote={thread.rfqNote || ""} />
+            <SendEnquiryRfq
+              threadId={thread.id}
+              enquiryRef={thread.enquiryRef}
+              rfqNote={thread.rfqNote || ""}
+              fields={reviewFields}
+              buyerName={thread.buyerName}
+              buyerEmail={thread.buyerEmail}
+              company={thread.company}
+              subject={thread.subject}
+            />
             <div className="space-y-3 px-5 py-4">
               {FIELDS.map(([name, label]) => (
                 <form key={name} action={correctThreadField} className="space-y-1">
