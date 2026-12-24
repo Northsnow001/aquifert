@@ -19,6 +19,8 @@ import type { SessionUser } from "@/lib/session-shared";
 import type { Theme } from "@/lib/theme";
 import { tradeCounts } from "@/lib/trade/store";
 import { tradeFlags } from "@/lib/trade-execution/flags";
+import { executionListCount } from "@/lib/trade-book/desk-rows";
+import { readTradeBook } from "@/lib/trade-book/store";
 import { executionIds } from "@/lib/trade-execution/service";
 import { zeroRegistrationCounts } from "@/lib/zero-interest";
 
@@ -48,7 +50,11 @@ export async function AdminShell({ user, theme = "light", children }: { user: Se
   const requestsNew = requests.fresh;
   const deskWaiting = deskNav.waiting;
   const flags = tradeFlags();
-  const executionLive = flags.execution ? await executionIds().then((ids) => ids.size).catch(() => 0) : 0;
+  const executionLive = flags.execution
+    ? flags.tradeBook
+      ? await readTradeBook().then((book) => executionListCount(book)).catch(() => 0)
+      : await executionIds().then((ids) => ids.size).catch(() => 0)
+    : 0;
 
   const groups: NavGroup[] = [
     { title: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: "dashboard" }] },

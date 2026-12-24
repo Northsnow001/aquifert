@@ -6,6 +6,7 @@ import "@/components/admin/trade-book/trade-book.css";
 
 type Row = {
   ref: string;
+  href: string;
   product: string;
   specification: string;
   buyer: string;
@@ -17,6 +18,7 @@ type Row = {
   total: number;
   stage: string;
   filter: "awaiting" | "ready" | "signing" | "other";
+  earlier: boolean;
 };
 
 export function TradeBookList({ rows }: { rows: Row[] }) {
@@ -53,14 +55,18 @@ export function TradeBookList({ rows }: { rows: Row[] }) {
           <tbody>
             {shown.map((row) => (
               <tr key={row.ref}>
-                <td><Link href={`/admin/desk/execution/${encodeURIComponent(row.ref)}`}>{row.ref}</Link></td>
+                <td><Link href={row.href}>{row.ref}</Link></td>
                 <td>{row.specification || row.product}</td>
                 <td>{row.buyer}<div className="tb-muted">{row.buyerPlace}</div></td>
                 <td>{row.supplier}<div className="tb-muted">{row.supplierPlace}</div></td>
                 <td>{row.quantity}</td>
                 <td>
-                  <div>{row.done} of {row.total} complete</div>
-                  <div className="tb-progress"><i style={{ width: `${row.total ? (row.done / row.total) * 100 : 0}%` }} /></div>
+                  {row.earlier ? <div>Earlier workspace</div> : (
+                    <>
+                      <div>{row.done} of {row.total} complete</div>
+                      <div className="tb-progress"><i style={{ width: `${row.total ? (row.done / row.total) * 100 : 0}%` }} /></div>
+                    </>
+                  )}
                 </td>
                 <td><span className="tb-pill">{row.stage}</span></td>
               </tr>
