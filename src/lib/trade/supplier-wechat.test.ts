@@ -232,7 +232,7 @@ describe("supplier onboarding and matching", () => {
     const unknown = say({ text: "add kryptonite", id: "p3", supplier, capabilities: listed });
     assert.equal(unknown.write, null);
     assert.equal(unknown.audits[0]?.action, "catalogue_gap");
-    assert.match(unknown.reply, /cannot be added/);
+    assert.match(unknown.reply, /not currently in the Aquifert catalogue/);
   });
 
   test("the same message and the same RFQ are applied once", () => {
@@ -513,7 +513,7 @@ describe("supplier onboarding and matching", () => {
       capabilities: [],
     });
     assert.equal(invited.reply.includes("Which product do you mean?"), false);
-    assert.match(invited.reply, /Capacity for DAP/);
+    assert.match(invited.reply, /How much DAP/);
     const stuck = supplierTurn({
       now: NOW,
       messageId: "n4",
@@ -538,7 +538,54 @@ describe("supplier onboarding and matching", () => {
     });
     assert.equal(stuck.reply.includes("Reply with a number:"), false);
     assert.equal(stuck.reply.includes("Which product do you mean?"), false);
-    assert.match(stuck.reply, /Capacity for NPK/);
+    assert.match(stuck.reply, /How much NPK/);
+    const typo = supplierTurn({
+      now: NOW,
+      messageId: "n5",
+      openId: "wx-1",
+      text: "I supply nkp",
+      supplier,
+      state: {
+        ...contact.state!,
+        step: "pick",
+        products: [{ productId: "dap", name: "DAP", category: "", capacity: null, unit: "", period: "", minOrder: null, regions: [], done: false }],
+        options: [
+          { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+          { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        ],
+      },
+      catalogue: familyCatalogue([
+        { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+        { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        { id: "dap", name: "DAP", category: "", synonyms: [] },
+        { id: "urea", name: "Urea", category: "", synonyms: [] },
+        { id: "nps", name: "NPS 20-20-0-13", category: "", synonyms: [] },
+      ]),
+      capabilities: [],
+    });
+    assert.match(typo.reply, /NKP is not currently in the Aquifert catalogue/);
+    assert.match(typo.reply, /Do you mean NPK/);
+    assert.equal(typo.reply.includes("I supply nkp"), false);
+    assert.equal(typo.reply.includes("How much DAP"), false);
+    assert.equal(typo.reply.includes("cannot be added"), false);
+    const confirmed = supplierTurn({
+      now: NOW,
+      messageId: "n6",
+      openId: "wx-1",
+      text: "yes",
+      supplier,
+      state: typo.state,
+      catalogue: familyCatalogue([
+        { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+        { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        { id: "dap", name: "DAP", category: "", synonyms: [] },
+        { id: "urea", name: "Urea", category: "", synonyms: [] },
+        { id: "nps", name: "NPS 20-20-0-13", category: "", synonyms: [] },
+      ]),
+      capabilities: [],
+    });
+    assert.equal(confirmed.state?.products.some((item) => item.name === "NPK"), true);
+    assert.match(confirmed.reply, /How much DAP|How much NPK/);
   });
 
   test("a stated capacity update is confirmed before it is written", () => {

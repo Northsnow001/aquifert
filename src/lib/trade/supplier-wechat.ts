@@ -144,6 +144,60 @@ function names(text: string) {
     .filter((item) => item.length >= 2);
 }
 
+function supplyText(text: string) {
+  const trimmed = text.trim();
+  const stripped = trimmed.replace(/^(please[, ]+)?((?:i|we)\s+(?:can\s+|also\s+)?supply(?:ing)?)\s+/i, "").trim();
+  return stripped || trimmed;
+}
+
+function shownName(value: string) {
+  const trimmed = value.trim();
+  return /^[a-z0-9]{2,5}$/i.test(trimmed) ? trimmed.toUpperCase() : trimmed;
+}
+
+function damerau(left: string, right: string) {
+  const rows = left.length + 1;
+  const cols = right.length + 1;
+  const dist = Array.from({ length: rows }, () => Array<number>(cols).fill(0));
+  for (let i = 0; i < rows; i += 1) dist[i][0] = i;
+  for (let j = 0; j < cols; j += 1) dist[0][j] = j;
+  for (let i = 1; i < rows; i += 1) {
+    for (let j = 1; j < cols; j += 1) {
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      dist[i][j] = Math.min(dist[i - 1][j] + 1, dist[i][j - 1] + 1, dist[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && left[i - 1] === right[j - 2] && left[i - 2] === right[j - 1]) {
+        dist[i][j] = Math.min(dist[i][j], dist[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return dist[left.length][right.length];
+}
+
+function closestProducts(catalogue: CatalogueProduct[], written: string) {
+  const name = norm(written);
+  if (name.length < 2) return [];
+  const limit = name.length <= 4 ? 1 : 2;
+  const hits = catalogue
+    .map((item) => {
+      const labels = [item.name, ...item.synonyms].map(norm).filter(Boolean);
+      const dist = Math.min(...labels.map((label) => damerau(name, label)));
+      return { item, dist };
+    })
+    .filter((row) => row.dist > 0 && row.dist <= limit)
+    .sort((a, b) => a.dist - b.dist || a.item.name.localeCompare(b.item.name));
+  if (!hits.length) return [];
+  const best = hits.filter((row) => row.dist === hits[0].dist);
+  const swapped = best.filter((row) => [row.item.name, ...row.item.synonyms].map(norm).some((label) => [...label].sort().join("") === [...name].sort().join("")));
+  return (swapped.length ? swapped : best).map((row) => row.item);
+}
+
+function unknownProductReply(written: string, suggestions: CatalogueProduct[]) {
+  const shown = shownName(written);
+  if (suggestions.length === 1) return `${shown} is not currently in the Aquifert catalogue. Do you mean ${suggestions[0].name}?`;
+  if (suggestions.length > 1) return `${shown} is not currently in the Aquifert catalogue. Which product do you mean?\n${numbered(suggestions)}`;
+  return `${shown} is not currently in the Aquifert catalogue. Which products can you supply?`;
+}
+
 function isSkip(text: string) {
   return /^(skip|none|n\/a|unknown)$/i.test(text.trim());
 }
@@ -231,7 +285,7 @@ function numbered(options: CatalogueProduct[]) {
 }
 
 function capacityAsk(product: DraftProduct, field: CapacityField) {
-  if (field === "quantity") return `Capacity for ${product.name}: quantity, or skip. Skip leaves the capacity unconfirmed.`;
+  if (field === "quantity") return `How much ${product.name} can you supply each month, in MT? Reply with a quantity, or skip if you are not sure.`;
   if (field === "unit") return `Unit for ${product.name}, or skip.`;
   if (field === "period") return `Period for ${product.name}, or skip.`;
   if (field === "min") return `Minimum order for ${product.name}, or skip.`;
@@ -494,7 +548,7 @@ function onboarding(input: { now: string; messageId: string; openId: string; cat
 
 function absorbNames(catalogue: CatalogueProduct[], state: Conversation, text: string): Turn {
   const products = [...state.products];
-  const queue = names(text);
+  const queue = names(supplyText(text));
   const gaps: string[] = [];
   const audits: Audit[] = [];
   for (let index = 0; index < queue.length; index += 1) {
@@ -508,23 +562,36 @@ function absorbNames(catalogue: CatalogueProduct[], state: Conversation, text: s
       );
     }
     if (found.kind === "unknown") {
-      gaps.push(name);
+      const suggestions = closestProducts(catalogue, name);
       audits.push({ action: "catalogue_gap", entity: name, before: "", after: "", source: state.workflow });
+      if (suggestions.length) {
+        return reply(
+          { ...state, products, options: suggestions, step: "pick", remainder: queue.slice(index + 1) },
+          unknownProductReply(name, suggestions),
+          { audits, gap: name },
+        );
+      }
+      gaps.push(name);
       continue;
     }
     if (!products.some((item) => item.productId === found.product.id)) products.push(draftFrom(found.product, null));
   }
+  if (gaps.length) {
+    return reply(
+      { ...state, products, step: "products", options: [], remainder: [] },
+      unknownProductReply(gaps[0], []),
+      { audits, gap: gaps[0] || "" },
+    );
+  }
   const pendingIndex = products.findIndex((item) => !item.done);
   if (pendingIndex < 0) {
-    const again = gaps.length ? `${gaps.join(", ")} is not in the Aquifert catalogue, so it cannot be added yet. Which products can you supply?` : "Which products can you supply?";
-    return reply({ ...state, products, step: "products" }, again, { audits, gap: gaps[0] || "" });
+    return reply({ ...state, products, step: "products" }, "Which products can you supply?", { audits, gap: "" });
   }
   const product = products[pendingIndex];
-  const prefix = gaps.length ? `${gaps.join(", ")} is not in the Aquifert catalogue, so it cannot be added yet.\n` : "";
   return reply(
     { ...state, products, productIndex: pendingIndex, step: "capacity", capacityField: "quantity", remainder: [] },
-    `${prefix}${capacityAsk(product, "quantity")}`,
-    { audits, gap: gaps[0] || "" },
+    capacityAsk(product, "quantity"),
+    { audits, gap: "" },
   );
 }
 
@@ -534,11 +601,16 @@ function currentProduct(catalogue: CatalogueProduct[], chosen: CatalogueProduct)
 }
 
 function pickProduct(catalogue: CatalogueProduct[], state: Conversation, text: string): Turn {
-  const trimmed = text.trim();
+  const raw = text.trim();
+  const trimmed = supplyText(raw);
+  if (isCancel(raw) || isCancel(trimmed)) {
+    return reply({ ...state, options: [], step: "products", remainder: [] }, "Which products can you supply?");
+  }
   const index = Number(trimmed) - 1;
   const byNumber = Number.isInteger(index) && index >= 0 ? state.options[index] : undefined;
   const byName = state.options.find((item) => norm(item.name) === norm(trimmed));
   let chosen = byNumber ?? byName ?? null;
+  if (!chosen && isConfirm(raw) && state.options.length === 1) chosen = state.options[0];
   if (!chosen) {
     const found = resolveProduct(catalogue, trimmed);
     if (found.kind === "one") chosen = found.product;
@@ -548,7 +620,11 @@ function pickProduct(catalogue: CatalogueProduct[], state: Conversation, text: s
         `Which product do you mean?\n${numbered(found.options)}`,
       );
     } else {
-      return absorbNames(catalogue, { ...state, options: [], step: "products" }, trimmed);
+      const suggestions = closestProducts(catalogue, trimmed);
+      if (suggestions.length) {
+        return reply({ ...state, options: suggestions, step: "pick" }, unknownProductReply(trimmed, suggestions));
+      }
+      return reply({ ...state, options: [], step: "products" }, unknownProductReply(trimmed, []));
     }
   }
   chosen = currentProduct(catalogue, chosen);
@@ -696,7 +772,13 @@ function catalogue(input: { now: string; messageId: string; openId: string; supp
     return reply({ ...base, step: "pick", options: found.options, pending: change }, `Which product do you mean?\n${numbered(found.options)}`);
   }
   if (found.kind === "unknown") {
-    return { handled: true, reply: `${commandText(text) || "That product"} is not in the Aquifert catalogue, so it cannot be added yet.`, state: base, duplicate: false, write: null, audits: [{ action: "catalogue_gap", entity: commandText(text), before: "", after: "", source: "catalogue_chat" }], gap: commandText(text) };
+    const written = supplyText(commandText(text) || "That product");
+    const suggestions = closestProducts(input.catalogue, written);
+    if (suggestions.length) {
+      const change: PendingChange = { intent: "add_product", productId: "", name: "", capacity: capacityOf(text) };
+      return reply({ ...base, step: "pick", options: suggestions, pending: change }, unknownProductReply(written, suggestions));
+    }
+    return { handled: true, reply: unknownProductReply(written, []), state: base, duplicate: false, write: null, audits: [{ action: "catalogue_gap", entity: written, before: "", after: "", source: "catalogue_chat" }], gap: written };
   }
   const current = input.capabilities.find((item) => item.supplierId === supplier.id && item.productId === found.product.id && item.status === "active");
   if (intent === "add_product" && current) {
