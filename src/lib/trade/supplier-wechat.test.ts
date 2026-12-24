@@ -585,7 +585,32 @@ describe("supplier onboarding and matching", () => {
       capabilities: [],
     });
     assert.equal(confirmed.state?.products.some((item) => item.name === "NPK"), true);
-    assert.match(confirmed.reply, /How much DAP|How much NPK/);
+    assert.match(confirmed.reply, /How much NPK/);
+    assert.equal(confirmed.reply.includes("How much DAP"), false);
+    const held = supplierTurn({
+      now: NOW,
+      messageId: "n7",
+      openId: "wx-1",
+      text: "I supply nkp",
+      supplier,
+      state: {
+        ...contact.state!,
+        step: "capacity",
+        capacityField: "quantity",
+        productIndex: 0,
+        products: [{ productId: "dap", name: "DAP", category: "", capacity: null, unit: "", period: "", minOrder: null, regions: [], done: false }],
+      },
+      catalogue: familyCatalogue([
+        { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+        { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        { id: "dap", name: "DAP", category: "", synonyms: [] },
+        { id: "urea", name: "Urea", category: "", synonyms: [] },
+        { id: "nps", name: "NPS 20-20-0-13", category: "", synonyms: [] },
+      ]),
+      capabilities: [],
+    });
+    assert.match(held.reply, /Do you mean NPK/);
+    assert.equal(held.reply.includes("How much DAP"), false);
   });
 
   test("a stated capacity update is confirmed before it is written", () => {

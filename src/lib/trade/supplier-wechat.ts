@@ -423,7 +423,7 @@ export function supplierTurn(input: {
     }
   }
   if (state?.workflow === "catalogue" && state.step === "pick") return pickCatalogue({ ...input, state }, text);
-  if (state?.workflow === "catalogue" && state.step === "capacity") return readCapacity(touch(state, input.now, input.messageId), text);
+  if (state?.workflow === "catalogue" && state.step === "capacity") return readCapacity(touch(state, input.now, input.messageId), text, input.catalogue);
   if (state?.pending) return confirmPending({ ...input, state: touch(state, input.now, input.messageId) }, text);
 
   if (input.supplier?.status === "pending_approval") {
@@ -497,7 +497,7 @@ function onboarding(input: { now: string; messageId: string; openId: string; cat
   }
   if (state.step === "pick") return pickProduct(input.catalogue, state, text);
   if (state.step === "products") return absorbNames(input.catalogue, state, text);
-  if (state.step === "capacity") return readCapacity(state, text);
+  if (state.step === "capacity") return readCapacity(state, text, input.catalogue);
   if (/^edit\b/i.test(text)) return reply({ ...state, step: "products", products: [], productIndex: 0, remainder: [] }, "Which products can you supply?");
   if (isCancel(text)) {
     const replyText = state.invited ? "Reply when you are ready to list the products you supply." : "Onboarding cancelled. Nothing was saved.";
@@ -546,8 +546,18 @@ function onboarding(input: { now: string; messageId: string; openId: string; cat
   return reply({ ...state, step: "confirm" }, summary(state));
 }
 
+function askCapacity(state: Conversation, products: DraftProduct[], product: DraftProduct, audits: Audit[] = [], gap = ""): Turn {
+  const productIndex = Math.max(0, products.findIndex((item) => item.productId === product.productId));
+  return reply(
+    { ...state, products, productIndex, step: "capacity", capacityField: "quantity", remainder: [], options: [] },
+    capacityAsk(product, "quantity"),
+    { audits, gap },
+  );
+}
+
 function absorbNames(catalogue: CatalogueProduct[], state: Conversation, text: string): Turn {
   const products = [...state.products];
+  const started = new Set(state.products.map((item) => item.productId));
   const queue = names(supplyText(text));
   const gaps: string[] = [];
   const audits: Audit[] = [];
@@ -583,16 +593,12 @@ function absorbNames(catalogue: CatalogueProduct[], state: Conversation, text: s
       { audits, gap: gaps[0] || "" },
     );
   }
-  const pendingIndex = products.findIndex((item) => !item.done);
-  if (pendingIndex < 0) {
+  const named = products.find((item) => !item.done && !started.has(item.productId));
+  const pending = named ?? products.find((item) => !item.done);
+  if (!pending) {
     return reply({ ...state, products, step: "products" }, "Which products can you supply?", { audits, gap: "" });
   }
-  const product = products[pendingIndex];
-  return reply(
-    { ...state, products, productIndex: pendingIndex, step: "capacity", capacityField: "quantity", remainder: [] },
-    capacityAsk(product, "quantity"),
-    { audits, gap: "" },
-  );
+  return askCapacity({ ...state, products }, products, pending, audits);
 }
 
 function currentProduct(catalogue: CatalogueProduct[], chosen: CatalogueProduct) {
@@ -631,9 +637,9 @@ function pickProduct(catalogue: CatalogueProduct[], state: Conversation, text: s
   const products = state.products.some((item) => item.productId === chosen.id) ? state.products : [...state.products, draftFrom(chosen, null)];
   const next = { ...state, products, options: [], remainder: [] as string[] };
   if (state.remainder.length) return absorbNames(catalogue, next, state.remainder.join(", "));
-  const pendingIndex = products.findIndex((item) => !item.done);
-  const product = products[pendingIndex];
-  return reply({ ...next, productIndex: pendingIndex, step: "capacity", capacityField: "quantity" }, capacityAsk(product, "quantity"));
+  const product = products.find((item) => item.productId === chosen.id) ?? products.find((item) => !item.done);
+  if (!product) return reply({ ...next, step: "products" }, "Which products can you supply?");
+  return askCapacity(next, products, product);
 }
 
 function pickCatalogue(input: { now: string; messageId: string; catalogue: CatalogueProduct[]; state: Conversation }, text: string): Turn {
@@ -671,7 +677,15 @@ function syncPending(state: Conversation) {
   return { ...state, pending: { ...state.pending, productId: product.productId, name: product.name, capacity: product.capacity } };
 }
 
-function readCapacity(state: Conversation, text: string): Turn {
+function productReply(catalogue: CatalogueProduct[], text: string) {
+  if (/\bsupply\b/i.test(text)) return true;
+  const written = supplyText(text);
+  const found = resolveProduct(catalogue, written);
+  if (found.kind !== "unknown") return true;
+  return closestProducts(catalogue, written).length > 0;
+}
+
+function readCapacity(state: Conversation, text: string, catalogue: CatalogueProduct[] = []): Turn {
   const product = currentOf(state);
   if (!product) return advance(state);
   const field = state.capacityField;
@@ -684,6 +698,9 @@ function readCapacity(state: Conversation, text: string): Turn {
       return reply({ ...patchAt(state, { capacity: null, unit: "", period: "" }), capacityField: "min" }, capacityAsk(product, "min"));
     }
     const capacity = capacityOf(text);
+    if (capacity == null && state.workflow === "onboarding" && productReply(catalogue, text)) {
+      return absorbNames(catalogue, { ...state, step: "products", options: [], remainder: [] }, text);
+    }
     if (capacity == null) return reply(state, capacityAsk(product, "quantity"));
     const unit = unitOf(text);
     const period = periodOf(text);
