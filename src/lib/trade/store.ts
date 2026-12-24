@@ -462,7 +462,7 @@ export async function listTradeThread(input: {
       const r = row as Record<string, unknown>;
       return {
         id: text(r.id),
-        direction: text(r.direction) === "out" ? "out" : "in",
+        direction: text(r.direction) === "out" ? ("out" as const) : ("in" as const),
         channel: text(r.channel),
         body: text(r.body),
         fromAddress: text(r.from_address),
