@@ -8,10 +8,13 @@ import { getTradeBuyerByEmail, listBuyerOpenRfqs, listTradeThread, logTradeMessa
 import type { TradeBuyer } from "@/lib/trade/types";
 import { fanOutBuyerRfq } from "@/lib/wechat/fanout";
 import {
+  buyerEmailTurnText,
   chooseTradeReply,
   emailEnquiryNote,
   emailOpensEnquiry,
   enquiryAgentBody,
+  isRfqRecapConfirm,
+  openRecapText,
   parseEnquiryIntake,
   parseParkedEnquiries,
   routeBuyerWhatsApp,
@@ -58,7 +61,7 @@ function openEmailEnquiry(text: string, now: number) {
  */
 export async function receiveBuyerEnquiryMail(mail: BuyerEmailReply & { replyTo?: string }) {
   const address = mail.from.trim().toLowerCase();
-  const text = mail.text.trim();
+  const text = buyerEmailTurnText(mail.body || mail.text);
   const buyer = address.includes("@") ? await getTradeBuyerByEmail(address).catch(() => null) : null;
   if (!buyer || !text) return { handled: false as const };
 
@@ -81,6 +84,16 @@ export async function receiveBuyerEnquiryMail(mail: BuyerEmailReply & { replyTo?
   if (!named && emailOpensEnquiry(text) && (decided.route.kind === "talk" || decided.route.kind === "desk") && !intake) {
     const opened = openEmailEnquiry(text, Date.now());
     decided = { route: opened.route, nextIntake: opened.nextIntake, nextParked: decided.nextParked };
+  }
+  if (isRfqRecapConfirm(text) && decided.route.kind !== "enquiry" && openRecapText(messages)) {
+    const openedAt = intake?.openedAt || new Date().toISOString();
+    const intakeId = intake?.id || `enq-${Date.now().toString(36)}`;
+    const lines = intake?.lines ?? [];
+    decided = {
+      route: { kind: "enquiry", intakeId, opening: false, lines, openedAt },
+      nextIntake: { id: intakeId, openedAt, lines },
+      nextParked: decided.nextParked,
+    };
   }
   if (decided.route.kind === "desk" || decided.route.kind === "talk") return { handled: false as const };
 
@@ -134,6 +147,10 @@ export async function receiveBuyerEnquiryMail(mail: BuyerEmailReply & { replyTo?
     reply = turn.reply;
     requestId = turn.rfqCode;
     if (turn.fanout && turn.rfqId) fanoutId = turn.rfqId;
+    if (/what fertiliser are you looking to cover/i.test(reply)) {
+      const recap = openRecapText(messages);
+      if (recap) reply = recap;
+    }
   }
 
   const letter = shapeBuyerEmail(name, reply);

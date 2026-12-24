@@ -931,9 +931,51 @@ export function isRfqRecapConfirm(text: string, geminiKind: RecapReplyKind | nul
   if (geminiKind === "change") return false;
   if (t.length > 120) return false;
   if (/^(yes|yep|yeah|ok|okay|sure|correct|confirmed|go ahead|proceed)(\s+(please|pls))?[\s!.]*$/i.test(t)) return true;
-  if (/^(yes|yep|yeah|ok|okay|sure)[\s,!.-]+(that'?s\s+|it'?s\s+)?(correct|right|confirmed|fine|good|ok|okay)\b[\s!.]*$/i.test(t)) return true;
+  if (/^(yes|yep|yeah|ok|okay|sure)[\s,!.-]+(that'?s\s+|it'?s\s+|this\s+is\s+)?(correct|right|confirmed|fine|good|ok|okay)\b[\s!.]*$/i.test(t)) return true;
+  if (/^(this\s+is\s+)?(correct|confirmed)[\s!.]*$/i.test(t)) return true;
   if (/^(all\s+)?(correct|confirmed|looks\s+good|sounds\s+good|good to go)[\s!.]*$/i.test(t)) return true;
   return false;
+}
+
+const EMAIL_QUOTE_CUT =
+  /(?:^|\n)\s*(?:>+\s*)?On\s+[\s\S]{0,140}?wrote:|(?:^|\n)\s*-{2,}\s*Original Message|(?:^|\n)\s*From:\s+\S+@\S+/i;
+
+/** The buyer's own words, without the quoted email chain. */
+export function buyerEmailTurnText(raw: string) {
+  const text = raw.replace(/\r\n/g, "\n").trim();
+  if (!text) return "";
+  const cut = text.search(EMAIL_QUOTE_CUT);
+  const head = (cut >= 0 ? text.slice(0, cut) : text)
+    .split("\n")
+    .filter((line) => !/^\s*>/.test(line))
+    .join("\n")
+    .replace(/\u00a0/g, " ")
+    .trim();
+  return head || text;
+}
+
+/** A recap stays open until a later desk line issues the Trade ID. */
+export function openRecapText(messages: Array<{ direction?: string; from?: string; body?: string; text?: string }>) {
+  let recap = "";
+  for (const row of messages) {
+    if (row.direction !== "out" && row.from !== "desk") continue;
+    const body = String(row.body || row.text || "");
+    if (isRfqRecapMessage(body)) recap = body;
+    else if (recap && /your trade id is/i.test(body)) recap = "";
+  }
+  return recap;
+}
+
+/** Confirm against the recap still waiting, even if a later line asked the wrong question. */
+export function recapForBuyerReply(
+  messages: Array<{ direction?: string; from?: string; body?: string; text?: string }>,
+  text: string,
+) {
+  const last = lastAgentText(messages);
+  if (isRfqRecapMessage(last)) return last;
+  const open = openRecapText(messages);
+  if (open && isRfqRecapConfirm(text)) return open;
+  return last;
 }
 
 export function isRfqRecapMessage(text: string) {
@@ -959,7 +1001,7 @@ export function isRfqRecapConfirmTurn(
   text: string,
   geminiKind: RecapReplyKind | null = null,
 ) {
-  return isRfqRecapMessage(lastAgentText(messages)) && isRfqRecapConfirm(text, geminiKind);
+  return isRfqRecapMessage(recapForBuyerReply(messages, text)) && isRfqRecapConfirm(text, geminiKind);
 }
 
 export function parseRfqRecap(text: string) {

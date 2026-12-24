@@ -34,7 +34,7 @@ import {
   isRfqRecapConfirm,
   isRfqRecapConfirmTurn,
   isRfqRecapMessage,
-  lastAgentText,
+  recapForBuyerReply,
   parseRecapReplyKind,
   parseRfqRecap,
   shouldNotifyTradeOpened,
@@ -425,7 +425,7 @@ export async function runKnownBuyerTurn(input: {
 }) {
   const greet = `Hi ${firstName(input.buyer)} — what fertiliser are you looking to cover?`;
   const product = productLabelFrom(input.text);
-  const recap = lastAgentText(input.messages);
+  const recap = recapForBuyerReply(input.messages, input.text);
   const recapShown = isRfqRecapMessage(recap);
   let latest = await getLatestBuyerRfq(input.buyer.id).catch(() => null);
   if (input.freshEnquiry) {
@@ -492,7 +492,7 @@ export async function runKnownBuyerTurn(input: {
   let extract: Record<string, unknown> | null = collecting && productTurn ? { product } : null;
   if (recapYes) {
     extract = { ...extrasOf(draft) };
-    for (const [key, value] of Object.entries(parseRfqRecap(lastAgentText(input.messages)))) {
+    for (const [key, value] of Object.entries(parseRfqRecap(recap))) {
       if (asString(value)) extract[key] = value;
     }
     route = "rfq_ready";

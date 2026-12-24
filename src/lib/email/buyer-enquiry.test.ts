@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { emailOpensEnquiry, shapeBuyerEmail } from "@/lib/whatsapp/rfq-collect-logic";
+import { buyerEmailTurnText, emailOpensEnquiry, isRfqRecapConfirm, shapeBuyerEmail } from "@/lib/whatsapp/rfq-collect-logic";
 
 describe("buyer email enquiry", () => {
   it("turns a short agent line into a letter", () => {
@@ -22,5 +22,14 @@ describe("buyer email enquiry", () => {
     );
     assert.equal(emailOpensEnquiry("We received the firm offer. Thank you."), false);
     assert.equal(emailOpensEnquiry("We reject the proforma."), false);
+  });
+
+  it("reads a confirmation without the quoted recap", () => {
+    const reply = buyerEmailTurnText(
+      "Yes, this is correct.\n\nOn Thu, Dec 24, 2026 at 11:00 AM Aquifert <noreply@aquifert.com> wrote:\n\n> Product: NPK 8-12-20\n> Quantity: 6,000 MT",
+    );
+    assert.equal(reply, "Yes, this is correct.");
+    assert.equal(isRfqRecapConfirm(reply), true);
+    assert.equal(emailOpensEnquiry(reply), false);
   });
 });

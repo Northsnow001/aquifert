@@ -20,9 +20,12 @@ import {
   hasNewTradeIntent,
   isolateExtractToTrade,
   isCourtesyMessage,
+  buyerEmailTurnText,
   isRfqRecapConfirm,
   isRfqRecapConfirmTurn,
   isRfqRecapMessage,
+  openRecapText,
+  recapForBuyerReply,
   parseRecapReplyKind,
   nextMissingRfqField,
   parseRfqRecap,
@@ -603,6 +606,8 @@ describe("RFQ recap confirm", () => {
     );
     assert.equal(isRfqRecapConfirm("Yes correct"), true);
     assert.equal(isRfqRecapConfirm("yes that's correct"), true);
+    assert.equal(isRfqRecapConfirm("Yes, this is correct."), true);
+    assert.equal(isRfqRecapConfirm("this is correct"), true);
     assert.equal(
       isRfqRecapConfirmTurn(
         [
@@ -637,6 +642,43 @@ describe("RFQ recap confirm", () => {
     assert.equal(isRfqRecapMessage(millie), true);
     assert.equal(isRfqRecapConfirmTurn([{ direction: "out", body: millie }], "Yes correct"), true);
     assert.equal(isRfqRecapMessage("Please confirm so we can prepare the firm offer:\nPacking: bulk"), false);
+  });
+
+  it("keeps a confirmation on the recap after a wrong product question", () => {
+    const emailRecap = [
+      "Dear Daniel,",
+      "",
+      "Please confirm if the following details are correct:",
+      "Product: NPK 8-12-20",
+      "Quantity: 6,000 MT",
+      "Packing: 50 kg bags",
+      "Incoterm: CFR Lagos",
+      "Shipping: March 2027",
+      "",
+      "Kind regards,",
+      "Aquifert",
+    ].join("\n");
+    const quoted = [
+      "Yes, this is correct.",
+      "",
+      "On Thu, Dec 24, 2026 at 11:00 AM Aquifert <noreply@aquifert.com> wrote:",
+      "",
+      "> Dear Daniel,",
+      "> Please confirm if the following details are correct:",
+      "> Product: NPK 8-12-20",
+    ].join("\n");
+    const thread = [
+      { direction: "out", body: emailRecap },
+      { direction: "out", body: "Dear Daniel,\n\nHi Daniel — what fertiliser are you looking to cover?\n\nKind regards,\nAquifert" },
+    ];
+    assert.equal(buyerEmailTurnText(quoted), "Yes, this is correct.");
+    assert.equal(isRfqRecapMessage(emailRecap), true);
+    assert.equal(openRecapText(thread), emailRecap);
+    assert.equal(recapForBuyerReply(thread, "Yes, this is correct."), emailRecap);
+    assert.equal(isRfqRecapConfirmTurn(thread, "Yes, this is correct."), true);
+    assert.equal(parseRfqRecap(emailRecap).product, "NPK 8-12-20");
+    assert.equal(parseRfqRecap(emailRecap).quantity_mt, "6000");
+    assert.equal(parseRfqRecap(emailRecap).discharge_port, "Lagos");
   });
 });
 
