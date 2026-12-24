@@ -52,9 +52,16 @@ export function CertificateFileActions({
     : `/admin/desk/${dealId}/supply-file/${offerId}/${slot}?brand=aquifert`;
   const download = original ? `${href}?download=1` : `${href}&download=1`;
   const link = compact ? "text-[12px] font-semibold text-[#1f7a4d]" : "rounded-full border border-line px-2.5 py-1 text-xs font-semibold";
-  const title = slot === "coa" ? "Certificate of analysis" : "Technical data sheet";
+  const title = original
+    ? slot === "coa"
+      ? "Supplier original certificate of analysis"
+      : "Supplier original technical data sheet"
+    : slot === "coa"
+      ? "Certificate of analysis"
+      : "Technical data sheet";
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {original ? <span className="text-xs font-semibold text-ink-muted">Supplier original</span> : null}
       <a href={download} className={link}>
         Download
       </a>

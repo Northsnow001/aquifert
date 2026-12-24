@@ -6,7 +6,7 @@ import { ownedLibraryBytes, putLibraryFile, readLibraryFile, removeLibraryFiles 
 import { putRecords } from "@/lib/data/records";
 import { DESK_DEALS } from "@/lib/data/tables";
 import { answerFor } from "@/lib/desk-hitl/supplier-intake";
-import { intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
+import { intakeFileId, readSupplierOriginal } from "@/lib/desk-hitl/supplier-intake-store";
 import { selectedOffer } from "@/lib/desk-hitl/logic";
 import { getDeskDeal, listDeskDeals } from "@/lib/desk-hitl/store";
 import type { DeskAquifertCopy, DeskDeal } from "@/lib/desk-hitl/types";
@@ -236,13 +236,13 @@ export async function startStudioFromDeal(input: { dealId: string; offerId: stri
   const offer = deal?.offers.find((item) => item.id === input.offerId);
   const answer = offer ? answerFor(offer, input.slot) : null;
   if (!deal || !offer || !answer) throw new Error("That supplier file is not on this trade yet.");
-  const bytes = await readLibraryFile({ id: intakeFileId(offer.id, input.slot), storedName: answer.filename });
-  if (!bytes?.byteLength) throw new Error("The supplier file is missing from storage.");
+  const original = await readSupplierOriginal(deal, offer, input.slot);
+  if (!original?.bytes.byteLength) throw new Error("The supplier file is missing from storage.");
   return startStudioSession({
     kind: input.slot,
-    filename: answer.filename,
-    contentType: answer.contentType,
-    bytes,
+    filename: original.filename,
+    contentType: original.contentType,
+    bytes: original.bytes,
     dealId: deal.id,
     offerId: offer.id,
     slot: input.slot,
@@ -468,7 +468,7 @@ async function saveStudioCertificateOnQuote(deal: DeskDeal, slot: "coa" | "tds",
   if (!offer) throw new Error("This trade has no supplier quote to save the certificate on.");
   const previous = answerFor(offer, slot);
   const filename = previous?.filename || `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`;
-  if (!previous) await putLibraryFile(intakeFileId(offer.id, slot), filename, pdf, "application/pdf");
+  if (previous) await readSupplierOriginal(deal, offer, slot);
   const { CERTIFICATE_PARSER } = await import("@/lib/trade-execution/certificate-template");
   const answer = {
     at: now(),

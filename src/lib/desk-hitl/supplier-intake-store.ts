@@ -315,6 +315,50 @@ export function intakeFileId(offerId: string, slot: IntakeSlot) {
   return `supply-${offerId}-${slot === "firm_offer" ? "firm-offer" : slot}`;
 }
 
+function sameBytes(left: Uint8Array | Buffer | null, right: Uint8Array | Buffer | null) {
+  if (!left?.byteLength || !right?.byteLength || left.byteLength !== right.byteLength) return false;
+  return Buffer.from(left).equals(Buffer.from(right));
+}
+
+function originalType(slot: "coa" | "tds" | FinalSlot) {
+  if (slot === "final_coa") return "FINAL_COA";
+  if (slot === "final_tds") return "FINAL_TDS";
+  return slot === "coa" ? "COA" : "TDS";
+}
+
+/** The supplier upload. A Document Studio save must not replace this file. */
+export async function readSupplierOriginal(deal: DeskDeal, offer: DeskOffer, slot: "coa" | "tds" | FinalSlot) {
+  const answer = answerFor(offer, slot);
+  const type = originalType(slot);
+  const keptId = `cert-original-${deal.id}-${type}`;
+  const keptName = await libraryStoredName(keptId).catch(() => null);
+  const kept = keptName ? await readLibraryFile({ id: keptId, storedName: keptName }).catch(() => null) : null;
+  const intake = answer ? await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename }).catch(() => null) : null;
+  if (kept?.byteLength) {
+    if (answer && !sameBytes(intake, kept)) {
+      await putLibraryFile(intakeFileId(offer.id, slot), answer.filename, kept, answer.contentType || "application/pdf").catch(() => undefined);
+    }
+    return { bytes: kept, filename: keptName || answer?.filename || `supplier-${slot}.pdf`, contentType: answer?.contentType || "application/pdf" };
+  }
+  if (slot === "coa" || slot === "tds") {
+    const { listStudioSessions } = await import("@/lib/document-studio/store");
+    const source = (await listStudioSessions().catch(() => []))
+      .filter((session) => session.dealId === deal.id && session.offerId === offer.id && (session.slot === slot || session.kind === slot))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+    const uploaded = source ? await readLibraryFile({ id: source.sourceFileId, storedName: source.filename }).catch(() => null) : null;
+    const copy = deal.aquifertCopies?.find((item) => item.docId === slot);
+    const buyer = copy ? await readLibraryFile({ id: copy.fileId, storedName: copy.filename }).catch(() => null) : null;
+    if (uploaded?.byteLength && (!intake?.byteLength || sameBytes(intake, buyer))) {
+      if (answer) await putLibraryFile(intakeFileId(offer.id, slot), answer.filename, uploaded, answer.contentType || source?.contentType || "application/pdf").catch(() => undefined);
+      await putLibraryFile(keptId, source?.filename || answer?.filename || `supplier-${slot}.pdf`, uploaded, source?.contentType || answer?.contentType || "application/pdf").catch(() => undefined);
+      return { bytes: uploaded, filename: source?.filename || answer?.filename || `supplier-${slot}.pdf`, contentType: source?.contentType || answer?.contentType || "application/pdf" };
+    }
+  }
+  if (!intake?.byteLength || !answer) return null;
+  await putLibraryFile(keptId, answer.filename, intake, answer.contentType || "application/pdf").catch(() => undefined);
+  return { bytes: intake, filename: answer.filename, contentType: answer.contentType || "application/pdf" };
+}
+
 export async function acceptSupplierUpload(input: SupplierUpload): Promise<{ ok: true } | { error: string }> {
   const contentType = input.contentType;
   if (!FILE_TYPES[contentType] || !uploadAllowed(input.slot, contentType)) return { error: uploadTypeError(input.slot) };
@@ -702,8 +746,8 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
       const stored = await readLibraryFile({ id: storageId, storedName: filename }).catch(() => null);
       if (stored?.length) return new Uint8Array(stored);
     }
-    const original = await readLibraryFile({ id: intakeFileId(offer.id, slot), storedName: answer.filename }).catch(() => null);
-    const built = await structuredCopy(parserSlot, answer, original ? new Uint8Array(original) : null, liveOffer.supplierName, saved, latest.product || liveOffer.product || "");
+    const original = slot === "coa" || slot === "tds" || slot === "final_coa" || slot === "final_tds" ? await readSupplierOriginal(latest, liveOffer, slot) : null;
+    const built = await structuredCopy(parserSlot, answer, original?.bytes ? new Uint8Array(original.bytes) : null, liveOffer.supplierName, saved, latest.product || liveOffer.product || "");
     if (!current || dirty) {
       const fresh = (await getRecord(DESK_DEALS, deal.id)) ?? latest;
       const freshOffer = fresh.offers.find((item) => item.id === liveOffer.id);

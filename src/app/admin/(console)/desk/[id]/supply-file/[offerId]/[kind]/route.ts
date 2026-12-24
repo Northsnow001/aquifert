@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminUser } from "@/lib/admin-access";
 import { readLibraryFile } from "@/lib/data/files";
 import { answerFor, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
-import { ensureAquifertCertificate, intakeFileId } from "@/lib/desk-hitl/supplier-intake-store";
+import { ensureAquifertCertificate, intakeFileId, readSupplierOriginal } from "@/lib/desk-hitl/supplier-intake-store";
 import { getDeskDeal } from "@/lib/desk-hitl/store";
 import { getSession } from "@/lib/session";
 
@@ -48,16 +48,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   }
   const photoId = slot === "photos" ? query.get("file") : "";
   const photo = photoId ? offer.documents?.photos?.find((item) => item.fileId === photoId) : null;
+  const original = !photoId && (slot === "coa" || slot === "tds" || slot === "final_coa" || slot === "final_tds") ? await readSupplierOriginal(deal, offer, slot) : null;
   const storageId = photoId || intakeFileId(offerId, slot);
-  const filename = photo?.filename || answer.filename;
-  const bytes = await readLibraryFile({ id: storageId, storedName: filename });
+  const filename = original?.filename || photo?.filename || answer.filename;
+  const bytes = original?.bytes || (await readLibraryFile({ id: storageId, storedName: photo?.filename || answer.filename }));
   if (!bytes) return NextResponse.json({ error: "File missing from storage." }, { status: 404 });
   return new NextResponse(new Uint8Array(bytes), {
     status: 200,
     headers: {
-      "Content-Type": mediaType(filename, answer.contentType),
+      "Content-Type": mediaType(filename, original?.contentType || answer.contentType),
       "Content-Disposition": `${query.get("download") === "1" ? "attachment" : "inline"}; filename="${filename.replace(/"/g, "")}"`,
-      "Cache-Control": "private, max-age=60",
+      "Cache-Control": "private, no-store",
     },
   });
 }

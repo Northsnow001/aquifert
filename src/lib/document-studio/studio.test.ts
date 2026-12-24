@@ -172,6 +172,8 @@ test("the version shown in Document Studio is the one sent back as the buyer cop
   assert.match(workspace, /version: versionN/);
   assert.match(quote, /BuyerCopyActions/);
   assert.match(certificate, /if \(saved\)/);
+  assert.match(certificate, /readSupplierOriginal/);
+  assert.doesNotMatch(sessionSource, /putLibraryFile\(intakeFileId\(offer\.id, slot\), filename, pdf/);
   assert.equal(sameSave({ section: "negotiation", dealId: "deal-1", docId: "coa", version: 3, at: "", actor: "", href: "" }, { section: "negotiation", dealId: "deal-1", docId: "coa", version: 4 }), false);
 });
 
