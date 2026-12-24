@@ -1,4 +1,5 @@
 import { selectedOffer } from "@/lib/desk-hitl/logic";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import type { DeskDeal } from "@/lib/desk-hitl/types";
 import {
   AQUIFERT_PO_ISSUER,
@@ -41,7 +42,7 @@ function baseFromDeal(deal: DeskDeal) {
     origin: execution?.origin || "",
     shipping: execution?.shipmentWindow || "",
     payment_terms: execution?.paymentTerms || "",
-    form_grade: execution?.specification || "",
+    form_grade: shownSpecification(deal.product, execution?.specification || deal.specification || "") || execution?.specification || deal.specification || "",
     documents: docsFromDeal(deal),
     additional_information: additionalFromDeal(deal),
     currency: offer?.currency || deal.currency || "USD",

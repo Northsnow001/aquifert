@@ -35,6 +35,7 @@ import { firmOfferDraftFromDeal } from "@/lib/firm-order/from-deal";
 import { fillBlankOrderFromLetter, firmOfferEmailFromMarkdown, firmOfferLetterMarkdown, offerLabelsForField, writeOfferLines } from "@/lib/firm-order/offer-email";
 import { FO_ATTACHMENT_KINDS, FO_ATTACHMENT_LABEL, type BuyerPlan, type DeskDeal, type DeskOffer, type FoAttachmentKind, type OfferChannel } from "@/lib/desk-hitl/types";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 const CHANNEL: Record<OfferChannel, string> = { email: "Email", wechat: "WeChat", whatsapp: "WhatsApp" };
 const CHECKS = [
@@ -263,7 +264,7 @@ export function PhaseOne({
                   <tr key={item.id} className={openId === item.id ? "ds-open" : undefined} onClick={() => setOpenId(openId === item.id ? null : item.id)} style={{ cursor: "pointer" }}>
                     <td><strong>{item.supplierName}</strong>{item.id === offerId ? <div style={{ fontSize: 12, color: "var(--ds-blue)" }}>Selected</div> : null}</td>
                     <td>{item.product || deal.product || "—"}</td>
-                    <td>{deal.specification || "—"}</td>
+                    <td>{shownSpecification(deal.product, deal.specification) || "—"}</td>
                     <td className="ds-mono">{money(item.unitPrice, item.currency)}</td>
                     <td>{gap}</td>
                     <td>{item.quantityMt ?? deal.quantityMt ?? "—"} MT</td>

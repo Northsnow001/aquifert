@@ -9,6 +9,7 @@ import { sendEmail, type MailKind } from "@/lib/mailer";
 import { deskInbox } from "@/lib/email/member-emails";
 import { isAlertInbox } from "@/lib/trade/admin-alert-logic";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import type { DeskCandidate } from "@/lib/trade/desk-closer-logic";
 
 function origin() {
@@ -369,10 +370,16 @@ export async function notifySupplierPackIssued(input: {
   });
 }
 
+/** Desk mail shows the specification as the product and grade, for example NPK 8-12-20. */
+export function enquirySpecificationLine(product: string, specification: string) {
+  return shownSpecification(product, specification);
+}
+
 export async function notifyRfqSubmitted(input: {
   requestId: string;
   rfqId?: string;
   product: string;
+  specification?: string;
   buyer: string;
   quantityMt: string;
   destination: string;
@@ -389,6 +396,7 @@ export async function notifyRfqSubmitted(input: {
       ["Request", displayRfqCode(input.requestId)],
       ["Buyer", input.buyer],
       ["Product", input.product],
+      ["Specification", enquirySpecificationLine(input.product, input.specification || "")],
       ["Quantity", input.quantityMt],
       ["Destination", input.destination],
       ["Open the chat", chat],

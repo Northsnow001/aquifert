@@ -18,6 +18,20 @@ describe("resolveCapturedRfq", () => {
     assert.equal(captured.specification, "");
   });
 
+  it("reads the grade already written beside the product in the buyer summary", () => {
+    const captured = resolveCapturedRfq({
+      specification: "",
+      incoterm: "",
+      destinationPort: "",
+      destinationCountry: "Nigeria",
+      product: "NPK",
+      rawMessage: "Buyer is looking for 6000MT of NPK 8-12-20 in 67kg bags, FOB.",
+      extras: {},
+      thread: [],
+    });
+    assert.equal(captured.specification, "8-12-20");
+  });
+
   it("keeps a specification the agent stored in the extract", () => {
     const captured = resolveCapturedRfq({
       specification: "",

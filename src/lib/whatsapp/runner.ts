@@ -27,6 +27,7 @@ import {
   coerceRfqPhaseTurn,
   hasNewTradeIntent,
   isolateExtractToTrade,
+  shownSpecification,
   splitProductSpecification,
   isCommercialFollowUp,
   isCourtesyMessage,
@@ -245,7 +246,7 @@ function rfqContext(rfq: Record<string, unknown> | null, phase: string) {
       : `Known RFQ: ${asString(rfq.code)}. Do not start a new enquiry. Do not recap this RFQ again unless they asked to change it.`,
     `RFQ status: ${asString(rfq.status)}`,
     `Product: ${asString(rfq.product_label)}`,
-    `Specification: ${asString(rfq.specification)}`,
+    `Specification: ${shownSpecification(asString(rfq.product_label), asString(rfq.specification))}`,
     `Quantity MT: ${asString(rfq.quantity_mt)}`,
     `Packing: ${asString(rfq.packing)}`,
     `Incoterm: ${asString(rfq.incoterm)}`,
@@ -271,7 +272,7 @@ function fieldsFromExtract(extract: Record<string, unknown>, rawMessage: string)
   );
   return {
     productLabel: split.product,
-    specification: split.specification,
+    specification: shownSpecification(split.product, split.specification),
     quantityMt: asString(extract.quantity_mt),
     packing: asString(extract.packing),
     destinationPort,
@@ -611,6 +612,7 @@ export async function runKnownBuyerTurn(input: {
           requestId: saved.code,
           rfqId: saved.id,
           product: fields.productLabel,
+          specification: fields.specification,
           buyer: input.buyer.contactName || input.buyer.companyName,
           quantityMt: fields.quantityMt ? `${fields.quantityMt} MT` : "",
           destination: fields.destinationPort || fields.destinationCountry || "",

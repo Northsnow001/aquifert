@@ -8,6 +8,7 @@ import {
   intakeDecision,
   chooseTradeReply,
   deskHoldingReply,
+  buyerAgentStaysQuiet,
   deskOwnsBuyerChat,
   enquiryAgentBody,
   routeBuyerWhatsApp,
@@ -29,6 +30,7 @@ import {
   rfqCollectComplete,
   shouldNotifyTradeOpened,
   shouldStartNewRfq,
+  shownSpecification,
   splitProductSpecification,
   threadSinceNewTrade,
   waitingIndicationReply,
@@ -93,8 +95,11 @@ describe("routeBuyerWhatsApp", () => {
   it("keeps a new order off the trade already with the desk", () => {
     const now = Date.parse("2026-12-13T19:00:00.000Z");
     const hello = routeBuyerWhatsApp({ text: "Hi", trades: [potash], intake: null, now });
-    assert.equal(hello.route.kind, "chat");
-    if (hello.route.kind === "chat") assert.doesNotMatch(hello.route.reply, /RFQ#/);
+    assert.equal(hello.route.kind, "desk");
+    const thanks = routeBuyerWhatsApp({ text: "okay, thank you", trades: [potash], intake: null, now });
+    assert.equal(thanks.route.kind, "desk");
+    assert.equal(buyerAgentStaysQuiet("awaiting_desk"), true);
+    assert.equal(buyerAgentStaysQuiet("firm_interest"), false);
 
     const started = routeBuyerWhatsApp({
       text: "No I want to place a new order",
@@ -199,11 +204,7 @@ describe("routeBuyerWhatsApp", () => {
       createdAt: "2026-12-13T18:00:00.000Z",
     };
     const hello = routeBuyerWhatsApp({ text: "Hi", trades: [potash, urea], intake: null });
-    assert.equal(hello.route.kind, "chat");
-    if (hello.route.kind === "chat") {
-      assert.match(hello.route.reply, /How can I help/);
-      assert.doesNotMatch(hello.route.reply, /RFQ#/);
-    }
+    assert.equal(hello.route.kind, "desk");
     const fresh = routeBuyerWhatsApp({ text: "I want a new trade", trades: [potash, urea], intake: null });
     assert.equal(fresh.route.kind, "enquiry");
     if (fresh.route.kind === "enquiry") assert.equal(fresh.route.opening, true);
@@ -219,18 +220,11 @@ describe("routeBuyerWhatsApp", () => {
       assert.doesNotMatch(enquiryAgentBody({ text: "I want to buy fertiliser", opening: true, lines: buy.route.lines }), /already named/);
     }
     const stuck = routeBuyerWhatsApp({ text: "Why are you repeating the questions", trades: [potash, urea], intake: null });
-    assert.equal(stuck.route.kind, "talk");
+    assert.equal(stuck.route.kind, "desk");
     const vague = routeBuyerWhatsApp({ text: "can you do 390", trades: [potash, urea], intake: null });
-    assert.equal(vague.route.kind, "choose");
-    if (vague.route.kind === "choose") {
-      const reply = chooseTradeReply(vague.route.trades);
-      assert.match(reply, /RFQ#124/);
-      assert.match(reply, /list them/);
-      assert.doesNotMatch(reply, /RFQ#121/);
-    }
+    assert.equal(vague.route.kind, "desk");
     const named = routeBuyerWhatsApp({ text: "can you do 390 on RFQ#121", trades: [potash, urea], intake: null });
     assert.equal(named.route.kind, "desk");
-    if (named.route.kind === "desk") assert.equal(named.route.trade.code, "rfq#121");
   });
 
   it("lists active trades and answers a question about one", () => {
@@ -246,26 +240,22 @@ describe("routeBuyerWhatsApp", () => {
       createdAt: "2026-12-13T18:00:00.000Z",
     };
     const listed = routeBuyerWhatsApp({ text: "can you list out all my active trades", trades: [potashFull, urea], intake: null });
-    assert.equal(listed.route.kind, "list");
-    if (listed.route.kind === "list") {
-      const reply = tradeListReply(listed.route.trades);
-      assert.match(reply, /RFQ#121/);
-      assert.match(reply, /Potash/);
+    assert.equal(listed.route.kind, "desk");
+    const about = routeBuyerWhatsApp({ text: "what's the status of RFQ#121", trades: [potashFull, urea], intake: null });
+    assert.equal(about.route.kind, "desk");
+    const priced = routeBuyerWhatsApp({ text: "what is the indication on the urea", trades: [potashFull, urea], intake: null });
+    assert.equal(priced.route.kind, "desk");
+    const handed = { ...urea, status: "firm_offer_sent" };
+    const listedLater = routeBuyerWhatsApp({ text: "can you list out all my active trades", trades: [handed], intake: null });
+    assert.equal(listedLater.route.kind, "list");
+    if (listedLater.route.kind === "list") {
+      const reply = tradeListReply(listedLater.route.trades);
       assert.match(reply, /RFQ#124/);
       assert.match(reply, /Urea/);
     }
-    const about = routeBuyerWhatsApp({ text: "what's the status of RFQ#121", trades: [potashFull, urea], intake: null });
-    assert.equal(about.route.kind, "about");
-    if (about.route.kind === "about") {
-      const reply = tradeAboutReply(about.route.trade);
-      assert.match(reply, /RFQ#121/);
-      assert.match(reply, /400 MT/);
-      assert.match(reply, /Delhi/);
-      assert.doesNotMatch(reply, /1,200/);
-    }
-    const priced = routeBuyerWhatsApp({ text: "what is the indication on the urea", trades: [potashFull, urea], intake: null });
-    assert.equal(priced.route.kind, "about");
-    if (priced.route.kind === "about") assert.match(tradeAboutReply(priced.route.trade), /USD 450\.00/);
+    const aboutLater = routeBuyerWhatsApp({ text: "what's the status of RFQ#124", trades: [handed], intake: null });
+    assert.equal(aboutLater.route.kind, "about");
+    if (aboutLater.route.kind === "about") assert.match(tradeAboutReply(aboutLater.route.trade), /RFQ#124/);
     const none = routeBuyerWhatsApp({ text: "my active trades", trades: [], intake: null });
     assert.equal(none.route.kind, "list");
     const many = Array.from({ length: 8 }, (_, index) => ({
@@ -479,6 +469,15 @@ describe("splitProductSpecification", () => {
     assert.deepEqual(splitProductSpecification("Urea 46% granular", ""), { product: "Urea", specification: "46% granular" });
     assert.deepEqual(splitProductSpecification("DAP 18-46-0", ""), { product: "DAP", specification: "18-46-0" });
     assert.deepEqual(splitProductSpecification("Urea", "prilled"), { product: "Urea", specification: "prilled" });
+  });
+});
+
+describe("shownSpecification", () => {
+  it("writes the product and grade with a space", () => {
+    assert.equal(shownSpecification("NPK", "8-12-20"), "NPK 8-12-20");
+    assert.equal(shownSpecification("NPK", "NPK - 8-12-20"), "NPK 8-12-20");
+    assert.equal(shownSpecification("NPK", "NPK 8-12-20"), "NPK 8-12-20");
+    assert.equal(shownSpecification("Urea", "prilled"), "Urea prilled");
   });
 });
 

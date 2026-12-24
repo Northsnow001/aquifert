@@ -2,7 +2,7 @@ import "server-only";
 
 import { readFile } from "fs/promises";
 import path from "path";
-import { CONTRACT_LETTERHEAD, legalContractCopy } from "@/lib/firm-order/contract-copy";
+import { CONTRACT_LETTERHEAD, goodsDescription, legalContractCopy } from "@/lib/firm-order/contract-copy";
 import { AQUIFERT_BANK, AQUIFERT_PO_ISSUER, type FirmOrderDraft } from "@/lib/firm-order/types";
 
 type RGB = [number, number, number];
@@ -163,7 +163,7 @@ export async function buildFirmOrderPdf(order: FirmOrderDraft, heading?: string)
   const qty = order.quantity_mt ? order.quantity_mt.toFixed(2) : "—";
   const unit = order.unit_price_usd != null ? money(order.unit_price_usd) : "—";
   const amount = lineAmount(order);
-  const description = [order.product, order.form_grade].filter(Boolean).join(" — ");
+  const description = goodsDescription(order.product, order.form_grade);
   font(9);
   color(INK);
   doc.text(description, cols.desc, y);
@@ -478,7 +478,7 @@ async function buildDocumentaryInstructionsPdf(order: FirmOrderDraft): Promise<U
   );
   y += 22;
 
-  block("GOODS DESCRIPTION", [order.product, order.form_grade, order.packing].filter(Boolean).join(" — "));
+  block("GOODS DESCRIPTION", [goodsDescription(order.product, order.form_grade), order.packing].filter(Boolean).join(" — "));
   block("QUANTITY", `${order.quantity_mt || "—"} MTS ± ${order.tolerance_pct || 5}%`);
   block(
     "SHIPPER",

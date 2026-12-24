@@ -4,7 +4,7 @@ import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { recordBuyerInbound } from "@/lib/desk-hitl/store";
 import { buyerDocumentFromDeal } from "@/lib/firm-order/from-deal";
 import { getLatestBuyerRfq, getTradeBuyerByWhatsApp } from "@/lib/trade/store";
-import { chooseTradeReply, conversationAgentBody, deskHoldingReply, deskOwnsBuyerChat, enquiryAgentBody, tradeAboutReply, tradeListReply } from "@/lib/whatsapp/rfq-collect-logic";
+import { buyerAgentStaysQuiet, chooseTradeReply, conversationAgentBody, deskHoldingReply, deskOwnsBuyerChat, enquiryAgentBody, tradeAboutReply, tradeListReply } from "@/lib/whatsapp/rfq-collect-logic";
 import { syncBuyerEnquiry } from "@/lib/whatsapp/rfq-intake";
 
 export const runtime = "nodejs";
@@ -114,34 +114,36 @@ export async function POST(req: NextRequest) {
   });
   if ("error" in result) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
   const openingNew = buyerIsOpeningAnotherTrade(text);
+  const buyer = phone ? await getTradeBuyerByWhatsApp(phone).catch(() => null) : null;
+  const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
+  const latestStatus = held?.status || (latest ? String(latest.status || "") : "");
+  const quiet = buyerAgentStaysQuiet(latestStatus);
   if (!("status" in result) && (result.event === "choose_trade" || result.freshTrade)) {
+    const fresh = Boolean(result.freshTrade && result.event !== "choose_trade");
     return NextResponse.json({
       ok: true,
-      event: result.freshTrade && result.event !== "choose_trade" ? "chat" : "desk",
-      phase: result.freshTrade && result.event !== "choose_trade" ? "rfq" : "waiting_indication",
-      reply: result.reply || deskHoldingReply({ code: result.requestId || "" }),
+      event: fresh ? "chat" : "desk",
+      phase: fresh ? "rfq" : "waiting_indication",
+      reply: fresh ? "" : quiet ? "" : result.reply || deskHoldingReply({ code: result.requestId || "" }),
       freshTrade: Boolean(result.freshTrade),
       dealId: result.dealId,
-      requestId: result.freshTrade && result.event !== "choose_trade" ? "" : result.requestId,
+      requestId: fresh ? "" : result.requestId,
       ...echo,
-      ...(result.freshTrade && result.event !== "choose_trade"
+      ...(fresh
         ? { body: `${text}\n\nNEW TRADE. Ignore every earlier Trade ID, product, price, and indication. Collect this enquiry on its own.` }
         : {}),
     });
   }
-  const buyer = phone ? await getTradeBuyerByWhatsApp(phone).catch(() => null) : null;
-  const latest = buyer ? await getLatestBuyerRfq(buyer.id).catch(() => null) : null;
-  const latestStatus = held?.status || (latest ? String(latest.status || "") : "");
   const latestOwned = deskOwnsBuyerChat(latestStatus);
   if (!("status" in result)) {
-    if (result.event === "desk" && result.reply) {
+    if (result.event === "desk" && result.reply && latestStatus !== "firm_interest") {
       return NextResponse.json({
         ok: true,
         event: "desk",
         phase: "waiting_indication",
         dealId: result.dealId,
         requestId: result.requestId,
-        reply: result.reply,
+        reply: quiet ? "" : result.reply,
         ...echo,
       });
     }
@@ -150,27 +152,41 @@ export async function POST(req: NextRequest) {
     const routed = inboundAgentEvent({
       wake: wake || bookIsClear,
       openingNew: openingNew || bookIsClear,
-      status: "",
+      status: latestStatus === "firm_interest" ? "firm_interest" : "",
       fallbackEvent: result.event,
       latestRfqOwnedByDesk: latestOwned && !bookIsClear,
     });
-    const event = handedToFirmOffer && routed === "chat" ? "desk" : routed;
-    const requestId = held?.code || result.requestId || (event === "desk" ? String(latest?.code || "") : "");
-    const phase = event === "desk" ? "waiting_indication" : wake && openingNew && event === "chat" ? "rfq" : result.phase ?? deskPhase({ event });
+    const event =
+      latestStatus === "firm_interest" && !(openingNew || bookIsClear)
+        ? "firm_interest"
+        : latestStatus === "firm_offer_sent" && routed === "chat"
+          ? "desk"
+          : routed;
+    const requestId = held?.code || result.requestId || (event === "desk" || event === "firm_interest" ? String(latest?.code || "") : "");
+    const phase = event === "desk" ? "waiting_indication" : event === "firm_interest" ? "post_yes" : wake && openingNew && event === "chat" ? "rfq" : result.phase ?? deskPhase({ event });
     return NextResponse.json({
       ok: true,
       event,
       phase,
       dealId: result.dealId,
       requestId,
+      ...(event === "firm_interest"
+        ? {
+            status: "firm_interest",
+            buyerPrice: held?.buyerPrice ?? null,
+            collectingTerms: true,
+          }
+        : {}),
       ...(event === "desk"
         ? {
-            reply: deskHoldingReply({
-              code: held?.code || requestId,
-              product: held?.product || (latest ? String(latest.product_label || "") : ""),
-              status: held?.status || latestStatus,
-              firmOfferSent: (held?.status || latestStatus) === "firm_offer_sent" || (held?.status || latestStatus) === "firm_interest",
-            }),
+            reply: quiet
+              ? ""
+              : deskHoldingReply({
+                  code: held?.code || requestId,
+                  product: held?.product || (latest ? String(latest.product_label || "") : ""),
+                  status: held?.status || latestStatus,
+                  firmOfferSent: (held?.status || latestStatus) === "firm_offer_sent",
+                }),
           }
         : {}),
       ...echo,
@@ -213,13 +229,15 @@ export async function POST(req: NextRequest) {
     phase,
     ...(event === "desk"
       ? {
-          reply: [...result.messages].reverse().find((row) => row.from === "desk")?.text || deskHoldingReply({
-            code: held?.code || result.requestId,
-            product: held?.product || result.product,
-            status: held?.status || result.status,
-            firmOfferSent: result.firmOffer?.status === "sent",
-            piSent: result.pi?.status === "sent",
-          }),
+          reply: buyerAgentStaysQuiet(String(result.status || ""))
+            ? ""
+            : [...result.messages].reverse().find((row) => row.from === "desk")?.text || deskHoldingReply({
+                code: held?.code || result.requestId,
+                product: held?.product || result.product,
+                status: held?.status || result.status,
+                firmOfferSent: result.firmOffer?.status === "sent",
+                piSent: result.pi?.status === "sent",
+              }),
         }
       : {}),
     collectingTerms,

@@ -141,7 +141,7 @@ describe("firmOrderFromDeal", () => {
     assert.equal(offer.incoterm, "CFR");
     assert.equal(offer.shipping, "January 2026");
     assert.equal(offer.payment_terms, "BL + 90");
-    assert.equal(offer.form_grade, "KH2PO4 99%");
+    assert.equal(offer.form_grade, "Sulphuric dioxide KH2PO4 99%");
     assert.match(offer.documents, /SGS/);
     assert.equal(offer.inspection, "SGS at load");
     assert.equal(offer.load_port, "Qingdao");

@@ -1,3 +1,5 @@
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
+
 /** WeChat supplier onboarding, catalogue chat, and RFQ matching. Nothing here sends a message or writes a store. */
 
 export type SupplierStatus = "pending_approval" | "active" | "suspended" | "opted_out";
@@ -920,7 +922,7 @@ export function supplierNoticeText(input: { code: string; product: string; quant
   return [
     `Aquifert enquiry ${input.code}`,
     `Product: ${show(input.product)}`,
-    input.specification?.trim() ? `Specification: ${input.specification.trim()}` : "",
+    shownSpecification(input.product, input.specification || "") ? `Specification: ${shownSpecification(input.product, input.specification || "")}` : "",
     `Quantity: ${show(input.quantity)}`,
     input.packing?.trim() ? `Packing: ${input.packing.trim()}` : "",
     input.incoterm?.trim() ? `Incoterm: ${input.incoterm.trim()}` : "",

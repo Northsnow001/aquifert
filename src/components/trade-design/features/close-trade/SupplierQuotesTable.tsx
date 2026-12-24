@@ -13,6 +13,7 @@ import { formatMT } from '@/components/trade-design/lib/format';
 import { cn } from '@/components/trade-design/cn';
 import type { SupplierQuote } from '@/components/trade-design/types';
 import { recommendedOffer } from '@/lib/desk-hitl/logic';
+import { shownSpecification } from '@/lib/whatsapp/rfq-collect-logic';
 import type { DeskDeal } from '@/lib/desk-hitl/types';
 import { QuoteDetails } from './QuoteDetails';
 
@@ -74,7 +75,7 @@ export function SupplierQuotesTable({ deal, quotes, activeId, onUse }: { deal: D
                       </button>
                     </Td>
                     <Td>{deal.product || "—"}</Td>
-                    <Td>{deal.specification || "—"}</Td>
+                    <Td>{shownSpecification(deal.product, deal.specification) || "—"}</Td>
                     <Td className="font-mono font-bold">{quote.pricePerMT}</Td>
                     <Td className="text-[13px] text-ink-muted">{best == null ? '—' : quote.pricePerMT === best ? 'Lowest' : `+${quote.pricePerMT - best}`}</Td>
                     <Td>{formatMT(quote.quantityMT)}</Td>

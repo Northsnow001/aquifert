@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { deskHitlAuthorized } from "@/lib/desk-hitl/n8n-auth";
 import { notifyRfqSubmitted } from "@/lib/trade/admin-alerts";
 import { getTradeRfqByCode, getTradeRfqDesk, patchTradeRfq } from "@/lib/trade/store";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const runtime = "nodejs";
 
@@ -22,10 +23,20 @@ export async function POST(req: NextRequest) {
     row.extras && typeof row.extras === "object" && !Array.isArray(row.extras) ? (row.extras as Record<string, unknown>) : {};
   if (extras.admin_rfq_mailed_at) return NextResponse.json({ ok: true, emailed: false, reason: "already" });
   const desk = await getTradeRfqDesk(String(row.id)).catch(() => null);
+  const extract =
+    extras.rfq_extract && typeof extras.rfq_extract === "object" && !Array.isArray(extras.rfq_extract)
+      ? (extras.rfq_extract as Record<string, unknown>)
+      : extras;
   const sent = await notifyRfqSubmitted({
     requestId: String(row.code || code),
     rfqId: String(row.id),
     product: desk?.productLabel || String(row.product_label || ""),
+    specification: shownSpecification(
+      desk?.productLabel || String(row.product_label || ""),
+      desk?.specification ||
+        String(row.specification || "") ||
+        String(extract.form_grade || extract.specs_notes || extract.specification || ""),
+    ),
     buyer: [desk?.buyerContact, desk?.buyerCompany].filter(Boolean).join(", ") || "Buyer",
     quantityMt: desk?.quantityMt ? `${desk.quantityMt} MT` : "",
     destination: [desk?.destinationPort, desk?.destinationCountry].filter(Boolean).join(", "),

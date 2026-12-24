@@ -16,6 +16,7 @@ import {
 import { btnPrimary, btnSecondary, input, label, textarea } from "@/components/admin/ui";
 import { SupplierRequests } from "@/components/admin/desk-shortlists/supplier-requests";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { indicationDraftText } from "@/lib/desk-hitl/gates";
 import { applyMargin, recommendedOffer } from "@/lib/desk-hitl/logic";
 import type { BuyerPlan, DeskDeal, DeskOffer, OfferChannel } from "@/lib/desk-hitl/types";
@@ -347,7 +348,7 @@ function QuoteRows({
           </button>
         </td>
         <td className="px-3 py-2 text-mid">{item.product || deal.product}</td>
-        <td className="px-3 py-2 text-mid">{deal.specification || "—"}</td>
+        <td className="px-3 py-2 text-mid">{shownSpecification(deal.product, deal.specification) || "—"}</td>
         <td className="px-3 py-2 text-mid">{item.quantityMt ?? deal.quantityMt ?? "—"}</td>
         <td className="px-3 py-2 font-mono text-ink">{money(item.unitPrice, item.currency)}</td>
         <td className="px-3 py-2 font-mono text-[12px] text-mid">{displayRfqCode(deal.requestId)}</td>

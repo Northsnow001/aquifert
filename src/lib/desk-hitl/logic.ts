@@ -724,7 +724,7 @@ export function inboundAgentEvent(input: {
   const status = input.status.trim();
   const humanOwns = status === "waiting_desk" || status === "indication_sent" || status === "negotiating";
   if (humanOwns) return "desk";
-  if (status === "firm_interest") return "desk";
+  if (status === "firm_interest") return input.openingNew ? "chat" : "firm_interest";
   if (input.wake && input.openingNew) return "chat";
   if ((input.fallbackEvent === "chat" || input.wake) && input.latestRfqOwnedByDesk && !input.openingNew) return "desk";
   if (input.wake) return "chat";
@@ -839,6 +839,7 @@ export function knownFirmTermsFromThread(messages: Array<{ text?: string } | str
     const product = labelledField(t, "product");
     const grade = product.match(/\(([^)]+)\)/);
     if (grade) specification = grade[1].trim();
+    specification = labelledField(t, "specifications?") || specification;
   }
   if (!packing) {
     for (const row of messages) {

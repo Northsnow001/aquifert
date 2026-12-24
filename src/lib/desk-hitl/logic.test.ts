@@ -675,7 +675,7 @@ describe("inboundAgentEvent", () => {
         fallbackEvent: "chat",
         latestRfqOwnedByDesk: true,
       }),
-      "desk",
+      "firm_interest",
     );
     assert.equal(
       inboundAgentEvent({

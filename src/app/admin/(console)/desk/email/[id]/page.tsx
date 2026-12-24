@@ -4,6 +4,7 @@ import { SendEnquiryRfq } from "@/components/admin/desk-inquiries/send-enquiry-r
 import { PendingButton } from "@/components/admin/form-controls";
 import { Card, CardHeader, PageHeader, btnGhost, btnPrimary, input, textarea } from "@/components/admin/ui";
 import { extractEnquiryFields } from "@/lib/email-enquiries/draft-reply";
+import { enquiryRfqFields } from "@/lib/email-enquiries/rfq-fields";
 import { readEmailBook } from "@/lib/email-enquiries/store";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,9 @@ export default async function EmailThreadPage({ params }: { params: Promise<{ id
   const audits = book.audits.filter((item) => item.entity === thread.id).slice(-12).reverse();
   const latestIn = [...messages].reverse().find((message) => message.direction === "in");
   const guessed = extractEnquiryFields(`${thread.subject}\n${latestIn?.text ?? ""}`);
+  const filled = enquiryRfqFields(thread, `${thread.subject}\n${latestIn?.text ?? ""}`);
   const fieldValue = (name: (typeof FIELDS)[number][0]) => {
+    if (name === "product" || name === "specification") return filled[name];
     const stored = thread.fields[name];
     if (stored?.source === "corrected") return stored.value;
     return stored?.value || guessed[name]?.value || (name === "dischargePort" ? thread.fields.destination?.value || guessed.destination?.value || "" : "");

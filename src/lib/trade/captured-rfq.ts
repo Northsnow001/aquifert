@@ -22,6 +22,20 @@ function labelled(blob: string, label: string) {
   return match ? match[1].replace(/\s+/g, " ").trim() : "";
 }
 
+/** Grade written beside the product, for example NPK 8-12-20 or Urea 46%. */
+function gradeBesideProduct(blob: string, product: string) {
+  const name = product.trim();
+  if (!name || !blob.trim()) return "";
+  const escaped = escapeRegExp(name);
+  const match = blob.match(
+    new RegExp(
+      `\\b${escaped}\\s*[-–:]?\\s*(\\d{1,2}\\s*[-–]\\s*\\d{1,2}\\s*[-–]\\s*\\d{1,2}(?:\\s*\\+\\s*\\d+(?:\\.\\d+)?\\s*[A-Za-z]?)?|\\d+(?:\\.\\d+)?\\s*%)`,
+      "i",
+    ),
+  );
+  return match ? match[1].replace(/\s+/g, " ").trim() : "";
+}
+
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -35,6 +49,7 @@ export function resolveCapturedRfq(input: {
   rawMessage: string;
   extras: Record<string, unknown>;
   thread: string[];
+  product?: string;
 }) {
   const bag = extractBag(input.extras);
   const blob = [input.rawMessage, ...input.thread].filter(Boolean).join("\n");
@@ -44,6 +59,7 @@ export function resolveCapturedRfq(input: {
     bag.specs_notes,
     bag.specification,
     labelled(blob, "specifications?"),
+    gradeBesideProduct(blob, input.product || ""),
   );
   const spec = /no specific specs/i.test(specification) ? "" : specification;
   const fromText = blob.match(INCOTERM)?.[1] || (DAP_TERM.test(blob) ? "DAP" : "");

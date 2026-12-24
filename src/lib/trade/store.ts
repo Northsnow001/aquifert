@@ -24,7 +24,7 @@ import { ONBOARDING_STATUSES, RFQ_ASK_STATUSES } from "@/lib/trade/types";
 import { matchStatusFromRow } from "@/lib/trade/supplier-wechat";
 import { onboardingOf, type WhatsAppOnboarding } from "@/lib/whatsapp/supplier-channel";
 import { resolveCapturedRfq } from "@/lib/trade/captured-rfq";
-import { splitProductSpecification } from "@/lib/whatsapp/rfq-collect-logic";
+import { shownSpecification, splitProductSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 const text = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const num = (v: unknown) => {
@@ -449,7 +449,7 @@ export async function listTradeThread(input: {
   const buyerId = input.buyerId?.trim() || "";
   const address = input.address?.trim() || "";
   if (!supplierId && !buyerId && !address) return [];
-  let query = db.from("trade_messages").select("*").eq("channel", input.channel).order("created_at", { ascending: true }).limit(400);
+  let query = db.from("trade_messages").select("*").eq("channel", input.channel).order("created_at", { ascending: false }).limit(400);
   const parts: string[] = [];
   if (supplierId) parts.push(`supplier_id.eq.${supplierId}`);
   if (buyerId) parts.push(`buyer_id.eq.${buyerId}`);
@@ -457,19 +457,21 @@ export async function listTradeThread(input: {
   if (parts.length) query = query.or(parts.join(","));
   const { data, error } = await query;
   if (error) throw databaseError("list WeChat thread", error);
-  return (data ?? []).map((row) => {
-    const r = row as Record<string, unknown>;
-    return {
-      id: text(r.id),
-      direction: text(r.direction) === "out" ? "out" : "in",
-      channel: text(r.channel),
-      body: text(r.body),
-      fromAddress: text(r.from_address),
-      toAddress: text(r.to_address),
-      createdAt: text(r.created_at),
-      payload: (r.payload && typeof r.payload === "object" ? (r.payload as Record<string, unknown>) : {}) as Record<string, unknown>,
-    };
-  });
+  return (data ?? [])
+    .map((row) => {
+      const r = row as Record<string, unknown>;
+      return {
+        id: text(r.id),
+        direction: text(r.direction) === "out" ? "out" : "in",
+        channel: text(r.channel),
+        body: text(r.body),
+        fromAddress: text(r.from_address),
+        toAddress: text(r.to_address),
+        createdAt: text(r.created_at),
+        payload: (r.payload && typeof r.payload === "object" ? (r.payload as Record<string, unknown>) : {}) as Record<string, unknown>,
+      };
+    })
+    .reverse();
 }
 
 export async function findRfqIdByCode(code: string) {
@@ -1070,6 +1072,7 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
     rawMessage: text(rfq.raw_message),
     extras,
     thread,
+    product: text(rfq.product_label),
   });
   const fill: { productLabel?: string; specification?: string; incoterm?: string; destinationPort?: string; destinationCountry?: string } = {};
   if (!text(rfq.specification) && captured.specification) fill.specification = captured.specification;
@@ -1077,15 +1080,16 @@ export async function getTradeRfqDesk(id: string): Promise<TradeRfqDesk | null> 
   if (!text(rfq.destination_port) && captured.destinationPort) fill.destinationPort = captured.destinationPort;
   if (!text(rfq.destination_country) && captured.destinationCountry) fill.destinationCountry = captured.destinationCountry;
   const shown = splitProductSpecification(text(rfq.product_label), captured.specification);
+  const specification = shownSpecification(shown.product, shown.specification || captured.specification);
   if (shown.product && shown.product !== text(rfq.product_label)) fill.productLabel = shown.product;
-  if (shown.specification && shown.specification !== text(rfq.specification)) fill.specification = shown.specification;
+  if (specification && specification !== text(rfq.specification)) fill.specification = specification;
   if (Object.keys(fill).length) await patchTradeRfq(text(rfq.id), fill).catch(() => undefined);
   return {
     id: text(rfq.id),
     code: text(rfq.code),
     status: text(rfq.status),
     productLabel: shown.product,
-    specification: shown.specification,
+    specification,
     quantityMt: num(rfq.quantity_mt),
     packing: text(rfq.packing),
     incoterm: captured.incoterm,

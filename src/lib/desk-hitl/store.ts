@@ -18,6 +18,7 @@ import type { FirmOrderDraft } from "@/lib/firm-order/types";
 import { formatSupplierReply } from "@/lib/desk-hitl/supplier-email";
 import { storeReplyFiles } from "@/lib/trade/inbound-files";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { tradeFlags } from "@/lib/trade-execution/flags";
 
 const now = () => new Date().toISOString();
@@ -272,25 +273,47 @@ async function copyRequestTerms(deal: DeskDeal) {
   const buyerIncoterm = confirmed ? deal.execution!.incoterm.trim() : incoterm || deal.incoterm;
   const packing = deal.packing || terms.packing || deal.execution?.packing || "";
   const shipmentWindow = deal.shipmentWindow || terms.shipmentWindow || deal.execution?.shipmentWindow || "";
+  const specification = shownSpecification(
+    deal.product,
+    deal.specification || terms.specification || deal.execution?.specification || "",
+  );
+  const executionSpecification = deal.execution
+    ? shownSpecification(deal.product, deal.execution.specification || specification)
+    : "";
   const incotermChanged = Boolean(buyerIncoterm) && buyerIncoterm !== deal.incoterm;
-  if (!incotermChanged && packing === deal.packing && shipmentWindow === deal.shipmentWindow) return deal;
+  const executionChanged = Boolean(deal.execution) && executionSpecification !== (deal.execution?.specification || "");
+  if (
+    !incotermChanged &&
+    !executionChanged &&
+    packing === deal.packing &&
+    shipmentWindow === deal.shipmentWindow &&
+    specification === deal.specification
+  ) {
+    return deal;
+  }
   const latest = (await getRecord(DESK_DEALS, deal.id)) ?? deal;
   const latestConfirmed = Boolean(latest.execution?.confirmedAt && (latest.execution.incoterm || "").trim());
   const latestIncoterm = latestConfirmed ? latest.execution!.incoterm.trim() : incoterm || latest.incoterm;
   const latestPacking = latest.packing || packing;
   const latestWindow = latest.shipmentWindow || shipmentWindow;
+  const latestSpecification = shownSpecification(
+    latest.product,
+    latest.specification || specification || terms.specification || "",
+  );
   const draft = latest.indicationDraft?.text ? fillBlankRequestLines(latest.indicationDraft.text, latestPacking, latestWindow) : "";
   const next: DeskDeal = {
     ...latest,
     incoterm: latestIncoterm || latest.incoterm,
     packing: latestPacking,
     shipmentWindow: latestWindow,
+    specification: latestSpecification,
     execution: latest.execution
       ? {
           ...latest.execution,
           incoterm: latestConfirmed ? latest.execution.incoterm : latestIncoterm || latest.execution.incoterm,
           packing: latest.execution.packing || latestPacking,
           shipmentWindow: latest.execution.shipmentWindow || latestWindow,
+          specification: shownSpecification(latest.product, latest.execution.specification || latestSpecification),
         }
       : latest.execution,
     indicationDraft: latest.indicationDraft && draft && draft !== latest.indicationDraft.text ? { ...latest.indicationDraft, text: draft } : latest.indicationDraft,
@@ -1191,9 +1214,10 @@ async function emailMattAboutNegotiation(deal: DeskDeal, buyerText: string) {
 
 async function termsFromRfq(requestId: string): Promise<Partial<DeskExecution>> {
   try {
-    const { findRfqIdByCode, getTradeRfqRecord } = await import("@/lib/trade/store");
+    const { findRfqIdByCode, getTradeRfqDesk, getTradeRfqRecord } = await import("@/lib/trade/store");
     const id = await findRfqIdByCode(requestId);
     if (!id) return {};
+    const desk = await getTradeRfqDesk(id).catch(() => null);
     const row = await getTradeRfqRecord(id);
     if (!row) return {};
     const extras =
@@ -1214,7 +1238,7 @@ async function termsFromRfq(requestId: string): Promise<Partial<DeskExecution>> 
       destinationPort: take(row.destination_port, extract.discharge_port, extract.destination),
       incoterm: take(row.incoterm, extract.incoterm_pref),
       shipmentWindow: take(row.shipment_window, extract.timing_notes),
-      specification: take(row.specification, extract.form_grade),
+      specification: take(desk?.specification, row.specification, extract.form_grade),
       origin: take(row.origin_preference, extract.origin_pref),
       paymentTerms: take(extract.payment_pref, extract.payment_terms),
     };

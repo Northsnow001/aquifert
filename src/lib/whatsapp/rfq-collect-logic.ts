@@ -304,6 +304,11 @@ export function routeBuyerWhatsApp(input: {
   const namedCode = extractRfqCode(text);
   const named = namedCode ? trades.find((trade) => sameTradeCode(trade.code, namedCode)) || null : null;
   const visible = trades.filter((trade) => trade.product.trim() || trade.status.trim() !== "collecting");
+  const newest = byRecent(visible)[0];
+  const startingNew = NEW_TRADE_PHRASE.test(text) || WANTS_TO_ORDER.test(text);
+  if (!intake && newest && buyerAgentStaysQuiet(newest.status) && !startingNew) {
+    return { route: { kind: "desk", trade: newest }, nextIntake: null };
+  }
 
   if (asksForTradeList(text)) {
     const trades = byRecent(visible);
@@ -595,6 +600,12 @@ export function deskOwnsBuyerChat(status: string) {
   return WAITING_STATUSES.has(s) || s === "indication_sent" || s === "negotiating" || s === "firm_interest";
 }
 
+/** After a Trade ID, WhatsApp stays silent until the firm-offer agent is handed the thread. */
+export function buyerAgentStaysQuiet(status: string) {
+  const s = status.trim();
+  return WAITING_STATUSES.has(s) || s === "indication_sent" || s === "negotiating";
+}
+
 export function buyerPhaseFromStatus(status: string): BuyerDeskPhase {
   const s = status.trim();
   if (s === "pi_sent" || s === "won") return "pi_sent";
@@ -826,6 +837,32 @@ export function splitProductSpecification(product: string, specification = "") {
   return { product: base, specification: `${spec}; ${extra}` };
 }
 
+function escapeSpecName(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Specification line shown on the desk, the mail, and the buyer recap, for example NPK 8-12-20. */
+export function shownSpecification(product: string, specification = "") {
+  const split = splitProductSpecification(product, specification);
+  let name = split.product.trim();
+  let grade = split.specification.trim();
+  if (!grade && specification.trim()) grade = specification.trim();
+  if (!name && grade) {
+    const dashed = grade.match(/^(.+?)\s+[-–]\s+(\S.*)$/);
+    if (dashed && !/^\d/.test(dashed[1])) {
+      name = dashed[1].trim();
+      grade = dashed[2].trim();
+    }
+  }
+  if (name && grade) {
+    grade = grade.replace(new RegExp(`^${escapeSpecName(name)}\\s*[-–:]?\\s*`, "i"), "").trim() || grade;
+  }
+  if (!grade || /^(none|no|n\/a)$/i.test(grade)) return grade;
+  if (!name) return grade;
+  if (grade.toLowerCase() === name.toLowerCase()) return name;
+  return `${name} ${grade}`;
+}
+
 export function isolateExtractToTrade(extract: RfqExtract, buyerLines: string[], currentText: string) {
   if (!extract) return extract;
   const blob = [...buyerLines, currentText].join("\n").toLowerCase();
@@ -968,7 +1005,7 @@ export function rfqRecapText(extract: RfqExtract) {
   return [
     "Please confirm if the following details are correct:",
     `• Product: ${valueOf(extract, "product") || "to confirm"}`,
-    `• Specification: ${valueOf(extract, "form_grade") || valueOf(extract, "specs_notes") || "to confirm"}`,
+    `• Specification: ${shownSpecification(valueOf(extract, "product"), valueOf(extract, "form_grade") || valueOf(extract, "specs_notes")) || "to confirm"}`,
     `• Quantity: ${qty ? `${qty} MT` : "to confirm"}`,
     `• Packing: ${valueOf(extract, "packing") || "to confirm"}`,
     `• Incoterms / Port: ${term} ${port}`.trim(),

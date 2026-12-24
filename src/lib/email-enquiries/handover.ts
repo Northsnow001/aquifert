@@ -3,23 +3,21 @@ import "server-only";
 import { receiveBuyerEnquiryMail } from "@/lib/email/buyer-enquiry";
 import { enquiryMailboxAddress } from "@/lib/email-enquiries/mailbox-settings";
 import { getTradeBuyerByEmail } from "@/lib/trade/store";
+import { enquiryRfqFields } from "@/lib/email-enquiries/rfq-fields";
 import type { EmailThread } from "@/lib/email-enquiries/logic";
-
-function field(thread: EmailThread, name: string) {
-  return thread.fields[name]?.value?.trim() ?? "";
-}
 
 /** Text the existing buyer-enquiry path can recognise. It does not create a second trade table. */
 export function handoverLetter(thread: EmailThread) {
+  const filled = enquiryRfqFields(thread, thread.subject);
   const lines = [
-    field(thread, "product") ? `Product: ${field(thread, "product")}` : "",
-    field(thread, "specification") ? `Specification: ${field(thread, "specification")}` : "",
-    field(thread, "quantity") ? `Quantity: ${field(thread, "quantity")} MT` : "",
-    field(thread, "packing") ? `Packing: ${field(thread, "packing")}` : "",
-    field(thread, "dischargePort") || field(thread, "destination") ? `Discharge port: ${field(thread, "dischargePort") || field(thread, "destination")}` : "",
-    field(thread, "destination") ? `Destination: ${field(thread, "destination")}` : "",
-    field(thread, "incoterm") ? `Incoterm: ${field(thread, "incoterm")}` : "",
-    field(thread, "shipment") ? `Shipment: ${field(thread, "shipment")}` : "",
+    filled.product ? `Product: ${filled.product}` : "",
+    filled.specification ? `Specification: ${filled.specification}` : "",
+    filled.quantity ? `Quantity: ${filled.quantity} MT` : "",
+    filled.packing ? `Packing: ${filled.packing}` : "",
+    filled.dischargePort ? `Discharge port: ${filled.dischargePort}` : "",
+    filled.destination ? `Destination: ${filled.destination}` : "",
+    filled.incoterm ? `Incoterm: ${filled.incoterm}` : "",
+    filled.shipment ? `Shipment: ${filled.shipment}` : "",
     "This is an enquiry. Please quote.",
   ].filter(Boolean);
   return lines.join("\n");

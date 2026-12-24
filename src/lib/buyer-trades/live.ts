@@ -11,6 +11,7 @@ import type { SessionUser } from "@/lib/session-shared";
 import { buyerShown } from "@/lib/desk-hitl/buyer-share";
 import { tradeFiles } from "@/components/admin/desk-shortlists/present";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 /** Stored ids stay `rfq#074`. The trades page shows `RFQ#074`. */
 function shownRef(code: string) {
@@ -90,7 +91,7 @@ function fromDeal(deal: DeskDeal): MemberTrade {
       ["Origin", execution?.origin || ""],
       ["Shipment", execution?.shipmentWindow || ""],
       ["Payment", payment],
-      ["Specification", execution?.specification || ""],
+      ["Specification", shownSpecification(deal.product, execution?.specification || deal.specification || "")],
     ]
       .filter(([, value]) => value?.trim())
       .map(([label, value]) => ({ label, value: value.trim() })),
@@ -170,6 +171,7 @@ function fromRfq(row: Record<string, unknown>): MemberTrade {
       ["Incoterm", String(row.incoterm ?? "")],
       ["Destination", destination],
       ["Shipment", String(row.shipment_window ?? "")],
+      ["Specification", shownSpecification(String(row.product_label ?? ""), String(row.specification ?? ""))],
     ]
       .filter(([, value]) => value.trim())
       .map(([label, value]) => ({ label, value: value.trim() })),
@@ -194,7 +196,7 @@ async function rfqsFor(email: string) {
   if (buyer.error || !buyer.data?.id) return [];
   const rfqs = await db
     .from("trade_rfqs")
-    .select("id, code, product_label, quantity_mt, packing, incoterm, destination_port, destination_country, shipment_window, status, created_at, updated_at")
+    .select("id, code, product_label, specification, quantity_mt, packing, incoterm, destination_port, destination_country, shipment_window, status, created_at, updated_at")
     .eq("buyer_id", buyer.data.id)
     .order("updated_at", { ascending: false });
   if (rfqs.error) return [];
@@ -209,7 +211,16 @@ export async function memberTrades(user: SessionUser): Promise<MemberTrade[]> {
     rfqsFor(user.email).catch(() => [] as Record<string, unknown>[]),
   ]);
   const covered = new Set(deals.map((deal) => deal.requestId?.trim().toLowerCase()).filter(Boolean) as string[]);
-  const fromDeals = deals.map(fromDeal);
+  const rfqByCode = new Map(rfqs.map((row) => [String(row.code ?? "").trim().toLowerCase(), row]));
+  const fromDeals = deals.map((deal) => {
+    const row = rfqByCode.get(deal.requestId?.trim().toLowerCase() || "");
+    if (!row) return fromDeal(deal);
+    return fromDeal({
+      ...deal,
+      product: deal.product || String(row.product_label ?? ""),
+      specification: deal.specification || String(row.specification ?? ""),
+    });
+  });
   const fromOrders = inbox
     .filter((item) => item.table === "order_enquiries")
     .filter((item) => !covered.has((item.payload.reference || "").trim().toLowerCase()))

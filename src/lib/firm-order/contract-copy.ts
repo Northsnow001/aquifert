@@ -1,5 +1,13 @@
 import { AQUIFERT_PO_ISSUER, type FirmOrderDraft } from "@/lib/firm-order/types";
 
+/** Goods line. A specification that already starts with the product is not repeated. */
+export function goodsDescription(product: string, grade: string) {
+  const name = product.trim();
+  const spec = grade.trim();
+  if (spec && name && (spec.toLowerCase() === name.toLowerCase() || spec.toLowerCase().startsWith(`${name.toLowerCase()} `))) return spec;
+  return [name, spec].filter(Boolean).join(" — ");
+}
+
 /** Shared with the firm-offer PDF so the buyer email uses the same wording. */
 export const CONTRACT_LETTERHEAD =
   "Aquifert Limited is a company registered in England and Wales (Company No.14506592) at 71-75 Shelton Street, London WC2H 9JQ.";
@@ -97,7 +105,7 @@ export function legalContractCopy(
     );
   }
   if (order.reference && order.reference !== order.order_ref) push("TRADE REFERENCE:", order.reference);
-  push("PRODUCT:", [order.product, order.form_grade].filter(Boolean).join(" — "));
+  push("PRODUCT:", goodsDescription(order.product, order.form_grade));
   push("QUANTITY:", `${order.quantity_mt || "—"} MTS +/- ${order.tolerance_pct || 5}% IN BUYERS OPTION`);
   push(
     "QUALITY:",

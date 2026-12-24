@@ -5,6 +5,7 @@ import { enquiryMailboxAddress } from "@/lib/email-enquiries/mailbox-settings";
 import { getDeskSettings } from "@/lib/desk-settings/store";
 import { sendEmail } from "@/lib/mailer";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 import { matchSuppliers, resolveProduct, supplierNoticeText } from "@/lib/trade/supplier-wechat";
 import { loadCapabilities, loadCatalogue } from "@/lib/trade/supplier-wechat-store";
 import { familyCatalogue, familyIdFor, mapCapabilitiesToFamily } from "@/lib/trade/product-family";
@@ -149,7 +150,7 @@ export async function notifyMatchedSuppliers(rfqId: string, input?: { resendFail
     deadline: String(rfq.validity_requested || ""),
     packing: String(rfq.packing || ""),
     incoterm: String(rfq.incoterm || ""),
-    specification: String(rfq.specification || ""),
+    specification: shownSpecification(String(rfq.product_label || ""), desk?.specification || String(rfq.specification || "")),
   });
   const blocked = await buyerBlock(rfq, notice);
   if (blocked) {

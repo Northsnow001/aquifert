@@ -1,6 +1,6 @@
 import { extractEnquiryFields } from "@/lib/email-enquiries/draft-reply";
 import type { EmailThread } from "@/lib/email-enquiries/logic";
-import { splitProductSpecification } from "@/lib/whatsapp/rfq-collect-logic";
+import { shownSpecification, splitProductSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export type EnquiryRfqFields = {
   product: string;
@@ -30,7 +30,7 @@ export function enquiryRfqFields(thread: EmailThread, latestText: string): Enqui
   const split = splitProductSpecification(pick("product"), pick("specification"));
   return {
     product: split.product,
-    specification: split.specification,
+    specification: shownSpecification(split.product, split.specification),
     quantity: pick("quantity"),
     packing: pick("packing"),
     dischargePort,
