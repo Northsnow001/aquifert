@@ -1,6 +1,8 @@
 import "server-only";
 
-import { addQuotesToDeskDeal, getDeskDeal, listDeskDeals, upsertShortlist } from "@/lib/desk-hitl/store";
+import { getRecord } from "@/lib/data/records";
+import { DESK_DEALS } from "@/lib/data/tables";
+import { addQuotesToDeskDeal, listDeskDeals, upsertShortlist } from "@/lib/desk-hitl/store";
 import { dealInExecution } from "@/lib/trade-execution/rules";
 import { notifyDeskShortlist } from "@/lib/trade/admin-alerts";
 import {
@@ -48,7 +50,7 @@ export async function considerRfqForDesk(rfqId: string) {
   if (!rfq) return { ok: false as const, reason: "missing" as const };
   const status = String(rfq.status || "");
   const requestId = String(rfq.code || "");
-  const existing = requestId ? await getDeskDeal(dealIdFor(requestId)) : null;
+  const existing = requestId ? await getRecord(DESK_DEALS, dealIdFor(requestId)) : null;
   if (existing && deskStillOpenForQuotes(existing.status, dealInExecution(existing))) {
     const quotes = await listDeskCandidateQuotes(rfqId);
     if (!quotes.length) return { ok: true as const, reason: "none" as const, requestId, dealId: existing.id };
@@ -126,6 +128,20 @@ export async function closeWaitingRfqs() {
   const results = [];
   for (const id of ids) results.push(await considerRfqForDesk(id));
   return results;
+}
+
+let deskRefresh: Promise<void> | null = null;
+
+/** Close waiting RFQs and pull new quotes on, without running the same pass twice at once. */
+export function refreshDeskBoard() {
+  if (deskRefresh) return deskRefresh;
+  deskRefresh = (async () => {
+    await closeWaitingRfqs();
+    await syncOpenDeskQuotes();
+  })().finally(() => {
+    deskRefresh = null;
+  });
+  return deskRefresh;
 }
 
 /** Pull every priced supplier quote onto deals that are still in Trade Negotiation. */
