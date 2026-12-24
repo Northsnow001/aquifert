@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteProductPhotoAction, emailSupplierRequestAction, renameProductPhotoAction, reviseCertificateAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
-import { CertificateFileActions } from "@/components/admin/document-studio/file-actions";
+import { CertificateFileActions, ProductPhotoActions } from "@/components/admin/document-studio/file-actions";
 import { shownFileName } from "@/lib/desk-hitl/photo-name";
 import { answerFor, DOCX_MIME, fieldValue, fileHref, formPath, SLOT_LABEL, SLOT_TEMPLATE, type QualitySlot } from "@/lib/desk-hitl/supplier-intake";
 import { COA_TEMPLATE_FIELDS, TDS_TEMPLATE_FIELDS } from "@/lib/trade-execution/certificate-template";
@@ -92,7 +92,8 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
                     Send to buyer
                   </button>
                 ) : null}
-                {answerFor(offer, slot) && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} compact original /> : null}
+                {answerFor(offer, slot) && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} compact original filename={answerFor(offer, slot)?.filename} contentType={answerFor(offer, slot)?.contentType} /> : null}
+                {answerFor(offer, slot) && slot === "photos" ? <ProductPhotoActions dealId={deal.id} offer={offer} compact /> : null}
                 <strong>{statusOf(offer, slot, Boolean(quality))}</strong>
               </span>
             </li>
@@ -133,7 +134,6 @@ export function SupplierRequests({ deal, offer }: { deal: DeskDeal; offer: DeskO
         </div>
         {firm ? <p style={{ margin: "8px 0 0", fontSize: 13 }}>The supplier reply appears in the messages on this trade. Write back from there.</p> : null}
       </div>
-      <SupplierReplyBoard deal={deal} offer={offer} />
     </div>
   );
 }

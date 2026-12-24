@@ -5,8 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { emailSupplierRequestAction, messageSupplierAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
-import { CertificateFileActions } from "@/components/admin/document-studio/file-actions";
-import { SupplierReplyBoard } from "@/components/admin/desk-shortlists/supplier-requests";
+import { CertificateFileActions, ProductPhotoActions } from "@/components/admin/document-studio/file-actions";
 import { Badge } from "@/components/trade-design/ui/badge";
 import { Button } from "@/components/trade-design/ui/button";
 import { Input } from "@/components/trade-design/ui/input";
@@ -18,7 +17,7 @@ import type { DeskDeal, DeskOffer, OfferChannel } from "@/lib/desk-hitl/types";
 const QUALITY = new Set(["COA", "TDS", "Product photos"]);
 const SLOT_OF: Record<string, QualitySlot> = { COA: "coa", TDS: "tds", "Product photos": "photos" };
 
-/** Expanded quote row. Request emails the supplier a form; the reply opens underneath. */
+/** Expanded quote row. Request emails the supplier a form; View opens the file on this page. */
 export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { quote: SupplierQuote; deal: DeskDeal; offer: DeskOffer; active?: boolean; onUse?: (offerId: string) => void }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
@@ -107,7 +106,8 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
                         </Badge>
                       </span>
                     </span>
-                    {back && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} original /> : null}
+                    {back && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} original filename={answerFor(offer, slot)?.filename} contentType={answerFor(offer, slot)?.contentType} /> : null}
+                    {back && slot === "photos" ? <ProductPhotoActions dealId={deal.id} offer={offer} /> : null}
                   </li>
                 );
               })}
@@ -224,9 +224,6 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
             })}
           </ul>
         </div>
-      </div>
-      <div className="mt-5">
-        <SupplierReplyBoard deal={deal} offer={offer} />
       </div>
     </div>
   );
