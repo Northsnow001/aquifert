@@ -514,6 +514,31 @@ describe("supplier onboarding and matching", () => {
     });
     assert.equal(invited.reply.includes("Which product do you mean?"), false);
     assert.match(invited.reply, /Capacity for DAP/);
+    const stuck = supplierTurn({
+      now: NOW,
+      messageId: "n4",
+      openId: "wx-1",
+      text: "I supply Npk",
+      supplier,
+      state: {
+        ...contact.state!,
+        step: "pick",
+        options: [
+          { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+          { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        ],
+      },
+      catalogue: familyCatalogue([
+        { id: "npk-a", name: "NPK 15-15-15", category: "", synonyms: [] },
+        { id: "npk-b", name: "NPK 20-20-20", category: "", synonyms: [] },
+        { id: "dap", name: "DAP", category: "", synonyms: [] },
+        { id: "urea", name: "Urea", category: "", synonyms: [] },
+      ]),
+      capabilities: [],
+    });
+    assert.equal(stuck.reply.includes("Reply with a number:"), false);
+    assert.equal(stuck.reply.includes("Which product do you mean?"), false);
+    assert.match(stuck.reply, /Capacity for NPK/);
   });
 
   test("a stated capacity update is confirmed before it is written", () => {

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   deleteBookRowAction,
@@ -17,6 +17,8 @@ type Sheet =
   | { kind: "product" }
   | { kind: "rename"; product: string }
   | { kind: "spec"; product: string; id: string | null; specification: string; notes: string };
+
+const iconBtn = `${btnGhost} h-8 w-8 px-0`;
 
 export function ProductBoard({ initial }: { initial: CatalogueRow[] }) {
   const router = useRouter();
@@ -151,14 +153,14 @@ export function ProductBoard({ initial }: { initial: CatalogueRow[] }) {
                         {count ? `${count} specification${count === 1 ? "" : "s"}` : "No specification listed"}
                       </p>
                     </button>
-                    <button type="button" className={btnGhost} onClick={() => openSpec(group)}>
-                      Add specification
+                    <button type="button" className={iconBtn} onClick={() => openSpec(group)} aria-label={`Add specification to ${group.product}`} title="Add specification">
+                      <Plus className="h-4 w-4" />
                     </button>
-                    <button type="button" className={btnGhost} onClick={() => openRename(group)}>
-                      Rename
+                    <button type="button" className={iconBtn} onClick={() => openRename(group)} aria-label={`Rename ${group.product}`} title="Rename">
+                      <Pencil className="h-4 w-4" />
                     </button>
-                    <button type="button" className={btnGhost} onClick={() => removeProduct(group.product)}>
-                      Delete
+                    <button type="button" className={iconBtn} onClick={() => removeProduct(group.product)} aria-label={`Delete ${group.product}`} title="Delete">
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                   {expanded ? (
@@ -175,12 +177,11 @@ export function ProductBoard({ initial }: { initial: CatalogueRow[] }) {
                                 </p>
                                 <p className="text-[12px] text-dim">{[item.code, item.notes].filter(Boolean).join(" · ") || "—"}</p>
                               </div>
-                              <button type="button" className={btnGhost} onClick={() => openSpec(group, item)}>
-                                Edit
+                              <button type="button" className={iconBtn} onClick={() => openSpec(group, item)} aria-label={`Edit ${item.specification}`} title="Edit">
+                                <Pencil className="h-4 w-4" />
                               </button>
-                              <button type="button" className={btnGhost} onClick={() => removeSpec(item.id)}>
+                              <button type="button" className={iconBtn} onClick={() => removeSpec(item.id)} aria-label={`Delete ${item.specification}`} title="Delete">
                                 <Trash2 className="h-4 w-4" />
-                                Delete
                               </button>
                             </li>
                           ))}

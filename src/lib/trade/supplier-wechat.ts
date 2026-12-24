@@ -528,10 +528,30 @@ function absorbNames(catalogue: CatalogueProduct[], state: Conversation, text: s
   );
 }
 
+function currentProduct(catalogue: CatalogueProduct[], chosen: CatalogueProduct) {
+  const mapped = resolveProduct(catalogue, chosen.name);
+  return mapped.kind === "one" ? mapped.product : chosen;
+}
+
 function pickProduct(catalogue: CatalogueProduct[], state: Conversation, text: string): Turn {
-  const index = Number(text) - 1;
-  const chosen = state.options[index] ?? state.options.find((item) => norm(item.name) === norm(text));
-  if (!chosen) return reply(state, `Reply with a number:\n${numbered(state.options)}`);
+  const trimmed = text.trim();
+  const index = Number(trimmed) - 1;
+  const byNumber = Number.isInteger(index) && index >= 0 ? state.options[index] : undefined;
+  const byName = state.options.find((item) => norm(item.name) === norm(trimmed));
+  let chosen = byNumber ?? byName ?? null;
+  if (!chosen) {
+    const found = resolveProduct(catalogue, trimmed);
+    if (found.kind === "one") chosen = found.product;
+    else if (found.kind === "ambiguous") {
+      return reply(
+        { ...state, options: found.options, step: "pick" },
+        `Which product do you mean?\n${numbered(found.options)}`,
+      );
+    } else {
+      return absorbNames(catalogue, { ...state, options: [], step: "products" }, trimmed);
+    }
+  }
+  chosen = currentProduct(catalogue, chosen);
   const products = state.products.some((item) => item.productId === chosen.id) ? state.products : [...state.products, draftFrom(chosen, null)];
   const next = { ...state, products, options: [], remainder: [] as string[] };
   if (state.remainder.length) return absorbNames(catalogue, next, state.remainder.join(", "));
