@@ -21,6 +21,17 @@ export default async function TradeSummaryPage({ params }: { params: Promise<{ r
   const user = await getSession();
   if (!user) redirect("/login?redirect_to=/hub/trade");
   const { ref } = await params;
+  const { readTradeBook, tradeByRef } = await import("@/lib/trade-book/store");
+  const { bookAudience } = await import("@/lib/trade-book/portal");
+  const book = await readTradeBook();
+  const booked = tradeByRef(book, ref);
+  if (booked) {
+    const audience = bookAudience(booked, user.email, isAdminUser(user));
+    const summary = book.documents.find((doc) => doc.tradeId === booked.id && doc.type === "trade_summary" && doc.clientVisible && !doc.removedAt);
+    const versionId = summary?.currentAquifertVersionId || summary?.currentOriginalVersionId;
+    if (!audience || audience !== "buyer" || !versionId) notFound();
+    redirect(`/hub/trade/book/${encodeURIComponent(versionId)}`);
+  }
   const deal = await getDeskDeal(decodeURIComponent(ref));
   if (!deal) notFound();
   if (!isAdminUser(user) && mail(deal.buyerEmail) !== mail(user.email)) notFound();

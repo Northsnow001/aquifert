@@ -567,8 +567,14 @@ function Empty({ children }: { children: ReactNode }) {
 type DocRowData = { href: string; name: string; ref: string; status: string; issued: string };
 
 function rowsFor(trade: MemberTrade): DocRowData[] {
-  const summary: MemberDoc = { name: "Trade summary", kind: "sales_contract", status: "Sent", updated: trade.stageNote || "", href: `/hub/trade/${encodeURIComponent(trade.id)}/summary` };
-  return [summary, ...trade.documents].map((doc) => ({ href: doc.href, name: doc.name, ref: trade.ref, status: doc.status || "Sent", issued: doc.updated || "" }));
+  const shared = trade.documents.find((doc) => doc.kind === "trade_summary");
+  const summary: MemberDoc | null = shared
+    ? { name: "Trade summary", kind: "trade_summary", status: shared.status, updated: shared.updated, href: shared.href }
+    : /^AQ-TR-/.test(trade.ref)
+      ? null
+      : { name: "Trade summary", kind: "sales_contract", status: "Sent", updated: trade.stageNote || "", href: `/hub/trade/${encodeURIComponent(trade.id)}/summary` };
+  const rest = trade.documents.filter((doc) => doc.kind !== "trade_summary");
+  return [...(summary ? [summary] : []), ...rest].map((doc) => ({ href: doc.href, name: doc.name, ref: trade.ref, status: doc.status || "Sent", issued: doc.updated || "" }));
 }
 
 function bucketOf(trade: MemberTrade, step: number | null): Bucket {

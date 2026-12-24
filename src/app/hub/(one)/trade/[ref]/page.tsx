@@ -21,6 +21,16 @@ export default async function TradeDetailPage({ params }: { params: Promise<{ re
   const user = await getSession();
   if (!user) redirect("/login?redirect_to=/hub/trade");
   const { ref } = await params;
+  const { readTradeBook, tradeByRef } = await import("@/lib/trade-book/store");
+  const { bookAudience, bookMemberTrade } = await import("@/lib/trade-book/portal");
+  const book = await readTradeBook();
+  const booked = tradeByRef(book, ref);
+  if (booked && booked.stage !== "negotiation") {
+    const audience = bookAudience(booked, user.email, isAdminUser(user));
+    if (!audience) notFound();
+    const trade = bookMemberTrade(book, booked, audience);
+    return <BuyerPortal view="detail" trades={[trade]} steps={{ [trade.id]: null }} labels={await tradeLabels()} />;
+  }
   let trade = await memberTrade(user, ref);
   let preview: DeskDeal | null = null;
   if (!trade && tradeFlags().buyerTrades && isAdminUser(user)) {

@@ -8,5 +8,6 @@ export function tradeFlags() {
     closeTrade: on("AQ_FLAG_CLOSE_TRADE"),
     execution: on("AQ_FLAG_TRADE_EXECUTION"),
     buyerTrades: on("AQ_FLAG_BUYER_TRADES"),
+    tradeBook: on("AQ_FLAG_TRADE_BOOK"),
   };
 }

@@ -58,6 +58,7 @@ export type MailKind =
   | "member-broadcast"
   | "billing-cancelled"
   | "billing-deleted"
+  | "trade-book"
   | "test";
 
 export type MailAttachment = { filename: string; content: Uint8Array | Buffer; contentType?: string; cid?: string };

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Download, Play, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { askStudioAction, deleteStudioAction, keepStudioCorrectionAction, listStudioTradesAction, saveStudioAction, selectStudioVersionAction } from "@/app/admin/(console)/desk/studio/actions";
+import { saveStudioToTradeAction } from "@/app/admin/(console)/desk/execution/book-actions";
 import { currentStudioVersion, defaultSaveSection, saveAllowed, shownStudioBackground, studioKindLabel, versionHasContent } from "@/lib/document-studio/rules";
 import { splitBodyTables } from "@/lib/document-studio/tables";
 import type { StudioSection, StudioSession, StudioTable, StudioVersion } from "@/lib/document-studio/types";
@@ -76,7 +77,7 @@ function Preview({ session, version }: { session: StudioSession; version: Studio
   );
 }
 
-export function DocumentStudioWorkspace({ session }: { session: StudioSession }) {
+export function DocumentStudioWorkspace({ session, trade = null }: { session: StudioSession; trade?: { tradeRef: string; documentId: string; sourceVersionId: string; returnTo: string } | null }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [live, setLive] = useState(session);
@@ -94,6 +95,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
   const [trades, setTrades] = useState<{ id: string; reference: string; product: string; buyer: string; status: string; stage: StudioSection }[]>([]);
   const [tradeQuery, setTradeQuery] = useState("");
   const [needsReplace, setNeedsReplace] = useState(false);
+  const [tradeSaved, setTradeSaved] = useState("");
   const version = useMemo(() => live.versions.find((item) => item.n === versionN) ?? currentStudioVersion(live), [live, versionN]);
   const suggestions = version?.suggestions ?? [];
   const ready = Boolean(version && versionHasContent(version));
@@ -179,9 +181,31 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
 
   const shownTrades = trades.filter((trade) => trade.stage === section && `${trade.reference} ${trade.product} ${trade.buyer}`.toLowerCase().includes(tradeQuery.trim().toLowerCase()));
   const negotiationOpen = saveAllowed(live.kind, "negotiation");
+  const saveToTrade = () => {
+    if (!trade) return;
+    setPendingLabel("Saving the Aquifert copy to the trade…");
+    start(async () => {
+      const result = await saveStudioToTradeAction({ sessionId: live.id, version: versionN, documentId: trade.documentId, sourceVersionId: trade.sourceVersionId, ref: trade.tradeRef });
+      setPendingLabel("");
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      setTradeSaved(`Saved to ${trade.tradeRef} as Aquifert copy v${result.version}, linked to the original. Status set to Converted.`);
+      toast.success("Saved to the trade.");
+    });
+  };
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(280px,0.9fr)_minmax(360px,1.1fr)]">
+      {trade ? (
+        <div className={`xl:col-span-2 rounded-2xl px-4 py-3 text-[13.5px] ${tradeSaved ? "bg-[#e8f3ee] text-[#1f6b52]" : "bg-[#eef4fb] text-[#13263a]"}`}>
+          {tradeSaved || `Opened from Trade Execution · ${trade.tradeRef} · saving sends it straight back to this trade.`}
+          <div className="mt-2 flex gap-3">
+            {tradeSaved ? <Link href={trade.returnTo} className="font-semibold">Return to trade workspace</Link> : <Link href={trade.returnTo} className="font-semibold">Back to trade without saving</Link>}
+          </div>
+        </div>
+      ) : null}
       <section className="flex min-h-[70vh] flex-col">
         <div className="mb-4 flex items-center justify-between gap-2">
           <p className="text-[13px] text-mid">Trade book / Document Studio</p>
@@ -270,7 +294,12 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
           </p>
         ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
-          {live.dealId && negotiationOpen ? (
+          {trade ? (
+            <button type="button" disabled={pending || !ready} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0b1f33] px-4 text-[13px] font-semibold text-white disabled:opacity-50" onClick={saveToTrade}>
+              <Save className="h-4 w-4" />
+              Save to trade and return
+            </button>
+          ) : live.dealId && negotiationOpen ? (
             <button type="button" disabled={pending || !ready} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0b1f33] px-4 text-[13px] font-semibold text-white disabled:opacity-50" onClick={() => sendShownVersion()}>
               <Save className="h-4 w-4" />
               Send v{versionN} to Trade Negotiation

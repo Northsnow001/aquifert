@@ -1,30 +1,51 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DeskShortlistsShell } from "@/components/admin/desk-shortlists/shell";
-import { ShortlistBoard } from "@/components/admin/desk-shortlists/list-board";
-import { tradePhase } from "@/components/admin/desk-shortlists/present";
-import { listDeskDeals } from "@/lib/desk-hitl/store";
+import { TradeBookList } from "@/components/admin/trade-book/list";
 import { tradeFlags } from "@/lib/trade-execution/flags";
-import { executionIds, inExecution } from "@/lib/trade-execution/service";
+import { listFilter, progressOf, tradeStageLabel } from "@/lib/trade-book/rules";
+import { ensureLocalTradeBook } from "@/lib/trade-book/seed";
+import { readTradeBook } from "@/lib/trade-book/store";
+import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export default async function TradeExecutionPage() {
   if (!tradeFlags().execution) redirect("/admin/desk");
-  const deals = await listDeskDeals();
-  const ids = await executionIds();
-  const live = deals.filter((deal) => deal.status !== "closed" && (inExecution(deal, ids) || tradePhase(deal) >= 2));
+  if (!tradeFlags().tradeBook) redirect("/admin/desk/execution/legacy");
+  await ensureLocalTradeBook();
+  const book = await readTradeBook();
+  const rows = book.trades.filter((trade) => trade.stage !== "negotiation" && !trade.withdrawnAt).map((trade) => {
+    const stage = tradeStageLabel(book, trade);
+    const progress = progressOf(book, trade.id);
+    return {
+      ref: trade.ref,
+      product: trade.product,
+      specification: shownSpecification(trade.product, trade.specification === trade.product ? "" : trade.specification),
+      buyer: trade.buyer.company,
+      buyerPlace: trade.buyer.place,
+      supplier: trade.supplier.company,
+      supplierPlace: trade.supplier.place,
+      quantity: `${trade.quantityMt.toLocaleString("en-GB")} MT`,
+      done: progress.done,
+      total: progress.total,
+      stage,
+      filter: listFilter(stage),
+    };
+  });
+  const waiting = book.trades.filter((trade) => trade.stage === "negotiation" && !trade.withdrawnAt);
   return (
-    <DeskShortlistsShell>
-      <ShortlistBoard
-        deals={live}
-        closedCount={0}
-        heading={{
-          title: "Trade execution",
-          lead: "Proforma invoice, sales contract, supplier pack and certificates. Open a trade to work those documents.",
-        }}
-        openQuery="stage=execution"
-      />
-    </DeskShortlistsShell>
+    <>
+      {waiting.length ? (
+        <p style={{ marginBottom: 12 }}>
+          {waiting.map((trade) => (
+            <Link key={trade.ref} href={`/admin/desk/negotiation/${encodeURIComponent(trade.ref)}`} style={{ marginRight: 12 }}>
+              {trade.ref} is ready to accept
+            </Link>
+          ))}
+        </p>
+      ) : null}
+      <TradeBookList rows={rows} />
+    </>
   );
 }
