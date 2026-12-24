@@ -28,7 +28,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     });
   }
   const latest = session.versions.reduce((top, item) => Math.max(top, item.n), 0) || 1;
-  const version = download ? latest : Number(query.get("v") || latest);
+  const version = Number(query.get("v") || latest);
   const bytes = await readStudioPdf(session, version);
   if (!bytes) return NextResponse.json({ error: "File missing from storage." }, { status: 404 });
   return new NextResponse(new Uint8Array(bytes), {

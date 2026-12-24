@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { emailSupplierRequestAction, messageSupplierAction, sendQualityToBuyerAction } from "@/app/admin/(console)/desk/actions";
-import { CertificateFileActions, ProductPhotoActions } from "@/components/admin/document-studio/file-actions";
+import { BuyerCopyActions, CertificateFileActions, ProductPhotoActions } from "@/components/admin/document-studio/file-actions";
 import { Badge } from "@/components/trade-design/ui/badge";
 import { Button } from "@/components/trade-design/ui/button";
 import { Input } from "@/components/trade-design/ui/input";
@@ -107,6 +107,7 @@ export function QuoteDetails({ quote, deal, offer, active = false, onUse }: { qu
                       </span>
                     </span>
                     {back && (slot === "coa" || slot === "tds") ? <CertificateFileActions dealId={deal.id} offerId={offer.id} slot={slot} original filename={answerFor(offer, slot)?.filename} contentType={answerFor(offer, slot)?.contentType} /> : null}
+                    {(slot === "coa" || slot === "tds") && deal.aquifertCopies?.some((item) => item.docId === slot) ? <BuyerCopyActions dealId={deal.id} slot={slot} /> : null}
                     {back && slot === "photos" ? <ProductPhotoActions dealId={deal.id} offer={offer} /> : null}
                   </li>
                 );

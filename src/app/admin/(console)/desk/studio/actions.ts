@@ -133,10 +133,12 @@ export async function saveStudioAction(input: {
   section: StudioSection;
   dealId: string;
   replace?: boolean;
+  version?: number;
 }): Promise<{ ok: true; message: string; href: string; session: StudioSession } | { ok: false; message: string; needsReplace?: boolean }> {
   const user = await requireAdmin();
   if (input.section !== "negotiation" && input.section !== "execution") return { ok: false, message: "Choose Trade Negotiation or Trade Execution." };
   if (!input.dealId.trim()) return { ok: false, message: "Choose the trade." };
+  if (input.version != null && (!Number.isInteger(input.version) || input.version < 1)) return { ok: false, message: "Choose the version to send." };
   try {
     const saved = await saveStudioIntoSystem(input.id, user.name || user.email, input);
     refresh(input.id);

@@ -459,19 +459,17 @@ export async function listStudioTrades() {
     .slice(0, 80);
 }
 
-function existingOnTrade(deal: DeskDeal, section: StudioSection, docId: string) {
-  if (deal.aquifertCopies?.some((item) => item.docId === docId)) return true;
-  const offer = selectedOffer(deal) ?? deal.offers.find((item) => answerFor(item, docId === "tds" ? "tds" : "coa"));
-  if (section === "negotiation" && (docId === "coa" || docId === "tds") && offer && answerFor(offer, docId)?.fields?.some((field) => field.value.trim())) return true;
-  return false;
+function existingOnTrade(deal: DeskDeal, docId: string) {
+  return Boolean(deal.aquifertCopies?.some((item) => item.docId === docId));
 }
 
-async function saveStudioCertificateOnQuote(deal: DeskDeal, slot: "coa" | "tds", fields: { label: string; value: string }[], pdf: Uint8Array) {
-  const offer = selectedOffer(deal) ?? deal.offers.find((item) => answerFor(item, slot)) ?? deal.offers[0];
+async function saveStudioCertificateOnQuote(deal: DeskDeal, slot: "coa" | "tds", fields: { label: string; value: string }[], pdf: Uint8Array, offerId?: string) {
+  const offer = (offerId ? deal.offers.find((item) => item.id === offerId) : null) ?? selectedOffer(deal) ?? deal.offers.find((item) => answerFor(item, slot)) ?? deal.offers[0];
   if (!offer) throw new Error("This trade has no supplier quote to save the certificate on.");
   const previous = answerFor(offer, slot);
   const filename = previous?.filename || `aquifert-${slot === "coa" ? "COA" : "TDS"}.pdf`;
   if (!previous) await putLibraryFile(intakeFileId(offer.id, slot), filename, pdf, "application/pdf");
+  const { CERTIFICATE_PARSER } = await import("@/lib/trade-execution/certificate-template");
   const answer = {
     at: now(),
     round: previous?.round ?? 1,
@@ -480,7 +478,7 @@ async function saveStudioCertificateOnQuote(deal: DeskDeal, slot: "coa" | "tds",
     contentType: previous?.contentType || "application/pdf",
     fields,
     note: previous?.note || "",
-    review: { removed: previous?.review?.removed ?? [], parsed: true, saved: true },
+    review: { removed: previous?.review?.removed ?? [], parsed: true, saved: true, parser: CERTIFICATE_PARSER },
   };
   const offers = deal.offers.map((item) =>
     item.id !== offer.id
@@ -532,11 +530,13 @@ async function storeAquifertCopy(deal: DeskDeal, docId: string, bytes: Uint8Arra
 export async function saveStudioIntoSystem(
   sessionId: string,
   actor: string,
-  input?: { section?: StudioSection; dealId?: string; replace?: boolean },
+  input?: { section?: StudioSection; dealId?: string; replace?: boolean; version?: number },
 ) {
   const session = await getStudioSession(sessionId);
   if (!session) throw new Error("That conversion was not found.");
-  const current = latestStudioVersion(session) ?? currentStudioVersion(session);
+  const wanted = input?.version;
+  const current = (wanted ? session.versions.find((item) => item.n === wanted) : null) ?? latestStudioVersion(session) ?? currentStudioVersion(session);
+  if (wanted && current?.n !== wanted) throw new Error("That version is not on this conversion.");
   if (!current || !versionHasContent(current)) throw new Error("There is no Aquifert version to save.");
   const section = input?.section ?? defaultSaveSection(session.kind);
   const dealId = input?.dealId || session.dealId;
@@ -555,7 +555,7 @@ export async function saveStudioIntoSystem(
   if (section !== stage) {
     throw new Error(stage === "execution" ? "This trade has moved to Trade execution. Save the document there." : "This trade is still in Trade Negotiation. Save the document there.");
   }
-  if (existingOnTrade(deal, section, docId) && !input?.replace) {
+  if (existingOnTrade(deal, docId) && !input?.replace) {
     return { session, needsReplace: true as const, message: "This trade already has that document. Replace it, or keep the existing copy." };
   }
   const pdf = await readStudioPdf(session, current.n);
@@ -563,8 +563,8 @@ export async function saveStudioIntoSystem(
   const sheet = templateKind(session.kind);
   if (session.kind === "coa" || session.kind === "tds") {
     const slot = session.kind === "tds" ? "tds" : "coa";
-    const offer = selectedOffer(deal) ?? deal.offers.find((item) => answerFor(item, slot)) ?? deal.offers[0];
-    if (offer) await saveStudioCertificateOnQuote(deal, session.kind, current.fields, pdf);
+    const offer = (session.offerId ? deal.offers.find((item) => item.id === session.offerId) : null) ?? selectedOffer(deal) ?? deal.offers.find((item) => answerFor(item, slot)) ?? deal.offers[0];
+    if (offer) await saveStudioCertificateOnQuote(deal, session.kind, current.fields, pdf, offer.id);
     await storeAquifertCopy((await getDeskDeal(deal.id)) ?? deal, docId, pdf);
   } else {
     if (sheet && (session.kind === "final_coa" || session.kind === "final_tds")) {
@@ -608,7 +608,7 @@ export async function saveStudioIntoSystem(
     .catch(() => undefined);
   return {
     session: next,
-    message: `Saved ${studioKindLabel(session.kind, session.otherName)} version ${current.n} on ${displayRfqCode(deal.requestId)}. The buyer copy sits beside the supplier original, with view, download, and send to buyer. Execution documents stay on Trade execution.`,
+    message: `Version ${current.n} is back on ${displayRfqCode(deal.requestId)} as the buyer copy. The supplier original stays on the trade.`,
     href,
   };
 }

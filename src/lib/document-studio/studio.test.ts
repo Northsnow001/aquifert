@@ -160,6 +160,21 @@ test("a blue background request is the page colour on that version and the ones 
   assert.equal(shownStudioBackground(book, book.versions[2]!), "#D6E8FF");
 });
 
+test("the version shown in Document Studio is the one sent back as the buyer copy", () => {
+  const sessionSource = readFileSync(new URL("./session.ts", import.meta.url), "utf8");
+  const workspace = readFileSync(new URL("../../components/admin/document-studio/workspace.tsx", import.meta.url), "utf8");
+  const quote = readFileSync(new URL("../../components/trade-design/features/close-trade/QuoteDetails.tsx", import.meta.url), "utf8");
+  const certificate = readFileSync(new URL("../desk-hitl/supplier-intake-store.ts", import.meta.url), "utf8");
+  assert.match(sessionSource, /session\.versions\.find\(\(item\) => item\.n === wanted\)/);
+  assert.match(sessionSource, /readStudioPdf\(session, current\.n\)/);
+  assert.match(sessionSource, /as the buyer copy/);
+  assert.match(workspace, /Send v\{versionN\} to Trade Negotiation/);
+  assert.match(workspace, /version: versionN/);
+  assert.match(quote, /BuyerCopyActions/);
+  assert.match(certificate, /if \(saved\)/);
+  assert.equal(sameSave({ section: "negotiation", dealId: "deal-1", docId: "coa", version: 3, at: "", actor: "", href: "" }, { section: "negotiation", dealId: "deal-1", docId: "coa", version: 4 }), false);
+});
+
 test("today is written as a calendar date", () => {
   const resolved = applyResolvedDates({ fields: [{ label: "Issue date", value: "Today" }], body: "" }, new Date("2026-12-19T12:00:00.000Z"));
   assert.equal(resolved.fields[0]?.value.includes("Today"), false);

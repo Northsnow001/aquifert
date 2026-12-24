@@ -150,6 +150,33 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
     });
   };
 
+  const sendShownVersion = () => {
+    const tradeId = live.dealId || live.saved?.dealId || "";
+    if (!tradeId) {
+      openSave();
+      return;
+    }
+    setPendingLabel(`Sending v${versionN} to Trade Negotiation…`);
+    start(async () => {
+      let result = await saveStudioAction({ id: live.id, section: "negotiation", dealId: tradeId, version: versionN });
+      if (!result.ok && result.needsReplace) {
+        if (!window.confirm(`This trade already has a buyer copy. Replace it with v${versionN}?`)) {
+          setPendingLabel("");
+          return;
+        }
+        result = await saveStudioAction({ id: live.id, section: "negotiation", dealId: tradeId, version: versionN, replace: true });
+      }
+      setPendingLabel("");
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      setLive(result.session);
+      toast.success(result.message);
+      router.push(result.href);
+    });
+  };
+
   const shownTrades = trades.filter((trade) => trade.stage === section && `${trade.reference} ${trade.product} ${trade.buyer}`.toLowerCase().includes(tradeQuery.trim().toLowerCase()));
   const negotiationOpen = saveAllowed(live.kind, "negotiation");
 
@@ -243,11 +270,23 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
           </p>
         ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" disabled={pending || !ready} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0b1f33] px-4 text-[13px] font-semibold text-white disabled:opacity-50" onClick={openSave}>
-            <Save className="h-4 w-4" />
-            Save into Aquifert system
-          </button>
-          <a href={`/admin/desk/studio/${live.id}/file?download=1`} className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-[13px] font-semibold text-ink no-underline">
+          {live.dealId && negotiationOpen ? (
+            <button type="button" disabled={pending || !ready} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0b1f33] px-4 text-[13px] font-semibold text-white disabled:opacity-50" onClick={() => sendShownVersion()}>
+              <Save className="h-4 w-4" />
+              Send v{versionN} to Trade Negotiation
+            </button>
+          ) : (
+            <button type="button" disabled={pending || !ready} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0b1f33] px-4 text-[13px] font-semibold text-white disabled:opacity-50" onClick={openSave}>
+              <Save className="h-4 w-4" />
+              Save into Aquifert system
+            </button>
+          )}
+          {live.dealId ? (
+            <button type="button" disabled={pending || !ready} className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-[13px] font-semibold text-ink disabled:opacity-50" onClick={openSave}>
+              Choose another trade
+            </button>
+          ) : null}
+          <a href={`/admin/desk/studio/${live.id}/file?download=1&v=${versionN}`} className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white px-4 text-[13px] font-semibold text-ink no-underline">
             <Download className="h-4 w-4" />
             Download a copy
           </a>
@@ -310,8 +349,8 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
       {saveOpen ? (
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-[#0b1f33]/40 p-4 sm:items-center">
           <div role="dialog" aria-labelledby="studio-save-title" className="w-full max-w-lg rounded-2xl border border-border bg-white p-5 shadow-[0_24px_60px_-28px_rgb(16_38_59/0.55)]">
-            <h2 id="studio-save-title" className="text-[18px] font-semibold text-ink">Save into Aquifert system</h2>
-            <p className="mt-2 text-[13.5px] text-mid">Choose the stage the trade is in, then the RFQ. The latest Aquifert version is saved on that trade’s Documents tab, with View and Download. When a negotiation trade moves to Trade execution, the same copy stays on the execution Documents list.</p>
+            <h2 id="studio-save-title" className="text-[18px] font-semibold text-ink">Send v{versionN} to the trade</h2>
+            <p className="mt-2 text-[13.5px] text-mid">Choose the stage the trade is in, then the RFQ. Version {versionN} goes back onto that trade. On Trade Negotiation it becomes the buyer copy, beside the supplier original. The supplier original stays.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -352,7 +391,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
                 </li>
               ))}
             </ul>
-            {needsReplace ? <p className="mt-3 text-[13px] text-[#7a5200]">This trade already has that document. Replace it, or keep the existing copy.</p> : null}
+            {needsReplace ? <p className="mt-3 text-[13px] text-[#7a5200]">This trade already has a buyer copy. Replace it with v{versionN}, or keep the existing copy.</p> : null}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <button type="button" className="rounded-full border border-border px-4 py-2 text-[13px] font-semibold text-ink" onClick={() => setSaveOpen(false)}>
                 Cancel
@@ -364,7 +403,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
                   className="rounded-full bg-[#0b1f33] px-4 py-2 text-[13px] font-semibold text-white"
                   onClick={() =>
                     start(async () => {
-                      const result = await saveStudioAction({ id: live.id, section, dealId, replace: true });
+                      const result = await saveStudioAction({ id: live.id, section, dealId, replace: true, version: versionN });
                       if (!result.ok) {
                         toast.error(result.message);
                         return;
@@ -393,7 +432,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
                         toast.error("Choose the trade.");
                         return;
                       }
-                      const result = await saveStudioAction({ id: live.id, section, dealId });
+                      const result = await saveStudioAction({ id: live.id, section, dealId, version: versionN });
                       if (!result.ok) {
                         if (result.needsReplace) setNeedsReplace(true);
                         toast.error(result.message);
@@ -406,7 +445,7 @@ export function DocumentStudioWorkspace({ session }: { session: StudioSession })
                     })
                   }
                 >
-                  Save
+                  Send v{versionN}
                 </button>
               )}
             </div>

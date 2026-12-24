@@ -89,6 +89,31 @@ export function CertificateFileActions({
   );
 }
 
+export function BuyerCopyActions({
+  dealId,
+  slot,
+}: {
+  dealId: string;
+  slot: "coa" | "tds";
+}) {
+  const [open, setOpen] = useState(false);
+  const href = `/admin/desk/${dealId}/aquifert-copy/${slot}`;
+  const link = "rounded-full border border-line px-2.5 py-1 text-xs font-semibold";
+  const title = slot === "coa" ? "Buyer copy of the certificate of analysis" : "Buyer copy of the technical data sheet";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs font-semibold text-ink-muted">Buyer copy</span>
+      <a href={`${href}?download=1`} className={link}>
+        Download
+      </a>
+      <button type="button" className={link} onClick={() => setOpen(true)}>
+        View
+      </button>
+      {open ? <SupplierFileViewer title={title} files={[{ href, filename: `${title}.pdf`, contentType: "application/pdf" }]} onClose={() => setOpen(false)} /> : null}
+    </div>
+  );
+}
+
 export function ProductPhotoActions({
   dealId,
   offer,

@@ -694,6 +694,10 @@ export async function ensureAquifertCertificate(deal: DeskDeal, offer: DeskOffer
     const saved = answer.review?.saved === true;
     const cleaned = cleanCertificateFields(answer.fields, liveOffer.supplierName);
     const dirty = cleaned.length !== answer.fields.length || cleaned.some((field, index) => field.value !== (answer.fields[index]?.value ?? ""));
+    if (saved) {
+      const stored = await readLibraryFile({ id: storageId, storedName: filename }).catch(() => null);
+      if (stored?.length) return new Uint8Array(stored);
+    }
     if (current && !saved && !dirty) {
       const stored = await readLibraryFile({ id: storageId, storedName: filename }).catch(() => null);
       if (stored?.length) return new Uint8Array(stored);
