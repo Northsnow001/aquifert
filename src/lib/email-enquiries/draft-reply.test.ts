@@ -37,6 +37,20 @@ test("an incomplete enquiry is stored, the known fields are kept, and the draft 
   assert.equal(book.stage, "shadow");
 });
 
+test("a specification line is not read as the destination", () => {
+  const book = emptyBook();
+  ingestEnquiry(book, {
+    ...base,
+    subject: "Enquiry for NPK",
+    text: "Product: NPK\nSpecification: 8-12-20\nQuantity: 6000 MT\nPacking: 50 kg bags\nIncoterm: CFR\nDischarge port: Lagos\nShipment: March 2027",
+  });
+  assert.equal(book.threads[0].fields.specification.value, "8-12-20");
+  assert.equal(book.threads[0].fields.dischargePort.value, "Lagos");
+  assert.notEqual(book.threads[0].fields.destination?.value, "ication");
+  assert.notEqual(book.threads[0].fields.destination?.value, "Discharge port");
+  assert.equal(book.threads[0].fields.shipment.value, "March 2027");
+});
+
 test("a labelled enquiry keeps the specification and the discharge port", () => {
   const book = emptyBook();
   ingestEnquiry(book, {

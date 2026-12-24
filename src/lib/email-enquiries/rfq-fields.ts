@@ -34,7 +34,7 @@ export function enquiryRfqFields(thread: EmailThread, latestText: string): Enqui
     quantity: pick("quantity"),
     packing: pick("packing"),
     dischargePort,
-    destination: destination && destination !== dischargePort ? destination : destination,
+    destination: destination && destination !== dischargePort ? destination : "",
     incoterm: pick("incoterm"),
     shipment: pick("shipment"),
   };
