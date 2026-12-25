@@ -4,7 +4,7 @@ Member hub rebuilt with Next.js, TypeScript, Tailwind, and Supabase. It follows 
 
 ## Scripts
 
-- `npm run dev` starts the app at http://localhost:3000
+- `npm run dev` starts the app at http://localhost:3002
 - `npm test` checks the freight and netback worked examples
 - `npm run build` creates the production build
 
