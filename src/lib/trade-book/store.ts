@@ -2,14 +2,28 @@ import "server-only";
 
 import { readDocument, updateDocument } from "@/lib/data/documents";
 import { emptyBook } from "@/lib/trade-book/rules";
-import type { TradeBook } from "@/lib/trade-book/types";
+import type { BookTrade, TradeBook } from "@/lib/trade-book/types";
+
+function tradeOf(trade: BookTrade): BookTrade {
+  return {
+    ...trade,
+    vesselName: trade.vesselName || "",
+    vesselImo: trade.vesselImo || "",
+    loadingWindowStart: trade.loadingWindowStart || "",
+    loadingWindowEnd: trade.loadingWindowEnd || "",
+    arrivedAt: trade.arrivedAt || "",
+    berthedAt: trade.berthedAt || "",
+    dischargedAt: trade.dischargedAt || "",
+    outturnMt: Number(trade.outturnMt) || 0,
+  };
+}
 
 function bookOf(raw: unknown): TradeBook {
   const blank = emptyBook();
   if (!raw || typeof raw !== "object") return blank;
   const book = raw as Partial<TradeBook>;
   return {
-    trades: Array.isArray(book.trades) ? book.trades : [],
+    trades: Array.isArray(book.trades) ? book.trades.map(tradeOf) : [],
     documents: Array.isArray(book.documents) ? book.documents : [],
     versions: Array.isArray(book.versions) ? book.versions : [],
     comparisons: Array.isArray(book.comparisons) ? book.comparisons : [],
@@ -20,6 +34,13 @@ function bookOf(raw: unknown): TradeBook {
     summaries: Array.isArray(book.summaries) ? book.summaries : [],
     payments: Array.isArray(book.payments) ? book.payments : [],
     audit: Array.isArray(book.audit) ? book.audit : [],
+    cadences: Array.isArray(book.cadences) ? book.cadences : [],
+    milestones: Array.isArray(book.milestones) ? book.milestones : [],
+    cargoMessages: Array.isArray(book.cargoMessages) ? book.cargoMessages : [],
+    templates: Array.isArray(book.templates) ? book.templates : [],
+    vesselTracks: Array.isArray(book.vesselTracks) ? book.vesselTracks : [],
+    vesselEvents: Array.isArray(book.vesselEvents) ? book.vesselEvents : [],
+    portalUpdates: Array.isArray(book.portalUpdates) ? book.portalUpdates : [],
   };
 }
 

@@ -42,6 +42,14 @@ const trade: BookTrade = {
   history: [],
   withdrawnAt: "",
   createdAt: "2026-12-19T11:00:00.000Z",
+  vesselName: "MV Sample Voyager",
+  vesselImo: "",
+  loadingWindowStart: "8 January 2027",
+  loadingWindowEnd: "10 January 2027",
+  arrivedAt: "",
+  berthedAt: "",
+  dischargedAt: "",
+  outturnMt: 0,
 };
 
 test("a draft can be requested, and a signed document cannot move on", () => {

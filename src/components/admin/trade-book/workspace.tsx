@@ -8,6 +8,7 @@ import { addDocumentAction, openStudioAction, prepaymentAction, removeDocumentAc
 import "@/components/admin/trade-book/trade-book.css";
 import { STANDARD_DOCS } from "@/lib/trade-book/catalogue";
 import type { DocumentRow } from "@/lib/trade-book/view";
+import { clock } from "@/lib/trade-book/cargo";
 import type { BookAudit, BookTrade } from "@/lib/trade-book/types";
 
 type Checks = { buyerSigned: boolean; buyerDiVerified: boolean; prepaymentConfirmed: boolean; paymentAmount: string };
@@ -35,7 +36,11 @@ export function TradeWorkspace({
   const [tab, setTab] = useState<"all" | "buyer" | "supplier">("all");
   const [adding, setAdding] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [pending, start] = useTransition();
+  const documentsDone = stage === "Documents complete" || trade.stage === "documents_complete";
+  const inCargo = trade.stage === "cargo_in_transit" || stage === "Cargo in transit";
+  const discharged = trade.stage === "discharge_complete" || trade.stage === "execution_complete" || stage === "Discharge complete";
   const shown = useMemo(() => documents.filter((doc) => tab === "all" || doc.party === tab), [documents, tab]);
   const href = `/admin/desk/execution/${encodeURIComponent(trade.ref)}`;
 
@@ -55,13 +60,39 @@ export function TradeWorkspace({
           <Link className="tb-btn primary" href={`${href}/send`}>Send documents</Link>
         </div>
       </div>
-      <div className="tb-banner">
-        <div>
-          <strong>Firm offer accepted in Trade Negotiation</strong>
-          <div>{trade.ref} is now in Trade Execution. Its Trade ID, buyer, supplier and firm offer are locked as the context for every document.</div>
+      {documentsDone ? (
+        <div className="tb-banner">
+          <div>
+            <strong>Documents complete: both contracts signed</strong>
+            <div>Every document is signed, sent or verified. Move the trade to Cargo in transit to start the supplier and buyer update cadence.</div>
+          </div>
+          <button type="button" className="tb-btn teal" onClick={() => setMoving(true)}>Move to Cargo in transit</button>
         </div>
-        <Link className="tb-btn teal" href={`/admin/desk/negotiation/${encodeURIComponent(trade.ref)}`}>View negotiation</Link>
-      </div>
+      ) : inCargo ? (
+        <div className="tb-banner blue">
+          <div>
+            <strong>Cargo in transit</strong>
+            <div>Supplier requests and buyer updates follow the milestone cadence. The trade summary is generated when discharge completes.</div>
+          </div>
+          <Link className="tb-btn teal" href={`${href}/cargo`}>Open cargo dashboard</Link>
+        </div>
+      ) : discharged ? (
+        <div className="tb-banner">
+          <div>
+            <strong>Discharge complete</strong>
+            <div>The trade summary is ready for the buyer.</div>
+          </div>
+          <Link className="tb-btn teal" href={`${href}/summary`}>Review trade summary</Link>
+        </div>
+      ) : (
+        <div className="tb-banner">
+          <div>
+            <strong>Firm offer accepted in Trade Negotiation</strong>
+            <div>{trade.ref} is now in Trade Execution. Its Trade ID, buyer, supplier and firm offer are locked as the context for every document.</div>
+          </div>
+          <Link className="tb-btn teal" href={`/admin/desk/negotiation/${encodeURIComponent(trade.ref)}`}>View negotiation</Link>
+        </div>
+      )}
       <div className="tb-grid">
         <div>
           <section className="tb-card">
@@ -188,16 +219,18 @@ export function TradeWorkspace({
             <p>{checks.prepaymentConfirmed ? "✓" : "•"} Buyer prepayment, bank-confirmed {checks.paymentAmount}</p>
             {!checks.prepaymentConfirmed ? <button type="button" className="tb-btn" onClick={() => start(async () => { await prepaymentAction(trade.ref, Math.round(trade.offer.sellPrice * trade.quantityMt * 0.3)); router.refresh(); toast.success("Prepayment confirmed."); })}>Confirm prepayment</button> : null}
             <button type="button" className="tb-btn" onClick={() => setSigning(true)}>Send signed contract to supplier</button>
-            {trade.stage === "execution_complete" ? <Link className="tb-btn teal" href={`${href}/summary`}>Review trade summary</Link> : null}
+            {discharged ? <Link className="tb-btn teal" href={`${href}/summary`}>Review trade summary</Link> : null}
+            {inCargo ? <Link className="tb-btn" href={`${href}/cargo`}>Cargo dashboard</Link> : null}
           </section>
           <section className="tb-card">
             <div className="tb-top"><h2 style={{ margin: 0 }}>Activity</h2><Link href={`${href}/audit`}>Full audit trail</Link></div>
-            {audit.slice(0, 5).map((row) => <p key={row.id}><strong>{row.action}</strong> {row.detail}<div className="tb-muted">{new Date(row.at).toLocaleString("en-GB")}</div></p>)}
+            {audit.slice(0, 5).map((row) => <p key={row.id}><strong>{row.action}</strong> {row.detail}<span className="tb-muted" style={{ display: "block" }}>{clock(row.at)}</span></p>)}
           </section>
         </aside>
       </div>
       {adding ? <AddDocument refCode={trade.ref} onClose={() => setAdding(false)} /> : null}
       {signing ? <SigningModal refCode={trade.ref} checks={checks} onClose={() => setSigning(false)} /> : null}
+      {moving ? <MoveModal trade={trade} onClose={() => setMoving(false)} /> : null}
     </div>
   );
 }
@@ -258,6 +291,41 @@ function AddDocument({ refCode, onClose }: { refCode: string; onClose: () => voi
           <button type="submit" className="tb-btn teal" disabled={pending}>Continue</button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function MoveModal({ trade, onClose }: { trade: BookTrade; onClose: () => void }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <div className="tb-modal" role="dialog" aria-modal="true" aria-labelledby="move-title">
+      <div className="tb-dialog">
+        <p className="tb-muted">Trade execution · {trade.ref}</p>
+        <h2 id="move-title">Move this trade to Cargo in transit?</h2>
+        <p>All documents are in place. Both contracts are signed and every buyer and supplier document is verified. The trade now follows the cargo from bagging to discharge at {trade.dischargePort}.</p>
+        <ol>
+          <li>The trade’s stage changes to Cargo in transit. Documents stay where they are and can still be added or sent.</li>
+          <li>You set up the update cadence: questions to the supplier and updates to the buyer, milestone by milestone.</li>
+          <li>Live vessel tracking starts once the vessel is named, and milestones tick off as it reaches them.</li>
+          <li>The move is recorded in the audit trail. The trade summary is generated when discharge is complete.</li>
+        </ol>
+        <p><strong>Vessel</strong> {trade.vesselName || "To be nominated"}</p>
+        <p><strong>Route</strong> {trade.loadPort} to {trade.dischargePort}</p>
+        <p><strong>Loading window</strong> {trade.loadingWindowStart && trade.loadingWindowEnd ? `${trade.loadingWindowStart} to ${trade.loadingWindowEnd}` : trade.shipmentWindow}</p>
+        <div className="tb-actions">
+          <button type="button" className="tb-btn" onClick={onClose}>Not yet</button>
+          <button type="button" className="tb-btn primary" disabled={pending} onClick={() => start(async () => {
+            const { startCargoAction } = await import("@/app/admin/(console)/desk/execution/cargo-actions");
+            const result = await startCargoAction(trade.ref);
+            if (!result.ok) {
+              toast.error(result.message);
+              return;
+            }
+            router.push(`/admin/desk/execution/${encodeURIComponent(trade.ref)}/cargo/setup`);
+          })}>Move and set up the cadence</button>
+        </div>
+      </div>
     </div>
   );
 }

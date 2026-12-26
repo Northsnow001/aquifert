@@ -29,7 +29,8 @@ export default async function TradeDetailPage({ params }: { params: Promise<{ re
     const audience = bookAudience(booked, user.email, isAdminUser(user));
     if (!audience) notFound();
     const trade = bookMemberTrade(book, booked, audience);
-    return <BuyerPortal view="detail" trades={[trade]} steps={{ [trade.id]: null }} labels={await tradeLabels()} />;
+    const step = booked.stage === "discharge_complete" || booked.stage === "execution_complete" ? 8 : booked.stage === "cargo_in_transit" ? 7 : 3;
+    return <BuyerPortal view="detail" trades={[trade]} steps={{ [trade.id]: audience === "buyer" ? step : null }} labels={await tradeLabels()} />;
   }
   let trade = await memberTrade(user, ref);
   let preview: DeskDeal | null = null;

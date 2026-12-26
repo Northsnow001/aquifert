@@ -8,7 +8,7 @@ import { STANDARD_DOCS, uploadAllowed, standardDoc } from "@/lib/trade-book/cata
 import { compareVersion, fieldsFromText } from "@/lib/trade-book/compare";
 import { bookId, nowIso } from "@/lib/trade-book/ids";
 import { tradeSummaryPdf } from "@/lib/trade-book/pdf";
-import { acceptReady, audienceFor, currentVersion, defaultVisible, liveDocuments, moveStatus, rawCrossSend, tradeStageLabel } from "@/lib/trade-book/rules";
+import { acceptReady, audienceFor, buyerSummaryDocuments, currentVersion, defaultVisible, liveDocuments, moveStatus, rawCrossSend, tradeStageLabel } from "@/lib/trade-book/rules";
 import { changeTradeBook, readTradeBook, tradeByRef } from "@/lib/trade-book/store";
 import { letterHtml, requestTemplate, sendTemplate, summaryTemplate } from "@/lib/trade-book/templates";
 import { hashUploadToken, linkExpiry, newUploadToken, tokenMatches } from "@/lib/trade-book/tokens";
@@ -318,7 +318,8 @@ export async function submitUpload(token: string, files: { documentId: string; n
       if (signed && doc.type === "sales_contract") moveStatus(doc, "signed_by_buyer");
       else if (signed && doc.type === "purchase_contract") {
         moveStatus(doc, "signed");
-        again.trade.stage = "execution_complete";
+        const sales = liveDocuments(current, again.trade.id).find((item) => item.type === "sales_contract");
+        if (sales && (sales.status === "signed_by_buyer" || sales.status === "signed")) again.trade.stage = "documents_complete";
       } else if (doc.status === "requested" || doc.status === "discrepancy" || doc.status === "draft") moveStatus(doc, "received");
       else doc.status = "received";
       doc.seenAt = "";
@@ -327,7 +328,6 @@ export async function submitUpload(token: string, files: { documentId: string; n
     }
     again.link.lastUsedAt = nowIso();
     if (note.trim()) audit(current, again.trade.id, again.link.counterparty === "buyer" ? again.trade.buyer.contact : again.trade.supplier.contact, "Uploaded", `Note: ${note.trim().slice(0, 400)}`, [], again.link.counterparty);
-    if (again.trade.stage === "execution_complete") await generateSummaryIn(current, again.trade);
     return { book: current, result: { count: filed.length, names: filed, contact: again.link.counterparty === "buyer" ? again.trade.buyer.contact : again.trade.supplier.contact } };
   });
 }
@@ -497,14 +497,37 @@ export async function uploadSignedSupplierContract(input: { ref: string; name: s
   });
 }
 
+export function summaryKeyDates(book: TradeBook, trade: BookTrade) {
+  const payment = book.payments.find((row) => row.tradeId === trade.id);
+  const reached = (key: string) => book.milestones.find((row) => row.tradeId === trade.id && row.key === key)?.reachedAt.slice(0, 10) || "";
+  const sales = liveDocuments(book, trade.id).find((doc) => doc.type === "sales_contract");
+  const signedAt = sales ? currentVersion(book, sales, "original")?.signedAt || currentVersion(book, sales, "aquifert")?.signedAt || "" : "";
+  return {
+    accepted: trade.offer.acceptedAt.slice(0, 10),
+    prepaid: payment?.confirmedAt.slice(0, 10) || "",
+    signed: signedAt.slice(0, 10) || trade.contextLockedAt.slice(0, 10),
+    loaded: reached("loading_bl"),
+    departed: reached("departed"),
+    arrived: trade.arrivedAt.slice(0, 10) || reached("arrived"),
+    discharged: trade.dischargedAt ? `${trade.dischargedAt.slice(0, 10)}${trade.outturnMt ? ` · ${trade.outturnMt.toLocaleString("en-GB")} MT outturn` : ""}` : "",
+  };
+}
+
+export function summaryDocumentRows(book: TradeBook, trade: BookTrade) {
+  return buyerSummaryDocuments(book, trade.id).map((doc) => ({
+    name: doc.name,
+    reference: currentVersion(book, doc, "aquifert")?.reference || currentVersion(book, doc, "original")?.reference || currentVersion(book, doc, "aquifert")?.fileName || currentVersion(book, doc, "original")?.fileName || doc.status,
+  }));
+}
+
 async function generateSummaryIn(book: TradeBook, trade: BookTrade) {
-  const docs = liveDocuments(book, trade.id).filter((doc) => doc.type !== "trade_summary");
+  const docs = buyerSummaryDocuments(book, trade.id);
   const payment = book.payments.find((row) => row.tradeId === trade.id);
   const bytes = await tradeSummaryPdf(
     trade,
-    docs.map((doc) => ({ doc, status: doc.status, reference: currentVersion(book, doc, "aquifert")?.reference || currentVersion(book, doc, "original")?.fileName || "" })),
+    docs.map((doc) => ({ doc, status: doc.status, reference: currentVersion(book, doc, "aquifert")?.reference || currentVersion(book, doc, "original")?.reference || currentVersion(book, doc, "aquifert")?.fileName || currentVersion(book, doc, "original")?.fileName || "" })),
     payment ? `${payment.currency} ${payment.amount.toLocaleString("en-GB")} received` : "",
-    { accepted: trade.offer.acceptedAt.slice(0, 10), prepaid: payment?.confirmedAt.slice(0, 10) || "", signed: nowIso().slice(0, 10) },
+    summaryKeyDates(book, trade),
   );
   let doc = liveDocuments(book, trade.id).find((item) => item.type === "trade_summary");
   if (!doc) {
@@ -516,7 +539,7 @@ async function generateSummaryIn(book: TradeBook, trade: BookTrade) {
       counterparty: "buyer",
       source: "auto_generated",
       status: "converted",
-      clientVisible: true,
+      clientVisible: false,
       clientAudience: "buyer",
       converts: false,
       currentOriginalVersionId: "",
@@ -537,9 +560,14 @@ async function generateSummaryIn(book: TradeBook, trade: BookTrade) {
   audit(book, trade.id, "System", "Generated", "Trade Summary generated automatically; buyer’s copy excludes supplier name, buy price and margin.", [doc.id], "system");
 }
 
+export async function generateTradeSummary(book: TradeBook, trade: BookTrade) {
+  await generateSummaryIn(book, trade);
+}
+
 export async function regenerateSummary(ref: string) {
   return changeTradeBook(async (book) => {
     const trade = tradeOrThrow(book, ref);
+    if (trade.stage !== "discharge_complete" && trade.stage !== "execution_complete") throw new Error("The trade summary is generated when discharge completes.");
     await generateSummaryIn(book, trade);
     return { book, result: true };
   });

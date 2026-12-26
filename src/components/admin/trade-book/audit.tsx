@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import "@/components/admin/trade-book/trade-book.css";
+import { clock } from "@/lib/trade-book/cargo";
 import type { BookAudit, BookDocument } from "@/lib/trade-book/types";
 
-const FILTERS = ["All", "Accepted", "Requested", "Shared", "Uploaded", "Verified", "Flagged", "Converted", "Sent", "Signed", "Generated"] as const;
+const FILTERS = ["All", "Accepted", "Requested", "Shared", "Uploaded", "Verified", "Flagged", "Converted", "Sent", "Signed", "Moved", "Scheduled", "Replied", "Filed", "Milestone", "Generated"] as const;
 
 export function AuditTrail({ refCode, rows, documents }: { refCode: string; rows: BookAudit[]; documents: BookDocument[] }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
@@ -28,7 +29,7 @@ export function AuditTrail({ refCode, rows, documents }: { refCode: string; rows
           <tbody>
             {shown.map((row) => (
               <tr key={row.id}>
-                <td>{new Date(row.at).toLocaleString("en-GB")}</td>
+                <td>{clock(row.at)}</td>
                 <td><span className="tb-pill">{row.action}</span></td>
                 <td>{row.documentIds.map((id) => documents.find((doc) => doc.id === id)?.name || id).join(", ") || "—"}</td>
                 <td>{row.detail}</td>

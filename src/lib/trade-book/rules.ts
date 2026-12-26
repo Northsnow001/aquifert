@@ -25,7 +25,16 @@ export function moveStatus(doc: BookDocument, to: DocStatus) {
 }
 
 export function emptyBook(): TradeBook {
-  return { trades: [], documents: [], versions: [], comparisons: [], requests: [], links: [], sends: [], signing: [], summaries: [], payments: [], audit: [] };
+  return { trades: [], documents: [], versions: [], comparisons: [], requests: [], links: [], sends: [], signing: [], summaries: [], payments: [], audit: [], cadences: [], milestones: [], cargoMessages: [], templates: [], vesselTracks: [], vesselEvents: [], portalUpdates: [] };
+}
+
+export function contractsSigned(book: TradeBook, tradeId: string) {
+  const docs = liveDocuments(book, tradeId);
+  const sales = docs.find((doc) => doc.type === "sales_contract");
+  const purchase = docs.find((doc) => doc.type === "purchase_contract");
+  const buyerSigned = Boolean(sales && (sales.status === "signed_by_buyer" || sales.status === "signed"));
+  const supplierSigned = Boolean(purchase && purchase.status === "signed");
+  return buyerSigned && supplierSigned;
 }
 
 export function liveDocuments(book: TradeBook, tradeId: string) {
@@ -45,6 +54,15 @@ export function portalVersion(book: TradeBook, doc: BookDocument) {
   return currentVersion(book, doc, "aquifert") ?? (doc.counterparty === doc.clientAudience ? currentVersion(book, doc, "original") : null);
 }
 
+/** Documents the buyer summary may name. Supplier originals stay off until an Aquifert copy exists. */
+export function buyerSummaryDocuments(book: TradeBook, tradeId: string) {
+  return liveDocuments(book, tradeId).filter((doc) => {
+    if (doc.type === "trade_summary") return false;
+    if (doc.counterparty === "buyer") return true;
+    return doc.clientAudience === "buyer" && Boolean(currentVersion(book, doc, "aquifert"));
+  });
+}
+
 export function defaultVisible(type: string) {
   return ["sales_contract", "proforma_invoice", "payment_terms", "coa", "purchase_contract", "purchase_order", "trade_summary"].includes(type);
 }
@@ -55,7 +73,11 @@ export function audienceFor(type: string, counterparty: Party): Party {
 }
 
 export function tradeStageLabel(book: TradeBook, trade: BookTrade): StageLabel {
-  if (trade.stage === "execution_complete") return "Execution complete";
+  if (trade.stage === "discharge_complete") return "Discharge complete";
+  if (trade.stage === "cargo_in_transit") return "Cargo in transit";
+  if (trade.stage === "documents_complete") return "Documents complete";
+  if (trade.stage === "execution_complete") return book.summaries.some((row) => row.tradeId === trade.id) ? "Discharge complete" : "Documents complete";
+  if (contractsSigned(book, trade.id) && trade.stage === "execution") return "Documents complete";
   const docs = liveDocuments(book, trade.id);
   if (!docs.length) return "New trade";
   const sales = docs.find((doc) => doc.type === "sales_contract");

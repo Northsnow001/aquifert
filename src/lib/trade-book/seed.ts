@@ -6,7 +6,7 @@ import { placeholderPdf } from "@/lib/trade-book/pdf";
 import { changeTradeBook, readTradeBook } from "@/lib/trade-book/store";
 import type { BookDocument, BookTrade, BookVersion, DocStatus, Party, TermFields, TradeBook, VersionKind } from "@/lib/trade-book/types";
 
-export type SeedStage = "negotiation" | "new" | "awaiting" | "received" | "converted" | "signed" | "complete";
+export type SeedStage = "negotiation" | "new" | "awaiting" | "received" | "converted" | "signed" | "documents" | "complete";
 
 function demoTrade(stage: BookTrade["stage"]): BookTrade {
   return {
@@ -52,6 +52,14 @@ function demoTrade(stage: BookTrade["stage"]): BookTrade {
     ],
     withdrawnAt: "",
     createdAt: "2026-12-19T11:00:00.000Z",
+    vesselName: "MV Sample Voyager",
+    vesselImo: "",
+    loadingWindowStart: "8 January 2027",
+    loadingWindowEnd: "10 January 2027",
+    arrivedAt: "",
+    berthedAt: "",
+    dischargedAt: "",
+    outturnMt: 0,
   };
 }
 
@@ -101,7 +109,7 @@ function doc(tradeId: string, partial: Partial<BookDocument> & Pick<BookDocument
 
 export async function seedTradeBook(stage: SeedStage = "negotiation") {
   const book = emptyBook();
-  const tradeStage = stage === "negotiation" ? "negotiation" : stage === "complete" ? "execution_complete" : "execution";
+  const tradeStage = stage === "negotiation" ? "negotiation" : stage === "documents" ? "documents_complete" : stage === "complete" ? "discharge_complete" : "execution";
   const trade = demoTrade(tradeStage);
   book.trades.push(trade);
   const readyTrade = sideTrade("tb-0139", "AQ-TR-2026-0139", "Urea", "Urea 46%", 12000, "Sample Farms Ltd", "Sample Chem Co.", "ready");
@@ -161,13 +169,13 @@ export async function seedTradeBook(stage: SeedStage = "negotiation") {
 
   if (stage !== "negotiation" && stage !== "new") {
     const buyFields: TermFields = { commodity: trade.product, quantity: "5,000 MT ±5%", price: "USD 380.00 / MT", incoterm_port: "CFR Apapa, Lagos", shipment: trade.shipmentWindow, payment: trade.offer.paymentBuy, packing: trade.offer.packing };
-    const sales = doc(trade.id, { id: "doc-sales", name: "Sales Contract", type: "sales_contract", counterparty: "buyer", status: stage === "signed" || stage === "complete" ? "signed_by_buyer" : "draft", source: "create_in_aquifert", sortOrder: 1 });
+    const sales = doc(trade.id, { id: "doc-sales", name: "Sales Contract", type: "sales_contract", counterparty: "buyer", status: stage === "signed" || stage === "documents" || stage === "complete" ? "signed_by_buyer" : "draft", source: "create_in_aquifert", sortOrder: 1 });
     const proforma = doc(trade.id, { id: "doc-pi", name: "Proforma Invoice", type: "proforma_invoice", counterparty: "buyer", status: "ready_to_send", source: "upload", sortOrder: 2 });
     const di = doc(trade.id, { id: "doc-di", name: "Documentary Instructions", type: "documentary_instructions", counterparty: "buyer", status: stage === "awaiting" ? "requested" : "verified", clientVisible: false, sortOrder: 3, requestedAt: "2026-12-20T09:30:00.000Z", linkSentTo: trade.buyer.contact });
     const terms = doc(trade.id, { id: "doc-terms", name: "Payment Terms Confirmation", type: "payment_terms", counterparty: "buyer", status: stage === "awaiting" ? "requested" : "verified", sortOrder: 4, requestedAt: "2026-12-20T09:40:00.000Z", linkSentTo: trade.buyer.contact });
     const purchaseStatus: DocStatus = stage === "awaiting" ? "requested" : stage === "received" ? "received" : stage === "converted" ? "converted" : "verified";
-    const purchase = doc(trade.id, { id: "doc-pc", name: "Purchase Contract", type: "purchase_contract", counterparty: "supplier", status: stage === "complete" ? "signed" : purchaseStatus, sortOrder: 5, requestedAt: "2026-12-20T09:40:00.000Z", linkSentTo: trade.supplier.contact });
-    const coa = doc(trade.id, { id: "doc-coa", name: "Certificate of Analysis", type: "coa", counterparty: "supplier", status: stage === "converted" || stage === "signed" || stage === "complete" ? "converted" : stage === "awaiting" ? "requested" : "received", sortOrder: 6, linkSentTo: trade.supplier.contact });
+    const purchase = doc(trade.id, { id: "doc-pc", name: "Purchase Contract", type: "purchase_contract", counterparty: "supplier", status: stage === "documents" || stage === "complete" ? "signed" : purchaseStatus, sortOrder: 5, requestedAt: "2026-12-20T09:40:00.000Z", linkSentTo: trade.supplier.contact });
+    const coa = doc(trade.id, { id: "doc-coa", name: "Certificate of Analysis", type: "coa", counterparty: "supplier", status: stage === "converted" || stage === "signed" || stage === "documents" || stage === "complete" ? "converted" : stage === "awaiting" ? "requested" : "received", sortOrder: 6, linkSentTo: trade.supplier.contact });
     const po = doc(trade.id, { id: "doc-po", name: "Purchase Order", type: "purchase_order", counterparty: "supplier", status: "draft", source: "create_in_aquifert", sortOrder: 7 });
     const bag = doc(trade.id, { id: "doc-bag", name: "Bag / Label Design", type: "bag_label", counterparty: "supplier", status: stage === "awaiting" ? "requested" : "received", clientVisible: false, sortOrder: 8, linkSentTo: trade.supplier.contact });
     book.documents.push(sales, proforma, di, terms, purchase, coa, po, bag);
@@ -182,14 +190,14 @@ export async function seedTradeBook(stage: SeedStage = "negotiation") {
       const v2 = await addVersion(purchase.id, 2, "supplier_raw", "Purchase_Contract_SFC_rev2.pdf", v2fields, "supplier");
       purchase.currentOriginalVersionId = v2.id;
       if (stage === "received") purchase.status = "discrepancy";
-      if (stage === "converted" || stage === "signed" || stage === "complete") {
+      if (stage === "converted" || stage === "signed" || stage === "documents" || stage === "complete") {
         const v3 = await addVersion(purchase.id, 3, "supplier_raw", "Purchase_Contract_SFC_rev3.pdf", buyFields, "supplier");
         const copy = await addVersion(purchase.id, 1, "aquifert_converted", "AQ-PC-2026-0088.pdf", buyFields, "aquifert");
         copy.derivedFromVersionId = v3.id;
         copy.reference = "AQ-PC-2026-0088";
         purchase.currentOriginalVersionId = v3.id;
         purchase.currentAquifertVersionId = copy.id;
-        purchase.status = stage === "complete" ? "signed" : "converted";
+        purchase.status = stage === "documents" || stage === "complete" ? "signed" : "converted";
       }
       const coaV = await addVersion(coa.id, 1, "supplier_raw", "Supplier_COA.pdf", { commodity: trade.product }, "supplier");
       coa.currentOriginalVersionId = coaV.id;
@@ -201,15 +209,17 @@ export async function seedTradeBook(stage: SeedStage = "negotiation") {
       }
       void v1;
     }
-    if (stage === "signed" || stage === "complete") {
+    if (stage === "signed" || stage === "documents" || stage === "complete") {
       const signed = await addVersion(sales.id, 2, "signed", "Sales_Contract_signed.pdf", {}, "buyer");
       sales.currentOriginalVersionId = signed.id;
       sales.status = "signed_by_buyer";
       book.payments.push({ id: "pay-0142", tradeId: trade.id, type: "buyer_prepayment", amount: 615000, currency: "USD", confirmedAt: "2026-12-22T12:00:00.000Z", confirmedBy: "Finance" });
     }
     if (stage === "complete") {
-      trade.stage = "execution_complete";
-      const summaryDoc = doc(trade.id, { id: "doc-summary", name: "Trade Summary", type: "trade_summary", counterparty: "buyer", status: "sent", source: "auto_generated", sortOrder: 9 });
+      trade.stage = "discharge_complete";
+      trade.dischargedAt = "2027-02-20T16:00:00.000Z";
+      trade.outturnMt = 5012;
+      const summaryDoc = doc(trade.id, { id: "doc-summary", name: "Trade Summary", type: "trade_summary", counterparty: "buyer", status: "converted", source: "auto_generated", clientVisible: false, sortOrder: 9 });
       book.documents.push(summaryDoc);
     }
   }

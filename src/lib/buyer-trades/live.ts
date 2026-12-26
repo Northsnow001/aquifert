@@ -12,6 +12,7 @@ import { buyerShown } from "@/lib/desk-hitl/buyer-share";
 import { tradeFiles } from "@/components/admin/desk-shortlists/present";
 import { displayRfqCode } from "@/lib/trade/rfq-code";
 import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
+import { isAdminUser } from "@/lib/admin-access";
 
 /** Stored ids stay `rfq#074`. The trades page shows `RFQ#074`. */
 function shownRef(code: string) {
@@ -232,7 +233,19 @@ export async function memberTrades(user: SessionUser): Promise<MemberTrade[]> {
   const fromRequests = rfqs
     .filter((row) => !covered.has(String(row.code ?? "").trim().toLowerCase()))
     .map(fromRfq);
-  return [...fromDeals, ...fromOrders, ...fromRequests].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const { readTradeBook } = await import("@/lib/trade-book/store");
+  const { bookAudience, bookMemberTrade } = await import("@/lib/trade-book/portal");
+  const book = await readTradeBook().catch(() => null);
+  const fromBook = book
+    ? book.trades
+      .filter((trade) => trade.stage !== "negotiation" && !trade.withdrawnAt)
+      .filter((trade) => bookAudience(trade, user.email, isAdminUser(user)) === "buyer")
+      .map((trade) => bookMemberTrade(book, trade, "buyer"))
+    : [];
+  const seen = new Set(fromBook.map((trade) => trade.ref.toLowerCase()));
+  return [...fromBook, ...fromDeals, ...fromOrders, ...fromRequests]
+    .filter((trade) => fromBook.includes(trade) || !seen.has(trade.ref.toLowerCase()))
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
 export async function memberTrade(user: SessionUser, id: string) {

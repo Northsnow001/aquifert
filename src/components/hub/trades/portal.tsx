@@ -308,7 +308,7 @@ function Detail({ trade, step, offerOpen, labels }: { trade: MemberTrade; step: 
       </nav>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <StageBadge stage={stage} text={stage === "enquiry" ? trade.stageLabel : undefined} />
+          <StageBadge stage={stage} text={stageText(trade, stage)} />
           <h1 className="mt-2 text-[26px] font-bold leading-8">{trade.product}{trade.quantityMt ? `, ${trade.quantityMt.toLocaleString("en-GB")} MT` : ""}</h1>
           <p className="mt-1 text-[13px] text-[#4E5B53]">Specification: {trade.specification || "to confirm"}</p>
           <p className="mt-1 text-[13px] text-[#4E5B53]">{[trade.route, trade.stageNote].filter(Boolean).join(" · ")}</p>
@@ -387,7 +387,7 @@ function Detail({ trade, step, offerOpen, labels }: { trade: MemberTrade; step: 
               </div>
             )}
           </section>
-          {step != null && step < 10 ? (
+          {step != null && step < 10 && trade.stage !== "completed" ? (
             <div className={`${card} p-5`}>
               <h2 className="text-[14px] font-bold">What we need from you</h2>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -449,7 +449,7 @@ function Folder({ trade, step }: { trade: MemberTrade; step: number | null }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
           <Link href={`/hub/trade/${encodeURIComponent(trade.id)}`} className="text-[13px] font-bold text-[#0E5B45] no-underline hover:underline">{trade.ref}</Link>
-          <StageBadge stage={stage} text={stage === "enquiry" ? trade.stageLabel : undefined} />
+          <StageBadge stage={stage} text={stageText(trade, stage)} />
         </div>
         <span className="text-[12px] text-[#8B948D]">{rows.length} {rows.length === 1 ? "document" : "documents"}</span>
       </div>
@@ -475,7 +475,7 @@ function TradeRow({ trade, step, stacked = false }: { trade: MemberTrade; step: 
         <Link href={`/hub/trade/${encodeURIComponent(trade.id)}`} className="text-[13px] font-bold text-[#0E5B45] no-underline">{trade.ref}</Link>
         <p className="text-[12px] text-[#8B948D]">{[trade.product, trade.specification, trade.detail].filter(Boolean).join(", ")}</p>
         <p className="mt-2 text-[13px] text-[#4E5B53]">{trade.route || "—"}</p>
-        <div className="mt-2"><StageBadge stage={stage} text={stage === "enquiry" ? trade.stageLabel : undefined} /></div>
+        <div className="mt-2"><StageBadge stage={stage} text={stageText(trade, stage)} /></div>
         <p className="mt-2 text-[12px] text-[#4E5B53]">{trade.shipment || "—"}</p>
         <p className="text-[12px] text-[#4E5B53]">{trade.payment || "—"}</p>
         <p className="text-[12px] text-[#8B948D]">{docs} {docs === 1 ? "document" : "documents"}</p>
@@ -489,7 +489,7 @@ function TradeRow({ trade, step, stacked = false }: { trade: MemberTrade; step: 
         <span className="text-[12px] text-[#8B948D]">{[trade.product, trade.specification, trade.detail].filter(Boolean).join(", ")}</span>
       </td>
       <td className="break-words px-4 py-3 align-top text-[#4E5B53]">{trade.route || "—"}</td>
-      <td className="px-4 py-3 align-top"><StageBadge stage={stage} text={stage === "enquiry" ? trade.stageLabel : undefined} /></td>
+      <td className="px-4 py-3 align-top"><StageBadge stage={stage} text={stageText(trade, stage)} /></td>
       <td className="break-words px-4 py-3 align-top text-[#4E5B53]">{trade.shipment || "—"}</td>
       <td className="break-words px-4 py-3 align-top text-[#4E5B53]">{trade.payment || "—"}</td>
       <td className="px-4 py-3 align-top text-[#4E5B53]">{docs} {docs === 1 ? "document" : "documents"}</td>
@@ -544,6 +544,11 @@ function SideCard({ title, children }: { title: string; children: ReactNode }) {
       <div className="mt-4">{children}</div>
     </section>
   );
+}
+
+function stageText(trade: MemberTrade, stage: Bucket) {
+  if (/^(Discharged at |In transit$)/.test(trade.stageLabel)) return trade.stageLabel;
+  return stage === "enquiry" ? trade.stageLabel : undefined;
 }
 
 function StageBadge({ stage, text }: { stage: Bucket; text?: string }) {

@@ -61,8 +61,8 @@ export function summaryTemplate(trade: BookTrade) {
     body: [
       `Dear ${firstName(trade.buyer.contact) || trade.buyer.company},`,
       "",
-      `Both contracts for trade ${trade.ref} are now signed.`,
-      "Please find attached the trade summary with the agreed terms, documents and key dates.",
+      `Your cargo for trade ${trade.ref} has been discharged at ${trade.dischargePort}.`,
+      "Please find attached the trade summary with the agreed terms, documents, shipment and key dates.",
       "",
       "You can also see it, with your documents, on your trades page.",
       "",

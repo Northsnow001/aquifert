@@ -4,17 +4,19 @@ import { TradeBookList } from "@/components/admin/trade-book/list";
 import { tradeFlags } from "@/lib/trade-execution/flags";
 import { earlierExecutionRows, type ExecutionListRow } from "@/lib/trade-book/desk-rows";
 import { listFilter, progressOf, tradeStageLabel } from "@/lib/trade-book/rules";
-import { ensureLocalTradeBook } from "@/lib/trade-book/seed";
+import { ensureLocalTradeBook, seedTradeBook, type SeedStage } from "@/lib/trade-book/seed";
 import { readTradeBook } from "@/lib/trade-book/store";
 import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export default async function TradeExecutionPage() {
+export default async function TradeExecutionPage({ searchParams }: { searchParams: Promise<{ seed?: string }> }) {
   if (!tradeFlags().execution) redirect("/admin/desk");
   if (!tradeFlags().tradeBook) redirect("/admin/desk/execution/legacy");
-  await ensureLocalTradeBook();
+  const query = await searchParams;
+  if (!process.env.VERCEL && (query.seed === "documents" || query.seed === "signed")) await seedTradeBook(query.seed as SeedStage);
+  else await ensureLocalTradeBook();
   const book = await readTradeBook();
   const rows: ExecutionListRow[] = book.trades.filter((trade) => trade.stage !== "negotiation" && !trade.withdrawnAt).map((trade) => {
     const stage = tradeStageLabel(book, trade);
@@ -49,6 +51,14 @@ export default async function TradeExecutionPage() {
           ))}
         </p>
       ) : null}
+      {process.env.VERCEL ? null : (
+        <p className="tb-muted" style={{ marginBottom: 12 }}>
+          Local demo:
+          <a href="/admin/desk/execution?seed=documents"> documents complete</a>
+          {" · "}
+          <a href="/admin/desk/execution?seed=signed"> signing</a>
+        </p>
+      )}
       <TradeBookList rows={rows} />
     </>
   );

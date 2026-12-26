@@ -92,6 +92,7 @@ export async function checkEnquiryMailbox() {
           from,
           subject: parsed.subject ?? "",
           text: parsed.text ?? "",
+          attachments: parsed.attachments.flatMap((file) => file.filename && file.content ? [{ filename: file.filename, content: file.content, contentType: file.contentType || "application/octet-stream" }] : []),
         }).catch(() => ({ handled: false as const }));
         if (routed.handled) {
           imported += 1;

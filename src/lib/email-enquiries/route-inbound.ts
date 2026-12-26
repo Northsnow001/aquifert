@@ -6,9 +6,12 @@ import { getTradeBuyerByEmail, getTradeSupplierByEmail } from "@/lib/trade/store
 import { fileSupplierRfqReply } from "@/lib/trade/file-supplier-reply";
 
 /** Supplier quotes and buyer indication replies on the enquiry inbox. Other mail stays an enquiry. */
-export async function routeEnquiryMailboxMail(input: { from: string; subject: string; text: string }) {
+export async function routeEnquiryMailboxMail(input: { from: string; subject: string; text: string; attachments?: { filename: string; content: Buffer; contentType: string }[] }) {
   const from = input.from.trim();
   const letter = `${input.subject}\n${input.text}`;
+  const { fileCargoReply } = await import("@/lib/trade-book/cargo-service");
+  const cargo = await fileCargoReply({ from, subject: input.subject, text: input.text, attachments: input.attachments }).catch(() => false);
+  if (cargo) return { handled: true as const, kind: "supplier" as const };
   const { fileSupplierFirmOfferReply } = await import("@/lib/desk-hitl/supplier-intake-store");
   const firmOffer = await fileSupplierFirmOfferReply({ from, subject: input.subject, text: input.text }).catch(() => false);
   if (firmOffer) return { handled: true as const, kind: "supplier" as const };

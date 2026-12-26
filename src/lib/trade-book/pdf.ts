@@ -24,11 +24,11 @@ export async function placeholderPdf(title: string, lines: string[]) {
   return pagePdf(title, lines);
 }
 
-export async function tradeSummaryPdf(trade: BookTrade, docs: { doc: BookDocument; status: string; reference: string }[], prepayment: string, dates: { accepted: string; prepaid: string; signed: string }) {
+export async function tradeSummaryPdf(trade: BookTrade, docs: { doc: BookDocument; status: string; reference: string }[], prepayment: string, dates: { accepted: string; prepaid: string; signed: string; loaded?: string; departed?: string; arrived?: string; discharged?: string }) {
   const facts = buyerSummaryFacts(trade, prepayment);
   const lines = [
     `Trade ref ${trade.ref}`,
-    "Status Execution complete",
+    `Status ${trade.dischargedAt ? `Discharged at ${trade.dischargePort}` : "Discharge complete"}`,
     "",
     "PARTIES",
     `Seller  ${facts.seller}`,
@@ -50,7 +50,10 @@ export async function tradeSummaryPdf(trade: BookTrade, docs: { doc: BookDocumen
     `Firm offer accepted  ${dates.accepted || "—"}`,
     `Prepayment confirmed  ${dates.prepaid || "—"}`,
     `Contract signed  ${dates.signed || "—"}`,
-    "Next step  Vessel nomination and loading",
+    `Loaded and B/L issued  ${dates.loaded || "-"}`,
+    `Departed  ${dates.departed || "-"}`,
+    `Arrived  ${dates.arrived || "-"}`,
+    `Discharge complete  ${dates.discharged || "-"}`,
     "",
     "Aquifert Ltd, 71-75 Shelton Street, London WC2H 9JQ, United Kingdom",
   ];

@@ -51,10 +51,10 @@ export function bookMemberTrade(book: TradeBook, trade: BookTrade, audience: Par
     detail: `${trade.quantityMt.toLocaleString("en-GB")} MT`,
     quantityMt: trade.quantityMt,
     route: audience === "buyer" ? `${trade.offer.sellIncoterm} · ${trade.dischargePort}` : `${trade.offer.buyIncoterm} · ${trade.dischargePort}`,
-    stage: trade.stage === "execution_complete" ? "completed" : "confirmed",
-    stageLabel: trade.stage === "execution_complete" ? "Execution complete" : "Trade execution",
-    stageNote: "",
-    shipment: "Not nominated",
+    stage: trade.stage === "discharge_complete" || trade.stage === "execution_complete" ? "completed" : "confirmed",
+    stageLabel: trade.stage === "discharge_complete" || trade.stage === "execution_complete" ? `Discharged at ${trade.dischargePort}` : trade.stage === "cargo_in_transit" ? "In transit" : "Trade execution",
+    stageNote: trade.stage === "discharge_complete" && trade.dischargedAt ? `discharged at ${trade.dischargePort} on ${trade.dischargedAt.slice(0, 10)}` : "",
+    shipment: trade.vesselName || "Not nominated",
     shipmentNote: "",
     payment: audience === "buyer" ? trade.offer.paymentSell : trade.offer.paymentBuy,
     paymentNote: "",
@@ -66,7 +66,7 @@ export function bookMemberTrade(book: TradeBook, trade: BookTrade, audience: Par
       href: `/hub/trade/book/${encodeURIComponent(doc.versionId)}`,
     })),
     terms,
-    updates: [],
+    updates: audience === "buyer" ? book.portalUpdates.filter((row) => row.tradeId === trade.id).sort((a, b) => b.at.localeCompare(a.at)).map((row) => ({ when: row.at.slice(0, 10), who: "Aquifert", text: `${row.title}. ${row.body.split("\n").filter(Boolean).slice(2, 4).join(" ")}` })) : [],
     updatedAt: trade.offer.acceptedAt || trade.createdAt,
   };
 }

@@ -21,7 +21,9 @@ async function handle(request: Request) {
     if (!user || !isAdminUser(user)) return Response.json({ ok: false }, { status: 401 });
   }
   const result = await runDueCadences("Cadence");
-  return Response.json({ ok: true, ...result });
+  const { runDueCargo } = await import("@/lib/trade-book/cargo-service");
+  const cargo = await runDueCargo();
+  return Response.json({ ok: true, ...result, cargoSent: cargo.sent });
 }
 
 export const GET = handle;
