@@ -35,35 +35,44 @@ export function SummarySend({ trade, versionId, prepayment, documents, dates, ge
 
   return (
     <div className="tb">
-      <p className="tb-crumb">Trade execution / {trade.ref} / Trade summary</p>
-      <p className="tb-muted">{generatedAt ? `Generated automatically when discharge completed · ${clock(generatedAt)}` : "Generated automatically when discharge completed"}</p>
-      <h1>Trade summary for {trade.buyer.company}</h1>
+      <div className="tb-pagehead">
+        <div>
+          <p className="tb-crumb">Trade execution / {trade.ref} / <b>Trade summary</b></p>
+          <h1 style={{ marginTop: 8 }}>Trade summary for {trade.buyer.company}</h1>
+          <p className="tb-lead">{generatedAt ? `Generated automatically when discharge completed · ${clock(generatedAt)}` : "Generated automatically when discharge completed"}</p>
+        </div>
+      </div>
       <div className="tb-grid">
         <article className="tb-card">
-          <p className="tb-kicker">AQUIFERT</p>
-          <h2>Trade Summary</h2>
-          <p>{trade.ref}</p>
-          <p>Status Discharged at {trade.dischargePort}</p>
-          <p>Seller {facts.seller}</p>
-          <p>Buyer {facts.buyer}</p>
-          <p>Product {facts.product}</p>
-          <p>Quantity {facts.quantity}</p>
-          <p>Price {facts.price}</p>
-          <p>Contract value {facts.value}</p>
-          <p>Payment {facts.payment}</p>
-          <p>Shipment {facts.shipment}</p>
-          <p>Inspection {facts.inspection}</p>
-          <p className="tb-kicker">DOCUMENTS</p>
-          {documents.map((doc) => <p key={doc.name}>{doc.name} · {doc.reference}</p>)}
-          <p className="tb-kicker">KEY DATES</p>
-          <p>Firm offer accepted {dates.accepted || "-"}</p>
-          <p>Prepayment confirmed {dates.prepaid || "-"}</p>
-          <p>Sales contract signed {dates.signed || "-"}</p>
-          <p>Loaded, B/L issued {dates.loaded || "-"}</p>
-          <p>Departed {dates.departed || "-"}</p>
-          <p>Arrived {dates.arrived || "-"}</p>
-          <p>Discharge complete {dates.discharged || "-"}</p>
-          {versionId ? <iframe title="Trade summary PDF" src={`/admin/desk/execution/file/${versionId}`} style={{ width: "100%", height: 420, border: "1px solid #e4e7e3" }} /> : <p>Generate the summary to preview the PDF.</p>}
+          <p className="tb-kicker">Aquifert</p>
+          <h2 style={{ marginTop: 4 }}>Trade summary</h2>
+          <p className="tb-meta">{trade.ref} · Discharged at {trade.dischargePort}</p>
+          <dl className="tb-facts">
+            <dt>Seller</dt><dd>{facts.seller}</dd>
+            <dt>Buyer</dt><dd>{facts.buyer}</dd>
+            <dt>Product</dt><dd>{facts.product}</dd>
+            <dt>Quantity</dt><dd>{facts.quantity}</dd>
+            <dt>Price</dt><dd>{facts.price}</dd>
+            <dt>Contract value</dt><dd>{facts.value}</dd>
+            <dt>Payment</dt><dd>{facts.payment}</dd>
+            <dt>Shipment</dt><dd>{facts.shipment}</dd>
+            <dt>Inspection</dt><dd>{facts.inspection}</dd>
+          </dl>
+          <p className="tb-kicker" style={{ marginTop: 16 }}>Documents</p>
+          {documents.map((doc) => <p key={doc.name} style={{ marginTop: 4 }}>{doc.name} · {doc.reference}</p>)}
+          <p className="tb-kicker" style={{ marginTop: 16 }}>Key dates</p>
+          <dl className="tb-facts">
+            <dt>Firm offer accepted</dt><dd>{dates.accepted || "—"}</dd>
+            <dt>Prepayment confirmed</dt><dd>{dates.prepaid || "—"}</dd>
+            <dt>Sales contract signed</dt><dd>{dates.signed || "—"}</dd>
+            <dt>Loaded, B/L issued</dt><dd>{dates.loaded || "—"}</dd>
+            <dt>Departed</dt><dd>{dates.departed || "—"}</dd>
+            <dt>Arrived</dt><dd>{dates.arrived || "—"}</dd>
+            <dt>Discharge complete</dt><dd>{dates.discharged || "—"}</dd>
+          </dl>
+          <div className="tb-preview" style={{ marginTop: 16 }}>
+            {versionId ? <iframe title="Trade summary PDF" src={`/admin/desk/execution/file/${versionId}`} /> : <p>Generate the summary to preview the PDF.</p>}
+          </div>
         </article>
         <aside className="tb-card">
           <p>Buyer’s copy. The supplier name, buy price and margin are left out.</p>

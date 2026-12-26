@@ -60,12 +60,19 @@ export function CargoDashboard({ trade, track, milestones, messages, audit }: { 
             {milestones.map((row) => {
               const chips = messages.filter((message) => message.milestoneId === row.id && message.status !== "cancelled");
               return (
-                <p key={row.id}>
-                  <strong>{row.name}</strong> <span className="tb-muted">{row.status === "done" ? row.reachedAt.slice(0, 10) : "Planned"}</span>
-                  {chips.map((message) => <span key={message.id} className="tb-pill" style={{ marginLeft: 6 }}>{message.direction === "from_supplier" ? "Replied" : message.status === "draft" ? "Draft waiting" : message.status}</span>)}
-                  {" · "}<Link href={`/admin/desk/execution/${encodeURIComponent(trade.ref)}/cargo/threads/${row.id}`}>Open thread</Link>
-                  {chips.filter((message) => message.status === "scheduled").map((message) => <span key={message.id}> · <Link href={`/admin/desk/execution/${encodeURIComponent(trade.ref)}/cargo/messages/new?message=${message.id}`}>Edit scheduled</Link></span>)}
-                </p>
+                <div key={row.id} className="tb-mile">
+                  <div>
+                    <strong>{row.name}</strong>
+                    <div className="tb-muted">{row.status === "done" ? row.reachedAt.slice(0, 10) : "Planned"}</div>
+                    <div className="tb-actions" style={{ marginTop: 6 }}>
+                      {chips.map((message) => <span key={message.id} className="tb-pill">{message.direction === "from_supplier" ? "Replied" : message.status === "draft" ? "Draft waiting" : message.status}</span>)}
+                    </div>
+                  </div>
+                  <div className="tb-actions">
+                    <Link className="tb-textlink" href={`/admin/desk/execution/${encodeURIComponent(trade.ref)}/cargo/threads/${row.id}`}>Open thread</Link>
+                    {chips.filter((message) => message.status === "scheduled").map((message) => <Link key={message.id} className="tb-textlink" href={`/admin/desk/execution/${encodeURIComponent(trade.ref)}/cargo/messages/new?message=${message.id}`}>Edit scheduled</Link>)}
+                  </div>
+                </div>
               );
             })}
           </section>

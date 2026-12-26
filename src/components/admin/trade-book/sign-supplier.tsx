@@ -37,8 +37,13 @@ export function SignSupplier({ trade, documents, versions }: { trade: BookTrade;
 
   return (
     <div className="tb">
-      <p className="tb-crumb">Trade execution / {trade.ref} / Sign supplier contract</p>
-      <h1>Upload and send to supplier</h1>
+      <div className="tb-pagehead">
+        <div>
+          <p className="tb-crumb">Trade execution / {trade.ref} / <b>Sign supplier contract</b></p>
+          <h1 style={{ marginTop: 8 }}>Upload and send to supplier</h1>
+          <p className="tb-lead">Store Aquifert’s signed copy, then send it with the purchase documents.</p>
+        </div>
+      </div>
       <section className="tb-card">
         <h2 style={{ marginTop: 0 }}>1. Upload Aquifert’s signed copy</h2>
         <form onSubmit={(event) => {
