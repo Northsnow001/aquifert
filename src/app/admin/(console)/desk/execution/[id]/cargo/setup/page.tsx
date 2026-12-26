@@ -1,12 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import { CargoPlan } from "@/components/admin/trade-book/cargo-plan";
-import { readTradeBook, tradeByRef } from "@/lib/trade-book/store";
+import { openTradeBook } from "@/lib/trade-book/adopt";
+import { tradeByRef } from "@/lib/trade-book/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function CargoSetupPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const book = await readTradeBook();
+  const book = await openTradeBook();
   const trade = tradeByRef(book, id);
   if (!trade) notFound();
   const cadence = book.cadences.find((row) => row.tradeId === trade.id);

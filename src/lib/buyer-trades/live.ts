@@ -233,9 +233,9 @@ export async function memberTrades(user: SessionUser): Promise<MemberTrade[]> {
   const fromRequests = rfqs
     .filter((row) => !covered.has(String(row.code ?? "").trim().toLowerCase()))
     .map(fromRfq);
-  const { readTradeBook } = await import("@/lib/trade-book/store");
+  const { openTradeBook } = await import("@/lib/trade-book/adopt");
   const { bookAudience, bookMemberTrade } = await import("@/lib/trade-book/portal");
-  const book = await readTradeBook().catch(() => null);
+  const book = await openTradeBook().catch(() => null);
   const fromBook = book
     ? book.trades
       .filter((trade) => trade.stage !== "negotiation" && !trade.withdrawnAt)

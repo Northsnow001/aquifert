@@ -21,9 +21,10 @@ export default async function TradeSummaryPage({ params }: { params: Promise<{ r
   const user = await getSession();
   if (!user) redirect("/login?redirect_to=/hub/trade");
   const { ref } = await params;
-  const { readTradeBook, tradeByRef } = await import("@/lib/trade-book/store");
+  const { openTradeBook } = await import("@/lib/trade-book/adopt");
+  const { tradeByRef } = await import("@/lib/trade-book/store");
   const { bookAudience } = await import("@/lib/trade-book/portal");
-  const book = await readTradeBook();
+  const book = await openTradeBook();
   const booked = tradeByRef(book, ref);
   if (booked) {
     const audience = bookAudience(booked, user.email, isAdminUser(user));

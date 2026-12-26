@@ -3,6 +3,7 @@ import { RequestComposer } from "@/components/admin/trade-book/request";
 import { ensureLocalTradeBook } from "@/lib/trade-book/seed";
 import { ensurePartyDocuments } from "@/lib/trade-book/service";
 import { liveDocuments } from "@/lib/trade-book/rules";
+import { openTradeBook } from "@/lib/trade-book/adopt";
 import { readTradeBook, tradeByRef } from "@/lib/trade-book/store";
 import { getSession } from "@/lib/session";
 
@@ -14,7 +15,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
   const query = await searchParams;
   const party = query.party === "supplier" ? "supplier" : "buyer";
   const user = await getSession();
-  let book = await readTradeBook();
+  let book = await openTradeBook();
   const trade = tradeByRef(book, id);
   if (!trade) notFound();
   if (trade.stage === "negotiation") redirect(`/admin/desk/negotiation/${encodeURIComponent(trade.ref)}`);

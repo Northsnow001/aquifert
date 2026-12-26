@@ -1,13 +1,14 @@
 import { notFound } from "next/navigation";
 import { SummarySend } from "@/components/admin/trade-book/summary";
 import { regenerateSummary, summaryDocumentRows, summaryKeyDates } from "@/lib/trade-book/service";
+import { openTradeBook } from "@/lib/trade-book/adopt";
 import { readTradeBook, tradeByRef } from "@/lib/trade-book/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function SummaryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  let book = await readTradeBook();
+  let book = await openTradeBook();
   const trade = tradeByRef(book, id);
   if (!trade) notFound();
   const discharged = trade.stage === "discharge_complete" || trade.stage === "execution_complete";

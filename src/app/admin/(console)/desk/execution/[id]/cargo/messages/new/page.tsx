@@ -1,14 +1,15 @@
 import { notFound, redirect } from "next/navigation";
 import { CargoCompose } from "@/components/admin/trade-book/cargo-compose";
 import { composerDraft } from "@/lib/trade-book/cargo-service";
-import { readTradeBook, tradeByRef } from "@/lib/trade-book/store";
+import { openTradeBook } from "@/lib/trade-book/adopt";
+import { tradeByRef } from "@/lib/trade-book/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function CargoMessagePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ milestone?: string; audience?: string; message?: string }> }) {
   const { id } = await params;
   const query = await searchParams;
-  const book = await readTradeBook();
+  const book = await openTradeBook();
   const trade = tradeByRef(book, id);
   if (!trade) notFound();
   if (trade.stage !== "cargo_in_transit") redirect(`/admin/desk/execution/${encodeURIComponent(trade.ref)}`);

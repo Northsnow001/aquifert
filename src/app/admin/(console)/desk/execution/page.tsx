@@ -5,7 +5,7 @@ import { tradeFlags } from "@/lib/trade-execution/flags";
 import { earlierExecutionRows, type ExecutionListRow } from "@/lib/trade-book/desk-rows";
 import { listFilter, progressOf, tradeStageLabel } from "@/lib/trade-book/rules";
 import { ensureLocalTradeBook, seedTradeBook, type SeedStage } from "@/lib/trade-book/seed";
-import { readTradeBook } from "@/lib/trade-book/store";
+import { openTradeBook } from "@/lib/trade-book/adopt";
 import { shownSpecification } from "@/lib/whatsapp/rfq-collect-logic";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export default async function TradeExecutionPage({ searchParams }: { searchParam
   const query = await searchParams;
   if (!process.env.VERCEL && (query.seed === "documents" || query.seed === "signed")) await seedTradeBook(query.seed as SeedStage);
   else await ensureLocalTradeBook();
-  const book = await readTradeBook();
+  const book = await openTradeBook();
   const rows: ExecutionListRow[] = book.trades.filter((trade) => trade.stage !== "negotiation" && !trade.withdrawnAt).map((trade) => {
     const stage = tradeStageLabel(book, trade);
     const progress = progressOf(book, trade.id);

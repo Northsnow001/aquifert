@@ -45,7 +45,7 @@ export async function earlierExecutionRows(book: TradeBook): Promise<ExecutionLi
       const quantity = deal.quantityMt ?? offer?.quantityMt ?? null;
       return {
         ref: displayRfqCode(deal.requestId) || deal.id,
-        href: `/admin/desk/execution/legacy/${encodeURIComponent(deal.id)}`,
+        href: `/admin/desk/execution/${encodeURIComponent(deal.id)}`,
         product: deal.product,
         specification: shownSpecification(deal.product, deal.specification || "") || "to confirm",
         buyer: deal.buyerCompany || deal.buyerName || "Buyer",

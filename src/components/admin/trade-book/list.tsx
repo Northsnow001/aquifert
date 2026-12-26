@@ -75,7 +75,7 @@ export function TradeBookList({ rows }: { rows: Row[] }) {
         </table>
         {!shown.length ? <p className="tb-muted">No trades match this filter.</p> : null}
       </div>
-      <p className="tb-muted" style={{ marginTop: 12 }}>Opening a trade locks its Trade ID, buyer, supplier and firm offer as the context for every action that follows. <Link href="/admin/desk/execution/legacy">Earlier execution workspace</Link></p>
+      <p className="tb-muted" style={{ marginTop: 12 }}>Opening a trade locks its Trade ID, buyer, supplier and firm offer as the context for every action that follows.</p>
     </div>
   );
 }

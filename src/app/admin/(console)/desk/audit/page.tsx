@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ensureLocalTradeBook } from "@/lib/trade-book/seed";
-import { readTradeBook } from "@/lib/trade-book/store";
+import { openTradeBook } from "@/lib/trade-book/adopt";
 
 export const dynamic = "force-dynamic";
 
 export default async function AuditIndexPage() {
   await ensureLocalTradeBook();
-  const book = await readTradeBook();
+  const book = await openTradeBook();
   const rows = [...book.audit].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40);
   return (
     <div>
